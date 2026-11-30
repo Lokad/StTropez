@@ -178,6 +178,7 @@ export class LspWorkspace {
                 for (const doc of workspace.getSnapshot().documents) {
                     if (!doc.language) continue;
                     const entry = this.#documents.get(doc.id);
+                    if (!entry && !this.#reserve(doc.buffer.length, false)) continue;
                     try {
                         const binding = entry?.language === doc.language ? entry : this.#document(doc.id);
                         binding.project = true;
@@ -263,17 +264,35 @@ export class LspWorkspace {
         const info = document.language;
         return info ? this.#session.queryFeatureOptions(method, info) : emptyList;
     }
-    #document(id: DocumentId): DocumentEntry {
+    #reserve(length: number, foreground: boolean, replacing?: DocumentEntry) {
+        let { slots, units } = this.#session.capacityFor(length, replacing?.binding.getSnapshot().buffer.length);
+        if (slots <= 0 && units <= 0) return true;
+        if (!foreground || !Number.isFinite(units)) return false;
+        const release = [];
+        for (const entry of this.#documents.values()) {
+            if (!entry.project || entry.users.size || entry === replacing) continue;
+            release.push(entry);
+            slots--;
+            units -= entry.binding.getSnapshot().buffer.length;
+            if (slots <= 0 && units <= 0) {
+                for (const candidate of release) this.#closeDocument(candidate);
+                return true;
+            }
+        }
+        return false;
+    }
+    #document(id: DocumentId, foreground = false): DocumentEntry {
         this.#writable(); const current = this.#workspace.document(id), info = current.language;
         if (!info) throw new Error("Document is outside this provider configuration.");
         const old = this.#documents.get(id);
-        if (old?.language === info) { this.#synchronize(old); if (!old.active) throw staleRequest(); return old; }
+        if (old?.language === info) { this.#synchronize(old, foreground); if (!old.active) throw staleRequest(); return old; }
         if (old) this.#closeDocument(old);
         const owner = this.#uris.get(info.uri);
         if (owner) {
             if (this.#bindingCurrent(owner)) throw new Error("Provider URI is already owned by another document.");
             this.#closeDocument(owner);
         }
+        if (foreground) this.#reserve(current.buffer.length, true);
         const binding = this.#session.bindDocument({ ...info, documentId: id, revision: current.revision, buffer: current.buffer });
         const source = this.#workspace.observeDocument(id);
         const entry: DocumentEntry = { id, language: info, binding, source, project: false, active: true, queued: false, stop: () => {}, users: new Set(),
@@ -294,11 +313,14 @@ export class LspWorkspace {
         const current = entry.source.getSnapshot(), sent = entry.binding.getSnapshot();
         return current?.language === entry.language && current.revision === sent.revision && current.buffer === sent.buffer;
     }
-    #synchronize(entry: DocumentEntry): void {
+    #synchronize(entry: DocumentEntry, foreground = entry.users.size > 0): void {
         if (!entry.active) return;
         const next = entry.source.getSnapshot();
         if (next?.language !== entry.language) return this.#closeDocument(entry);
         try {
+            if (next.buffer.length > entry.binding.getSnapshot().buffer.length
+                && !this.#reserve(next.buffer.length, foreground, entry) && entry.project && !foreground)
+                return this.#closeDocument(entry);
             this.#updateBinding(entry.binding, entry.binding.getSnapshot().revision, next);
         } catch (error) {
             this.#closeDocument(entry);
@@ -429,7 +451,7 @@ export class LspWorkspace {
             return value && scopedCapture(document, entry, value, scope.generation);
         };
         const attach = (id: DocumentId): LspDocument => {
-            writable(); const entry = this.#document(id), existing = documents.get(id);
+            writable(); const entry = this.#document(id, true), existing = documents.get(id);
             if (existing && handles.get(existing) === entry) return existing;
             entry.lease ??= this.#workspace.acquire(id);
             let active = true;

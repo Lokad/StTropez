@@ -9,7 +9,8 @@ import type { DidOpenTextDocumentParams, DidChangeTextDocumentParams, DidCloseTe
 import { referencePeer } from "./fixtures/protocol/reference-peer.ts";
 import type { LspWorkspaceOptions, LspRequestContext, RpcScheduler } from "../src/protocol/index.ts";
 import { Workspace } from "../src/index.ts";
-import { LspWorkspace, createRpcTransportPair, createLspCommandRunner, createLspFoldingClient, RpcError } from "../src/protocol/index.ts";
+import { LspWorkspace, createRpcTransportPair, createLspFoldingClient, RpcError } from "../src/protocol/index.ts";
+import { createLspCommandRunner } from "../src/protocol/lsp-command.ts";
 import { latch } from "./helpers/latch.ts";
 import { bufferReads } from "./buffer-reads.ts";
 const settled = async () => { await setImmediate(); await setImmediate(); };
@@ -229,7 +230,7 @@ async function languageFixture(t: test.TestContext) {
 }
 
 function fixture(t: test.TestContext, extra: Partial<Pick<LspWorkspaceOptions,
-    "maxDocumentUnits" | "features" | "schedule" | "rpc" | "onDiagnosticReport">> = {}) {
+    "maxDocumentUnits" | "maxDocuments" | "maxTotalUnits" | "features" | "schedule" | "rpc" | "onDiagnosticReport">> = {}) {
     const workspace = new Workspace(), source = workspace.createTextResource({ scope: "generic", resource: "source", variant: "working" }, "Source", {
         value: "a😀\r\nsource",
         language: { uri: "host+opaque:workspace/source", languageId: "generic-language" },
@@ -542,6 +543,21 @@ test("custom requests see newly opened documents and edits made while synchroniz
     const read = scope.request("test/read");
     f.edit(file.id, "3");
     assert.equal(await read.result, "first23");
+});
+
+test("a mounted document takes priority over background diagnostics at either capacity limit", async t => {
+    for (const limits of [{ maxDocuments: 1 }, { maxTotalUnits: 16 }]) {
+        const f = fixture(t, { ...limits, onDiagnosticReport() {} });
+        const scope = f.provider.createScope();
+        await scope.ensureConnected();
+        const binding = scope.attachDocument(f.companion.id);
+        f.edit(f.companion.id, "!");
+        await scope.request("test/barrier").result;
+        const uri = binding.getSnapshot().uri;
+        assert.deepEqual([...f.peers[0]!.documents.keys()], [uri]);
+        assert.equal(f.peers[0]!.documents.get(uri)!.getText(), "companion!");
+        assert.deepEqual(f.errors, []);
+    }
 });
 
 test("shared diagnostic placement preserves unknown freshness and expires on reconnect and URI reuse", async t => {

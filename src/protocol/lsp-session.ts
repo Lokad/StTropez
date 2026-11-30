@@ -405,6 +405,12 @@ export class LspSession {
         return Object.freeze({ id: call.id, cancel: call.cancel, isCurrent, result: call.result.then(result => { if (!isCurrent()) throw staleRequest(); return result; }) });
     }
     #entry(handle: LspDocument): Entry { const entry = this.#handles.get(handle); if (!entry || this.#documents.get(entry.snapshot.uri) !== entry) throw staleRequest(); return entry; }
+    capacityFor(length: number, previous?: number) {
+        return {
+            slots: this.#documents.size + (previous === undefined ? 1 : 0) - this.#maxDocuments,
+            units: length > this.#maxDocumentUnits ? Infinity : this.#totalUnits + length - (previous ?? 0) - this.#maxTotalUnits,
+        };
+    }
     #size(length: number, previous: number): void {
         if (!isNonNegativeInteger(length) || length > this.#maxDocumentUnits || this.#totalUnits - previous + length > this.#maxTotalUnits) invalidRange("LSP document size limit");
     }
