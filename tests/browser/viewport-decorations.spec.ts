@@ -95,6 +95,23 @@ test("a retained diagnostic, swatch and point follow typing and history in a scr
         const box = label.getBoundingClientRect();
         const column = (box.left - row.left) / editor.viewport.getSnapshot().columnWidth;
         const tooltip = document.elementFromPoint(box.left + 2, box.top + box.height / 2)?.closest("[title]");
+        const folds = editor.view.folding;
+        folds.setRanges(folds.getSnapshot(), [{ id: "body", from: start, to: buffer.offsetAt(target + 4), collapsed: true }]);
+        const fits = (column: number) => {
+            layer.set(0, [{ ...annotation, afterLineColumn: column }, pointMark]);
+            editor.viewport.flush();
+            const summary = host.querySelector(".st-fold-summary")!.getBoundingClientRect();
+            const label = host.querySelector('[data-ornament="aligned"]')!.getBoundingClientRect();
+            const pane = host.querySelector(".st-viewport-layer")!.getBoundingClientRect();
+            return summary.right < label.left && label.right <= pane.right + 1 && label.width > 20;
+        };
+        const afterFold = fits(1);
+        host.style.width = "460px";
+        editor.viewport.configure({ minimap: true });
+        const beforeMinimap = fits(100);
+        host.style.width = "700px";
+        editor.viewport.configure({ minimap: false });
+        folds.setRanges(folds.getSnapshot(), []);
         layer.set(0, [{ ...annotation, afterLineColumn: 1, afterLineTitle: "Updated" }, pointMark]);
         editor.viewport.flush();
         const updated = host.querySelector<HTMLElement>('[data-ornament="aligned"]')!;
@@ -112,13 +129,13 @@ test("a retained diagnostic, swatch and point follow typing and history in a scr
             });
             return workspace.edit({ documentId: id, expectedRevision: doc.revision, edits, origin: "human" }).status === "done";
         }, clearMarks: () => { layer.dispose(); editor.viewport.flush(); return layer.set(workspace.document(id).revision, []); } });
-        return { visits, changed, text, label: label.dataset.label, markup: !!label.querySelector("b"), column,
+        return { visits, changed, text, label: label.dataset.label, markup: !!label.querySelector("b"), column, afterFold, beforeMinimap,
             tooltip: tooltip?.getAttribute("title"), title: updated.title, afterSource: updated.getBoundingClientRect().left > row.right,
             width: parseFloat(getComputedStyle(host.querySelector(".missing-again")!, "::after").width), replaced: !mark.isConnected,
             color };
     });
     expect(painted).toMatchObject({ visits: [500, 501], changed: [501], replaced: true, text: "paint red", label: "<b>error</b>", markup: false, color: "rgb(189, 44, 31)" });
-    expect(painted).toMatchObject({ tooltip: "Diagnostic details", title: "Updated", afterSource: true });
+    expect(painted).toMatchObject({ tooltip: "Diagnostic details", title: "Updated", afterSource: true, afterFold: true, beforeMinimap: true });
     expect(painted.column).toBeCloseTo(30, 1);
     expect(painted.width).toBeGreaterThan(1);
     const input = page.getByRole("textbox", { name: "Layer source", exact: true });

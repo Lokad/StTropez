@@ -118,8 +118,8 @@ function matchesRowChildren(element: HTMLElement, parts: readonly RowChild[]): b
         }
         if (!node || node.textContent !== part.text) return false;
         if (!part.className) return node.nodeType === Node.TEXT_NODE;
-        const span = node as HTMLSpanElement;
-        if (node.nodeName !== "SPAN" || span.className !== part.className || span.dataset.ornament !== part.ornament
+        const span = (part.ornament === "aligned" ? node.firstChild : node) as HTMLSpanElement | null;
+        if (span?.nodeName !== "SPAN" || span.className !== part.className || span.dataset.ornament !== part.ornament
             || span.dataset.label !== part.label || span.title !== (part.title ?? "")) return false;
         if (part.properties || span.style.length) {
             const valid = Object.entries(part.properties ?? {}).filter(([name, value]) => /^--[\w-]+$/.test(name) && typeof value === "string" && value.length);
@@ -139,6 +139,11 @@ function rowNode(owner: Document, part: RowChild): Node {
     if (part.ornament) { span.dataset.ornament = part.ornament; span.setAttribute("aria-hidden", "true"); }
     if (part.label !== undefined) span.dataset.label = part.label;
     if (part.title) span.title = part.title;
+    if (part.ornament === "aligned") {
+        const track = editorElement(owner, "span", "label-track");
+        track.append(span);
+        return track;
+    }
     return span;
 }
 function renderRowChildren(element: HTMLElement, parts: readonly RowChild[]): boolean {
