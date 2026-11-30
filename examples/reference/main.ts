@@ -25,7 +25,6 @@ export const total = quote(24, 3);
 `;
 const storage = referenceStorage(initial);
 const pane = document.querySelector<HTMLElement>("#pane")!;
-const workingTools = document.querySelector<HTMLFieldSetElement>("#working-tools")!;
 const find = mountFindBar(document.querySelector<HTMLElement>("#search")!, {
     placement: "overlay",
     createWorker: () => new Worker(new URL("./regex-worker.js", import.meta.url), { type: "module" })
@@ -35,11 +34,10 @@ const saved = document.querySelector<HTMLOutputElement>("#saved")!;
 const saveReviewed = document.querySelector<HTMLButtonElement>("#save-reviewed")!;
 const adopt = document.querySelector<HTMLButtonElement>("#adopt")!;
 const compareVersions = document.querySelector<HTMLInputElement>("#compare-versions")!;
-const delay = document.querySelector<HTMLInputElement>("#delay")!;
-const canonical = document.querySelector<HTMLInputElement>("#canonical")!;
-const fault = document.querySelector<HTMLSelectElement>("#fault")!;
 let competing: SavedCopy | undefined;
 let pending = 0;
+let awaitingReceipt = false;
+const loseReply = document.querySelector<HTMLInputElement>("#lose-reply")!;
 let closed = false;
 let previous = Promise.resolve();
 let opened: SavedCopy = { text: initial, version: "initial" };
@@ -121,33 +119,16 @@ function mount(review: boolean) {
 }
 
 let current = mount(false);
-pane.addEventListener("focusin", () => {
-    const review = current.comparison;
-    workingTools.disabled = !!review && review.activePane() !== current.editor;
-});
 const connect = document.querySelector<HTMLButtonElement>("#connect")!;
 const connection = document.querySelector<HTMLOutputElement>("#connection")!;
-const serverCommand = document.querySelector<HTMLButtonElement>("#command")!;
+const disconnect = document.querySelector<HTMLButtonElement>("#disconnect")!;
 function renderConnection() {
-    const { phase, error, commandAvailable, commandRequiresReconnect } = provider.getSnapshot();
+    const { phase, error } = provider.getSnapshot();
     const ready = phase === "ready";
     document.querySelector<HTMLElement>("#tools")!.hidden = !ready;
-    serverCommand.disabled = !commandAvailable;
-    connect.disabled = !(phase === "disconnected" || (ready && commandRequiresReconnect));
-    connect.textContent = !ready
-        ? "Connect language server"
-        : commandRequiresReconnect
-          ? "Reconnect language server"
-          : "Language server connected";
-    connection.value =
-        error ??
-        (commandRequiresReconnect
-            ? "Waiting for the cancelled command’s reply. Reconnect to run another command now."
-            : ready && !commandAvailable
-              ? "Server command running…"
-              : phase === "connecting" || phase === "initializing"
-                ? "Connecting…"
-                : "");
+    connect.disabled = phase !== "disconnected";
+    disconnect.disabled = phase === "disconnected";
+    connection.value = error ?? (ready ? "Connected" : connect.disabled ? "Connecting…" : "");
 }
 const stopConnection = provider.subscribe(renderConnection);
 connect.onclick = () => {
@@ -155,9 +136,9 @@ connect.onclick = () => {
     project.attachDocument(file.id);
     languageEnabled = true;
     current.enableLanguage();
-    const attempt = provider.getSnapshot().commandRequiresReconnect ? provider.reconnect() : provider.connect();
-    void attempt.catch(renderConnection);
+    void provider.connect().catch(renderConnection);
 };
+disconnect.onclick = () => provider.disconnect();
 const pendingNotice = "An edit is pending. Try again when it finishes.";
 function showSaveState() {
     saved.value = competing
@@ -167,7 +148,7 @@ function showSaveState() {
           : "No unsaved changes";
 }
 function editPending() {
-    return !isEditorIdle(current.editor) || find.getSnapshot()?.status === "replacing";
+    return !isEditorIdle(current.editor);
 }
 function readyForHostAction() {
     if (editPending()) {
@@ -210,7 +191,7 @@ function presentPeer(copy: SavedCopy) {
     showSaveState();
 }
 function poll() {
-    if (closed || compareVersions.checked) return;
+    if (closed || awaitingReceipt || compareVersions.checked) return;
     try {
         const copy = storage.read();
         if (copy.version !== file.metadata.getSnapshot().serverVersion) presentPeer(copy);
@@ -220,13 +201,6 @@ function poll() {
 }
 function save(review?: SaveReview): boolean {
     if (!readyForHostAction()) return false;
-    if (!compareVersions.checked && !review) {
-        poll();
-        if (competing) {
-            switchView(true);
-            return false;
-        }
-    }
     const buffer = workspace.document(file.id).buffer;
     let ticket: SaveTicket;
     try {
@@ -237,11 +211,9 @@ function save(review?: SaveReview): boolean {
     }
     const mode: StorageMode = {
         compareVersions: compareVersions.checked,
-        delay: delay.checked,
-        canonical: canonical.checked,
-        fault: fault.value === "lose-reply" || fault.value === "fail" ? fault.value : "none"
+        loseReply: loseReply.checked
     };
-    fault.value = "none";
+    loseReply.checked = false;
     const issuer = current.editor;
     pending++;
     current.showReviewSave();
@@ -250,9 +222,13 @@ function save(review?: SaveReview): boolean {
         try {
             const result = await ticket.run((submission) => {
                 if (closed) throw new Error("Host closed");
-                if (!mode.compareVersions && competing && competing.version !== review?.expectedServerVersion) {
-                    return { kind: "conflict", serverVersion: competing.version };
+                if (!mode.compareVersions) {
+                    const latest = storage.read();
+                    if (latest.version !== submission.expectedServerVersion && latest.text !== submission.value) {
+                        return { kind: "conflict", serverVersion: latest.version };
+                    }
                 }
+                awaitingReceipt = true;
                 return storage.write(submission, mode);
             });
             if (closed) return;
@@ -272,6 +248,7 @@ function save(review?: SaveReview): boolean {
         } catch (error) {
             if (!closed) saved.value = error instanceof Error ? error.message : "Save failed";
         } finally {
+            awaitingReceipt = false;
             pending--;
             if (!closed) current.showReviewSave();
         }

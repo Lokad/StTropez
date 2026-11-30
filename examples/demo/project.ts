@@ -1,6 +1,14 @@
 import { runSaveBatch, TextBuffer, Workspace } from "../../src/index.ts";
 import { createNavigationHistory } from "../../src/browser/index.ts";
-import type { ComparisonBaseline, DocumentView, SaveResponse, SaveReview, SaveSubmission, SaveTicket, TextResourceHandle } from "../../src/index.ts";
+import type {
+    ComparisonBaseline,
+    DocumentView,
+    SaveResponse,
+    SaveReview,
+    SaveSubmission,
+    SaveTicket,
+    TextResourceHandle
+} from "../../src/index.ts";
 import { createBrowserDraftStore } from "../shared/draft-store.ts";
 import type { DraftStore, StoredDraft } from "../shared/draft-store.ts";
 import { demoSample } from "./samples.ts";
@@ -554,16 +562,21 @@ export class DemoProject {
             let stored: string | StoredDraft | null | undefined;
             let response: SaveResponse | undefined;
             const replies = (sent: readonly SaveSubmission[], reply: SaveResponse) =>
-                new Map(sent.map(item => [item, reply]));
-            const outcomes = await runSaveBatch(initial.map(file => file.ticket), async sent => {
-                this.notice = { text: "Saving locally…", keepOnEdit: true };
-                changed();
-                stored = await this.writeFiles(files, expected, reviewed);
-                if (this.disposed) throw new Error("The project closed during the save.");
-                response = typeof stored === "string" ? { kind: "saved", serverVersion: stored }
-                    : { kind: "conflict", serverVersion: stored?.token ?? "" };
-                return replies(sent, response);
-            });
+                new Map(sent.map((item) => [item, reply]));
+            const outcomes = await runSaveBatch(
+                initial.map((file) => file.ticket),
+                async (sent) => {
+                    this.notice = { text: "Saving locally…", keepOnEdit: true };
+                    changed();
+                    stored = await this.writeFiles(files, expected, reviewed);
+                    if (this.disposed) throw new Error("The project closed during the save.");
+                    response =
+                        typeof stored === "string"
+                            ? { kind: "saved", serverVersion: stored }
+                            : { kind: "conflict", serverVersion: stored?.token ?? "" };
+                    return replies(sent, response);
+                }
+            );
             this.captureOpenedFile.delete(capture);
             if (typeof stored === "string" && !this.disposed) {
                 this.token = stored;
@@ -573,7 +586,7 @@ export class DemoProject {
             // Files opened during the write share its acknowledgement and retain any later edits.
             const entries = [...captured.entries()];
             const late = entries.slice(initial.length).map(([, file]) => file.ticket);
-            const additional = await runSaveBatch(late, sent => {
+            const additional = await runSaveBatch(late, (sent) => {
                 if (!response) throw new Error("The project save failed.");
                 return replies(sent, response);
             });

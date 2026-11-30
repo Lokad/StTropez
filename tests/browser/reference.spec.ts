@@ -59,7 +59,7 @@ test("a late definition leaves typing in the reference Find bar", async ({ page 
     await page.getByRole("button", { name: "Connect language server" }).click();
     const source = page.getByRole("textbox", { name: "quote.ts" });
     await source.press("Control+End");
-    await page.getByRole("button", { name: "Definition", exact: true }).click();
+    await source.press("F12");
     await expect.poll(() => !!release).toBe(true);
     await page.getByRole("button", { name: "Find", exact: true }).click();
     const query = page.getByRole("textbox", { name: "Find text" });
@@ -103,7 +103,7 @@ test("the reference host highlights the completion that Enter inserts", async ({
     await expect(page.locator("#pane .st-viewport-row").last()).toHaveText("sampleValue");
 });
 
-test("the reference shortcut and toolbar review a captured code action at the source", async ({ page }) => {
+test("the reference shortcut reviews a captured code action at the source", async ({ page }) => {
     let disabledOnly = true;
     await page.routeWebSocket("**/lsp-fixture", client => {
         const server = client.connectToServer();
@@ -135,7 +135,7 @@ test("the reference shortcut and toolbar review a captured code action at the so
     await expect(panel).toBeHidden();
     await source.press("ControlOrMeta+Home");
     disabledOnly = false;
-    await page.getByRole("button", { name: "Code actions", exact: true }).click();
+    await source.press("ControlOrMeta+.");
     const edit = panel.getByRole("button", { name: 'Insert module "sample-utils"' });
     await edit.click();
     const code = page.locator("#pane .st-viewport-row").filter({ hasText: "sample-utils" });
@@ -191,7 +191,7 @@ test("the reference swatch reviews provider formats and preserves the source sel
     expect(await selection()).toBe(selected);
 });
 
-test("a rename reports success after changing the reference document and Undo clears the result", async ({ page }) => {
+test("a rename changes the reference document and Undo restores its text", async ({ page }) => {
     await page.setViewportSize({ width: 760, height: 350 });
     await page.goto("/reference/");
     await page.getByRole("button", { name: "Connect language server" }).click();
@@ -201,6 +201,7 @@ test("a rename reports success after changing the reference document and Undo cl
     await source.press("Control+ArrowRight");
     await source.press("Control+ArrowRight");
     await source.press("ArrowRight");
+    await page.addStyleTag({ content: "body { padding-bottom: 200px; }" });
     const pane = page.locator("#pane .st-editor");
     await pane.evaluate(element => window.scrollBy(0, element.getBoundingClientRect().top + 85));
     expect(await pane.evaluate(element => element.getBoundingClientRect().top)).toBeLessThan(-80);
@@ -212,7 +213,7 @@ test("a rename reports success after changing the reference document and Undo cl
     await expect(field).toBeInViewport({ ratio: .99 });
     await field.press("Escape");
     await expect(source).toBeFocused();
-    await page.getByRole("button", { name: "Rename", exact: true }).click();
+    await source.press("F2");
     await expect(field).toBeFocused();
     await field.fill("highlight");
     await field.press("Enter");
@@ -220,134 +221,8 @@ test("a rename reports success after changing the reference document and Undo cl
     await expect(source).toBeFocused();
     const code = page.locator("#pane .st-viewport-row");
     await expect(code.filter({ hasText: "export const highlight" })).toBeVisible();
-    await expect(page.locator("#result")).toHaveText("Renamed");
     await page.keyboard.press("ControlOrMeta+z");
     await expect(code.filter({ hasText: "export const accent" })).toBeVisible();
-    await expect(page.locator("#result")).toBeEmpty();
-});
-
-test("a resolved reference link stays usable from its focused row", async ({ page }) => {
-    let resolves = 0;
-    const target = "file:///reference/prices.ts", other = "file:///reference/tax.ts";
-    await page.routeWebSocket("**/lsp-fixture", client => {
-        const server = client.connectToServer();
-        server.onMessage(packet => client.send(packet));
-        client.onMessage(packet => {
-            const message = JSON.parse(packet.toString());
-            if (message.method === "documentLink/resolve") resolves++;
-            if (message.method !== "initialize") return server.send(packet);
-            message.params.initializationOptions = {
-                ...message.params.initializationOptions,
-                fixtureModuleUris: [{ module: "prices", uri: target }, { module: "tax", uri: other }],
-            };
-            server.send(JSON.stringify(message));
-        });
-    });
-    await page.goto("/reference/");
-    const source = page.getByRole("textbox", { name: "quote.ts" });
-    await source.press("Control+Home");
-    await page.keyboard.insertText('import "prices";\nimport "tax";\n');
-    await page.getByRole("button", { name: "Connect language server" }).click();
-    await page.getByRole("button", { name: "Document links" }).click();
-    await page.getByRole("button", { name: "Resolve prices", exact: true }).press("Enter");
-    const result = page.locator("#result");
-    await expect(result).toHaveText(target);
-    await expect(page.getByRole("button", { name: "Resolved prices", exact: true })).toBeFocused();
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Enter");
-    await expect(result).toHaveText(other);
-    await page.keyboard.press("Shift+Tab");
-    await page.keyboard.press("Enter");
-    await expect(result).toHaveText(target);
-    expect(resolves).toBe(2);
-});
-
-test("reconnecting the reference host requires a fresh server command choice", async ({ page }) => {
-    let session = 0;
-    let refuseFirstConnection = true;
-    let disconnect: () => void;
-    let lateReply: (() => void) | undefined;
-    const executions: number[] = [];
-    await page.routeWebSocket("**/lsp-fixture", client => {
-        if (refuseFirstConnection) {
-            refuseFirstConnection = false;
-            client.onMessage(() => client.close({ code: 1011, reason: "Provider restart" }));
-            return;
-        }
-        const connection = ++session;
-        const server = client.connectToServer();
-        disconnect = () => client.close({ code: 1011, reason: "Provider restart" });
-        let heldId: number | undefined;
-        server.onMessage(packet => {
-            if (heldId !== undefined && JSON.parse(packet.toString()).id === heldId) {
-                lateReply = () => client.send(packet);
-            } else client.send(packet);
-        });
-        client.onMessage(packet => {
-            const request = JSON.parse(packet.toString());
-            if (request.method === "workspace/executeCommand") {
-                executions.push(connection);
-                if (connection === 2 && executions.length <= 2) heldId = request.id;
-            }
-            server.send(packet);
-        });
-    });
-    await page.goto("/reference/");
-    const connect = page.getByRole("button", { name: "Connect language server" });
-    const run = page.getByRole("button", { name: "Run server command" });
-    const command = page.getByRole("button", { name: "fixture.status" });
-    const source = page.getByRole("textbox", { name: "quote.ts" });
-    const unavailable = "Language WebSocket closed (1011).";
-    await connect.click();
-    await expect(page.locator("#connection")).toHaveText(unavailable);
-    await expect(source).toBeFocused();
-    await connect.click();
-    await expect(source).toBeFocused();
-    await run.click();
-    const previous = await command.elementHandle();
-    disconnect!();
-    await expect(page.locator("#connection")).toHaveText(unavailable);
-    await connect.click();
-    await expect(source).toBeFocused();
-    await expect(run).toBeVisible();
-    await expect(command).toHaveCount(0);
-    await previous!.evaluate(node => (node as HTMLButtonElement).click());
-    await previous!.dispose();
-    await run.click();
-    await command.click();
-    await expect.poll(() => !!lateReply).toBe(true);
-    await source.press("ArrowRight");
-    await expect(page.getByText("Server command running…")).toBeVisible();
-    lateReply!();
-    await expect(page.locator("#result")).toHaveText("Command completed");
-    lateReply = undefined;
-    await run.click();
-    await command.click();
-    await expect.poll(() => !!lateReply).toBe(true);
-    await page.getByRole("button", { name: "Changes", exact: true }).click();
-    const working = page.getByRole("textbox", { name: "Comparison working source" });
-    const reconnect = page.getByRole("button", { name: "Reconnect language server", exact: true });
-    await expect(reconnect).toBeEnabled();
-    await expect(run).toBeDisabled();
-    await working.press("Control+End");
-    const original = await working.inputValue();
-    await page.keyboard.type("X");
-    await expect(working).toHaveValue(original + "X");
-    lateReply!();
-    await expect(run).toBeEnabled();
-    await expect(command).toHaveCount(0);
-    expect(executions).toEqual([2, 2]);
-    await run.focus();
-    await page.keyboard.press("Enter");
-    await page.keyboard.press("Tab");
-    await expect(command).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(page.locator("#result")).toHaveText("Command completed");
-    await page.keyboard.press("Enter");
-    await page.keyboard.type("X");
-    await expect(working).toHaveValue(original + "X\nX");
-    await expect(page.getByRole("textbox", { name: "Comparison baseline source" })).toHaveValue(original);
-    expect(executions).toEqual([2, 2, 2]);
 });
 
 function readSavedQuote(page: Page): Promise<string | null> {
@@ -371,6 +246,8 @@ test("two reference tabs review a competing save before replacing it", async ({ 
     const caret = await firstSource.evaluate(node => (node as HTMLTextAreaElement).selectionStart);
     await secondSource.press("Control+Home");
     await other.keyboard.insertText("// Saved elsewhere\n");
+    await other.getByText("Storage simulation", { exact: true }).click();
+    await other.getByLabel("Lose the next save reply").check();
     await secondSave.click();
     await expect(other.locator("#saved")).toHaveText("Saved");
     const competing = await stored();
@@ -548,7 +425,6 @@ test("the reference app edits, reviews and saves the document while its language
     await expect(page.locator(".st-comparison-controls output")).toHaveText(/1 change|Change 1 of 1/);
     await expect(page.locator(".st-comparison-added").first()).toContainText("Review this quote");
     const baseline = page.getByRole("textbox", { name: "Comparison baseline source" });
-    const quickFix = page.getByRole("button", { name: "Code actions", exact: true });
     const draft = await working.inputValue();
     await baseline.press("Control+Home");
     await baseline.press("Shift+ArrowRight");
@@ -557,24 +433,17 @@ test("the reference app edits, reviews and saves the document while its language
     await expect(working).toHaveValue(draft);
     await expect(baseline).toHaveJSProperty("selectionStart", 0);
     await expect(baseline).toHaveJSProperty("selectionEnd", 1);
-    await expect(quickFix).toBeDisabled();
-    await quickFix.click({ force: true });
+    await baseline.press("ControlOrMeta+.");
     await expect(page.getByRole("region", { name: "Quick fixes" })).toBeHidden();
     await expect(baseline).toBeFocused();
     await working.focus();
-    await expect(quickFix).toBeEnabled();
-    await page.getByRole("button", { name: "Hover", exact: true }).click();
     const hover = page.locator("#pane .st-hover:visible");
-    await expect(hover).toContainText("file:///reference/quote.ts");
-    await expect(working).toBeFocused();
-    await working.press("Escape");
-    await expect(hover).toHaveCount(0);
     await working.press("Control+k");
     await working.press("Control+i");
     await expect(hover).toContainText("file:///reference/quote.ts");
     await working.press("Control+End");
     await page.keyboard.insertText("\nlookup(");
-    await page.getByRole("button", { name: "Signature", exact: true }).click();
+    await working.press("ControlOrMeta+Shift+Space");
     const signature = page.getByRole("tooltip", { name: "Signature help" });
     const parameter = signature.getByLabel("Active signature parameter");
     await expect(parameter).toHaveText("key: string");
@@ -594,4 +463,16 @@ test("the reference app edits, reviews and saves the document while its language
     expect(bindings).toEqual(["textDocument/didOpen"]);
     await page.reload();
     await expect(page.locator("#pane .st-viewport-row").first()).toHaveText("// Approved // Review this quote");
+});
+
+test("disconnect releases the connection and reconnect opens the working document again", async ({ page }) => {
+    await page.goto("/reference/");
+    const connect = page.getByRole("button", { name: "Connect language server" });
+    const problem = page.getByRole("button", { name: "Resolve this placeholder." });
+    await connect.click();
+    await expect(problem).toBeVisible();
+    await page.getByRole("button", { name: "Disconnect", exact: true }).click();
+    await expect(problem).toBeHidden();
+    await connect.click();
+    await expect(problem).toBeVisible();
 });

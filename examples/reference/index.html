@@ -28,39 +28,17 @@
             <summary>Storage simulation</summary>
             <div class="bar">
                 <label><input id="compare-versions" type="checkbox" checked> Compare versions on write</label>
-                <label><input id="delay" type="checkbox"> Delay writes</label>
-                <label><input id="canonical" type="checkbox"> Trim trailing whitespace on save</label>
-                <label>Next write
-                    <select id="fault">
-                        <option value="none">Normal</option>
-                        <option value="fail">Fail before commit</option>
-                        <option value="lose-reply">Lose reply after commit</option>
-                    </select>
+                <label><input id="lose-reply" type="checkbox"> Lose the next save reply
                 </label>
             </div>
         </details>
         <section aria-label="Language tools">
             <div class="bar">
                 <button id="connect">Connect language server</button>
+                <button id="disconnect" disabled>Disconnect</button>
                 <output id="connection"></output>
             </div>
             <div id="tools" hidden>
-                <fieldset id="working-tools">
-                    <legend>Working copy commands</legend>
-                    <div class="bar">
-                        <button id="complete">Complete</button>
-                        <button id="hover">Hover</button>
-                        <button id="signature">Signature</button>
-                        <button id="definition">Definition</button>
-                        <button id="references">References</button>
-                        <button id="rename">Rename</button>
-                        <button id="actions">Code actions</button>
-                        <button id="links">Document links</button>
-                        <button id="command">Run server command</button>
-                    </div>
-                    <output id="result"></output>
-                    <div id="choices"></div>
-                </fieldset>
                 <div id="diagnostics" aria-label="Diagnostics"></div>
             </div>
         </section>

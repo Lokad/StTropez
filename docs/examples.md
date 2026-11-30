@@ -20,6 +20,7 @@ Open `http://127.0.0.1:4173/`. Override the port with `STTROPEZ_PORT`.
 | `/reference/` | [Embedding walkthrough](getting-started.md#use) |
 | `/hosts/plain/`, `/hosts/react/` | Shared [controller](../tests/fixtures/hosts/controller.ts), two panes, deferred saves and remount |
 | `/editing/`, `/viewport/` | Input, selection, scrolling and layout |
+| `/controls/` | Try the built-in language controls and line tokenizer |
 | `/comparison/` | Edit the working copy or use `?mode=revisions` for two read-only revisions |
 | `/protocol/` | Local JSON-RPC/WebSocket fixture |
 
@@ -47,8 +48,7 @@ separate server.
 
 Open `/reference/` in two tabs and edit both copies of `quote.ts`. Save one, then the other. **Changes**
 shows the competing copy beside your draft. Choose **Use saved copy** to adopt it or **Save reviewed
-working copy** to keep your edits. **Storage simulation** can delay or fail a write, lose its reply, or
-trim trailing whitespace. With **Compare versions on write** off, the host polls for newer copies.
+working copy** to keep your edits. **Lose the next save reply** exercises recovery from a committed write with no acknowledgement. With **Compare versions on write** off, the host polls for newer copies.
 A write in that mode can race another tab between the last read and the write.
 
 In either host fixture, edit **Primary source**, undo from **Secondary source** and use **Toggle views**
