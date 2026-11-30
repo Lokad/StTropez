@@ -135,6 +135,7 @@
 .st-viewport-row .st-selected-line-break { display: inline-block; width: 0; height: 1lh; vertical-align: top; }
 .st-viewport-row .st-selected-line-break[data-ornament="point"]::after { height: 100%; width: 1ch; border: 0; background: var(--st-selection, #24496b); }
 .st-editor { cursor: text; }
+.st-viewport.st-find-inset { border-block-start: var(--st-find-inset) solid var(--_st-paper); }
 .st-control-notice { position: absolute; z-index: 4; bottom: 8px; right: 20px; max-width: 80%; padding: 4px 8px;
     pointer-events: none; color: var(--st-foreground, #e1e7ef); background: var(--st-background, #131b27);
     border: 1px solid currentColor; }
@@ -232,7 +233,8 @@
 .st-find-bar:where(:not([hidden])) { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px; padding: 5px 12px; border-top: 1px solid var(--st-find-border, var(--_st-control-border)); background: var(--st-find-background, var(--_st-control-surface)); color: var(--_st-control-text); }
 .st-find-bar button { padding: 4px 8px; }
 .st-find-bar[data-placement="overlay"] { position: absolute; inset-block-start: 0; inset-inline-end: 0;
-    z-index: 5; box-sizing: border-box; max-inline-size: 100%; }
+    z-index: 5; box-sizing: border-box; max-inline-size: 100%;
+    border: 1px solid var(--st-find-border, var(--_st-control-border)); box-shadow: var(--_st-control-shadow); }
 .st-find-bar textarea { min-width: 0; width: 13rem; max-width: 100%; resize: none; border: 1px solid var(--st-find-border, var(--_st-control-border)); border-radius: 4px; padding: 3px 6px; font: 13px/1.45 var(--st-font, ui-monospace, monospace); color: inherit; background: var(--_st-control-surface); }
 .st-find-bar textarea::placeholder { color: var(--_st-control-secondary); opacity: 1; }
 .st-find-bar textarea:focus-visible { outline: 2px solid var(--st-focus-ring, currentColor); outline-offset: -1px; }

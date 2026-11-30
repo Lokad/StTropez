@@ -1,6 +1,7 @@
 import { identifierAt } from "../core/identifier.ts";
 import { onAbort } from "./listen.ts";
 import { editorElement } from "./editor-element.ts";
+import { cssZoom } from "./dom-coordinates.ts";
 import { NotificationScope, Store, type Observable } from "../core/observable.ts";
 import type { TextEditor } from "./text-editor.ts";
 import { createFindController, type FindController, type FindSnapshot } from "./find.ts";
@@ -123,6 +124,43 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
     let unsubscribe: (() => void) | undefined;
     let cached: FindSnapshot | undefined;
     let disposed = false;
+    function inset(editor: TextEditor, pixels: number) {
+        const root = editor.element;
+        root.classList.toggle("st-find-inset", pixels > 0);
+        if (!pixels) root.style.removeProperty("--st-find-inset");
+        else if (root.style.getPropertyValue("--st-find-inset") !== pixels + "px")
+            root.style.setProperty("--st-find-inset", pixels + "px");
+    }
+    function placeOverlay() {
+        if (!overlaySize) return;
+        const parent = bar.offsetParent;
+        if (!target || bar.hidden || !(parent instanceof HTMLElement)) {
+            for (const pane of panes.keys()) inset(pane, 0);
+            return;
+        }
+        const viewport = target.element.getBoundingClientRect();
+        // Review controls and pane headings stay above the bar.
+        const comparison = target.element.closest(".st-comparison");
+        const top = comparison
+            ? (viewport.top - parent.getBoundingClientRect().top) / cssZoom(parent) - parent.clientTop + parent.scrollTop : 0;
+        bar.style.top = Math.max(0, top) + "px";
+        const box = bar.getBoundingClientRect();
+        for (const pane of panes.keys()) {
+            const rect = pane.element.getBoundingClientRect();
+            const sameReview = comparison?.contains(pane.element);
+            const overlap = (sameReview || box.left < rect.right && box.right > rect.left) && box.top < rect.bottom;
+            inset(pane, overlap ? Math.max(0, Math.ceil((box.bottom - rect.top) / cssZoom(pane.element))) : 0);
+        }
+    }
+    let placementFrame: number | undefined;
+    const win = doc.defaultView!;
+    const overlaySize = options.placement === "overlay" ? new ResizeObserver(() => {
+        if (placementFrame === undefined) placementFrame = win.requestAnimationFrame(() => {
+            placementFrame = undefined;
+            placeOverlay();
+        });
+    }) : undefined;
+    overlaySize?.observe(bar);
     function release() {
         cached = undefined;
         find?.dispose();
@@ -176,6 +214,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         if (target === editor || !panes.has(editor)) return;
         release();
         target = editor;
+        placeOverlay();
         if (!bar.hidden) search();
     }
     function revealCaret() {
@@ -198,6 +237,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         cached = undefined;
         if (bar.hidden || replace) showReplacement(replace);
         bar.hidden = false;
+        placeOverlay();
         search()?.setHighlightMatches(true);
         const input = focusReplacement && query.value && !target.getSnapshot().readOnlyReason ? replacement : query;
         input.focus();
@@ -206,6 +246,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
     function close() {
         if (find?.acceptPreview().status !== "done") revealCaret();
         bar.hidden = true;
+        placeOverlay();
         if (find?.getSnapshot().status === "ready") {
             find.setHighlightMatches(false);
             cached = find.getSnapshot();
@@ -236,8 +277,13 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
             if (signal.aborted) return;
             events.abort();
             panes.delete(editor);
+            if (overlaySize) {
+                overlaySize.unobserve(editor.element);
+                inset(editor, 0);
+            }
             if (target === editor) {
                 target = undefined;
+                placeOverlay();
                 release();
                 render();
             }
@@ -275,6 +321,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
             });
             onAbort(signal, bindings.dispose);
             panes.set(editor, detach);
+            overlaySize?.observe(editor.element);
             editor.element.addEventListener("focusin", () => setTarget(editor), { signal });
             editor.signal.addEventListener("abort", detach, { once: true, signal });
             let reason = editor.getSnapshot().readOnlyReason;
@@ -294,6 +341,8 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
     render();
     return Object.freeze({ element: bar, ...store.observable, attach, setTarget, open, close, dispose() {
         disposed = true;
+        overlaySize?.disconnect();
+        if (placementFrame !== undefined) win.cancelAnimationFrame(placementFrame);
         for (const detach of panes.values()) detach();
         store.clearSnapshotListeners();
         bar.remove();

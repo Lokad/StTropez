@@ -3,6 +3,7 @@ import { test, expect, warnsBeforeUnload } from "./fixtures.ts";
 import { paintedCharacter } from "../helpers/painted-character.ts";
 
 test("the reference Find replaces the selected word, reports wrapping and returns focus for Undo", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 760 });
     await page.goto("/reference/");
     const source = page.getByRole("textbox", { name: "quote.ts" });
     const pane = page.locator("#pane");
@@ -18,6 +19,8 @@ test("the reference Find replaces the selected word, reports wrapping and return
     const overlay = await page.getByRole("region", { name: "Find and replace" }).boundingBox();
     expect(overlay!.y).toBeCloseTo(before!.y, 0);
     expect(overlay!.x + overlay!.width).toBeCloseTo(before!.x + before!.width, 0);
+    const header = pane.locator('.st-viewport-row[data-line="0"]');
+    await expect.poll(async () => (await header.boundingBox())!.y).toBeGreaterThanOrEqual(overlay!.y + overlay!.height - 1);
     await query.fill("quote");
     const status = page.locator(".st-find-status");
     await expect(status).toHaveText("1 of 2");
