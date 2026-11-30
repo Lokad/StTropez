@@ -57,6 +57,7 @@ test("a late definition leaves typing in the reference Find bar", async ({ page 
     });
     await page.goto("/reference/");
     await page.getByRole("button", { name: "Connect language server" }).click();
+    await expect(page.locator("#connection")).toHaveText("Connected");
     const source = page.getByRole("textbox", { name: "quote.ts" });
     await source.press("Control+End");
     await source.press("F12");
