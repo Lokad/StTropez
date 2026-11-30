@@ -5,7 +5,7 @@ in an optional worker.
 
 ## Use
 
-For an overlay, position the common editor and bar container with `position: relative`. The bar reserves room above the text so the current match stays visible. Attach searchable panes to the bar. Ctrl/Cmd+F opens Find, Ctrl/Cmd+H opens Replace and F3 repeats.
+Attach searchable panes to the bar. Ctrl/Cmd+F opens Find, Ctrl/Cmd+H opens Replace and F3 repeats.
 
 ```ts
 import { mountFindBar, type TextEditor } from "sttropez/browser";
@@ -25,7 +25,7 @@ Find starts with a single-line selection or the word at the caret. A multiline s
 Paste multiline text or use Ctrl/Cmd+Enter to insert a line break. In Replace, Tab moves from the query to
 the replacement. Ctrl/Cmd+F returns to the query and keeps both fields open.
 
-Customize `strings.findStatus`, `strings.text` and `targetLabel`. For a floating bar, use `placement: "overlay"` and position a common ancestor of the bar and panes. The bar reserves room above the text. Supply the compiled `entries.regexWorker` from the matching package to enable regex.
+Customize `strings.findStatus`, `strings.text` and `targetLabel`. For a floating bar, use `placement: "overlay"` and set `position: relative` on a common ancestor of the bar and panes. The bar reserves room above the text so the current match stays visible. Supply the compiled `entries.regexWorker` from the matching package to enable regex.
 
 ## Contract
 
@@ -71,8 +71,8 @@ decodes `\n` and `\\` in regex replacements.
 | Worker limit | Value |
 | --- | --- |
 | Pattern / template | 4,096 / 32,768 UTF-16 units |
-| Output | `maxOutputUnits` limits total insertion, by default the source length plus 512,000 units. Worker offsets and insertion lengths fit unsigned 32-bit integers. |
-| Timing | `regularExpressionDelayMs` defaults to 80 ms (0–1,000). Positive finite `timeoutMs` defaults to 5,000 ms. |
+| Output | Total insertion is limited to the source length plus 512,000 UTF-16 units. Worker offsets and insertion lengths fit unsigned 32-bit integers. |
+| Timing | The bar waits 80 ms after a query change. A worker request times out after 5 seconds. |
 
 The worker caches by document, revision and buffer. Timeout or cancellation during matching terminates it.
 Invalid ranges, excess output or failure discard the plan. For a manually selected overlap, replace only an entire selection matching
@@ -80,7 +80,6 @@ in context.
 
 ## Host responsibilities
 
-Supply the worker, label partial counts and bind controls to the pane and its edit permissions. Dispose
-controllers and subscriptions on detach. A disposed controller exposes its last snapshot and rejects new subscriptions.
+Supply a worker factory for regex. Dispose the bar and its subscriptions when its host closes.
 
 The host collects project-wide results. [Support matrix](README.md#support-matrix)
