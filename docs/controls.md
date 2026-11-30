@@ -2,7 +2,7 @@
 
 Find, completion, hover, signature help, rename, quick fixes, locations and the color picker share the editor palette.
 
-Pass `linkPolicy` to `attachEditorLanguage` to handle links in hover, signature help and document navigation.
+Pass `linkPolicy: { canOpenLink, openLink }` to `attachEditorLanguage`. Both callbacks receive the URI string. The first authorizes the destination and the second opens it. The policy handles links in hover, signature help and document navigation.
 The `link.open` and `color.edit` commands act on the item under the caret when its control is available.
 Each control is optional. Set the palette on a common ancestor of the editor, comparison and Find bar.
 The comparison fills a container with a definite height. For a floating Find bar, pass
@@ -42,7 +42,7 @@ export function addControls(toolbar: HTMLElement, editor: TextEditor, provider: 
 ## Popup behavior
 
 Inside a call, signature help can stay open while you choose a completion. Opening another language
-popup dismisses both. Pointer hover waits until the editor has no active popup. Escape dismisses
+popup dismisses both. Pointer hover waits until the editor has no active popup so it cannot cover a choice while the user types. Escape dismisses
 one popup at a time. The Find bar has its own lifetime.
 
 A hover card offers Code actions on a diagnostic or a selection with known fixes. Edit color appears
@@ -51,7 +51,7 @@ return host buttons with a `label` and a `run` callback. Stale buttons expire wi
 
 `navigation.chooser.capture(kind, offset)` captures a destination callback or returns `undefined` to decline.
 One result opens directly. For several, the chooser shows file, line and excerpt. Use arrows or Page Up/Down,
-Enter to open and Escape to dismiss. `fileLabel` names host URIs. Results expire on focus or selection changes.
+Enter to open and Escape to dismiss. `fileLabel(destination)` supplies the display name for a result, using its document ID or URI. Results expire on focus or selection changes.
 
 Use `codeActions.popup.beforeOpen` to decline a request by returning false. Rename calls
 `rename.popup.beforeOpen` before capturing the source. To display an empty rename result in your own status

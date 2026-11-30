@@ -1,5 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { stripTypeScriptTypes } from "node:module";
+import { Workspace } from "../../src/core/workspace.ts";
+import { LspWorkspace, type RpcScheduler, type RpcTransport } from "../../src/protocol/index.ts";
 
 import { documentationExamples, compileDocumentation } from "../../scripts/check-docs.mjs";
 import { parseDocumentation, auditPage, auditLinks, proseWords } from "../../scripts/documentation-audit.mjs";
@@ -74,10 +78,43 @@ test("documentation compiler rejects private imports and reports invalid public 
         "```js file=app.js", "count.toUpperCase();", "```"
     ].join("\n"));
     const result = await compileDocumentation([...tutorial, { path, line: 8, language: "ts",
-        code: 'import { LiteralSearch } from "sttropez/kernels";\nexport const broken = new LiteralSearch("not a buffer", "query");' }]);
+        code: 'import { bufferDifference } from "sttropez/kernels";\nexport const broken = bufferDifference("not a buffer", "query");' }]);
     assert.equal(result.success, false);
     assert.match(result.output, /docs\/broken-example\.md\(9,\d+\): error TS2345/);
     assert.match(result.output, /TextBuffer/);
     assert.match(result.output, /docs\/tutorial\.md\(10,\d+\): error TS\d+: Property 'toUpperCase' does not exist on type 'number'/);
     assert.doesNotMatch(result.output, /Cannot find module|artifacts[\\/]docs-check/);
+});
+
+test("the handbook's scripted provider opens a document and serves hover", async () => {
+    const path = "docs/language-server.md";
+    const markdown = await readFile(new URL("../../" + path, import.meta.url), "utf8");
+    const example = documentationExamples(path, markdown).find(block => block.code.includes("function hoverFixture("));
+    assert.ok(example);
+    const module = stripTypeScriptTypes(example.code).replace(/"sttropez\/(protocol|kernels)"/g,
+        (_, entry: string) => JSON.stringify(new URL(`../../src/${entry}/index.ts`, import.meta.url).href));
+    const { hoverFixture } = await import("data:text/javascript," + encodeURIComponent(module)) as {
+        hoverFixture(schedule: RpcScheduler): { transport: RpcTransport; dispose(): void }
+    };
+    const schedule: RpcScheduler = (delay, run) => {
+        const timer = setTimeout(run, delay);
+        return () => clearTimeout(timer);
+    };
+    const peer = hoverFixture(schedule);
+    const workspace = new Workspace();
+    const file = workspace.createTextResource({ scope: "test", resource: "sample", variant: "working" }, "sample", {
+        value: "sample", language: { uri: "file:///sample.ts", languageId: "typescript" },
+    });
+    const provider = new LspWorkspace(workspace, { schedule, connect: async () => peer.transport });
+    try {
+        const scope = provider.createScope();
+        const document = scope.attachDocument(file.id);
+        await scope.ensureConnected();
+        const reply = await scope.requestDocument("textDocument/hover", document, index => ({ position: index.at(0) })).result;
+        assert.deepEqual(reply, { contents: "Fixture documentation" });
+    } finally {
+        provider.dispose();
+        peer.dispose();
+        workspace.releaseResourceWhenUnowned(file.id);
+    }
 });

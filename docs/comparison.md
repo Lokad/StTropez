@@ -3,6 +3,8 @@
 `mountTextComparison` shows a baseline beside a working document. Revert restores baseline text in the
 draft. Accept advances the baseline.
 
+Give the host a definite height to constrain scrolling. In an auto-height host the panes share an initial height of half the viewport.
+
 ## Use
 
 Size the container, load the [stylesheet](getting-started.md#open-the-first-editor) and supply a baseline.
@@ -49,30 +51,11 @@ notification delivery. Disposal publishes a final snapshot with actions disabled
 
 ### Exact text and scheduling
 
-`TextDiff` compares lines including endings, then trims equal UTF-16 edges. Hunk text and line bounds are
+The comparison compares lines including endings, then trims equal UTF-16 edges. Hunk text and line bounds are
 half-open. `whitespaceOnly` and `lineEndingOnly` classify changes. Paired rows up to 4,096 units highlight
 changed characters. Uneven or longer rows use line tints. Revert restores whole hunks.
 
-```ts
-import { TextDiff } from "sttropez/kernels";
-import type { DiffProgress, TextBuffer } from "sttropez";
-
-export function* compareText(baseline: TextBuffer, working: TextBuffer): Generator<DiffProgress> {
-    const diff = new TextDiff(baseline, working);
-    try {
-        for (;;) {
-            const progress = diff.next(4096);
-            yield progress;
-            if (progress.status !== "running") return;
-        }
-    } finally {
-        diff.dispose();
-    }
-}
-```
-
-Schedule turns until `ready`. A failed advance records `failed` and throws. `dispose()` releases the
-retained result. Held snapshots survive.
+Mount the comparison in a container with a definite height so both panes have a scroll area.
 
 <a id="hunk-commands-and-host-tickets"></a>
 

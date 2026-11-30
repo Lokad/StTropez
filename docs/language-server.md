@@ -35,7 +35,7 @@ export function createLanguageProvider(
 }
 ```
 
-Attach features per pane. Dispose the attachment with its editor, then the provider after its last client.
+Attach features per pane. `autoConnect` defaults to true. Set it to false when the host controls the connection. Dispose pane attachments first so they release their requests and leases before the shared provider shuts down.
 [Feature controls](language-features.md)
 
 ```ts
@@ -57,7 +57,7 @@ export function attachLanguage(
 
 Create one transport pair per connection attempt. Pass the client endpoint to the workspace and register
 the responses your test needs on the server. Use `queueMicrotask` for ordered delivery, or supply a queue
-your test advances explicitly. Disposing either endpoint closes both.
+your test advances explicitly. The scheduler takes `(delayMs, callback)` and returns a cancellation function. Advertise open/close and incremental changes so the client can open the document before hover. Disposing either endpoint closes both.
 
 ```ts
 import { createRpcTransportPair, type RpcScheduler } from "sttropez/protocol";
@@ -66,7 +66,9 @@ import { JsonRpcConnection } from "sttropez/kernels";
 export function hoverFixture(schedule: RpcScheduler) {
     const { client, server } = createRpcTransportPair(queueMicrotask);
     const peer = new JsonRpcConnection(server, { schedule });
-    peer.onRequest("initialize", () => ({ capabilities: { hoverProvider: true, positionEncoding: "utf-16" } }));
+    peer.onRequest("initialize", () => ({ capabilities: {
+        textDocumentSync: { openClose: true, change: 2 }, hoverProvider: true, positionEncoding: "utf-16"
+    } }));
     peer.onRequest("textDocument/hover", () => ({ contents: "Fixture documentation" }));
     return { transport: client, dispose: () => peer.dispose() };
 }
@@ -85,9 +87,7 @@ factory.
 
 Concurrent `connect()` calls share initialization, UTF-16 negotiation and synchronization.
 
-Headless clients supply transport and a cancellable scheduler that defers zero-delay callbacks. For direct
-buffers, use `LspSession` from `sttropez/kernels`. Update bindings by expected revision and close before URI
-reuse.
+Headless clients supply transport and a cancellable scheduler that defers zero-delay callbacks.
 
 `JsonRpcConnection` owns the transport and supports bidirectional calls, notifications and batches.
 Cancellation rejects the call and releases its deadline. Validate immutable custom JSON results. Feature
@@ -113,7 +113,7 @@ files with closed panes. Owners share one binding and lease per document. The la
 `scope.cancel()` expires requests. `scope.dispose()` releases documents and handlers too.
 
 Set `onDiagnosticReport(id, report)` on the provider for a project problems list. It follows workspace
-documents with a language URI, including files without an editor. Each accepted server report calls it once.
+documents with a language URI, including files without an editor. Each accepted report supplies `uri`, `freshness`, version and revision information, and `items`. Each item has a message, severity, wire range and placement. Use `from` and `to` only for placed items.
 Edits and reconnects can change decoration placement without producing a new report.
 
 Changing the URI or language ID expires replies. Reattach to open the new identity. Wire versions advance
@@ -127,7 +127,7 @@ spanning range.
 | `flush(handles)` | Captured changes reached the wire. Changed revision, binding or sync capability rejects the wait. Analysis may follow. |
 | `synchronized(handle)`, `captureProject()` | Sent snapshot, line index and version for one binding, or synchronized captures by URI. |
 | `requestDocument` | Flushes and checks binding, revision and relevant registrations. |
-| `scope.request(method, params?, timeoutMs?)` | Waits for the latest edits to attached documents. A scope with no documents waits for workspace synchronization. The deadline includes the wait. Reconnecting expires the call. |
+| `scope.request(method, params?, timeoutMs?)` | Waits for the latest edits to attached documents. A scope with no documents waits for workspace synchronization. Returns a cancellable call with a `result` promise for the JSON reply. The deadline includes synchronization (−32098). Disconnect can close the connection (−32097). Use `isStaleRequest` for changed content (−32801) or cancellation (−32800). |
 | `scope.captureBinding(binding, method?)` | Observes local text without retaining it. Closure, replacement, reconnect, relevant registration change or scope disposal expires the snapshot. |
 | `isBindingCurrent` | Checks identity across edits. Check or map the revision to reuse a range. |
 
@@ -136,7 +136,6 @@ columns to line end and lines to EOF.
 
 ### Capabilities and supported subset
 
-The WebSocket fixture checks the client against the 3.17.5 reference implementation. The runtime has zero third-party dependencies. [Fixture peer](../tests/fixtures/protocol/reference-peer.ts)
 
 The client supports initialization, capability negotiation and dynamic registration, incremental sync,
 cancellation and reconnect. Features include pushed diagnostics, completion and resolve, hover, definitions,
@@ -183,20 +182,10 @@ export function registerResourceContext(
 ### Commands and edit decisions
 
 Show `provider.commandNames()` while `commandAvailable`. Discard choices on disconnect, loss of availability
-or a change to `registrationVersion("workspace/executeCommand")`.
+or a change to `registrationVersion("workspace/executeCommand")`: the new server registration may authorize a different set.
 
 `workspaceEdits: true` enables transactional text edits. `applyEdit: true` also receives edits during a
-command. Supply `reviewCommandEdit` on the editor language attachment. A bare `LspSession` needs a `workspace/applyEdit`
-handler before connect. [Command review](language-features.md#code-actions-and-commands)
-
-`createLspCommandRunner(scope)` takes project snapshots, a freshness check and review callback at
-invocation. `run` requires an advertised command, `runAuthorized` an exact host grant. Both reserve one
-command per connection. Check resources, revisions and permissions before accepting edits. Overlapping or
-unsolicited edits are refused.
-
-Use `runner.sync(scope, prepare)` for synchronized extensions. For raw review, release
-`scope.reserveCommand(handler)` in `finally`. Use `scope.request` independently only if the server
-guarantees the command sends no edits.
+command. Supply `reviewCommandEdit` on the editor language attachment. To review a raw command, release `scope.reserveCommand(handler)` in `finally` so the next command can run. Use an independent `scope.request` only for commands that cannot send workspace edits. The reservation associates an incoming edit with the approval for its initiating command.
 
 Moving the caret preserves standalone commands. Cancelling before send frees the reservation. After send,
 edits lack a command ID. StTropez declines them until the matching reply arrives. While

@@ -23,7 +23,7 @@
 
 ## Support matrix
 
-The supported document size is **512,000 UTF-8 bytes**. Larger files may open with slower editing.
+The supported document size is **512,000 UTF-8 bytes**. Typing and scrolling are measured up to this size. Larger files may open with slower editing.
 
 | Area | Supported | Outside scope | Requires host or device checks |
 | --- | --- | --- | --- |
@@ -37,9 +37,7 @@ The supported document size is **512,000 UTF-8 bytes**. Larger files may open wi
 | Presentation | Virtualized rows, minimap, decorations, grapheme navigation, local text geometry | RTL caret and selection geometry, sticky scroll, bracket-pair coloring | Physical display latency, target fonts and constrained hardware |
 | Distribution | Compiled modules, declarations, CSS and worker in an assets-only NuGet package | Managed editor runtime, consumer-time compilation | Production toolchain and deployed asset URLs |
 
-Browsers decide whether Back restores a cached page. Headless Chrome on Windows restored the
-static demo's text, selections, Undo, language services and local save. Check the browsers and
-devices your application uses.
+Browsers decide whether Back restores a cached page. Check restoration on the devices your application supports.
 
 ## Glossary
 
@@ -71,24 +69,3 @@ Malformed arguments can throw before a command starts. [Versioned edits](workspa
 | View | One set of selections, folds and scroll offsets for a document. |
 | Capture | The target and inputs retained when an operation starts, including the checks needed to use its result. |
 | Lease | Keeps the resource in the workspace until release. |
-
-### Measuring an interaction
-
-Start at keydown capture for a handled Enter and at beforeinput capture for native `insertText`.
-Report handler duration separately from the time until the expected text, syntax, selection and
-gutter are visible. State which frames satisfy readiness. Physical display latency requires a device measurement. [Visible readiness](testing.md#readiness-and-visible-continuity)
-
-| Clock | Start and finish |
-| --- | --- |
-| Input handler | Entry to return of one listener, including synchronous model, subscribers and browser work. `lastKeydownMs`, `lastBeforeInputMs` and `lastInputMs` belong to different events. Check the event count for a fresh sample. |
-| Completion handler | `lastCompletionBeforeInputMs` times its input listener, `lastCompletionCommandMs` the registered command through synchronous publication. Replies and paint can arrive later. |
-| Event observation | Capture observer to bubble observer, including other listeners. |
-| Headless edit planning | Planner creation to complete plan. Report elapsed time and calling-thread CPU. Commit and rendering follow. |
-| Find | `FindDiagnostics.maxScanStepMs` is the longest synchronous scan/index step. Regex measures main-thread dispatch and indexing, excluding worker matching and transfer. `replaceTransactionMs` covers commit, notification and context refresh. |
-| Comparison | `TextComparison.getDiagnostics()` reports `maxStepMs` and `totalStepMs` for controller advances. Rendering and row alignment follow separately. |
-| Frame readiness | Declared input or command to a frame check that observes the required pane state. |
-| Scripted action | Automation call through its readiness condition, including transport. A workflow duration covers a whole sequence. |
-
-Elapsed time includes waits. Work units count algorithm steps. For aggregate browser work,
-report the change in layout and style counters over the batch. For provider time, name the
-request, transport and scheduling boundaries. Count events, transactions and UTF-16 units separately.

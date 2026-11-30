@@ -238,7 +238,7 @@ export function createFileSaver(
 ```
 
 Capture and submission require save permission. Each press gets its own result.
-If the write reply is lost, read the stored copy and return `{ kind: "unknown", serverVersion, storedValue }`.
+If the store normalizes text, compare the stored text with the canonical form of the submission before reporting a lost write as a conflict. If the write reply is lost, read the stored copy and return `{ kind: "unknown", serverVersion, storedValue }`.
 Matching text acknowledges the submission and leaves later edits dirty. Different text at a new version opens
 conflict review. Different text at the old version leaves the save unconfirmed. If the read fails, propagate the error.
 
@@ -248,7 +248,7 @@ a concurrent save would be unacceptable.
 Failure or conflict leaves both draft and baseline intact. `ticket.run` releases the ticket on every outcome and rethrows storage errors.
 
 For a fixed set of files, `runSaveBatch(tickets, write)` starts all captures before calling storage once.
-Return a map keyed by the supplied `SaveSubmission` objects, with one `SaveResponse` per submission.
+Read `submission.target.id` for the workspace document ID. Return a map keyed by the supplied `SaveSubmission` objects, with one `SaveResponse` per submission.
 Results follow ticket order. Check each result for `saved`, `conflict` or `failed`. A saved reply with
 `canonical` and `applyCanonical: false` updates the baseline and storage version while preserving working text and Undo.
 An empty batch skips the write.

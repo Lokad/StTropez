@@ -61,12 +61,12 @@ shared workflows, React owns attachment and render isolation, and a shadow root 
 | Pane lifetime and scroll | [Navigation history](../tests/navigation-history.test.ts) | [Remount and reveal](../tests/browser/editor-view-state.spec.ts), [viewport paint](../tests/browser/viewport-presentation.spec.ts) |
 | Save and conflicts | [Review and adoption](../tests/save-review.test.ts) | [Competing reference-host tabs](../tests/browser/reference.spec.ts) |
 | Comparison | [Baselines and reversion](../tests/comparison.test.ts) | [Review panes](../tests/browser/comparison.spec.ts) |
-| Rename and code actions | [Rename](../tests/provider-rename.test.ts), [action reviews](../tests/provider-actions.test.ts) | [Controls](../tests/browser/editor-controls.spec.ts) |
+| Rename and code actions | [Workspace edits](../tests/lsp-workspace.test.ts) | [Rename](../tests/browser/host-lsp-rename.spec.ts), [actions](../tests/browser/host-lsp-actions.spec.ts), [built-in controls](../tests/browser/editor-controls.spec.ts) |
 | Hover | [Inspection](../tests/hover-controller.test.ts) | [Hover actions](../tests/browser/editor-controls.spec.ts) |
 | Clipboard | [Copy and paste edits](../tests/clipboard-edits.test.ts) | [Event delegation](../tests/browser/clipboard-delegation.spec.ts) |
 
 CI runs the full Chromium suite. Firefox and WebKit also exercise input routing, pointer capture, text
-geometry and page-local clipboard events. CI checks the shortcut table against the mounted commands.
+geometry, page-local clipboard events, the minimap and built-in controls. CI checks the shortcut table against the mounted commands.
 
 ```sh
 npm run test:input-browsers
@@ -79,6 +79,8 @@ later dirty edits. [Save retries](../tests/browser/save-conflicts.spec.ts) ·
 [WebSocket](../tests/browser/protocol-websocket.spec.ts)
 
 ### Fixtures and test hooks
+
+The WebSocket fixture exercises the client against the LSP 3.17.5 reference implementation. Headless Chrome on Windows restored the static demo’s text, selections, Undo, language services and local save from the browser’s back/forward cache. Check cache restoration on the target device. [Fixture peer](../tests/fixtures/protocol/reference-peer.ts)
 
 Read text from a fixture range. Inspect rendered rows for layout or color. Keep demo probes with their
 scenario. Use the [fixture bundler](../tests/helpers/fixture-modules.ts) for direct source imports.
@@ -109,12 +111,11 @@ oracle. Vary rows, line length and token density within the [document limit](REA
 `normal` supplies small source, `lines-100` and `lines-10000` repeat 24-unit lines, and `unicode` mixes
 tabs, graphemes and line endings. Vary open views and background updates for workspace tests.
 
-At milestones, run `node scripts/benchmark-editing.mjs --commands-only` on an idle machine. The full editing
-benchmark includes the same check. Each command gets five fresh Chromium pages with syntax, 40 collapsed folds
-and the minimap. The 14,413-line source is 512,000 bytes with spaces and 490,382 bytes with tabs.
+At milestones, run `node scripts/benchmark-editing.mjs` to record commands and typing before checking the budgets. Each command gets five fresh Chromium pages with syntax, 40 collapsed folds
+and the minimap. Sources stay within 512,000 UTF-8 bytes. The three vertical commands include accented words and symbols.
 Growing edits start with shorter comments so their results also fit the limit. Whole-document indentation,
 comment toggles, Undo/Redo, line movement, multi-caret word deletion and vertical navigation
-must reach the model within a 25 ms median and the first matching editor render within 33 ms. The report
+must reach the model within 25 ms and the first matching editor render within 33 ms, using the best of five for each clock. The report
 keeps individual samples in `artifacts/bench/editing/commands.json`. Capture-to-bubble dispatch also includes
 other listeners. Physical display needs a device measurement.
 
@@ -128,6 +129,26 @@ node scripts/generate-unicode-fixtures.mjs /path/to/reviewed/grapheme --check
 
 Omit `--check` to regenerate the character-warning ranges and compressed test fixtures. Builds use the checked-in
 output.
+
+### Measuring an interaction
+
+Start at keydown capture for a handled Enter and at beforeinput capture for native `insertText`.
+Report handler duration separately from the time until the expected text, syntax, selection and
+gutter are visible. State which frames satisfy readiness. Physical display latency requires a device measurement. [Visible readiness](#readiness-and-visible-continuity)
+
+| Clock | Start and finish |
+| --- | --- |
+| Input handler | Entry to return of one listener, including synchronous model, subscribers and browser work. `lastKeydownMs`, `lastBeforeInputMs` and `lastInputMs` belong to different events. Check the event count for a fresh sample. |
+| Completion handler | `lastCompletionBeforeInputMs` times its input listener, `lastCompletionCommandMs` the registered command through synchronous publication. Replies and paint can arrive later. |
+| Event observation | Capture observer to bubble observer, including other listeners. |
+| Find | `FindDiagnostics.maxScanStepMs` is the longest synchronous scan/index step. Regex measures main-thread dispatch and indexing, excluding worker matching and transfer. `replaceTransactionMs` covers commit, notification and context refresh. |
+| Comparison | `TextComparison.getDiagnostics()` reports `maxStepMs` and `totalStepMs` for controller advances. Rendering and row alignment follow separately. |
+| Frame readiness | Declared input or command to a frame check that observes the required pane state. |
+| Scripted action | Automation call through its readiness condition, including transport. A workflow duration covers a whole sequence. |
+
+Elapsed time includes waits. Work units count algorithm steps. For aggregate browser work,
+report the change in layout and style counters over the batch. For provider time, name the
+request, transport and scheduling boundaries. Count events, transactions and UTF-16 units separately.
 
 ### Measurement policy
 
@@ -146,7 +167,7 @@ inputs and configuration match.
 Name the start event and readiness condition. For typing, report handler time, time through painted text and
 selection, and the full action. For bulk edits, include the longest uninterrupted step. Include required
 service delays. A display measurement requires a device.
-[Clock definitions](README.md#measuring-an-interaction)
+[Clock definitions](testing.md#measuring-an-interaction)
 
 Check the result before timing. Record source, lockfile, build mode, seed, corpus, machine, OS, browser,
 viewport, font, load, power and raw samples. Separate cold and warm runs. Alternate comparisons on the same

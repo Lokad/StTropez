@@ -43,7 +43,7 @@ On detach, store `captureView()` by document and view. Dispose the view when its
 Mount by document ID. The editor owns the view it creates. Dispose the editor when its pane closes or
 switches documents. Disposal expires pending input. `ariaLabel` defaults to the document title.
 
-Set `readOnly: true` at mount for navigation, copy and Find. Remount to change it. Use `configure()`
+Set `readOnly: true` at mount for navigation, copy and Find. This protects one pane, including a review baseline. Revoke the resource’s edit capability to protect every pane and host edit. Remount to change the pane option. Use `configure()`
 and `settings()` for display and editing options.
 [Viewport settings](viewport.md#viewport-settings) · [Character warnings](unicode.md#character-warnings)
 
@@ -71,7 +71,7 @@ Select and focus are opt-in, including in read-only panes. `align` accepts `"nea
 
 Keyboard moves and column selections finish before the next input. A following paste has its own Undo step.
 Before saving or running a draft, check that `isEditorIdle(editor)` is true for each editing pane.
-Listen for `inputConflictEvent` to recover text rejected by an edit or host transform.
+Listen for `sttropez-conflict` to recover text rejected by an edit or host transform.
 [Host example](getting-started.md#add-features-to-a-browser-ide)
 
 ### Selections and history
@@ -89,12 +89,6 @@ other edit origins break the group. One Undo removes a committed dead key. Undo/
 
 Click a number to select the line, ending and folded body. Drag for whole lines, Shift+click to extend.
 Each comparison pane numbers its own lines and leaves alignment gaps blank.
-
-### Pointer dwell
-
-`observePointerDwell(editor, listener, options)` reports offset, affinity, document and painted revision
-after a mouse or pen rests (default 300 ms). Keys cancel dwell until the pointer moves.
-`onMiss` clears hints.
 
 ### Shortcuts
 
@@ -224,7 +218,7 @@ Translate with `strings.commandLabel(id, fallback)`. For a host chord, choose a 
 - The keymap checks the normalized character first, then the physical binding such as `Code:BracketLeft`.
   Ctrl and Command punctuation use the key's layout mapping. For a symbol produced with Shift, an explicit
   physical binding takes precedence over dropping Shift. `Space` and `Plus` are literals.
-- Host priority defaults to 0, above built-ins. Highest wins, newest wins ties. Disabled or declined
+- Host priority defaults to 0, above built-ins. Highest wins, newest wins ties, so a host can override one shortcut without removing its fallback. Disabled or declined
   commands (`false`) fall through.
 - Duplicate IDs and single-key/chord-prefix conflicts throw. Both strokes need the same control,
   selection and revision within 1.5 seconds.
@@ -241,7 +235,6 @@ listener or abort its signal.
 The editor reports refused edits and input conflicts on `editor.element`. Keep the listener through disposal to capture unfinished input. Both events bubble within the DOM root.
 
 ```ts
-import { inputConflictEvent } from "sttropez/browser";
 import type { TextEditor } from "sttropez/browser";
 import type { DocumentId } from "sttropez";
 
@@ -251,7 +244,7 @@ export function ownInputRecovery(
 ): () => void {
     const documentId = editor.view.documentId;
     const listeners = new AbortController();
-    editor.element.addEventListener(inputConflictEvent, event => {
+    editor.element.addEventListener("sttropez-conflict", event => {
         validateAndRetain(documentId, (event as CustomEvent<unknown>).detail);
     }, { signal: listeners.signal });
     return () => {
@@ -262,7 +255,7 @@ export function ownInputRecovery(
 ```
 
 `editRefusedEvent` gives the `documentId` and refusal reason (`read-only`).
-`inputConflictEvent` carries the document ID, reason, `expectedRevision` and `attemptedText`.
+`sttropez-conflict` carries the document ID, reason, `expectedRevision` and `attemptedText`.
 Prefer `attemptedEdit` for the UTF-16 span. `contextFrom` alone can be zero for a pending insertion.
 Validate event data before storage, omit unsuitable `cause` values and recheck the resource and revision
 on recovery.
@@ -285,15 +278,12 @@ the primary caret and call `refresh()` when lexical rules change.
 ### View state, activity and limits
 
 `restoreView(saved, { selection: "current" })` restores scroll on remount and keeps the live
-selection. `activity().input` is `"composing"` during native composition and `"host-insertion"` while a host owns a captured insertion. For visible readiness check that the
-new text, colors and carets are painted. `getDiagnostics()` times input handlers. A cancelled
-`beforeinput` can suppress `input`, so check its event count before using `lastInputMs`.
-[View restoration](viewport.md#scrolling-and-saved-views) · [Interaction clocks](README.md#measuring-an-interaction)
+selection. `activity().input` is `"composing"` during native composition and `"host-insertion"` while a host owns a captured insertion.
+[View restoration](viewport.md#scrolling-and-saved-views) · [Interaction clocks](testing.md#measuring-an-interaction)
 
 | Operation | Bound |
 | --- | --- |
 | Settled input window | 256 UTF-16 units per side and 2,048 selected units. Composition and noncancellable input can exceed it until commit. |
-| Language planner | Default budget 4,096 work units, minimum 256. |
 | Bracket scan | Defaults to 100,000 work units and 1,024 nesting levels. Both limits take positive safe integers. |
 
 ### Default key bindings

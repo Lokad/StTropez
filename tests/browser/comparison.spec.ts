@@ -3,6 +3,15 @@ import { typeAfterClick } from "../helpers/editor-assertions.ts";
 
 test.beforeEach(async ({ page }) => {  await page.goto("/comparison/"); await ready(page); });
 
+test("both comparison panes have room for text in an auto-height host", async ({ page }) => {
+    await page.locator("main").evaluate(host => host.style.height = "auto");
+    for (const pane of ["reference", "working"] as const) {
+        const viewport = page.locator(".st-comparison-editor .st-viewport").nth(pane === "reference" ? 0 : 1);
+        await expect.poll(() => viewport.evaluate(node => node.clientHeight)).toBeGreaterThan(100);
+        await expect(viewport.locator(".st-viewport-row").first()).toBeInViewport();
+    }
+});
+
 test("shared commands keep the initiating pane through focus changes and expire chords on baseline refresh", async ({ page }) => {
     const initial = await page.evaluate(() => {
         const review = window.comparisonFixture.review;

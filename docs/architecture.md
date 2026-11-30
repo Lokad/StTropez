@@ -97,7 +97,7 @@ Typing and scrolling bound the input context and rendered fragments. An edit nea
 syntax through EOF. Large edit batches, full-text exports, resource listings, search and diff can visit the
 full input. Retained text, caches and history cost memory. Measure startup, handler time and visible
 completion separately. Check text, syntax, selection and gutter together.
-[Interaction clocks](README.md#measuring-an-interaction) · [Testing](testing.md)
+[Interaction clocks](testing.md#measuring-an-interaction) · [Testing](testing.md)
 
 <a id="dependency-and-acceleration-policy"></a>
 

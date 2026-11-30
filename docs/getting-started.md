@@ -16,7 +16,7 @@ so a later save can detect a competing write. A backend can supply a version or 
 
 ```js file=app.js
 import { Workspace } from "sttropez";
-import { mountTextEditor } from "sttropez/browser";
+import { isEditorIdle, mountTextEditor } from "sttropez/browser";
 
 const workspace = new Workspace();
 const name = "tasks.md";
@@ -87,8 +87,7 @@ const button = (label, command) => {
 /** @param {(import("sttropez/browser").TextEditor | undefined)[]} panes */
 const editsReady = panes => {
     for (const pane of panes) {
-        const state = pane?.activity();
-        if (state && (state.input !== "idle")) {
+        if (pane && !isEditorIdle(pane)) {
             output.textContent = "An edit is pending. Try again when it finishes.";
             return false;
         }

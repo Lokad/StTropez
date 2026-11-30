@@ -179,20 +179,7 @@ geometry for visible edits.
 `subscribe()` reports geometry changes. `onRender()` includes paints with unchanged geometry. Subscribe
 before the first frame to observe it. Both return an unsubscribe function. `flush()` paints pending work. An
 idle flush sends no notification. `getDiagnostics()` reports rows, buffer reads and render duration.
-[Clocks](README.md#measuring-an-interaction)
-
-### Anchored popups
-
-`mountAnchoredOverlay(editor, element)` mounts detached elements in the top layer with editor styles.
-Host elements stay put. Pass a caret or half-open range to `show(anchor, focusTarget?)`.
-Placement focuses the target. Clipping, dismissal and another call cancel pending focus.
-
-Overlays follow scrolling, folds and resizing. Clipped anchors can reappear within the same revision.
-Placement prefers below. Set `prefer: "above"` to reverse it. Higher `priority` wins space.
-With `transient: true`, opening a language or host popup dismisses the previous one with reason `"superseded"`.
-
-`dismissOn` accepts `"focus-leave"` and `"outside-pointerdown"`. `onHide(reason, hadFocus)` reports
-dismissal, expiry and clipping. Editor disposal releases overlays and removes detached elements.
+[Clocks](testing.md#measuring-an-interaction)
 
 ### Rendering limits
 

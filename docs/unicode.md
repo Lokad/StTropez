@@ -19,12 +19,6 @@ export function warningLabels(editor: TextEditor, from: number, to: number) {
 
 ## Contract
 
-### Cooperative cursor lifetime
-
-Advance with `next(budget)` and read `snapshot()` at `ready`, including zero offsets and empty results.
-Failed advances record and throw their cause. Invalid budgets preserve progress. `dispose()` releases the
-cursor. Held results survive. Reentrant advance or disposal throws.
-
 ### Graphemes and word movement
 
 Deletion at a caret removes one cluster, including CRLF. A nonempty selection keeps its exact bounds.
