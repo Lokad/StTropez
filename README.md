@@ -69,7 +69,7 @@ in Firefox and WebKit, and the built demo.
 | `src/browser/` | Editor DOM, input, geometry, view controllers and browser adapters |
 | `examples/demo/` | TypeScript playground and its browser workers |
 | `examples/reference/` | Runnable host that edits, folds, searches and reviews a document |
-| `examples/shared/` | UI and editing helpers shared with the playground or reference host |
+| `examples/shared/` | Playground helpers also used by test fixtures |
 | `tests/` | Model, integration and browser tests |
 | `tests/fixtures/` | Plain and React test hosts, single-feature pages, workloads, language peers and the package consumer |
 | `scripts/` | Build, development servers, qualification, inspection and measurements |

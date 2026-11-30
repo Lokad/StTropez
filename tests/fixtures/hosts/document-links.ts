@@ -1,9 +1,10 @@
 import { fixtureRequests, type FixturePolicy } from "../language/fixture-requests.ts";
 import { createPanelKeyBinding, focusResult, registerResultArrows } from "./panel-keys.ts";
-import { attachPanelSession } from "../../../examples/shared/editor-attachment.ts";
-import { createReviewKey, panelPaging, type PanelPaging } from "../../../examples/shared/panel-actions.ts";
-import { captureDestinationPanes, presentDocument, unavailablePaneMessage, type HostLocation, type NavigationHost } from "../../../examples/shared/language-host.ts";
-import { attachPlainPane, focusSource, onSourceFocus, type PlainPane } from "../../../examples/shared/source-focus.ts";
+import { attachPanelSession } from "./editor-attachment.ts";
+import { panelPaging, type PanelPaging } from "../../../examples/shared/panel-actions.ts";
+import { createReviewKey } from "./panel-actions.ts";
+import { captureDestinationPanes, presentDocument, unavailablePaneMessage, type HostLocation, type NavigationHost } from "./language-host.ts";
+import { attachPlainPane, focusSource, onSourceFocus, type PlainPane } from "./source-focus.ts";
 import { createWorkingSource } from "./working-source.ts";
 import type { DocumentId, DocumentSnapshot } from "../../../src/index.ts";
 import { attachEditorLanguage } from "../../../src/browser/index.ts";

@@ -1,6 +1,6 @@
 import { ready, test, expect } from "./fixtures.ts";
 import type { Page, Locator } from "@playwright/test";
-import { hostTextEquals } from "../../scripts/host-scene.mjs";
+import { hostTextEquals } from "../helpers/host-scene.mjs";
 
 type FocusKey = Readonly<{ key: string; shift: boolean; trusted: boolean; prevented: boolean; tag: string | null; label: string | null }>;
 declare global { interface Window { hostFocusEscapeKeys: readonly FocusKey[] } }

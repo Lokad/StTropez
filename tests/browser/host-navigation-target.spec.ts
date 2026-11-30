@@ -6,7 +6,7 @@ const serveModules = fixtureModules({
     browser: "src/browser/index.ts",
     host: "tests/fixtures/hosts/navigation.ts",
     panel: "tests/fixtures/hosts/navigation-panel.ts",
-    panes: "examples/shared/language-host.ts",
+    panes: "tests/fixtures/hosts/language-host.ts",
     links: "tests/fixtures/hosts/document-links.ts",
     linkPanel: "tests/fixtures/hosts/document-links-panel.ts",
 });
@@ -35,7 +35,7 @@ test("links and definitions retry a failed presentation and keep the requesting 
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextEditor, openWebSocketTransport, BrowserLspWorkspace } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const { HostNavigationTools } = await import(path + "host.js") as typeof import("../fixtures/hosts/navigation.ts");
-        const { createNavigationHost } = await import(path + "panes.js") as typeof import("../../examples/shared/language-host.ts");
+        const { createNavigationHost } = await import(path + "panes.js") as typeof import("../fixtures/hosts/language-host.ts");
         const { mountNavigationPanel } = await import(path + "panel.js") as typeof import("../fixtures/hosts/navigation-panel.ts");
         const { HostDocumentLinks } = await import(path + "links.js") as typeof import("../fixtures/hosts/document-links.ts");
         const { mountDocumentLinksPanel } = await import(path + "linkPanel.js") as typeof import("../fixtures/hosts/document-links-panel.ts");

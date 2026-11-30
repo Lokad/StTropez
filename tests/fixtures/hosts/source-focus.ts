@@ -1,4 +1,4 @@
-import type { TextEditor } from "../../src/browser/index.ts";
+import type { TextEditor } from "../../../src/browser/index.ts";
 import { attachPanelSession } from "./editor-attachment.ts";
 
 /** A panel can sit below the editor. Bring the destination pane back onto the page. */

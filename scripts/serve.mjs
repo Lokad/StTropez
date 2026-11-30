@@ -10,12 +10,9 @@ import { closePackageResources, closePackageServer, listenPackageServer, sendAss
 
 /**
  * @param {number} port
- * @param {{watch?: boolean; serverProvider?: boolean}} [options]
+ * @param {{watch?: boolean}} [options]
  */
-export async function startServer(port, { watch = true, serverProvider = false } = {}) {
-    const attachDemoProvider = serverProvider
-        ? (await import("../tests/fixtures/demo/provider-server.ts")).attachDemoProvider
-        : undefined;
+export async function startServer(port, { watch = true } = {}) {
     /** @type {Map<string, Buffer>} */
     const assets = new Map();
     const site = resolve("artifacts/site");
@@ -47,7 +44,7 @@ export async function startServer(port, { watch = true, serverProvider = false }
             "protocol/index": "tests/fixtures/protocol/index.html",
             "hosts/plain/index": "tests/fixtures/hosts/plain.html",
             "hosts/react/index": "tests/fixtures/hosts/react.html",
-            app: serverProvider ? "tests/fixtures/demo/main.ts" : demoBundle.entryPoints.app,
+            app: demoBundle.entryPoints.app,
             comparison: "tests/fixtures/comparison/main.ts",
             editing: "tests/fixtures/editing/main.ts",
             viewport: "tests/fixtures/viewport/main.ts",
@@ -91,13 +88,11 @@ export async function startServer(port, { watch = true, serverProvider = false }
             response.end("Development service failed.");
         });
     });
-    const demoProvider = attachDemoProvider?.(server);
     /**
      * @param {import("node:http").IncomingMessage} request
      * @param {import("node:http").ServerResponse} response
      */
     async function handle(request, response) {
-        if (demoProvider && (await demoProvider.handle(request, response))) return;
         if (request.method !== "GET" && request.method !== "HEAD") {
             response.writeHead(405, { Allow: "GET, HEAD" }).end();
             return;
@@ -126,17 +121,12 @@ export async function startServer(port, { watch = true, serverProvider = false }
     const releaseProtocolFixture = attachProtocolFixture(server, { allowOtherUpgrades: true });
     server.on("upgrade", (request, socket) => {
         const path = new URL(/** @type {string} */ (request.url), "http://localhost").pathname;
-        if (path !== "/lsp-fixture" && !(demoProvider && /^\/demo-provider\/[a-f0-9-]+$/.test(path))) socket.destroy();
+        if (path !== "/lsp-fixture") socket.destroy();
     });
     /** @param {readonly unknown[]} [failures] */
     const release = (failures = []) =>
         closePackageResources(
-            [
-                releaseProtocolFixture,
-                () => demoProvider?.close(),
-                () => builder.dispose(),
-                () => closePackageServer(server)
-            ],
+            [releaseProtocolFixture, () => builder.dispose(), () => closePackageServer(server)],
             failures
         );
     try {
@@ -163,9 +153,7 @@ export async function startServer(port, { watch = true, serverProvider = false }
     };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-    const server = await startServer(Number(process.env.STTROPEZ_PORT ?? 4173), {
-        serverProvider: process.argv.includes("--server-provider")
-    });
+    const server = await startServer(Number(process.env.STTROPEZ_PORT ?? 4173));
     console.log(`StTropez: ${server.url}`);
     process.on("SIGINT", async () => {
         await server.close();

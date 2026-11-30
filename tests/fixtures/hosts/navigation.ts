@@ -1,7 +1,8 @@
 import type { FixturePolicy } from "../language/fixture-requests.ts";
-import { captureDestinationPanes, isMountedEditor, presentDocument, type NavigationHost } from "../../../examples/shared/language-host.ts";
-import { focusSource, onSourceFocus } from "../../../examples/shared/source-focus.ts";
-import { attachPanelSession } from "../../../examples/shared/editor-attachment.ts";
+import { isMountedEditor } from "../../../examples/shared/language-host.ts";
+import { captureDestinationPanes, presentDocument, type NavigationHost } from "./language-host.ts";
+import { focusSource, onSourceFocus } from "./source-focus.ts";
+import { attachPanelSession } from "./editor-attachment.ts";
 import { createWorkingSource } from "./working-source.ts";
 import type { DocumentId } from "../../../src/index.ts";
 import { attachEditorLanguage } from "../../../src/browser/index.ts";

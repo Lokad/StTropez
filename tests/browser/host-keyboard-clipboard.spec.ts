@@ -3,7 +3,7 @@ import { chromium } from "@playwright/test";
 import { captureBrowserErrors } from "../helpers/browser-errors.ts";
 import type { Page, TestInfo } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { hostTextEquals } from "../../scripts/host-scene.mjs";
+import { hostTextEquals } from "../helpers/host-scene.mjs";
 
 type ClipboardRecord = Readonly<{ type: string; trusted: boolean; prevented: boolean; label: string | null; text: string }>;
 declare global {

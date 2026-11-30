@@ -1,6 +1,6 @@
 import { isolatedTest as test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
-import { hostTextEquals } from "../../scripts/host-scene.mjs";
+import { hostTextEquals } from "../helpers/host-scene.mjs";
 
 const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
 const input = (page: Page, name = "Primary source") => page.getByRole("textbox", { name, exact: true });

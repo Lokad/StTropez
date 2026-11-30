@@ -1,6 +1,6 @@
 import { ready, test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
-import { hostTextEquals } from "../../scripts/host-scene.mjs";
+import { hostTextEquals } from "../helpers/host-scene.mjs";
 const snap = (p: Page) => p.evaluate(() => window.hostFixture.snapshot());
 const command = (p: Page, name: string) => p.getByRole("button", { name, exact: true }).click();
 const primary = (p: Page) => p.getByRole("textbox", { name: "Primary source", exact: true });

@@ -1,6 +1,6 @@
 import { ready, test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
-import { hostTextEquals } from "../../scripts/host-scene.mjs";
+import { hostTextEquals } from "../helpers/host-scene.mjs";
 const snapshot = (p: Page) => p.evaluate(() => window.hostFixture.snapshot());
 const check = (p: Page) => p.getByRole("checkbox", { name: "Link review scrolling", exact: true });
 const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });

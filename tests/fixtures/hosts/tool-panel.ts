@@ -1,5 +1,5 @@
 import type { Observable } from "../../../src/index.ts";
-import { renderPanelActions } from "../../../examples/shared/panel-actions.ts";
+import { renderPanelActions } from "./panel-actions.ts";
 
 export type PanelTextField = Readonly<{ label: string; value: string; maxLength: number;
     bind: (input: HTMLInputElement | null) => void; change: (value: string) => void }>;

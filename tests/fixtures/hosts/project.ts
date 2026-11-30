@@ -1,6 +1,7 @@
 import { fixtureRequests } from "../language/fixture-requests.ts";
-import { onSourceFocus } from "../../../examples/shared/source-focus.ts";
-import { isMountedEditor, openChangedFile, type ChangedFile, type LanguageHost } from "../../../examples/shared/language-host.ts";
+import { onSourceFocus } from "./source-focus.ts";
+import { isMountedEditor } from "../../../examples/shared/language-host.ts";
+import { openChangedFile, type ChangedFile, type LanguageHost } from "./language-host.ts";
 import type { DocumentId, DocumentSnapshot, ResourceLease } from "../../../src/index.ts";
 import { captureViewRequest } from "../../../src/browser/index.ts";
 import type { CapturedViewRequest, CodeActionController, LanguageCommands, TextEditor } from "../../../src/browser/index.ts";

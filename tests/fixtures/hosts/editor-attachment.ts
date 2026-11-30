@@ -1,5 +1,5 @@
-import { captureViewRequest, type TextEditor } from "../../src/browser/index.ts";
-import { CleanupScope } from "./cleanup-scope.ts";
+import { captureViewRequest, type TextEditor } from "../../../src/browser/index.ts";
+import { CleanupScope } from "../../../examples/shared/cleanup-scope.ts";
 
 /** A pending host command belongs to one mounted editor and expires when composition starts. */
 export function captureEditorCommand(editor: TextEditor, editOrigin?: "human") {

@@ -1,6 +1,6 @@
 import type { HostPane } from "./layout.ts";
 import { registerCommandPalette } from "./command-palette.ts";
-import { focusSource, onSourceFocus } from "../../../examples/shared/source-focus.ts";
+import { focusSource, onSourceFocus } from "./source-focus.ts";
 import { editRefusedEvent, mountTextEditor, mountTextComparison } from "../../../src/browser/index.ts";
 import { inputConflictEvent } from "../../../src/browser/input-events.ts";
 import type { ComparisonViewState, TextEditor, TextComparison, ViewState } from "../../../src/browser/index.ts";
@@ -11,7 +11,7 @@ import { comparisonSettled, editorSettled } from "../readiness.ts";
 import { CleanupScope } from "../../../examples/shared/cleanup-scope.ts";
 import { linePrompt } from "../../../examples/shared/line-prompt.ts";
 import { HostLanguageTools } from "./language.ts";
-import { createNavigationHost } from "../../../examples/shared/language-host.ts";
+import { createNavigationHost } from "./language-host.ts";
 import { hostLspFactories } from "../protocol/editor-provider.ts";
 import type { LspWorkspace, LspWorkspaceScope } from "../../../src/protocol/index.ts";
 import { HostHoverTools } from "./hover.ts";

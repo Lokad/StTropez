@@ -1,5 +1,5 @@
-import { onSourceFocus } from "../../../examples/shared/source-focus.ts";
-import { scopedCommands } from "../../../examples/shared/editor-attachment.ts";
+import { onSourceFocus } from "./source-focus.ts";
+import { scopedCommands } from "./editor-attachment.ts";
 import { mountFindBar, type TextEditor } from "../../../src/browser/index.ts";
 import type { ComparisonBaseline, DocumentId, FoldRange, FoldRegion, FoldingSnapshot, DocumentView, Workspace } from "../../../src/index.ts";
 import type { LspProviderController, LspProviderFactory } from "../language/lsp-provider-controller.ts";

@@ -1,10 +1,11 @@
 import { fixtureRequests, type FixturePolicy } from "../language/fixture-requests.ts";
-import { createReviewKey, panelPaging, type PanelPaging } from "../../../examples/shared/panel-actions.ts";
+import { panelPaging, type PanelPaging } from "../../../examples/shared/panel-actions.ts";
+import { createReviewKey } from "./panel-actions.ts";
 import { formatEditNote } from "./edit-review.ts";
 import { createPanelKeyBinding } from "./panel-keys.ts";
-import { attachPanelSession } from "../../../examples/shared/editor-attachment.ts";
-import { attachPlainPane, focusSourceCaret, onSourceFocus, type PlainPane } from "../../../examples/shared/source-focus.ts";
-import { openChangedFile, type ChangedFile, type LanguageHost } from "../../../examples/shared/language-host.ts";
+import { attachPanelSession } from "./editor-attachment.ts";
+import { attachPlainPane, focusSourceCaret, onSourceFocus, type PlainPane } from "./source-focus.ts";
+import { openChangedFile, type ChangedFile, type LanguageHost } from "./language-host.ts";
 import type { DocumentId, DocumentSnapshot } from "../../../src/index.ts";
 import { attachEditorLanguage } from "../../../src/browser/index.ts";
 import type { ColorPresentationChoice, DocumentColorChoice, DocumentColorController, ColorPresentationReview, TextEditor } from "../../../src/browser/index.ts";

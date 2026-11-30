@@ -1,6 +1,6 @@
 import { fixtureRequests, type FixturePolicy } from "../language/fixture-requests.ts";
-import { onSourceFocus } from "../../../examples/shared/source-focus.ts";
-import { attachPanelSession } from "../../../examples/shared/editor-attachment.ts";
+import { onSourceFocus } from "./source-focus.ts";
+import { attachPanelSession } from "./editor-attachment.ts";
 import { CleanupScope } from "../../../examples/shared/cleanup-scope.ts";
 import type { DocumentId } from "../../../src/index.ts";
 import { attachEditorLanguage } from "../../../src/browser/index.ts";

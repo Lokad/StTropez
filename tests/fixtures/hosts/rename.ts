@@ -1,9 +1,11 @@
-import { createReviewKey, type PanelPaging } from "../../../examples/shared/panel-actions.ts";
+import { type PanelPaging } from "../../../examples/shared/panel-actions.ts";
+import { createReviewKey } from "./panel-actions.ts";
 import { editPageSize, editPaging, readEditPage } from "./edit-review.ts";
 import { createPanelKeyBinding } from "./panel-keys.ts";
-import { attachPanelSession } from "../../../examples/shared/editor-attachment.ts";
-import { focusSourceCaret, onSourceFocus } from "../../../examples/shared/source-focus.ts";
-import { isMountedEditor, openChangedFile, type LanguageHost } from "../../../examples/shared/language-host.ts";
+import { attachPanelSession } from "./editor-attachment.ts";
+import { focusSourceCaret, onSourceFocus } from "./source-focus.ts";
+import { isMountedEditor } from "../../../examples/shared/language-host.ts";
+import { openChangedFile, type LanguageHost } from "./language-host.ts";
 import type { DocumentId } from "../../../src/index.ts";
 import { attachEditorLanguage } from "../../../src/browser/index.ts";
 import type { RenameController, RenamePreview, RenameSnapshot, TextEditor } from "../../../src/browser/index.ts";
