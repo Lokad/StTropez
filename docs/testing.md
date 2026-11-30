@@ -195,6 +195,11 @@ exercises its WebSocket bridge. [Bridge interop](../tests/integration/demo-provi
 
 ### Native-device checklist
 
+Open the [keyboard check](https://lokad.github.io/StTropez/keyboard.html) on the Windows session being tested.
+Select its active layout and input source. Use the focus buttons to switch fields without moving their carets.
+Download the JSON after the last step, or earlier to keep a partial run. It includes key and composition events,
+text, selection and any differences the tester recorded. Keep browser-automation traces labeled as such.
+
 Record OS, browser, keyboard layout, exact action, expected text and selection, and visible result. Keep
 unavailable checks pending. [Support matrix](README.md#support-matrix)
 

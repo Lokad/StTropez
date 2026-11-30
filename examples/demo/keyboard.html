@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'">
+    <title>Keyboard check · StTropez</title>
+    <link rel="stylesheet" href="./keyboard-check.css">
+</head>
+<body>
+    <main>
+        <a href="./">TypeScript playground</a>
+        <h1>Keyboard check</h1>
+        <p>Choose the layout active in Windows. During a check, this page records keys, text and selections
+            in the two test fields. The trace stays on this device. Use only the supplied sample text.</p>
+        <form id="setup">
+            <label>Windows layout <select id="layout" required>
+                <option value="">Choose a layout</option>
+                <option>French AZERTY</option><option>US QWERTY</option><option>US International</option>
+            </select></label>
+            <label>Input source <select id="source" required>
+                <option value="">Choose a source</option>
+                <option>Physical keyboard</option><option>Console scan codes</option><option>Browser automation</option>
+            </select></label>
+            <button>Start check</button>
+        </form>
+        <section id="trial" hidden>
+            <p id="progress"></p>
+            <h2 id="prompt"></h2>
+            <p id="expected"></p>
+            <label id="plain-label" hidden>Plain text field <textarea id="plain" rows="3"></textarea></label>
+            <div id="focus-controls" hidden>
+                <button id="focus-plain" type="button">Focus plain field</button>
+                <button id="focus-editor" type="button">Focus editor</button>
+            </div>
+            <div id="pane"></div>
+            <p><output id="status" aria-live="polite"></output></p>
+            <button type="button" id="next" disabled>Record pass and continue</button>
+            <button type="button" id="different">Something else happened</button>
+        </section>
+        <section id="results" hidden>
+            <h2>Trace</h2>
+            <p id="summary"></p>
+            <button type="button" id="download">Download JSON</button>
+            <button type="button" id="copy">Copy JSON</button>
+            <output id="export-status"></output>
+        </section>
+    </main>
+    <script type="module" src="./keyboard-check.js"></script>
+</body>
+</html>

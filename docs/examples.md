@@ -17,6 +17,7 @@ Open `http://127.0.0.1:4173/`. Override the port with `STTROPEZ_PORT`.
 | Route | Purpose |
 | --- | --- |
 | `/` | TypeScript playground |
+| `/keyboard.html` | Record keyboard and clipboard behavior on a chosen Windows layout |
 | `/reference/` | [Embedding walkthrough](getting-started.md#use) |
 | `/hosts/plain/`, `/hosts/react/` | Shared [controller](../tests/fixtures/hosts/controller.ts), two panes, deferred saves and remount |
 | `/editing/`, `/viewport/` | Input, selection, scrolling and layout |

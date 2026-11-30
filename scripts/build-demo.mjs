@@ -76,6 +76,7 @@ for (const [input, metadata] of Object.entries(result.metafile.inputs)) {
 }
 assert.ok(Object.keys(result.metafile.inputs).some((input) => within(dist, resolve(input))));
 await copyFile("examples/demo/index.html", join(site, "index.html"));
+await copyFile("examples/demo/keyboard.html", join(site, "keyboard.html"));
 for (const name of demoFontFiles) await copyFile(demoFontSource(name), join(site, name));
 await copyFile(join(dist, manifest.entries.regexWorker), join(site, "regex-worker.js"));
 await copyFile(join(dist, "UNICODE-LICENSE.txt"), join(site, "UNICODE-LICENSE.txt"));
@@ -97,6 +98,7 @@ const files = [
     ...outputs,
     ...demoFontFiles,
     "index.html",
+    "keyboard.html",
     "regex-worker.js",
     "LICENSE.txt",
     "UNICODE-LICENSE.txt",

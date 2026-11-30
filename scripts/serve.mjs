@@ -35,6 +35,7 @@ export async function startServer(port, { watch = true } = {}) {
         entryPoints: {
             ...demoBundle.entryPoints,
             index: "examples/demo/index.html",
+            keyboard: "examples/demo/keyboard.html",
             "reference/index": "examples/reference/index.html",
             "controls/index": "tests/fixtures/controls/index.html",
             "controls/app": "tests/fixtures/controls/main.ts",

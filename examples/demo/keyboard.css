@@ -1,0 +1,16 @@
+@import "../../src/browser/editor.css";
+:root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; background: #131b27; color: #e2e7ef; }
+body { margin: 0; }
+main { max-width: 48rem; margin: auto; padding: 1.5rem; }
+a { color: #a4ceff; }
+h1, h2 { line-height: 1.2; }
+h2 { font-size: 1.15rem; }
+form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+label, select, textarea { display: block; }
+button, select, textarea { font: inherit; }
+button, select { padding: .35rem .6rem; }
+textarea { box-sizing: border-box; width: 100%; }
+#pane { margin: .75rem 0; height: 10rem; border: 1px solid #64758a; }
+#next, #different, #download, #copy { margin: 0 .3rem .4rem 0; }
+output { white-space: pre-wrap; }
+[hidden] { display: none; }

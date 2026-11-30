@@ -9,6 +9,7 @@ export const demoBundle = {
     target: "es2022",
     entryPoints: {
         app: "examples/demo/browser-main.ts",
+        "keyboard-check": "examples/demo/keyboard.ts",
         "demo-syntax-worker": "examples/demo/syntax-worker.ts",
         "demo-language-worker": "examples/demo/language-worker.ts"
     }

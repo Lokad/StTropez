@@ -1,6 +1,42 @@
 import { expect, test } from "./fixtures.ts";
 import { latch } from "../helpers/latch.ts";
 import { runDemoWalkthrough } from "./demo-walkthrough.ts";
+import { readFile } from "node:fs/promises";
+
+test("keyboard check exports the observed result, differences and unfinished steps locally", async ({ page, baseURL }) => {
+    await page.goto(new URL("keyboard.html", baseURL).href);
+    const requests: string[] = [];
+    page.on("request", request => { if (/^https?:/.test(request.url())) requests.push(request.url()); });
+    await page.getByLabel("Windows layout").selectOption({ label: "US QWERTY" });
+    await page.getByLabel("Input source").selectOption({ label: "Browser automation" });
+    await page.getByRole("button", { name: "Start check" }).click();
+    const editor = page.getByRole("textbox", { name: "Sample editor" });
+    const next = page.getByRole("button", { name: "Record pass and continue" });
+    await expect(next).toBeDisabled();
+    await editor.press("Control+/");
+    await expect(next).toBeEnabled();
+    await next.click();
+    await editor.press("x");
+    await expect(next).toBeDisabled();
+    await page.getByRole("button", { name: "Something else happened" }).click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download JSON" }).click();
+    const file = await download;
+    const trace = JSON.parse(await readFile((await file.path())!, "utf8"));
+    expect(file.suggestedFilename()).toBe("keyboard-us-qwerty.json");
+    expect(trace).toMatchObject({ layout: "US QWERTY", inputSource: "Browser automation", steps: [
+        { id: "line-comment", result: "passed", before: { text: "return 2;" }, after: { text: "// return 2;" } },
+        { id: "quick-fix", result: "different", after: { text: "xreturn 2;", head: 1 } },
+        { id: "indent", result: "in-progress", events: [] }
+    ] });
+    expect(trace.steps[0].events).toContainEqual(expect.objectContaining({
+        target: "editor", type: "keydown", code: "Slash", ctrlKey: true, altGraph: false,
+    }));
+    expect(trace.steps[1].events).toContainEqual(expect.objectContaining({
+        target: "editor", type: "beforeinput", inputType: "insertText", data: "x",
+    }));
+    expect(requests).toEqual([]);
+});
 
 test("browser-only demo completes the real editing and review walkthrough below a repository path", async ({ page, baseURL }) => {
     const requests: string[] = [], sockets: string[] = [];
