@@ -92,12 +92,12 @@ test("copying a selection vertically retains both columns through a blank row an
 });
 
 test("multiple carets follow the same tab stops and accented text as a single caret", async ({ page }) => {
-    const rows = ["élève\tX", "\tçà12", "abc\tm", "a\tbcd", "\tfin"];
+    const rows = ["élève\tX €", "\tçà12 «net»", "ab\tµ² °", "\t漢😀", "\tfin § ’…"];
     const text = rows.join("\r\n");
     const starts = rows.map((_, i) => rows.slice(0, i).reduce((n, row) => n + row.length + 2, 0));
-    const carets = [starts[0]! + 5, starts[2]! + 4];
+    const carets = [starts[0]! + 5, starts[2]! + 2];
     const heads = () => page.evaluate(() => window.editingFixture.selectionSet().ranges.map(r => r.head));
-    for (const tabSize of [3, 8]) {
+    for (const tabSize of [3, 4, 8]) {
         const style = await page.addStyleTag({ content: ".st-viewport { tab-size: " + tabSize + "; }" });
         const expected: number[] = [];
         for (const at of carets) {
@@ -109,6 +109,7 @@ test("multiple carets follow the same tab stops and accented text as a single ca
         await page.evaluate(offsets => window.editingFixture.selections(offsets.map(head => ({ head, anchor: head }))), carets);
         await page.keyboard.press("ArrowDown");
         expect(await heads()).toEqual(expected);
+        if (tabSize === 4) expect(expected[1]).toBe(starts[3]! + 1);
         await style.evaluate(node => node.parentNode?.removeChild(node));
     }
 });
@@ -421,21 +422,34 @@ test("horizontal arrows move offscreen carets by grapheme without measuring thei
 
 test("two thousand carets move down before the next typed character", async ({ page }) => {
     const count = 2000;
-    await setup(page, Array(count + 1).fill("abcd").join("\n"));
-    await page.evaluate(count => {
-        const carets = Array.from({ length: count }, (_, i) => ({ anchor: 5 * i + 2, head: 5 * i + 2 }));
-        window.editingFixture.selections(carets, count / 2);
-    }, count);
+    const lines = Array.from({ length: count + 1 }, (_, i) => i % 20 ? "abcd" : "abcd élève € 漢 😀");
+    await setup(page, lines.join("\n"));
+    await page.evaluate(lines => {
+        let start = 0;
+        const carets = lines.slice(0, -1).map(line => {
+            const head = start + 2;
+            start += line.length + 1;
+            return { head, anchor: head };
+        });
+        window.editingFixture.selections(carets, carets.length / 2);
+    }, lines);
     await ready(page);
     const moved = await page.locator("#primary textarea").evaluate(input => {
-        input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+        const native = Range.prototype.getClientRects;
+        let measuredRows = 0;
+        Range.prototype.getClientRects = function () {
+            if (this.startContainer.parentElement?.closest(".st-viewport-command-measure")) measuredRows++;
+            return native.call(this);
+        };
+        try { input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })); }
+        finally { Range.prototype.getClientRects = native; }
         const fixture = window.editingFixture;
-        return { first: fixture.selectionSet().ranges[0]!.head };
+        return { first: fixture.selectionSet().ranges[0]!.head, measuredRows };
     });
-    expect(moved).toEqual({ first: 7 });
+    expect(moved).toEqual({ first: lines[0]!.length + 3, measuredRows: 0 });
     await page.keyboard.type("!");
     await ready(page);
-    const expected = "abcd" + "\nab!cd".repeat(count);
+    const expected = lines.map((line, i) => i ? "ab!" + line.slice(2) : line).join("\n");
     const result = await page.evaluate(() => {
         const fixture = window.editingFixture;
         return { text: fixture.range(0, fixture.snapshot().document!.length), primary: fixture.selectionSet().primary };
@@ -484,7 +498,7 @@ test("navigation reuses immediate style captures and rejects synchronous layout 
     }
     for (const phase of ["render", "geometry"] as const) {
         // Give the vertical destination fresh glyphs so it has no cached geometry.
-        await setup(page, phase === "geometry" ? text.replaceAll("0123456789abcdef", "ghijklmnopqrstuv") : text, head);
+        await setup(page, phase === "geometry" ? text.replaceAll("0123456789abcdef", "ghijklmno\u0301pqrstu") : text, head);
         changes.push(await page.getByRole("textbox", { name: "Primary source", exact: true }).evaluate((input, phase) => {
             const root = input.parentElement!, nativeRects = Range.prototype.getClientRects; let changed = 0;
             const alter = () => { if (!changed) { changed++; root.style.letterSpacing = "1px"; } };

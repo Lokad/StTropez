@@ -64,8 +64,10 @@ type ViewportNavigation = Readonly<{
     columnAt: (offset: number, affinity?: Affinity) => number | undefined;
     caretAtColumn: (line: number, column: number) => Readonly<Pick<CaretRectangle, "offset" | "affinity" | "revision">> | undefined;
     columnSelections: (anchor: number, head: number) => (line: number) => (Selection & { reaches: boolean }) | undefined;
-    fixedTabSize: () => number | undefined;
-    singleCell: (letter: string) => boolean;
+    tabSize: () => number | undefined;
+    fixedPitch: () => boolean;
+    characterCells: (letter: string) => number;
+    styledRow: (line: number) => boolean;
 }>;
 /** The mounted document surface for scrolling, decoration layers and text geometry. */
 export type TextViewport = Observable<ViewportSnapshot> & Readonly<{ element: HTMLDivElement; view: DocumentView; decorations: DecorationLayers;
@@ -337,7 +339,8 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
     let fragmentPlacement: Readonly<{ revision: number; line: number; from: number; to: number; left: number; shift: number }> | undefined;
     let fixedPitch = false, measuredWidth = 0, measuredFont = "", measuredRevision: number | null = null, spacerWidth = -1;
     let tabCells = 4;
-    const letterWidths = new Map<string, boolean>();
+    let independentAdvances = false;
+    const letterWidths = new Map<string, number>();
     let selectionMetrics: { font: string; height: number; zoom: number } | undefined;
     let paintEpoch = 0;
     let painted: Readonly<{ key: readonly unknown[]; horizontalAnchor: typeof horizontalAnchor; placement: typeof fragmentPlacement }> | undefined;
@@ -621,6 +624,8 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             const narrow = parseFloat(win.getComputedStyle(narrowProbe).width);
             fixedPitch = Math.abs(narrow - 64 * columnWidth) < .1 && style.fontVariantLigatures === "none"
                 && (style.wordSpacing === "normal" || parseFloat(style.wordSpacing) === 0);
+            independentAdvances = style.fontVariantLigatures === "none" && style.fontKerning === "none"
+                && (style.textTransform === "none") && style.fontFeatureSettings === "normal";
         }
         const document = live() ? currentDocument() : undefined;
         // Reserve space by document line count. Scrolling and folding keep the text origin fixed.
@@ -1325,16 +1330,18 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         };
     }
     const navigation = Object.freeze<ViewportNavigation>({
-        fixedTabSize: () => fixedPitch ? tabCells : undefined,
-        singleCell(letter) {
-            let same = letterWidths.get(letter);
-            if (same === undefined) {
+        tabSize: () => independentAdvances && Number.isSafeInteger(tabCells) && tabCells > 0 ? tabCells : undefined,
+        fixedPitch: () => fixedPitch,
+        styledRow: line => !!rows.get(line)?.firstElementChild,
+        characterCells(letter) {
+            let cells = letterWidths.get(letter);
+            if (cells === undefined) {
                 narrowProbe.textContent = letter.repeat(64);
-                same = Math.abs(parseFloat(win.getComputedStyle(narrowProbe).width) - 64 * columnWidth) < .1;
+                cells = parseFloat(win.getComputedStyle(narrowProbe).width) / (64 * columnWidth);
                 narrowProbe.textContent = "i".repeat(64);
-                letterWidths.set(letter, same);
+                letterWidths.set(letter, cells);
             }
-            return same;
+            return cells;
         },
         horizontalPoint(buffer, range, direction, extend) {
             const collapse = !extend && range.anchor !== range.head;
