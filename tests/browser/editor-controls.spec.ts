@@ -25,8 +25,8 @@ test("host shortcuts override Find and restore its bindings on disposal", async 
     await bindings.dispose();
 });
 
-async function contrast(element: Locator) {
-    return element.evaluate(node => {
+async function contrast(element: Locator, property = "color") {
+    return element.evaluate((node, property) => {
         const ctx = document.createElement("canvas").getContext("2d")!;
         const layers = [];
         for (let el: Element | null = node; el; el = el.parentElement) layers.push(getComputedStyle(el).backgroundColor);
@@ -45,10 +45,10 @@ async function contrast(element: Locator) {
         paint("white");
         layers.reverse().forEach(paint);
         const background = luminance();
-        paint(getComputedStyle(node).color);
+        paint(getComputedStyle(node).getPropertyValue(property));
         const text = luminance();
         return (Math.max(text, background) + .05) / (Math.min(text, background) + .05);
-    });
+    }, property);
 }
 
 test("a host palette keeps Find, completion and review text legible", async ({ page }) => {
@@ -71,7 +71,7 @@ test("a host palette keeps Find, completion and review text legible", async ({ p
         const other = page.locator(".st-search-match:not(.st-search-current)").first();
         await expect(current).toBeVisible();
         await expect(other).toBeVisible();
-        for (const mark of [current, other]) expect(await contrast(mark)).toBeGreaterThanOrEqual(4.5);
+        for (const mark of [current, other]) await expect.poll(() => contrast(mark)).toBeGreaterThanOrEqual(4.5);
         const inactiveFill = await other.evaluate(node => getComputedStyle(node).backgroundColor);
         await expect(current).not.toHaveCSS("background-color", inactiveFill);
         await query.press("Escape");
@@ -112,6 +112,8 @@ test("a host palette keeps Find, completion and review text legible", async ({ p
             const node = page.locator(selector).first();
             await expect(node).toBeVisible();
             expect(await contrast(node), selector).toBeGreaterThanOrEqual(4.5);
+            if (selector.startsWith(".st-comparison-line-"))
+                expect(await contrast(node, "--st-change-bar"), selector).toBeGreaterThanOrEqual(3);
         }
     }
 });
@@ -401,7 +403,8 @@ test("hover actions use the inspected position and expire with the card", async 
     await expect(page.getByRole("dialog", { name: "Color picker" })).toBeVisible();
 });
 
-test("several definitions offer a choice and a single reference opens directly", async ({ page }) => {
+test("several definitions offer a choice and a single reference opens directly", async ({ page, browserName }) => {
+    if (browserName === "chromium") await page.emulateMedia({ forcedColors: "active" });
     await page.routeWebSocket("**/lsp-fixture", client => {
         const server = client.connectToServer();
         client.onMessage(packet => {
@@ -421,6 +424,10 @@ test("several definitions offer a choice and a single reference opens directly",
     const list = page.getByRole("region", { name: "Symbol locations" });
     await expect(list.getByRole("option")).toHaveCount(2);
     await expect(list.getByRole("option").first()).toHaveText(/^colors\.ts/);
+    if (browserName === "chromium") {
+        const selected = list.getByRole("option", { selected: true });
+        await expect(selected.locator("code")).toHaveCSS("color", await selected.evaluate(el => getComputedStyle(el).color));
+    }
     await source.press("ArrowDown");
     await source.press("Enter");
     const last = (await source.inputValue()).lastIndexOf("accent");

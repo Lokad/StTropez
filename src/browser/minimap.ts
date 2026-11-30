@@ -19,7 +19,7 @@ function excerpt(view: Overview, row: number): PresentedLine | undefined {
 }
 
 /** Paint actual glyphs into a back buffer. Publish whole images so an edit never blanks the strip. */
-function paintThumbnail(canvas: HTMLCanvasElement, probe: HTMLElement, view: Overview, decorate?: LineDecorator, lineClass?: LineClass) {
+function paintThumbnail(canvas: HTMLCanvasElement, palette: HTMLElement, view: Overview, decorate?: LineDecorator, lineClass?: LineClass) {
     const owner = canvas.ownerDocument, win = owner.defaultView!, image = owner.createElement("canvas");
     image.width = Math.ceil(view.width * view.pixelRatio); image.height = Math.ceil(view.height * view.pixelRatio);
     const ink = image.getContext("2d"), output = canvas.getContext("2d");
@@ -30,16 +30,20 @@ function paintThumbnail(canvas: HTMLCanvasElement, probe: HTMLElement, view: Ove
     ink.font = "600 10px monospace"; ink.textBaseline = "alphabetic";
     const advance = ink.measureText("M").width, sx = cellWidth / advance, sy = pitch / 11;
     ink.setTransform(view.pixelRatio * sx, 0, 0, view.pixelRatio * sy, 0, 0);
-    const palette = new Map<string, { color: string; background: string }>();
+    palette.replaceChildren();
+    const samples = new Map<string, { element: HTMLElement; color: string; background: string }>();
     function style(name: string, properties?: InlineDecoration["properties"]) {
         const key = properties ? JSON.stringify([name, properties]) : name;
-        let result = palette.get(key);
+        let result = samples.get(key);
         if (!result) {
+            const probe = owner.createElement("span");
             probe.className = name;
             if (properties) applyDecorationProperties(probe, properties);
+            palette.append(probe);
             const css = win.getComputedStyle(probe);
-            result = { color: css.color, background: css.backgroundColor };
-            probe.removeAttribute("class"); if (properties) probe.removeAttribute("style"); palette.set(key, result);
+            result = { element: probe, color: css.color, background: css.backgroundColor };
+            probe.remove();
+            samples.set(key, result);
         }
         return result;
     }
@@ -75,7 +79,20 @@ function paintThumbnail(canvas: HTMLCanvasElement, probe: HTMLElement, view: Ove
         frame = undefined;
     };
     frame = win.requestAnimationFrame(batch);
-    return () => { if (frame !== undefined) win.cancelAnimationFrame(frame); };
+    return {
+        cancel() { if (frame !== undefined) win.cancelAnimationFrame(frame); },
+        colorsChanged(color: string) {
+            if (color !== view.color) return true;
+            for (const sample of samples.values()) palette.append(sample.element);
+            let changed = false;
+            for (const sample of samples.values()) {
+                const css = win.getComputedStyle(sample.element);
+                if (css.color !== sample.color || css.backgroundColor !== sample.background) { changed = true; break; }
+            }
+            palette.replaceChildren();
+            return changed;
+        },
+    };
 }
 
 export function mountMinimap(root: HTMLElement, scroll: (top: number) => void, decorate?: LineDecorator, lineClass?: LineClass) {
@@ -87,14 +104,12 @@ export function mountMinimap(root: HTMLElement, scroll: (top: number) => void, d
     const canvas = owner.createElement("canvas");
     canvas.width = canvas.height = 0;
     const palette = owner.createElement("div");
-    const probe = owner.createElement("span");
     palette.hidden = true;
     preview.hidden = true;
-    palette.append(probe);
     anchor.setAttribute("aria-hidden", "true");
     track.append(canvas, marker); anchor.append(track, palette, preview); root.prepend(anchor);
     const listeners = new AbortController(), listen = listenUntil(listeners.signal);
-    let view: Overview | undefined, previous: readonly unknown[] | undefined, cancel: (() => void) | undefined;
+    let view: Overview | undefined, previous: readonly unknown[] | undefined, thumbnail: ReturnType<typeof paintThumbnail>;
     let maximum = 0, travel = 0, markerTop = 0, markerHeight = 0, paneHeight = 0, scrollTop = 0;
     let drag: { id: number; pointer: number; scrollFraction: number } | undefined;
     let previewLabel: (line: number | null) => string;
@@ -156,6 +171,7 @@ export function mountMinimap(root: HTMLElement, scroll: (top: number) => void, d
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) listen(track, type, end);
     listen(track, "dblclick", event => { event.preventDefault(); event.stopPropagation(); });
     return {
+        colorsChanged: (color: string) => thumbnail?.colorsChanged(color) ?? false,
         paint(document: DocumentSnapshot, index: Overview["index"], width: number, height: number, top: number, extent: number,
             lineHeight: number, padding: number, color: string, tabSize: number, pixelRatio: number, epoch: number,
             label: (line: number | null) => string) {
@@ -166,13 +182,13 @@ export function mountMinimap(root: HTMLElement, scroll: (top: number) => void, d
             const mapHeight = Math.min(height, Math.max(1, Math.ceil(extent * rowPitch / lineHeight)));
             const key = [document.buffer, index, width, mapHeight, extent, lineHeight, color, tabSize, pixelRatio, epoch, document.revision];
             if (!previous || key.some((value, i) => value !== previous![i])) {
-                cancel?.(); previous = key;
+                thumbnail?.cancel(); previous = key;
                 const refreshPreview = view?.document.buffer !== document.buffer || view.index !== index || view.scale !== mapHeight / extent;
                 view = { document, index, width, height: mapHeight, scale: mapHeight / extent, lineHeight, padding, color, tabSize, pixelRatio };
                 track.style.width = width + "px"; track.style.height = mapHeight + "px";
                 preview.style.right = (width + 4) + "px";
                 preview.style.maxWidth = Math.max(0, root.clientWidth - width - 8) + "px";
-                if (width && mapHeight) cancel = paintThumbnail(canvas, probe, view, decorate, lineClass);
+                thumbnail = width && mapHeight ? paintThumbnail(canvas, palette, view, decorate, lineClass) : undefined;
                 if (refreshPreview && pointerY !== undefined) previewRow = -1;
             }
             maximum = Math.max(0, extent - height); paneHeight = height; scrollTop = top;
@@ -185,6 +201,6 @@ export function mountMinimap(root: HTMLElement, scroll: (top: number) => void, d
             track.classList.toggle("st-minimap-scrollable", travel > 0);
             marker.style.height = markerHeight + "px"; marker.style.transform = `translateY(${markerTop}px)`;
         },
-        dispose() { cancel?.(); listeners.abort(); drag = undefined; view = undefined; previous = undefined; anchor.remove(); }
+        dispose() { thumbnail?.cancel(); listeners.abort(); drag = undefined; view = undefined; previous = undefined; anchor.remove(); }
     };
 }

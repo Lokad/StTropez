@@ -14,6 +14,8 @@ test("minimap gestures preserve focus and multiple selections as the document pr
         window.presentationFixture = { workspace, resource: resource.id, host, editor };
         if (viewport.settings().minimap || host.querySelector("canvas")) throw new Error("Expected an opt-in overview.");
         viewport.configure({ minimap: true });
+        editor.decorations.addProvider({ order: 0, minimap: true,
+            provide: line => [{ from: line.from, to: line.to, className: "sample-ink" }] });
         editor.view.setSelections(workspace.document(resource.id).revision, [{ anchor: 6, head: 2 }, { anchor: 9, head: 9 }], 0);
         editor.focus(); viewport.flush();
         return editor.view.getSnapshot().selectionSet;
@@ -22,6 +24,23 @@ test("minimap gestures preserve focus and multiple selections as the document pr
     const bitmap = () => canvas.evaluate(c => (c as HTMLCanvasElement).toDataURL());
     await expect.poll(() => canvas.evaluate(c => (c as HTMLCanvasElement).width)).toBeGreaterThan(0);
     const original = await bitmap(), trackBox = (await track.boundingBox())!;
+    await page.addStyleTag({ content: "[data-palette=alternate] .sample-ink { color: #27ac78 }" });
+    const extraRenders = await page.evaluate(async () => {
+        const { host, editor } = window.presentationFixture;
+        const first = editor.viewport.getDiagnostics().renders;
+        for (let i = 0; i < 6; i++) {
+            host.classList.toggle("unrelated");
+            host.style.setProperty("--host-progress", String(i));
+            await new Promise(requestAnimationFrame);
+        }
+        await new Promise(requestAnimationFrame);
+        return editor.viewport.getDiagnostics().renders - first;
+    });
+    expect(extraRenders).toBe(0);
+    await page.evaluate(() => window.presentationFixture.host.dataset.palette = "alternate");
+    await expect.poll(bitmap).not.toBe(original);
+    await page.evaluate(() => delete window.presentationFixture.host.dataset.palette);
+    await expect.poll(bitmap).toBe(original);
     await page.evaluate(() => window.presentationFixture.host.style.setProperty("--st-foreground", "#e02222"));
     await expect.poll(bitmap).not.toBe(original);
     await page.evaluate(() => window.presentationFixture.host.style.removeProperty("--st-foreground"));

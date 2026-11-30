@@ -15,6 +15,8 @@ function parent(element: Element): Element | null {
 /** Watch inherited host styles without observing row painting or other editors' subtrees. */
 export function watchViewportStyle(element: HTMLElement, invalidate: () => void) {
     const ancestors = new Set<Node>();
+    const scheme = element.ownerDocument.defaultView!.matchMedia("(prefers-color-scheme: dark)");
+    scheme.addEventListener("change", invalidate);
     const observer = new MutationObserver(records => {
         if (records.some(change => Array.from(change.removedNodes).some(node => ancestors.has(node)))) refresh();
         else if (!records.some(change => change.type === "attributes")) return;
@@ -25,11 +27,11 @@ export function watchViewportStyle(element: HTMLElement, invalidate: () => void)
         ancestors.clear();
         for (let node: Element | null = element; node; node = parent(node)) {
             ancestors.add(node);
-            observer.observe(node, { attributeFilter: ["class", "style", "data-theme"], childList: node !== element });
+            observer.observe(node, { attributes: true, childList: node !== element });
         }
     }
     refresh();
-    return { refresh, dispose: () => observer.disconnect() };
+    return { refresh, dispose() { observer.disconnect(); scheme.removeEventListener("change", invalidate); } };
 }
 
 /** CSS zoom scales client rectangles, while scrolling and inline styles keep local CSS units. */

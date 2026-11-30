@@ -612,9 +612,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         // Use the probe's layout width in CSS pixels before scaling logical columns.
         columnWidth = parseFloat(win.getComputedStyle(probe).width) / 64 || 8.4;
         const style = win.getComputedStyle(root); naturalLineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.6; lineHeight = naturalLineHeight;
-        const font = [style.fontFamily, style.fontSize, style.fontWeight, style.fontStyle, style.fontStretch, style.letterSpacing, style.wordSpacing,
-            style.tabSize, style.fontVariant, style.fontVariantLigatures, style.fontKerning,
-            style.fontFeatureSettings, style.fontVariationSettings, style.textAlign, style.textTransform, style.textIndent].join("|");
+        const font = fontKey(style);
         if (font !== measuredFont) {
             measuredWidth = 0;
             measuredFont = font;
@@ -991,7 +989,19 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             PageUp: [0, -height * .9], PageDown: [0, height * .9] }[event.key];
         if (delta) { event.preventDefault(); setScroll({ left: position(x, left + delta[0]!), top: position(y, top + delta[1]!) }); }
     });
-    const styles = watchViewportStyle(root, invalidate);
+    function fontKey(style: CSSStyleDeclaration) {
+        return [style.fontFamily, style.fontSize, style.fontWeight, style.fontStyle, style.fontStretch, style.letterSpacing,
+            style.wordSpacing, style.tabSize, style.fontVariant, style.fontVariantLigatures, style.fontKerning, style.lineHeight,
+            style.fontFeatureSettings, style.fontVariationSettings, style.textAlign, style.textTransform, style.textIndent].join("|");
+    }
+    const styles = watchViewportStyle(root, () => {
+        const style = win.getComputedStyle(root);
+        if (fontKey(style) !== measuredFont) invalidate();
+        else if (minimap?.colorsChanged(style.color)) {
+            overviewEpoch++;
+            schedule();
+        }
+    });
     const observer = new ResizeObserver(() => {
         styles.refresh();
         schedule();
