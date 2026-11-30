@@ -296,6 +296,8 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
     function correctScrollbarReveal(): boolean {
         const targetTop = y.toPhysical(top), targetLeft = x.toPhysical(left);
         if (Math.abs(root.scrollTop - targetTop) <= 1 && Math.abs(root.scrollLeft - targetLeft) <= 1) return false;
+        physicalTop = targetTop;
+        physicalLeft = targetLeft;
         root.scrollTo({ top: targetTop, left: targetLeft, behavior: "instant" });
         return true;
     }
@@ -312,6 +314,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         revealSettling = win.requestAnimationFrame(check);
     }
     let top = 0, left = 0, width = 0, height = 0, gutterWidth = 0, lineHeight = 22.4, columnWidth = 8.4;
+    let physicalTop = 0, physicalLeft = 0;
     let x = scrollAxis(0, 0), y = scrollAxis(0, 0), renderedRevision: number | null = null, renderedIndex: RowIndex = currentFolds().index, renderedFoldGeneration = -1, observedFoldRevision = currentFolds().revision;
     let comparisonRows: ViewportComparisonRows | undefined, rowGeneration = 0, renderedAlignmentId: number | null = null, naturalLineHeight = lineHeight;
     let renderedSelection: Selection | null = null;
@@ -422,9 +425,8 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
     const createMinimap = () => mountMinimap(root, top => {
         if (!live()) return;
         setScroll({ top });
-        // A native scroll notification from the preceding drag step can arrive before
-        // the next render. Make it observe the current destination, as a real thumb does.
-        root.scrollTop = y.toPhysical(top);
+        physicalTop = y.toPhysical(top);
+        root.scrollTop = physicalTop;
     }, line => decorations.present(line, true), line => decorations.lineClasses(line, true));
     let minimap = settings.minimap ? createMinimap() : undefined;
     function rebindComparison(document: DocumentSnapshot, folds: FoldingSnapshot) {
@@ -762,8 +764,10 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         // slightly smaller, making classic scrollbars repeatedly add/remove each other.
         spacer.style.height = `${Math.min(y.extent, y.physicalExtent)}px`;
         if (requested && scrollbarPressed) settleScrollbarReveal();
-        root.scrollLeft = x.toPhysical(left);
-        root.scrollTop = y.toPhysical(top);
+        physicalLeft = x.toPhysical(left);
+        physicalTop = y.toPhysical(top);
+        root.scrollLeft = physicalLeft;
+        root.scrollTop = physicalTop;
         surface.style.setProperty("--st-gutter-width", `${gutterWidth}px`);
         surface.style.setProperty("--st-minimap-width", `${mapWidth}px`);
         layer.style.setProperty("--st-text-area-width", `${width}px`);
@@ -951,9 +955,23 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             if (correctScrollbarReveal()) settleScrollbarReveal();
             return;
         }
-        const newTop = y.toLogical(root.scrollTop), newLeft = x.toLogical(root.scrollLeft);
-        // Ignore quantization from writes to native fractional/scaled scroll offsets.
-        if (Math.abs(root.scrollTop - y.toPhysical(top)) > 1 || Math.abs(root.scrollLeft - x.toPhysical(left)) > 1) { top = newTop; left = newLeft; anchor = undefined; horizontalAnchor = undefined; fragmentPlacement = undefined; schedule(); }
+        // An echo of our last DOM write may arrive after the next wheel delta, before its paint.
+        const nativeTop = root.scrollTop, nativeLeft = root.scrollLeft;
+        const vertical = Math.abs(nativeTop - physicalTop) > 1;
+        const horizontal = Math.abs(nativeLeft - physicalLeft) > 1;
+        if (!vertical && !horizontal) return;
+        if (vertical) {
+            physicalTop = nativeTop;
+            top = y.toLogical(nativeTop);
+        }
+        if (horizontal) {
+            physicalLeft = nativeLeft;
+            left = x.toLogical(nativeLeft);
+        }
+        anchor = undefined;
+        horizontalAnchor = undefined;
+        fragmentPlacement = undefined;
+        schedule();
     });
     listen(root, "wheel", event => {
         if (event.defaultPrevented || event.ctrlKey || event.metaKey) return;

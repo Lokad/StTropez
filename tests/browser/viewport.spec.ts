@@ -20,6 +20,32 @@ test("reloading shorter and empty text resets both live viewport row indexes", a
     }
 });
 
+test("a continuous wheel gesture scrolls by the sum of its delivered deltas", async ({ page, browserName }) => {
+    const root = page.locator("#primary .st-viewport");
+    await root.hover();
+    await root.evaluate(node => {
+        node.dataset.wheelDistance = "0";
+        node.addEventListener("wheel", event => {
+            if (event.isTrusted) node.dataset.wheelDistance = String(Number(node.dataset.wheelDistance) + event.deltaY);
+        });
+    });
+    if (browserName === "chromium") {
+        const box = (await root.boundingBox())!;
+        const session = await page.context().newCDPSession(page);
+        await session.send("Input.synthesizeScrollGesture", { x: box.x + 80, y: box.y + 60,
+            yDistance: -1000, speed: 800, gestureSourceType: "mouse" });
+        await session.detach();
+    } else {
+        for (let frame = 0; frame < 30; frame++) {
+            await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())));
+            await page.mouse.wheel(0, 20);
+        }
+    }
+    const expected = browserName === "chromium" ? 1000 : 600;
+    await expect.poll(() => root.evaluate(node => Number(node.dataset.wheelDistance))).toBeCloseTo(expected, 0);
+    await expect.poll(() => root.evaluate(node => node.scrollTop)).toBeCloseTo(expected, 0);
+});
+
 test("browser zoom wheels are not cancelled or interpreted as editor scrolling", async ({ page }) => {
     await page.evaluate(() => window.viewportFixture.scroll("primary", 2000, 0)); await ready(page);
     const root = page.locator("#primary .st-viewport"), before = await page.evaluate(() => window.viewportFixture.snapshot().primary.scrollTop);

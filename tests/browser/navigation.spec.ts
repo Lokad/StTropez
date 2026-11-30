@@ -127,7 +127,15 @@ test("line selection grows on repeat and scrolling leaves its text and keyboard 
         expect(Math.abs(after.primary.viewport.scrollTop - distance)).toBeLessThanOrEqual(1);
         expect(after.primary.selection).toEqual(before.primary.selection);
     }
-    await expect(page.getByRole("textbox", { name: "Primary source", exact: true })).toBeFocused();
+    const sourceInput = page.getByRole("textbox", { name: "Primary source", exact: true });
+    await sourceInput.evaluate(node => {
+        for (let i = 0; i < 5; i++) node.dispatchEvent(new KeyboardEvent("keydown", {
+            key: "ArrowDown", code: "ArrowDown", ctrlKey: true, bubbles: true, cancelable: true,
+        }));
+    });
+    await ready(page);
+    expect(Math.abs((await snapshot(page)).primary.viewport.scrollTop - 5 * lineHeight)).toBeLessThanOrEqual(1);
+    await expect(sourceInput).toBeFocused();
     await page.keyboard.type("X");
     await expect(page.locator("#primary .st-viewport-row").first()).toHaveJSProperty("textContent", "Xthree");
 });
