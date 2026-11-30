@@ -200,6 +200,11 @@ Select its active layout and input source. Use the focus buttons to switch field
 Download the JSON after the last step, or earlier to keep a partial run. It includes key and composition events,
 text, selection and any differences the tester recorded. Keep browser-automation traces labeled as such.
 
+The Windows fixtures cover Chrome, Edge and Firefox on all three layouts using USB scan codes. They include
+dead keys, AltGr and a CRLF clipboard round trip between the editor and a plain text field. The keymap test
+uses the recorded shortcuts. The browser input test replays editor events and compares text, selection and
+fold state with the Windows results. [Captured traces](../tests/fixtures/windows-keyboard/)
+
 Record OS, browser, keyboard layout, exact action, expected text and selection, and visible result. Keep
 unavailable checks pending. [Support matrix](README.md#support-matrix)
 

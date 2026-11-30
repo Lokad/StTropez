@@ -3,21 +3,17 @@ import test from "node:test";
 import type { TextEditor } from "../src/browser/text-editor.ts";
 import { createCommandRegistry } from "../src/browser/command-registry.ts";
 import { defaultEditorShortcuts, editorCommandLabels } from "../src/browser/editor-commands.ts";
+import { windowsKeyboardTraces } from "./helpers/windows-keyboard.ts";
 
 type Key = readonly [key: string, code: string, keyCode: number];
 const named: Record<string, number> = {
     Tab: 9, Enter: 13, Backspace: 8, Delete: 46, Home: 36, End: 35,
     ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, PageUp: 33, PageDown: 34,
 };
-const punctuation: Record<string, readonly [us: Key, french: Key]> = {
-    "/": [["/", "Slash", 191], [":", "Period", 191]],
-    ".": [[".", "Period", 190], [";", "Comma", 59]],
-    "[": [["[", "BracketLeft", 219], [")", "Minus", 219]],
-    "]": [["]", "BracketRight", 221], ["Dead", "BracketLeft", 0]],
-    "{": [["{", "BracketLeft", 219], ["°", "Minus", 219]],
-    "}": [["}", "BracketRight", 221], ["Dead", "BracketLeft", 221]],
-    "|": [["|", "Backslash", 220], ["µ", "Backslash", 220]],
+const punctuationSteps: Record<string, string> = {
+    "/": "line-comment", ".": "quick-fix", "[": "outdent", "]": "indent", "{": "fold", "}": "unfold", "|": "bracket",
 };
+const captures = windowsKeyboardTraces();
 const bindings = {
     "Tab": "indent", "Shift+Tab": "outdent", Enter: "newline", "Shift+Enter": "newline",
     "Ctrl+z": "undo", "Ctrl+Shift+z": "redo", "Ctrl+y": "redo", "Ctrl+a": "select-all",
@@ -35,7 +31,7 @@ const bindings = {
     "Ctrl+Shift+Backspace": "delete-word-backward", "Ctrl+Shift+Delete": "delete-word-forward",
 };
 
-for (const layout of ["US International", "French AZERTY"]) {
+for (const layout of ["US QWERTY and US International", "French AZERTY"]) {
     test(`default editing shortcuts on ${layout}`, t => {
         const pane = {} as TextEditor;
         const registry = createCommandRegistry(false, () => true, () => () => true, () => pane);
@@ -67,8 +63,20 @@ for (const layout of ["US International", "French AZERTY"]) {
             const name = modifiers.pop()!;
             const french = layout === "French AZERTY";
             let stroke: Key;
-            if (punctuation[name]) stroke = punctuation[name][french ? 1 : 0];
-            else if (named[name]) stroke = [name, name, named[name]];
+            if (punctuationSteps[name]) {
+                const layouts = captures.filter(({ trace }) => (trace.layout === "French AZERTY") === french);
+                assert.ok(layouts.length);
+                for (const capture of layouts) {
+                    const step = capture.trace.steps.find(row => row.id === punctuationSteps[name]);
+                    const event = step?.events.find(e => e.type === "keydown" && e.key !== "Control" && e.key !== "Shift");
+                    assert.ok(event?.code && event.key && event.keyCode !== undefined, capture.name);
+                    const mods = [event.ctrlKey && "Ctrl", event.altKey && "Alt", event.shiftKey && "Shift"];
+                    const keys = mods.filter((mod): mod is string => typeof mod === "string");
+                    assert.equal(send([event.key, event.code, event.keyCode], keys, event.altGraph), command, capture.name);
+                }
+                return;
+            }
+            if (named[name]) stroke = [name, name, named[name]];
             else {
                 assert.match(name, /^[a-z]$/);
                 const letter = name.toUpperCase();

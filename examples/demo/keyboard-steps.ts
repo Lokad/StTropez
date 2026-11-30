@@ -125,7 +125,7 @@ export function keyboardSteps(layout: string): KeyboardStep[] {
                 s.anchor === s.plainAnchor &&
                 s.head === s.plainHead &&
                 (["plain", "editor"] as const).every((target) =>
-                    events.some((e) => e.target === target && e.type === "keydown" && e.key === key)
+                    events.some((e) => e.target === target && e.type === "keydown" && e.code === key)
                 )
         });
     }

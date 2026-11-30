@@ -28,7 +28,7 @@ The supported document size is **512,000 UTF-8 bytes**. Typing and scrolling are
 | Area | Supported | Outside scope | Requires host or device checks |
 | --- | --- | --- | --- |
 | Editing | UTF-16 edits, multiple selections, shared Undo, host language rules, bounded input and rows | Word wrap, rich-text editing | Touch selection, native Undo/Redo menus |
-| Keyboard | French AZERTY, US QWERTY, US International, keyboard navigation and focus traversal | Other layouts, multi-character IMEs | Physical shortcuts, dead keys and AltGr on each layout |
+| Keyboard | French AZERTY, US QWERTY, US International, keyboard navigation and focus traversal | Other layouts, multi-character IMEs | Host shortcuts and device-specific keys |
 | Clipboard and drag | Plain-text events, host conversion, captured transfers | General rich-document import | OS clipboard formats and permissions, cross-app drag images and tokens |
 | Search and review | Literal and regex replacement, immutable baselines, editable comparisons, pane-local folds and aligned rows | General merge UI | Host review and retention policies |
 | Recovery | Explicit teardown, cached-page retention, save conflicts and host-managed drafts | Persistent Undo across sessions, crash durability | Native app termination, back/forward cache across devices and browsers, host storage |

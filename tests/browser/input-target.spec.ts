@@ -1,4 +1,59 @@
 import { test, expect } from "./fixtures.ts";
+import { readFile } from "node:fs/promises";
+import { windowsKeyboardTraces, type WindowsKeyboardTrace } from "../helpers/windows-keyboard.ts";
+import { keyboardSteps } from "../../examples/demo/keyboard-steps.ts";
+
+test("Windows keyboard traces reproduce editor text, selection and commands", async ({ page }) => {
+    for (const { name, trace } of windowsKeyboardTraces()) {
+        const steps = keyboardSteps(trace.layout);
+        expect(trace.steps.map(step => step.id), name).toEqual(steps.map(step => step.id));
+        for (const [index, step] of trace.steps.entries()) {
+            expect(steps[index]!.matches(step.after, step.events), name + " " + step.id).toBe(true);
+        }
+        await page.goto("/keyboard.html");
+        await page.getByLabel("Windows layout").selectOption(trace.layout);
+        await page.getByLabel("Input source").selectOption("Browser automation");
+        await page.getByRole("button", { name: "Start check" }).click();
+        await page.evaluate(async steps => {
+            const button = (id: string) => document.getElementById(id) as HTMLButtonElement;
+            for (const step of steps) {
+                while (document.getElementById("status")!.textContent === "Preparing sample…") {
+                    await new Promise(requestAnimationFrame);
+                }
+                button("focus-editor").click();
+                const input = document.querySelector<HTMLTextAreaElement>("#pane textarea")!;
+                for (const event of step.events.filter(e => e.target === "editor")) {
+                    const init = { ...event, bubbles: true, cancelable: true };
+                    if (event.type === "keydown" || event.type === "keyup") {
+                        input.dispatchEvent(new KeyboardEvent(event.type, { ...init, modifierAltGraph: !!event.altGraph }));
+                    } else if (event.type === "paste" || event.type === "copy") {
+                        const data = new DataTransfer();
+                        if (event.type === "paste") data.setData("text/plain", step.after.plain.replaceAll("\n", "\r\n"));
+                        const transfer = new Event(event.type, init);
+                        Object.defineProperty(transfer, "clipboardData", { value: data });
+                        input.dispatchEvent(transfer);
+                    } else if (event.type === "beforeinput" || event.type === "input") {
+                        // Untrusted events have no native insertion. Supply the text Windows committed to the textarea.
+                        if (event.type === "input" && event.data != null) {
+                            input.setRangeText(event.data, input.selectionStart, input.selectionEnd, "end");
+                        }
+                        input.dispatchEvent(new InputEvent(event.type, init));
+                    } else throw new Error(`No replay for ${event.type} in ${step.id}`);
+                }
+                // Record even a mismatch so the assertion reports the exact step and resulting document.
+                button("different").click();
+            }
+        }, trace.steps);
+        const download = page.waitForEvent("download");
+        await page.getByRole("button", { name: "Download JSON" }).click();
+        const file = await download;
+        const replay: WindowsKeyboardTrace = JSON.parse(await readFile((await file.path())!, "utf8"));
+        const state = ({ id, after }: WindowsKeyboardTrace["steps"][number]) => ({
+            id, text: after.text, anchor: after.anchor, head: after.head, quickFix: after.quickFix, folded: after.folded,
+        });
+        expect(replay.steps.map(state), name).toEqual(trace.steps.map(state));
+    }
+});
 
 test("bounded input remains bounded during a bulk insertion with one edit and undo unit", async ({ page }, info) => {
     await page.goto("/hosts/plain/");
