@@ -594,8 +594,13 @@ function rememberView(): void {
 }
 
 function mountFile(file: DemoFile, focus?: "working" | "reference"): void {
-    if (!project || disposed || refusePendingEdit()) return;
-    if (active && active !== file) replaceResult.hidden = true;
+    if (!project || disposed) return;
+    const switching = active !== undefined && active !== file;
+    // Leaving a file cancels its pending replacement. A panel change on the same file waits for commit.
+    const cancelReplacement = switching && find.getSnapshot()?.status === "replacing";
+    if (cancelReplacement) find.close();
+    if (refusePendingEdit()) return;
+    if (switching && !cancelReplacement) replaceResult.hidden = true;
     rememberView();
     detachView(panel === "problems");
     active = file;

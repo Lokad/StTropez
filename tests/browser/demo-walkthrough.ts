@@ -43,10 +43,10 @@ export async function runDemoActions(page: Page, url = "/") {
     await source.press("Control+z");
     await expect(page.locator("#editor")).not.toContainText("// Reviewed by the demo host command.");
     await command("Demo host: refactor, then fail (recovery demo)");
-    await expect(actions.getByLabel("Quick-fix status")).toContainText("deliberately failed");
-    await expect(actions.getByLabel("Quick-fix status")).toContainText("undoable");
+    await expect(notice).toContainText("deliberately failed");
+    await expect(notice).toContainText("undoable");
     await expect(page.locator("#editor")).toContainText("import { discountRate }");
-    await actions.getByRole("button", { name: "Cancel fix", exact: true }).click(); await source.press("Control+z");
+    await source.press("Control+z");
     await expect(page.locator("#editor")).toContainText("import { exampleRate }");
     await command("Demo host: refactor, then check");
     await expect(notice).toContainText("Project check passed after the two-file rename");
