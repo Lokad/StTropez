@@ -131,7 +131,6 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`AnchoredOverlayOptions`](../src/browser/anchored-overlay.ts) | type |  |
 | [`attachEditorLanguage`](../src/browser/editor-language.ts) | function | Independently mounted panels on the same editor and provider share its source binding. |
 | [`attachLineTokenizer`](../src/browser/line-tokenizer.ts) | function | Color one editor and reuse unchanged lines when their incoming lexer state agrees. |
-| [`bindFindCommands`](../src/browser/find-controls.ts) | function | Bind the shared Find shortcuts to one pane and the host fields that act on it. |
 | [`BracketHighlights`](../src/browser/bracket-highlights.ts) | type |  |
 | [`BracketHighlightSnapshot`](../src/browser/bracket-highlights.ts) | type |  |
 | [`BrowserLspWorkspace`](../src/browser/lsp-workspace.ts) | class | Shares the protocol workspace's bindings and scopes. |
@@ -159,10 +158,8 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`CompletionSnapshot`](../src/browser/completion-controller.ts) | type |  |
 | [`CompletionSnippet`](../src/browser/completion-controller.ts) | type |  |
 | [`ControlStrings`](../src/browser/control-strings.ts) | type |  |
-| [`createFindController`](../src/browser/find.ts) | function | Host-rendered find UI; scanning/planning yield, while replacement uses one captured transaction. |
 | [`createFoldingController`](../src/browser/folding-controller.ts) | function | One discovery policy for one retained view. |
 | [`createNavigationHistory`](../src/browser/navigation-history.ts) | function | Keep successful jumps and map the saved positions through document changes. |
-| [`createRegexFindBackend`](../src/browser/regex-find.ts) | function | The host creates a dedicated module worker from the shipped browser/regex-worker.js asset. |
 | [`DecorationLayer`](../src/browser/decoration-layers.ts) | type |  |
 | [`DecorationLayerOptions`](../src/browser/decoration-layers.ts) | type |  |
 | [`DecorationLayers`](../src/browser/decoration-layers.ts) | type |  |
@@ -221,8 +218,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`HoverSnapshot`](../src/browser/hover-controller.ts) | type |  |
 | [`InlineDecoration`](../src/browser/viewport.ts) | type |  |
 | [`InputConflictDetail`](../src/browser/input-events.ts) | type | A recovery notification, not permission to apply an edit. |
-| [`inputConflictEvent`](../src/browser/input-events.ts) | value | Dispatched on the editor's input. |
-| [`isEditorIdle`](../src/browser/captured-view.ts) | function | A mounted, enabled editor with no composition or host insertion in progress. |
+| [`isEditorIdle`](../src/browser/captured-view.ts) | function | A mounted, enabled editor with no composition, insertion or replacement in progress. |
 | [`LanguageCommandOptions`](../src/browser/language-command.ts) | type |  |
 | [`LanguageCommands`](../src/browser/language-command.ts) | type |  |
 | [`LineClass`](../src/browser/viewport.ts) | type |  |
@@ -232,8 +228,6 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`LocationChooserOptions`](../src/browser/location-chooser.ts) | type |  |
 | [`LspHighlightController`](../src/browser/lsp-highlights.ts) | type |  |
 | [`LspHighlightSnapshot`](../src/browser/lsp-highlights.ts) | type |  |
-| [`mountAnchoredOverlay`](../src/browser/anchored-overlay.ts) | function | Positions a host popup against a painted source position without scrolling or focusing the editor. |
-| [`mountDocumentation`](../src/browser/documentation.ts) | function | Small documentation presentation, not a general Markdown engine. |
 | [`mountFindBar`](../src/browser/find-bar.ts) | function | Mount outside the editor subtree. |
 | [`mountTextComparison`](../src/browser/comparison.ts) | function | Two independently virtualized panes. |
 | [`mountTextEditor`](../src/browser/text-editor.ts) | function | Text editor with bounded native input and virtualized rendering. |
@@ -246,7 +240,6 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`NavigationPointerLink`](../src/browser/navigation-controller.ts) | type |  |
 | [`NavigationResult`](../src/browser/navigation-controller.ts) | type |  |
 | [`NavigationSnapshot`](../src/browser/navigation-controller.ts) | type |  |
-| [`observePointerDwell`](../src/browser/pointer-dwell.ts) | function | Observe a stationary pointer over this editor's painted text without changing selection or focus. |
 | [`openWebSocketTransport`](../src/browser/lsp-websocket.ts) | function | Host-owned, text-message JSON-RPC framing. |
 | [`Outcome`](../src/core/outcome.ts) | type | Result of a command or request against a captured workspace or view. |
 | [`OverlayAnchor`](../src/browser/anchored-overlay.ts) | type |  |
@@ -300,7 +293,6 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 
 | Export | Kind | Purpose |
 | --- | --- | --- |
-| [`createLspCommandRunner`](../src/protocol/lsp-command.ts) | function | One confirmed command per session. |
 | [`createLspFoldingClient`](../src/protocol/lsp-folding.ts) | function |  |
 | [`createRpcTransportPair`](../src/protocol/json-rpc.ts) | function | In-memory client and server endpoints for scripting a provider with a host-controlled delivery queue. |
 | [`DocumentationContent`](../src/core/documentation.ts) | type |  |

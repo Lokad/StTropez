@@ -17,7 +17,7 @@ export function corpus(id: CorpusId): string {
 }
 
 /** 14,413 lines of nested source. The space-indented form is exactly 512,000 UTF-8 bytes. */
-export function commandCorpus(tabs: boolean, reserveBytes: number): string {
+export function commandCorpus(tabs: boolean, reserveBytes: number, symbols = false): string {
     const sections: string[][] = [];
     let bytes = 0;
     for (let index = 0; index < 1_201; index++) {
@@ -35,7 +35,11 @@ export function commandCorpus(tabs: boolean, reserveBytes: number): string {
             "  }",
             "  return total; }",
         ];
-        bytes += section.join("\n").length + 1;
+        if (symbols) {
+            for (let row = 0; row < section.length; row++)
+                if ((index * section.length + row) % 20 === 0) section[row] += " // coût €";
+        }
+        bytes += new TextEncoder().encode(section.join("\n")).length + 1;
         sections.push(section);
     }
     // Vary the comment lengths within one byte while keeping the same rows and nesting in both forms.

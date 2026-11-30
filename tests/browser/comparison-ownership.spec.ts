@@ -3,7 +3,8 @@ import { fixtureModules } from "../helpers/fixture-modules.ts";
 
 const serveModules = fixtureModules({
     core: "src/index.ts",
-    kernels: "src/kernels/index.ts",
+    diff: "src/core/diff.ts",
+    find: "src/browser/find.ts",
     comparison: "src/browser/comparison.ts",
     tools: "src/browser/index.ts",
 });
@@ -32,7 +33,8 @@ test("independent comparison modules share workspace identity and release retain
         });
         const one = first.mountTextComparison(host, workspace, source.id, baseline, { view, workBudget: 256 });
         const two = second.mountTextComparison(host, workspace, source.id, baseline, { view, controls: false });
-        const { createFindController, createFoldingController } = await import(path + "tools.js") as typeof import("../../src/browser/index.ts");
+        const { createFindController } = await import(path + "find.js") as typeof import("../../src/browser/find.ts");
+        const { createFoldingController } = await import(path + "tools.js") as typeof import("../../src/browser/index.ts");
         const editor = one.panes.reference, old = workspace.resource(editor.view.documentId), oldLease = workspace.acquire(old.id);
         const distinct = old.id !== two.panes.reference.view.documentId;
         const internal = old.metadata.getSnapshot().visibility === "internal";
@@ -196,7 +198,7 @@ test("browser comparison work yields with large requested budgets and cancels it
     const results = await page.evaluate(async () => {
         const path = "/comparison-ownership/";
         const { Workspace, TextBuffer } = await import(path + "core.js") as typeof import("../../src/index.ts");
-        const { TextDiff } = await import(path + "kernels.js") as typeof import("../../src/kernels/index.ts");
+        const { TextDiff } = await import(path + "diff.js") as typeof import("../../src/core/diff.ts");
         const { mountTextComparison } = await import(path + "comparison.js") as typeof import("../../src/browser/comparison.ts");
         const timeout = window.setTimeout, clear = window.clearTimeout, next = TextDiff.prototype.next;
         const clock = Object.getOwnPropertyDescriptor(performance, "now"), tasks = new Map<number, () => void>();
@@ -322,7 +324,7 @@ test("review highlights survive every typing paint while exact comparison work i
     await page.evaluate(async () => {
         const path = "/comparison-ownership/";
         const { Workspace, TextBuffer } = await import(path + "core.js") as typeof import("../../src/index.ts");
-        const { TextDiff } = await import(path + "kernels.js") as typeof import("../../src/kernels/index.ts");
+        const { TextDiff } = await import(path + "diff.js") as typeof import("../../src/core/diff.ts");
         const { mountTextComparison } = await import(path + "comparison.js") as typeof import("../../src/browser/comparison.ts");
         const workspace = new Workspace(), source = workspace.createTextResource({ scope: "test", resource: "paint", variant: "working" }, "Working", { value: "old\n" + "unchanged\n".repeat(4000) });
         const host = document.createElement("section");

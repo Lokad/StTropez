@@ -25,5 +25,5 @@ export function fixtureModules(entryPoints: Record<string, string>, plugins: Plu
     };
 }
 
-export const editorModules = fixtureModules({ core: "src/index.ts", browser: "src/browser/index.ts" });
+export const editorModules = fixtureModules({ core: "src/index.ts", browser: "src/browser/index.ts", find: "src/browser/find.ts" });
 export const viewportModules = fixtureModules({ core: "src/index.ts", viewport: "src/browser/viewport.ts" });

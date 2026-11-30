@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { appendFile, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { unzipSync } from "fflate";
@@ -20,6 +20,7 @@ async function smoke() {
     await cp("tests/fixtures/consumer", consumer, { recursive: true });
     const reference = join(consumer, "reference");
     await cp("examples/reference", reference, { recursive: true });
+    await appendFile(join(reference, "main.ts"), "\nexport { find as search };\n");
     await mkdir(join(consumer, "feed"));
     await cp(join("artifacts/nuget/feed", archive), join(consumer, "feed", archive));
     await writeFile(
@@ -123,6 +124,11 @@ async function smoke() {
             await page.getByRole("button", { name: "Use regular expression" }).click();
             await page.getByRole("textbox", { name: "Find text" }).fill("qu.te");
             await expect(page.locator(".st-find-status")).toHaveText("1 of 2");
+            const scanMs = await page.evaluate(
+                async (entry) => (await import(entry)).search.getDiagnostics().maxScanStepMs,
+                "./app.js"
+            );
+            assert.ok(Number.isFinite(scanMs) && scanMs >= 0);
             await page.getByRole("textbox", { name: "quote.ts" }).press("Control+Home");
             await page.keyboard.type("// ");
             await expect(page.locator(".st-viewport-row").first()).toHaveText(/^(\/\/ )export const accent/);

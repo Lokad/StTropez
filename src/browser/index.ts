@@ -1,14 +1,12 @@
 export { attachLineTokenizer, type LineTokenizerOptions } from "./line-tokenizer.ts";
-export { observePointerDwell } from "./pointer-dwell.ts";
 export type { PointerDwell, PointerDwellOptions, PointerDwellPosition } from "./pointer-dwell.ts";
 export type { EditorCommand, EditorCommands, EditorKeymap } from "./command-registry.ts";
 export type { ViewRestoreOptions, ViewRestoreResult, ViewState } from "./view-state.ts";
-export { editRefusedEvent, inputConflictEvent } from "./input-events.ts";
+export { editRefusedEvent } from "./input-events.ts";
 export type { EditRefusedDetail, InputConflictDetail } from "./input-events.ts";
 export type { DecorationLayer, DecorationLayerOptions, DecorationLayers, DecorationProvider } from "./decoration-layers.ts";
 export type { FoldLabels, InlineDecoration, LineClass, LineDecorator, PresentedLine, RenderedRowBounds, RevealAlignment, RevealOptions, TextViewport, TextViewportOptions, ViewportSettings, ViewportActivity, ViewportDiagnostics, ViewportSnapshot } from "./viewport.ts";
 export { mountTextEditor } from "./text-editor.ts";
-export { mountAnchoredOverlay } from "./anchored-overlay.ts";
 export type { AnchoredOverlay, AnchoredOverlayOptions, OverlayAnchor, OverlayPosition, OverlayHideReason } from "./anchored-overlay.ts";
 export type { BracketHighlights, BracketHighlightSnapshot } from "./bracket-highlights.ts";
 export type { CharacterWarningHighlights, CharacterWarningCapture } from "./character-warnings.ts";
@@ -35,7 +33,6 @@ export type { CodeActionController, CodeActionControllerOptions, CodeActionSnaps
 export type { DiagnosticController, DiagnosticControllerOptions, DiagnosticSnapshot, EditorDiagnostic } from "./diagnostic-controller.ts";
 export type { ChangedDocument, LanguageCommands, LanguageCommandOptions } from "./language-command.ts";
 export { attachEditorLanguage, type EditorLanguageOptions, type EditorLanguageAttachment } from "./editor-language.ts";
-export { mountDocumentation } from "./documentation.ts";
 export type { DocumentationOptions, DocumentationView } from "./documentation.ts";
 export type { DocumentationContent, DocumentationPart } from "../core/documentation.ts";
 export type { LspHighlightSnapshot, LspHighlightController } from "./lsp-highlights.ts";
@@ -45,11 +42,9 @@ export type { EditorEditIntent, EditorPasteHandler, EditorRevealOptions, EditorR
 export type { CapturedInsertion } from "./captured-insertion.ts";
 export { captureViewRequest, isEditorIdle } from "./captured-view.ts";
 export type { CapturedViewRequest, CapturedViewOptions } from "./captured-view.ts";
-export { bindFindCommands, type FindCommandOptions } from "./find-controls.ts";
+export type { FindCommandOptions } from "./find-controls.ts";
 export { mountFindBar, type FindBarOptions, type FindBar } from "./find-bar.ts";
-export { createFindController } from "./find.ts";
 export type { FindController, FindSnapshot, FindDiagnostics, FindReason, FindFlags, FindControllerOptions } from "./find.ts";
-export { createRegexFindBackend } from "./regex-find.ts";
 export type { RegexFindBackendOptions } from "./regex-find.ts";
 export { mountTextComparison } from "./comparison.ts";
 export type { ComparisonViewState, TextComparison, TextComparisonHunk, TextComparisonOptions, TextComparisonSnapshot, TextComparisonDiagnostics } from "./comparison.ts";

@@ -71,8 +71,7 @@ test("public input recovery reaches retained listeners inside a closed root befo
     const input = await mount(page, false);
     try {
         const result = await page.evaluate(async () => {
-            const path = "/shadow-focus/browser.js";
-            const { inputConflictEvent } = await import(path) as typeof import("../../src/browser/index.ts");
+            const inputConflictEvent = "sttropez-conflict";
             const f = window.shadowFocus, host = f.editor.element.parentElement!, listeners = new AbortController();
             const received: { detail: InputConflictDetail; frozen: boolean; bubbles: boolean; composed: boolean }[] = [];
             const states: { focused: boolean; composing: boolean; disabled: boolean }[] = [];

@@ -1,7 +1,10 @@
 import { graphemeBoundaries } from "../../../src/core/graphemes.ts";
 import { discoverIndentationFolds, Workspace } from "../../../src/index.ts";
 import type { FoldRange, Selection, TextEdit } from "../../../src/index.ts";
-import { inputConflictEvent, mountAnchoredOverlay, mountFindBar, mountTextEditor, observePointerDwell, createFoldingController } from "../../../src/browser/index.ts";
+import { mountFindBar, mountTextEditor, createFoldingController } from "../../../src/browser/index.ts";
+import { inputConflictEvent } from "../../../src/browser/input-events.ts";
+import { mountAnchoredOverlay } from "../../../src/browser/anchored-overlay.ts";
+import { observePointerDwell } from "../../../src/browser/pointer-dwell.ts";
 import type { TextEditorCommand, TextEditorEditTransform, FoldDiscovery, FoldingController, InputConflictDetail, AnchoredOverlayOptions, PointerDwellPosition } from "../../../src/browser/index.ts";
 import { commandCorpus, corpus, corpusIds } from "../workloads.ts";
 import { EditingPresentation } from "../language/presentation.ts";
@@ -44,9 +47,9 @@ const unsubscribe = workspace.observeDocument(source.id).subscribe(status); stat
 const fixture = { ready: true, graphemeBoundaries, setText, edit, select, history,
     get settled() { return !disposed && editorSettled(editors.primary) && editorSettled(editors.secondary); },
     editors,
-    prepareCommandCorpus(tabs: boolean, reserveBytes: number) {
+    prepareCommandCorpus(tabs: boolean, reserveBytes: number, symbols = false) {
         const editor = editors.primary;
-        setText(commandCorpus(tabs, reserveBytes));
+        setText(commandCorpus(tabs, reserveBytes, symbols));
         editors.secondary.dispose();
         editor.configure({ minimap: true, language: { tabSize: 2, lineComment: "//" } });
         foldingController = createFoldingController(editor, doc => discoverIndentationFolds(doc.buffer, {

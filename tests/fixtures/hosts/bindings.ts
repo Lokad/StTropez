@@ -1,7 +1,8 @@
 import type { HostPane } from "./layout.ts";
 import { registerCommandPalette } from "./command-palette.ts";
 import { focusSource, onSourceFocus } from "../../../examples/shared/source-focus.ts";
-import { editRefusedEvent, inputConflictEvent, mountTextEditor, mountTextComparison } from "../../../src/browser/index.ts";
+import { editRefusedEvent, mountTextEditor, mountTextComparison } from "../../../src/browser/index.ts";
+import { inputConflictEvent } from "../../../src/browser/input-events.ts";
 import type { ComparisonViewState, TextEditor, TextComparison, ViewState } from "../../../src/browser/index.ts";
 import type { ComparisonReversion, ComparisonTicket, DocumentId, DocumentView, Selection, Observable } from "../../../src/index.ts";
 import type { HostController } from "./controller.ts";

@@ -5,7 +5,8 @@ test("document mounts own Find, fold discovery and pending insertions across a r
     const fixture = await page.evaluateHandle(async () => {
         const path = "/presentation-fixture/";
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
-        const { mountTextEditor, createFindController, createFoldingController } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
+        const { createFindController } = await import(path + "find.js") as typeof import("../../src/browser/find.ts");
+        const { mountTextEditor, createFoldingController } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace();
         const source = workspace.createTextResource({ scope: "test", resource: "document", variant: "working" }, "Source", { value: "one\n  two\nend" });
         const view = workspace.createDocumentView(source.id);

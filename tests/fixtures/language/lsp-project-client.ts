@@ -1,6 +1,6 @@
 import type { LspCommandScope, LspScopeAccess, LspWorkspace } from "../../../src/protocol/index.ts";
 import type { ProjectCommand } from "./project-commands.ts";
-import { createLspCommandRunner } from "../../../src/protocol/index.ts";
+import { createLspCommandRunner } from "../../../src/protocol/lsp-command.ts";
 
 export type LspProjectOptions = Readonly<{ provider: LspWorkspace; reviewCommand: string; statusCommand: string;
     beforeRequest?: (session: LspScopeAccess, input: ProjectCommand) => Promise<unknown> }>;

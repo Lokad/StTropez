@@ -4,7 +4,7 @@ import { editorElement } from "./editor-element.ts";
 import { cssZoom } from "./dom-coordinates.ts";
 import { NotificationScope, Store, type Observable } from "../core/observable.ts";
 import type { TextEditor } from "./text-editor.ts";
-import { createFindController, type FindController, type FindSnapshot } from "./find.ts";
+import { createFindController, type FindController, type FindDiagnostics, type FindSnapshot } from "./find.ts";
 import { createRegexFindBackend } from "./regex-find.ts";
 import { bindFindCommands } from "./find-controls.ts";
 import { resolveControlStrings, type ControlStrings } from "./control-strings.ts";
@@ -17,6 +17,7 @@ export type FindBarOptions = Readonly<{
 }>;
 export type FindBar = Observable<FindSnapshot | null> & Readonly<{
     element: HTMLElement;
+    getDiagnostics(): FindDiagnostics | null;
     attach(editor: TextEditor): { dispose(): void };
     setTarget(editor: TextEditor): void;
     open(replace?: boolean): void;
@@ -339,7 +340,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         return { dispose: detach };
     }
     render();
-    return Object.freeze({ element: bar, ...store.observable, attach, setTarget, open, close, dispose() {
+    return Object.freeze({ element: bar, ...store.observable, getDiagnostics: () => find?.getDiagnostics() ?? null, attach, setTarget, open, close, dispose() {
         disposed = true;
         overlaySize?.disconnect();
         if (placementFrame !== undefined) win.cancelAnimationFrame(placementFrame);

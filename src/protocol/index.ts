@@ -14,7 +14,6 @@ export { LspWorkspace } from "./lsp-workspace.ts";
 export type { LspWorkspaceOptions, LspWorkspaceScope, LspScopeAccess, LspPrepare, LspBindingCapture, LspDiagnosticState, LspWorkspaceSnapshot } from "./lsp-workspace.ts";
 export type { LspTargetContext, LspTargetSource, LspTargetResolver } from "./lsp-targets.ts";
 export type { LspWorkspaceEditNote, LspEditNotes } from "./lsp-workspace-edit.ts";
-export { createLspCommandRunner } from "./lsp-command.ts";
 export type { LspCommandRunner, LspCommandScope, LspCommandReceipt, LspCommandPolicy, LspCommandRoute, LspHostCommandContext } from "./lsp-command.ts";
 export { createLspFoldingClient, type LspFoldingClient } from "./lsp-folding.ts";
 export type { DocumentationContent, DocumentationPart } from "../core/documentation.ts";

@@ -1,9 +1,10 @@
 import { RpcError } from "../../../src/protocol/index.ts";
-import { JsonRpcConnection, LspSession } from "../../../src/kernels/index.ts";
+import { JsonRpcConnection } from "../../../src/kernels/index.ts";
+import { LspSession } from "../../../src/protocol/lsp-session.ts";
 import type { JsonValue } from "../../../src/protocol/index.ts";
 import { TextBuffer } from "../../../src/core/text-buffer.ts";
 import { openWebSocketTransport } from "../../../src/browser/lsp-websocket.ts";
-import { mountDocumentation } from "../../../src/browser/index.ts";
+import { mountDocumentation } from "../../../src/browser/documentation.ts";
 
 const url = new URL("/lsp-fixture", location.href); url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
 const timers = new Set<number>();

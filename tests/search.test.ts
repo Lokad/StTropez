@@ -3,7 +3,7 @@ import test from "node:test";
 import { nextSeed } from "./fixtures/workloads.ts";
 import assert from "node:assert/strict";
 import { TextBuffer } from "../src/index.ts";
-import { LiteralSearch } from "../src/kernels/index.ts";
+import { LiteralSearch } from "../src/core/search.ts";
 import type { LiteralSearchOptions } from "../src/index.ts";
 function all(buffer: TextBuffer, query: string, budget = 3, options?: LiteralSearchOptions) {
     let previous = bufferReads(buffer); // Include construction in the first measured advance.
