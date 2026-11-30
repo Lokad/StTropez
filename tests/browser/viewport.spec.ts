@@ -23,7 +23,7 @@ test("reloading shorter and empty text resets both live viewport row indexes", a
 test("a continuous wheel gesture scrolls by the sum of its delivered deltas", async ({ page, browserName }) => {
     const root = page.locator("#primary .st-viewport");
     await root.hover();
-    await root.evaluate(node => {
+    await root.evaluate((node: HTMLElement) => {
         node.dataset.wheelDistance = "0";
         node.addEventListener("wheel", event => {
             if (event.isTrusted) node.dataset.wheelDistance = String(Number(node.dataset.wheelDistance) + event.deltaY);

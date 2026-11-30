@@ -82,7 +82,7 @@ export function attachLineTokenizer<State>(editor: TextEditor, options: LineToke
         requested = -1;
         const change = document?.change;
         const before = previous?.buffer, after = document?.buffer;
-        const edits = change && change.previousRevision === previous?.revision && forwardedChanges(change.mapping);
+        const edits = change && change.previousRevision === previous?.revision ? forwardedChanges(change.mapping) : undefined;
         let first = 0;
         if (before && after && edits?.length) {
             first = before.lineAt(edits[0]!.from);
