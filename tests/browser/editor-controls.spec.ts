@@ -258,6 +258,8 @@ test("accepting a completion keeps its visible line at the same scroll position"
     await source.press("Enter");
     await expect(row).toContainText("sample");
     expect(await viewport.evaluate(el => el.scrollTop)).toBe(top);
+    await page.keyboard.type("(2);");
+    await expect(row).toHaveText("sample(2);");
 });
 
 test("clicking the rename status or disabled Apply keeps the next keystroke in the name field", async ({ page }) => {

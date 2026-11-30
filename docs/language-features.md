@@ -97,7 +97,7 @@ the list visible and request choices at the new caret. Old rows cannot edit whil
 Custom controls can render feedback from `status`, `reason` and `omittedCompletions`.
 
 An incomplete list stays during refresh. `item.accept()` can succeed while resolve is pending. Typing or
-selection changes cancel pending acceptance. Insertion and additional edits apply once in one Undo. Manual
+selection changes cancel pending acceptance because the replacement range or the text under it may have changed. Insertion and additional edits share an Undo step so undoing a completion also removes its import. Manual
 completion accepts a single-line selection or disjoint carets with identical replacement text.
 `omittedCompletions` counts unsupported items.
 
@@ -111,29 +111,7 @@ caret and keeps focus. Escape dismisses. `hover.request()` takes the caret or `{
 `"reuse"` shares an existing symbol lookup. Diagnostics can appear first. Mapped marks show “Awaiting
 recheck”.
 
-`mountDocumentation` renders text, lists, emphasis, code and link buttons. Authorize links at render and
-activation. Replacing content expires a button. Completion, hover and signatures default to plaintext. Hover
-and signatures accept `markdownDocumentation: true`.
-
-```ts
-import type { DocumentationContent } from "sttropez";
-import { mountDocumentation } from "sttropez/browser";
-
-export function createHelpView(
-    container: HTMLElement,
-    actions: ReadonlyMap<string, () => void>
-) {
-    const view = mountDocumentation(container, {
-        canOpenLink: target => actions.has(target),
-        openLink: target => actions.get(target)?.()
-    });
-    return {
-        show: (content: DocumentationContent) => view.setContent(content),
-        clear: () => view.setContent([]),
-        dispose: () => view.dispose()
-    };
-}
-```
+Completion, hover and signatures default to plaintext. Hover and signatures accept `markdownDocumentation: true`. Supply `linkPolicy: { canOpenLink, openLink }` to authorize a destination before activation.
 
 ### Signature help
 
@@ -161,9 +139,9 @@ Ctrl/Cmd+hover underlines a symbol. In `onDefinition`, `navigation.request("defi
 lookup. `request("references", offset, false)` excludes declarations. Use the [location chooser](controls.md) or read `locationAt(index)` up to `count`.
 `choice.open(present)` validates the target. `resultLifetime: "view"` expires results on selection or fold changes.
 
-Wire the chooser to your document-opening code for F12 and Shift+F12. It opens one destination directly
-and offers a list for multiple results. Its callback receives the captured document and UTF-16 offsets.
-Use `from` and `to` for the selection. `targetRange` includes the enclosing symbol when the provider supplies it.
+Use `navigation: { chooser: {} }` for jumps in the current editor. F12 and Shift+F12 place the caret at
+the start of a single result and offer a list for several. To open another file, supply a captured
+handler that opens its document and places the caret at `from`. Use `destination.document.documentId` as the workspace key. The provider's full span ends at `to`; selecting that span would replace the symbol on the next keystroke.
 
 ```ts
 import { attachEditorLanguage, type TextEditor, type NavigationDestination } from "sttropez/browser";
@@ -194,7 +172,7 @@ Disposed views are skipped. Pass `undefined` for `current` if no editor is open 
 ### Rename and workspace edits
 
 `rename: { popup: true }` opens at the symbol with F2. Enter applies. Ctrl/Cmd+Enter previews. Set
-`popup.review` to preview on Enter. Enable custom Apply while `preview.canApply`. Supply `rename.documents` for other files.
+`popup.review` to preview on Enter. Enable custom Apply while `preview.canApply`. Use `rename.documents` to capture participating files up front. The provider can also resolve an eligible open resource or ask the host to authorize another target.
 `rename.request(name)` applies directly.
 
 ```ts
@@ -331,7 +309,7 @@ Clients validate full replies before paging. Sizes count UTF-16 units.
 | Edit excerpts | Title 128, removed and inserted text 256 each. Apply uses full replacements. |
 | Occurrences | Delay 150 ms by default. Pending input wait up to 5 s. Reuse up to 4,096 identifier units. |
 
-Completion `getDiagnostics()` times handlers. [Interaction clocks](README.md#measuring-an-interaction)
+Completion `getDiagnostics()` times handlers. [Interaction clocks](testing.md#measuring-an-interaction)
 
 ## Host responsibilities
 

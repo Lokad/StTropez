@@ -4,7 +4,7 @@ import { controllerObservable } from "./controller-observable.ts";
 import { Store } from "../core/observable.ts";
 import type { Observable } from "../core/observable.ts";
 import { done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
-import type { DocumentSnapshot } from "../core/workspace.ts";
+import type { DocumentId, DocumentSnapshot } from "../core/workspace.ts";
 import { navigationClient, type LspNavigationClient, type LspNavigationResult, type LspDefinitionPreview } from "../protocol/lsp-navigation.ts";
 import type { LspLocation } from "../protocol/lsp-features.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
@@ -16,7 +16,9 @@ import { bindDefinitionPointer } from "./definition-pointer.ts";
 import type { DefinitionHit } from "./definition-pointer.ts";
 import type { TextEditor } from "./text-editor.ts";
 
-export type NavigationDestination = Omit<LspLocation, "target"> & Readonly<{ document: LspLocation["target"]["document"] }>;
+export type NavigationDestination = Omit<LspLocation, "target"> & Readonly<{
+    document: LspLocation["target"]["document"] & Readonly<{ documentId: DocumentId }>;
+}>;
 export type NavigationChoice = NavigationDestination & Readonly<{ index: number; open: (present: (destination: NavigationDestination) => void) => boolean }>;
 export type NavigationResult = Readonly<{ count: number; locationAt: (index: number) => NavigationChoice | undefined }>;
 type Kind = "definition" | "references";
@@ -46,7 +48,7 @@ function navigationResult(reply: LspNavigationResult, canOpen: () => boolean): N
         const location = reply.locations[index];
         if (!location) return;
         const { target, from, to, originRange, targetRange } = location;
-        const destination = Object.freeze({ document: target.document, from, to, originRange, targetRange });
+        const destination = Object.freeze({ document: target.document as NavigationDestination["document"], from, to, originRange, targetRange });
         return Object.freeze({ ...destination, index, open(present: (at: NavigationDestination) => void) {
             if (!canOpen()) return false;
             present(destination); return true;

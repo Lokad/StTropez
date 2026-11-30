@@ -7,12 +7,11 @@ import { editorElement } from "./editor-element.ts";
 import { failed, refused, stale } from "../core/outcome.ts";
 import type { NavigationController, NavigationDestination, NavigationResult } from "./navigation-controller.ts";
 import type { TextEditor } from "./text-editor.ts";
-import type { DocumentId } from "../core/workspace.ts";
 
 type Kind = "definition" | "references";
 export type LocationChooserOptions = Readonly<{
     /** Capture the host destination handler at the issuing caret, or decline the request. */
-    capture: (kind: Kind, offset: number) => ((target: NavigationDestination) => void) | undefined;
+    capture?: (kind: Kind, offset: number) => ((target: NavigationDestination) => void) | undefined;
     fileLabel?: (target: NavigationDestination) => string;
 }>;
 
@@ -32,6 +31,12 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
         },
     });
     type Search = { open: (target: NavigationDestination) => void; result?: NavigationResult; index: number };
+    function openInEditor(target: NavigationDestination) {
+        if (target.document.documentId === editor.view.documentId)
+            editor.reveal({ from: target.from, to: target.from }, { select: true, focus: true,
+                align: "center-if-outside", expectedRevision: target.document.revision });
+        else showControlNotice(editor, strings.text("Location is in another document."));
+    }
     let active: Search | undefined;
     let disposed = false;
     function hide() { active = undefined; rows.set(0, 0); overlay.hide(); }
@@ -51,7 +56,7 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
             const target = result.locationAt(index)!;
             const excerpt = locationExcerpt(target);
             const { documentId, uri } = target.document;
-            const title = editor.workspace.document(documentId as DocumentId).title;
+            const title = editor.workspace.document(documentId).title;
             const file = options.fileLabel?.(target) ?? (title && title !== uri ? title :
                 uri.split(/[?#]/, 1)[0]!.split(/[/:]/).filter(Boolean).at(-1) ?? uri);
             button.textContent = strings.location(file, excerpt.line, excerpt.column);
@@ -68,7 +73,7 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
         const { selection, revision } = editor.view.getSnapshot();
         const offset = pointed ?? selection.head;
         let open: Search["open"] | undefined;
-        try { open = options.capture(kind, offset); }
+        try { open = options.capture ? options.capture(kind, offset) : openInEditor; }
         catch (error) { cancel(); return failed(error); }
         if (disposed) return stale;
         if (!open) { cancel(); return refused("unavailable-view"); }
