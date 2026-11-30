@@ -528,6 +528,22 @@ test("a rejected oversized update expires associations but preserves unrelated d
     assert.deepEqual(reply, { contents: "shared provider" });
 });
 
+test("custom requests see newly opened documents and edits made while synchronization is pending", async t => {
+    const f = fixture(t, { onDiagnosticReport() {} });
+    const scope = f.provider.createScope();
+    await scope.ensureConnected();
+    const peer = f.peers[0]!, uri = "test:/fresh";
+    peer.rpc.onRequest("test/read", () => peer.documents.get(uri)?.getText() ?? null);
+    const file = f.workspace.createTextResource({ scope: "test", resource: "fresh", variant: "working" }, "Fresh",
+        { value: "first", language: { uri, languageId: "test" } });
+    assert.equal(await scope.request("test/read").result, "first");
+    scope.attachDocument(file.id);
+    f.edit(file.id, "2");
+    const read = scope.request("test/read");
+    f.edit(file.id, "3");
+    assert.equal(await read.result, "first23");
+});
+
 test("shared diagnostic placement preserves unknown freshness and expires on reconnect and URI reuse", async t => {
     const reports: string[] = [];
     const f = fixture(t, { onDiagnosticReport: (id, report) => reports.push(id + ":" + report.items.length) });

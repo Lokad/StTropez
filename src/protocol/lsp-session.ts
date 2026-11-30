@@ -548,14 +548,15 @@ export class LspSession {
             this.#waiters.delete(waiter);
         }
     }
-    #waitForSync(entries?: readonly Entry[]): LspCall<void> & { ready?: true } {
+    #waitForSync(entries?: readonly Entry[], latest = false): LspCall<void> & { ready?: true } {
         this.#ready(); const generation = this.#syncGeneration, captures = entries?.map(entry => ({ entry, snapshot: entry.snapshot }));
         const ready = captures ? () => {
             let synchronized = true;
             for (const { entry, snapshot } of captures) {
-                if (generation !== this.#syncGeneration || this.#documents.get(snapshot.uri) !== entry || entry.snapshot !== snapshot) throw staleRequest();
+                if (generation !== this.#syncGeneration || this.#documents.get(snapshot.uri) !== entry
+                    || !latest && entry.snapshot !== snapshot) throw staleRequest();
                 const failure = this.#failed(entry); if (failure) throw failure;
-                if (this.#remote.get(snapshot.uri)?.snapshot !== snapshot && this.#syncs(entry)) synchronized = false;
+                if (this.#remote.get(snapshot.uri)?.snapshot !== entry.snapshot && this.#syncs(entry)) synchronized = false;
             }
             return synchronized;
         } : undefined;
@@ -606,7 +607,8 @@ export class LspSession {
     request(method: string, params?: JsonValue, timeoutMs = this.#timeoutMs, documents?: readonly LspDocument[]): LspCall<JsonValue> {
         const rpc = this.#customConnection(method);
         if (!isPositiveInteger(timeoutMs)) invalidRange("RPC deadline");
-        const waiting = this.#waitForSync(documents?.map(document => this.#entry(document)));
+        const entries = documents?.map(document => this.#entry(document));
+        let waiting = this.#waitForSync(entries, true);
         let wire: RpcCall<JsonValue> | undefined;
         let failure: RpcError | undefined;
         const interrupt = (error: RpcError) => {
@@ -624,8 +626,11 @@ export class LspSession {
             try {
                 if (!wire) {
                     deadline = this.#options.schedule(timeoutMs, () => interrupt(new RpcError(rpcCodes.timeout, "RPC deadline.")));
-                    await waiting.result;
-                    check();
+                    do {
+                        await waiting.result;
+                        check();
+                        waiting = this.#waitForSync(entries, true);
+                    } while (!waiting.ready);
                     wire = rpc.request(method, params, timeoutMs);
                 }
                 const reply = await wire.result;

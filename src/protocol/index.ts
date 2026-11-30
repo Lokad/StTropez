@@ -1,5 +1,5 @@
 export type { LspClientDiagnostics, LspFeatureClient, LspDocumentRequest, LspPositionRequest, LspProjectRequest } from "./lsp-client.ts";
-export { RpcError, ProtocolDecodeError } from "./wire.ts";
+export { RpcError, ProtocolDecodeError, isStaleRequest } from "./wire.ts";
 export type { JsonValue } from "./wire.ts";
 export { createRpcTransportPair } from "./json-rpc.ts";
 export type { RpcId, RpcTransport, RpcScheduler, RpcOptions, RpcCall, RpcRequestContext } from "./json-rpc.ts";

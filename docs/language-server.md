@@ -127,7 +127,7 @@ spanning range.
 | `flush(handles)` | Captured changes reached the wire. Changed revision, binding or sync capability rejects the wait. Analysis may follow. |
 | `synchronized(handle)`, `captureProject()` | Sent snapshot, line index and version for one binding, or synchronized captures by URI. |
 | `requestDocument` | Flushes and checks binding, revision and relevant registrations. |
-| `scope.request(method, params?, timeoutMs?)` | Sends after the scope's captured documents synchronize. The deadline includes that wait. Reconnecting expires the call. |
+| `scope.request(method, params?, timeoutMs?)` | Waits for the latest edits to attached documents. A scope with no documents waits for workspace synchronization. The deadline includes the wait. Reconnecting expires the call. |
 | `scope.captureBinding(binding, method?)` | Observes local text without retaining it. Closure, replacement, reconnect, relevant registration change or scope disposal expires the snapshot. |
 | `isBindingCurrent` | Checks identity across edits. Check or map the revision to reuse a range. |
 

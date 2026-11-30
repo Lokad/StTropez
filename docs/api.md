@@ -228,7 +228,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`LineClass`](../src/browser/viewport.ts) | type |  |
 | [`LineDecorator`](../src/browser/viewport.ts) | type | Return decorations for one requested fragment using absolute document offsets. |
 | [`LinePrompt`](../src/browser/text-editor.ts) | type | Ask the host for a one-based line number and cancel the prompt if its target expires. |
-| [`LineTokenizerOptions`](../src/browser/line-tokenizer.ts) | type | A synchronous line lexer. |
+| [`LineTokenizerOptions`](../src/browser/line-tokenizer.ts) | type | A synchronous line lexer with document offsets. |
 | [`LocationChooserOptions`](../src/browser/location-chooser.ts) | type |  |
 | [`LspHighlightController`](../src/browser/lsp-highlights.ts) | type |  |
 | [`LspHighlightSnapshot`](../src/browser/lsp-highlights.ts) | type |  |
@@ -305,6 +305,7 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 | [`createRpcTransportPair`](../src/protocol/json-rpc.ts) | function | In-memory client and server endpoints for scripting a provider with a host-controlled delivery queue. |
 | [`DocumentationContent`](../src/core/documentation.ts) | type |  |
 | [`DocumentationPart`](../src/core/documentation.ts) | type | Provider/host content retains its format; literal text is never inferred to be Markdown. |
+| [`isStaleRequest`](../src/protocol/wire.ts) | function |  |
 | [`JsonValue`](../src/protocol/wire.ts) | type |  |
 | [`LspApplyEdit`](../src/protocol/lsp-features.ts) | type |  |
 | [`LspApplyEditResult`](../src/protocol/lsp-features.ts) | type |  |

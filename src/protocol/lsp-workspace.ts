@@ -95,6 +95,7 @@ export class LspWorkspace {
     readonly #options: LspWorkspaceOptions;
     readonly #session: LspSession;
     readonly #documents = new Map<DocumentId, DocumentEntry>();
+    readonly #followDocuments?: () => void;
     readonly #uris = new Map<string, DocumentEntry>();
     readonly #scopes = new Set<Scope>();
     readonly #notifications: NotificationScope;
@@ -170,7 +171,10 @@ export class LspWorkspace {
         }) : undefined;
         if (options.onDiagnosticReport && options.diagnostics !== false) {
             const rejected = new WeakSet<DocumentSnapshot>();
+            let pending = true;
             const follow = () => {
+                if (!pending || this.#disposed) return;
+                pending = false;
                 for (const doc of workspace.getSnapshot().documents) {
                     if (!doc.language) continue;
                     const entry = this.#documents.get(doc.id);
@@ -185,8 +189,9 @@ export class LspWorkspace {
                     }
                 }
             };
+            this.#followDocuments = follow;
             follow();
-            this.#observers.add(workspace.subscribe(afterDelivery => afterDelivery(follow)));
+            this.#observers.add(workspace.subscribe(afterDelivery => { pending = true; afterDelivery(follow); }));
         }
         this.#stopApply = options.applyEdit ? this.#session.onRequest(applyEditMethod, (value, context) => {
             const owner = this.#command;
@@ -322,7 +327,7 @@ export class LspWorkspace {
         return this.#session.commandNames();
     }
     connect(): Promise<void> { this.#writable(); for (const entry of [...this.#documents.values()]) this.#synchronize(entry); return this.#session.connect(); }
-    flush(): Promise<void> { this.#writable(); for (const entry of [...this.#documents.values()]) this.#synchronize(entry); return this.#session.flush(); }
+    flush(): Promise<void> { this.#writable(); this.#followDocuments?.(); for (const entry of [...this.#documents.values()]) this.#synchronize(entry); return this.#session.flush(); }
     disconnect(): void { this.#writable(); this.#session.disconnect(); }
     async reconnect(): Promise<void> { this.disconnect(); await this.connect(); }
     shutdown(): Promise<void> { this.#writable(); for (const entry of [...this.#documents.values()]) this.#synchronize(entry); return this.#session.shutdown(); }
@@ -570,11 +575,16 @@ export class LspWorkspace {
             },
             request: (method, params, timeoutMs) => {
                 writable();
-                const bindings = Array.from(handles.values(), entry => {
-                    this.#synchronize(entry);
-                    return entry.binding;
-                });
-                return track(this.#session.request(method, params, timeoutMs, bindings));
+                if (handles.size) {
+                    const bindings = Array.from(handles.values(), entry => {
+                        this.#synchronize(entry);
+                        return entry.binding;
+                    });
+                    return track(this.#session.request(method, params, timeoutMs, bindings));
+                }
+                this.#followDocuments?.();
+                for (const entry of this.#documents.values()) this.#synchronize(entry);
+                return track(this.#session.request(method, params, timeoutMs));
             },
             notify: (method, params) => { writable(); this.#session.notify(method, params); },
             onRequest: (method, handler) => {
