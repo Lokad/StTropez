@@ -7,6 +7,7 @@ import { LiteralSearch } from "../core/search.ts";
 import type { TextEditor, TextEditorActivity } from "./text-editor.ts";
 import type { DocumentSnapshot, DocumentView, EditResult, Workspace } from "../core/workspace.ts";
 import { unchangedPositionEdges } from "../core/positions.ts";
+import { trackReplacement } from "./captured-view.ts";
 import { FindIndex } from "../core/find-index.ts";
 import { LiteralFindRepair } from "./find-index.ts";
 import { createFindReplacementPlan } from "../core/find.ts";
@@ -139,6 +140,8 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
         && documentChanges.getSnapshot() !== undefined && !editor.activity().disposed;
     const publish = (patch: FindPatch) => {
         const previous = store.get(), next = Object.freeze({ ...previous, ...patch });
+        if ((previous.status === "replacing") !== (next.status === "replacing"))
+            trackReplacement(editor.view, next.status === "replacing");
         scope.publish(store, next);
         if (next.matchesVersion !== previous.matchesVersion || next.revision !== previous.revision) layer?.invalidate();
         else if (layer && next.current !== previous.current && valid()) {

@@ -15,10 +15,18 @@ export function isMountedEditor(editor: TextEditor, workspace = editor.workspace
     return workspace === editor.workspace && editor.element.isConnected && ownsEditorView(editor);
 }
 
-/** A mounted, enabled editor with no composition or host insertion in progress. */
+const replacements = new WeakMap<DocumentView, number>();
+export function trackReplacement(view: DocumentView, started: boolean) {
+    const count = (replacements.get(view) ?? 0) + (started ? 1 : -1);
+    if (count > 0) replacements.set(view, count);
+    else replacements.delete(view);
+}
+
+/** A mounted, enabled editor with no composition, insertion or replacement in progress. */
 export function isEditorIdle(editor: TextEditor): boolean {
     const activity = editor.activity();
-    return isMountedEditor(editor) && !editor.getSnapshot().disabled && !activity.disposed && activity.input === "idle";
+    return isMountedEditor(editor) && !editor.getSnapshot().disabled && !activity.disposed && activity.input === "idle"
+        && !replacements.has(editor.view);
 }
 
 export function canInspectView(editor: TextEditor, canCapture?: () => boolean): boolean {

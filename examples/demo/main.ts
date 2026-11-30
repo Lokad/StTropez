@@ -448,8 +448,7 @@ function paintMetadata(): void {
     button("navigate-back").disabled = !paths.back;
     button("navigate-forward").disabled = !paths.forward;
     element("save-conflict").hidden = !project.hasConflict();
-    button("conflict-save").disabled = button("conflict-take").disabled =
-        !project.canSaveReviewed() || find.getSnapshot()?.status === "replacing";
+    button("conflict-save").disabled = button("conflict-take").disabled = !project.canSaveReviewed() || projectBusy();
     button("conflict-review").disabled = project.saving;
     if (reviewLabel) reviewLabel.textContent = project.referenceLabel();
     paintRecovery(project);
@@ -576,7 +575,7 @@ function editorBusy(): boolean {
     return !!editor && !isEditorIdle(editor);
 }
 function projectBusy(): boolean {
-    return editorBusy() || find.getSnapshot()?.status === "replacing";
+    return editorBusy() || (!!activePane && !isEditorIdle(activePane));
 }
 function refusePendingEdit(pending = editorBusy()): boolean {
     if (!pending) return false;
@@ -857,12 +856,13 @@ function refreshReviewBaseline(): void {
 }
 function setPanel(next: DemoPanel): void {
     pendingPanel = undefined;
-    if (!active || refusePendingEdit()) return;
+    if (!active) return;
     // Remounting this file would dispose Find before its replacement commits.
     if (find.getSnapshot()?.status === "replacing") {
         pendingPanel = next;
         return;
     }
+    if (refusePendingEdit()) return;
     panel = next;
     const wasCollapsed = element("workspace").classList.contains("collapsed");
     element("workspace").classList.remove("collapsed");
