@@ -84,8 +84,9 @@ order. Later layers can override custom properties. CSS determines class precede
 ### Color lines with a stateful lexer
 
 For a lexer whose state carries across lines, call `attachLineTokenizer` once per pane. Return an
-immutable end state and decorations in document offsets. The helper retains rows before an edit and reads
-toward a distant viewport or minimap in small tasks. Each call to the host lexer runs synchronously.
+immutable end state and decorations in document offsets. Reuse the same state object for equivalent
+states so unchanged lines can keep their tokens. The helper reads toward a distant viewport or minimap
+in small tasks. Each call to the host lexer runs synchronously.
 The editor disposes the attachment on unmount.
 
 ```ts

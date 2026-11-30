@@ -222,8 +222,18 @@ test("a distant pane receives the correct incoming lexical state after editing o
             load.accept({ value: "/*" + text });
             jump();
             await waitForPaint("block");
+            reads.length = 0;
+            const source = workspace.document(file.id);
+            const edits = [[20, " "], [1_100, "*/"]] as const;
+            workspace.edit({ documentId: file.id, expectedRevision: source.revision, origin: "host",
+                edits: edits.map(([line, insert]) => {
+                    const from = source.buffer.offsetAt(line);
+                    return { from, to: from, insert };
+                }) });
+            await waitForPaint("plain");
+            const keptInterior = !reads.includes(source.buffer.offsetAt(500) + 1);
             editor.dispose();
-            return { jumpReads, neutralReads, keptPrefix, subscriptions: workspace.diagnostics().subscriptions };
+            return { jumpReads, neutralReads, keptPrefix, keptInterior, subscriptions: workspace.diagnostics().subscriptions };
         } finally {
             editor.dispose();
             host.remove();
@@ -232,5 +242,6 @@ test("a distant pane receives the correct incoming lexical state after editing o
     expect(result.jumpReads).toBeLessThan(1_200);
     expect(result.neutralReads).toBeLessThan(10);
     expect(result.keptPrefix).toBe(true);
+    expect(result.keptInterior).toBe(true);
     expect(result.subscriptions).toBe(0);
 });

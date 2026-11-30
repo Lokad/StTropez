@@ -1,5 +1,5 @@
 import { emptyList } from "../core/empty-list.ts";
-import { unchangedPositionEdges } from "../core/positions.ts";
+import { forwardedChanges } from "../core/positions.ts";
 import type { BufferLine } from "../core/text-buffer.ts";
 import { createCooperativeRunner } from "./cooperative-runner.ts";
 import type { TextEditor } from "./text-editor.ts";
@@ -7,8 +7,9 @@ import type { InlineDecoration } from "./viewport.ts";
 
 type TokenRow<State> = Readonly<{ endState: State; decorations: readonly InlineDecoration[] }>;
 type CachedRow<State> = TokenRow<State> & { from: number; incoming: State };
+type RowEntry<State> = CachedRow<State> | { incoming: State };
 
-/** A synchronous line lexer. Decorations use document offsets and each end state is immutable. */
+/** A synchronous line lexer with document offsets. Return identical immutable states when lexing converges. */
 export type LineTokenizerOptions<State> = Readonly<{
     initialState: () => State;
     tokenize: (line: BufferLine, state: State) => TokenRow<State>;
@@ -22,23 +23,23 @@ export function attachLineTokenizer<State>(editor: TextEditor, options: LineToke
     if (signal.aborted) throw new Error("Editor is disposed.");
     const observed = workspace.observeDocument(view.documentId);
     const runner = createCooperativeRunner(editor.element.ownerDocument.defaultView!);
-    let rows: (CachedRow<State> | undefined)[] = [];
+    let rows: (RowEntry<State> | undefined)[] = [];
     let document = observed.getSnapshot();
-    let next = 0, reusableFrom = 0;
+    let next = 0;
     let requested = -1;
     let scheduled = false;
 
-    function advance() {
+    function lex(index: number, state: State) {
         const source = document!;
-        const state = next ? rows[next - 1]!.endState : options.initialState();
-        const cached = rows[next];
-        if (cached && Object.is(state, cached.incoming)) {
-            next = next >= reusableFrom ? rows.length : next + 1;
-            return;
-        }
-        const line = source.buffer.line(next);
+        const line = source.buffer.line(index);
         const tokenized = options.tokenize(line, state);
-        if (source === document) rows[next++] = { ...tokenized, from: line.from, incoming: state };
+        if (source === document) return rows[index] = { ...tokenized, from: line.from, incoming: state };
+    }
+
+    function advance() {
+        const state = next ? (rows[next - 1] as CachedRow<State>).endState : options.initialState();
+        const cached = rows[next];
+        if (cached && "endState" in cached && Object.is(state, cached.incoming) || lex(next, state)) next++;
     }
 
     function schedule() {
@@ -48,7 +49,7 @@ export function attachLineTokenizer<State>(editor: TextEditor, options: LineToke
             scheduled = false;
             const first = next;
             if (!document || first > requested) return;
-            runner.slice(advance, () => next <= requested, 128);
+            runner.slice(advance, () => next <= requested, Infinity);
             if (next > first) layer.invalidate(first, Math.min(next, requested + 1));
             if (next <= requested) schedule();
         });
@@ -64,7 +65,8 @@ export function attachLineTokenizer<State>(editor: TextEditor, options: LineToke
                 requested = Math.max(requested, line.line);
                 schedule();
             }
-            const row = rows[line.line];
+            const cached = rows[line.line];
+            const row = cached && ("decorations" in cached ? cached : lex(line.line, cached.incoming));
             if (!row) return emptyList;
             const shift = line.lineStart - row.from;
             if (!shift || !row.decorations.length) return row.decorations;
@@ -79,19 +81,31 @@ export function attachLineTokenizer<State>(editor: TextEditor, options: LineToke
         scheduled = false;
         requested = -1;
         const change = document?.change;
-        const edges = change && change.previousRevision === previous?.revision && unchangedPositionEdges(change.mapping);
-        const first = edges ? document!.buffer.lineAt(edges.prefix) : 0;
-        // Keep complete lines of unchanged suffix. A line split by the edit needs its lexer run again.
-        const oldSuffix = edges ? previous!.buffer.lineAt(previous!.buffer.length - edges.suffix) + 1 : rows.length;
-        if (oldSuffix < rows.length) {
-            const shift = document!.buffer.lineCount - previous!.buffer.lineCount;
-            const newSuffix = oldSuffix + shift;
-            const dirty = next < rows.length ? Math.max(next, reusableFrom) : 0;
-            reusableFrom = Math.max(oldSuffix, dirty) + shift;
-            rows = rows.slice(0, first).concat(new Array(newSuffix - first), rows.slice(oldSuffix));
+        const before = previous?.buffer, after = document?.buffer;
+        const edits = change && change.previousRevision === previous?.revision && forwardedChanges(change.mapping);
+        let first = 0;
+        if (before && after && edits?.length) {
+            first = before.lineAt(edits[0]!.from);
+            const old = rows;
+            rows = old.slice(0, first);
+            let oldLine = first, newLine = first, delta = 0;
+            for (const edit of edits) {
+                const start = before.lineAt(edit.from);
+                if (start >= old.length) break;
+                while (oldLine < start) rows[newLine++] = old[oldLine++];
+                const end = before.lineAt(edit.to);
+                const updated = after.lineAt(edit.from + delta + edit.insertedLength);
+                const cached = old[start];
+                // Repaint edited visible lines immediately. The forward pass checks their incoming state.
+                if (cached && start === end && updated === after.lineAt(edit.from + delta))
+                    rows[updated] = { incoming: cached.incoming };
+                oldLine = end + 1;
+                newLine = updated + 1;
+                delta += edit.insertedLength - (edit.to - edit.from);
+            }
+            while (oldLine < old.length) rows[newLine++] = old[oldLine++];
         } else {
-            rows.length = Math.min(rows.length, first);
-            reusableFrom = rows.length;
+            rows = [];
         }
         next = Math.min(next, first);
         layer.invalidate(first);
