@@ -84,7 +84,10 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
         overlay.show({ revision, offset });
         const outcome = await navigation.request(kind, offset, includeDeclaration);
         if (active === search) {
-            if (outcome.status === "failed") status.textContent = String(outcome.error);
+            if (outcome.status === "failed") {
+                hide();
+                showControlNotice(editor, strings.text(outcome.error instanceof Error ? outcome.error.message : String(outcome.error)));
+            }
             else if (outcome.status !== "done") hide();
             else {
                 search.result = outcome.value;
@@ -105,7 +108,7 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
             after(() => { if (search === active) hide(); });
         }
     })];
-    const register = (id: string, label: string, key: string, run: () => void, enabled = () => !!active && !panel.hidden) => {
+    const register = (id: string, label: string, key: string, run: () => void, enabled = () => !!active?.result?.count && !panel.hidden) => {
         stops.push(editor.commands.register({ id: "locations." + id, label, owner: "editor", enabled, run },
             { keys: [key], priority: builtinKeyPriority.completion, shared: true }).dispose);
     };
@@ -136,7 +139,7 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
             render(search);
         });
         register("open", "Open location", "Enter", () => { if (active) choose(active, active.index); });
-        register("dismiss", "Close locations", "Escape", () => { cancel(); editor.focus(); });
+        register("dismiss", "Close locations", "Escape", () => { cancel(); editor.focus(); }, () => !!active && !panel.hidden);
     } catch (error) { dispose(); throw error; }
     panel.onpointerdown = event => event.preventDefault();
     panel.onkeydown = event => {

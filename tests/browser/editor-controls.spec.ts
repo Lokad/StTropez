@@ -318,7 +318,15 @@ test("pointer inspection yields to the picker and one Escape closes it", async (
     await expect(source).toHaveValue('const accent = "#5fae99";\nuse(accent);');
     await alpha.press("Tab");
     await page.clock.runFor(200);
+    await expect(source).toHaveValue('// color presentation\nconst accent = "rgba(95, 174, 153, 0.5)";\nuse(accent);');
+    await expect(dialog).toBeVisible();
+    await alpha.fill("40");
+    await alpha.press("Tab");
+    await page.clock.runFor(200);
+    await expect(source).toHaveValue('// color presentation\nconst accent = "#5fae9966";\nuse(accent);');
+    await dialog.press("Escape");
     await expect(dialog).toBeHidden();
+    await source.press("ControlOrMeta+z");
     await expect(source).toHaveValue('// color presentation\nconst accent = "rgba(95, 174, 153, 0.5)";\nuse(accent);');
     await source.press("ControlOrMeta+z");
     await expect(source).toHaveValue('const accent = "#5fae99";\nuse(accent);');
@@ -461,13 +469,15 @@ test("clicking an allowed command action runs it once", async ({ page }) => {
     await expect(source).toHaveValue('const accent = "#5fae99";\nuse(accent);\n');
 });
 
-test("an empty quick fix or navigation result leaves Enter with the editor", async ({ page }) => {
+test("empty, pending and failed language requests leave Enter with the editor", async ({ page }) => {
+    let mode = "empty";
     await page.routeWebSocket("**/lsp-fixture", client => {
         const server = client.connectToServer();
         client.onMessage(packet => {
             const request = JSON.parse(packet.toString());
             if (["textDocument/codeAction", "textDocument/definition", "textDocument/references"].includes(request.method)) {
-                client.send(JSON.stringify({ jsonrpc: "2.0", id: request.id, result: [] }));
+                if (mode !== "pending") client.send(JSON.stringify({ jsonrpc: "2.0", id: request.id,
+                    ...(mode === "empty" ? { result: [] } : { error: { code: -32001, message: "Provider offline" } }) }));
             } else server.send(packet);
         });
     });
@@ -483,4 +493,15 @@ test("an empty quick fix or navigation result leaves Enter with the editor", asy
         await page.keyboard.press("Enter");
     }
     await expect(source).toHaveValue('const accent = "#5fae99";\nuse(accent);\n\n\n');
+    for (mode of ["pending", "failed"]) {
+        for (const [key, panel] of [["F12", ".st-locations"], ["Control+.", ".st-code-actions"]]) {
+            await source.press(key!);
+            if (mode === "pending") await expect(page.locator(panel!)).toBeVisible();
+            else await expect(page.locator(".st-control-notice")).toHaveText("Provider offline");
+            const before = await source.inputValue();
+            await source.press("Enter");
+            await expect(source).toHaveValue(before + "\n");
+            await expect(page.locator(panel!)).toBeHidden();
+        }
+    }
 });

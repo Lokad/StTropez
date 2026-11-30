@@ -86,7 +86,7 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
     function render() {
         if (!open) return;
         const { status: phase, message, preview, choice, choices: items } = actions.getSnapshot();
-        const finished = phase === "executed" || phase === "applied" && command
+        const finished = phase === "failed" || phase === "executed" || phase === "applied" && command
             || phase === "ready" && !items.length;
         if (finished || phase === "idle" || phase === "expired" || phase === "applied") {
             open = false;
@@ -152,7 +152,7 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
             void choice.select({ review: true });
             return true;
         }
-        return state.status === "pending" || state.status === "executing";
+        return false;
     }
     const listen = listenUntil(signal);
     listen(panel, "keydown", event => editor.keymap.handle(event));
@@ -177,10 +177,12 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
     bind("quickfix.apply", "Apply selected fix", "Enter", () => {
         const state = actions.getSnapshot();
         if (state.preview) {
-            if (!apply.disabled) void state.preview.apply();
+            if (apply.disabled) return false;
+            void state.preview.apply();
         } else if (state.status === "ready") {
             const first = state.choices.find(item => item.disabled === null);
-            if (first) void pick(first);
-        }
+            if (!first) return false;
+            void pick(first);
+        } else return false;
     });
 }

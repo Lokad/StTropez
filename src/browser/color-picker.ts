@@ -74,13 +74,32 @@ export function mountColorPicker(editor: TextEditor, colors: DocumentColorContro
     function review() {
         const state = colors.getSnapshot();
         const selected = state.presentations[format.selectedIndex]?.select({ review: true });
-        if (committed && selected?.status === "done" && selected.value.apply().status === "done") close(true);
+        if (!committed || !source || !choice || selected?.status !== "done") return;
+        committed = false;
+        const previous = source, mark = choice;
+        const receipt = selected.value.apply();
+        if (receipt.status !== "done") return;
+        const target = capture();
+        if (!target || target.document.id !== previous.document.id) { target?.cancel(); close(true); return; }
+        let { from, to } = mark;
+        if (target.document.revision !== previous.document.revision) {
+            const change = target.document.change;
+            if (change?.previousRevision !== previous.document.revision || receipt.value[0]?.document !== target.document.id) {
+                target.cancel(); close(true); return;
+            }
+            from = change.mapping.map(from, "before").offset;
+            to = change.mapping.map(to, "after").offset;
+        }
+        previous.cancel();
+        choice = undefined;
+        bind(target, from);
+        discover(target, from, to);
     }
     function render() {
         if (!source) return;
         const { status, message: detail, presentations, review: selection } = colors.getSnapshot();
-        if (status !== "review") format.replaceChildren();
         if (status === "presentations") {
+            format.replaceChildren();
             for (const item of presentations) {
                 const option = node("option");
                 option.textContent = item.label;
@@ -109,6 +128,20 @@ export function mountColorPicker(editor: TextEditor, colors: DocumentColorContro
         const reply = await item.presentations(proposed);
         if (reply.status === "done" && source?.isCurrent() && colors.getSnapshot().presentations === reply.value) review();
     }
+    function bind(target: Capture, offset: number, focus?: HTMLElement) {
+        source = target;
+        overlay.show({ revision: target.document.revision, offset }, focus);
+        onAbort(target.signal, () => closeLater(target));
+    }
+    function discover(target: Capture, from: number, to: number, original?: LspColor) {
+        void colors.request().then(reply => {
+            if (source !== target || !target.isCurrent()) return;
+            choice = reply.status === "done" ? reply.value.find(item => item.from === from && item.to === to
+                && (!original || item.color.alpha === original.alpha && channels.every(key => item.color[key] === original[key]))) : undefined;
+            if (choice) void update();
+            else close(panel.matches(":focus-within"));
+        });
+    }
     function open(mark: LspDocumentColor | DocumentColorChoice) {
         // Closing an open picker cancels its discovery, including any choices it returned.
         const discovered = !source && "presentations" in mark ? mark : undefined;
@@ -116,25 +149,16 @@ export function mountColorPicker(editor: TextEditor, colors: DocumentColorContro
         const target = capture();
         if (!target) return false;
         if (!surface.claim()) { target.cancel(); return false; }
-        source = target;
         committed = false;
+        format.replaceChildren();
         proposed = mark.color;
         rgb.value = hex(proposed);
         alpha.value = String(proposed.alpha * 100);
-        overlay.show({ revision: target.document.revision, offset: mark.from }, rgb);
-        onAbort(target.signal, () => closeLater(target));
+        bind(target, mark.from, rgb);
         if (discovered) {
             choice = discovered;
             void update();
-        } else {
-            void colors.request().then(reply => {
-                if (source !== target || !target.isCurrent() || reply.status !== "done") return;
-                choice = reply.value.find(item => item.from === mark.from && item.to === mark.to
-                    && item.color.alpha === mark.color.alpha && channels.every(key => item.color[key] === mark.color[key]));
-                if (choice) void update();
-                else close(panel.matches(":focus-within"));
-            });
-        }
+        } else discover(target, mark.from, mark.to, mark.color);
         return true;
     }
     const listen = listenUntil(signal);
