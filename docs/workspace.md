@@ -249,7 +249,9 @@ Failure or conflict leaves both draft and baseline intact. `ticket.run` releases
 
 For a fixed set of files, `runSaveBatch(tickets, write)` starts all captures before calling storage once.
 Return a map keyed by the supplied `SaveSubmission` objects, with one `SaveResponse` per submission.
-Each receipt updates its own file. A conflict can coexist with another file's successful save.
+Results follow ticket order. Check each result for `saved`, `conflict` or `failed`. A saved reply with
+`canonical` and `applyCanonical: false` updates the baseline and storage version while preserving working text and Undo.
+An empty batch skips the write.
 
 ```ts
 import { runSaveBatch, type SaveSubmission, type SaveTicket } from "sttropez";

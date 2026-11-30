@@ -1,6 +1,6 @@
-import { TextBuffer, Workspace } from "../../src/index.ts";
+import { runSaveBatch, TextBuffer, Workspace } from "../../src/index.ts";
 import { createNavigationHistory } from "../../src/browser/index.ts";
-import type { ComparisonBaseline, DocumentView, SaveReview, SaveTicket, TextResourceHandle } from "../../src/index.ts";
+import type { ComparisonBaseline, DocumentView, SaveResponse, SaveReview, SaveSubmission, SaveTicket, TextResourceHandle } from "../../src/index.ts";
 import { createBrowserDraftStore } from "../shared/draft-store.ts";
 import type { DraftStore, StoredDraft } from "../shared/draft-store.ts";
 import { demoSample } from "./samples.ts";
@@ -518,7 +518,6 @@ export class DemoProject {
         const reviewedToken = reviewed ? this.conflict!.token : undefined;
         const captured = new Map<DemoFile, CapturedFile>();
         const files = { ...this.unloaded };
-        let started = false;
         const capture = (file: DemoFile) => {
             const document = this.workspace.document(file.resource.id);
             const ticket = this.workspace.captureSave(
@@ -532,7 +531,6 @@ export class DemoProject {
                       } satisfies SaveReview)
             );
             captured.set(file, { ticket, buffer: document.buffer });
-            if (started) ticket.start();
             return ticket;
         };
         try {
@@ -547,33 +545,47 @@ export class DemoProject {
         this.captureOpenedFile.add(capture);
         this.beginStorage();
         const write = async (expected: string | null) => {
-            try {
-                if (this.disposed) return;
-                for (const { ticket } of captured.values()) ticket.start();
-                started = true;
-                this.notice = { text: "Saving locally…", keepOnEdit: true };
-                changed();
-                const result = await this.writeFiles(files, expected, reviewed);
-                if (this.disposed) return;
-                if (typeof result !== "string") {
-                    for (const { ticket } of captured.values()) ticket.conflict();
-                } else {
-                    this.token = result;
-                    this.conflict = undefined;
-                    this.review = undefined;
-                    for (const [file, { ticket, buffer }] of captured) {
-                        ticket.accept({ serverVersion: result });
-                        this.baselines.set(file.name, { buffer, version: result });
-                    }
-                }
-                return result;
-            } catch (error) {
-                for (const { ticket } of captured.values()) ticket.fail();
-                throw error;
-            } finally {
+            if (this.disposed) {
                 this.captureOpenedFile.delete(capture);
                 for (const { ticket } of captured.values()) ticket.finish();
+                return;
             }
+            const initial = [...captured.values()];
+            let stored: string | StoredDraft | null | undefined;
+            let response: SaveResponse | undefined;
+            const replies = (sent: readonly SaveSubmission[], reply: SaveResponse) =>
+                new Map(sent.map(item => [item, reply]));
+            const outcomes = await runSaveBatch(initial.map(file => file.ticket), async sent => {
+                this.notice = { text: "Saving locally…", keepOnEdit: true };
+                changed();
+                stored = await this.writeFiles(files, expected, reviewed);
+                if (this.disposed) throw new Error("The project closed during the save.");
+                response = typeof stored === "string" ? { kind: "saved", serverVersion: stored }
+                    : { kind: "conflict", serverVersion: stored?.token ?? "" };
+                return replies(sent, response);
+            });
+            this.captureOpenedFile.delete(capture);
+            if (typeof stored === "string" && !this.disposed) {
+                this.token = stored;
+                this.conflict = undefined;
+                this.review = undefined;
+            }
+            // Files opened during the write share its acknowledgement and retain any later edits.
+            const entries = [...captured.entries()];
+            const late = entries.slice(initial.length).map(([, file]) => file.ticket);
+            const additional = await runSaveBatch(late, sent => {
+                if (!response) throw new Error("The project save failed.");
+                return replies(sent, response);
+            });
+            if (this.disposed) return;
+            const results = [...outcomes, ...additional];
+            results.forEach((result, index) => {
+                if (result.kind !== "saved") return;
+                const [file, { buffer }] = entries[index]!;
+                this.baselines.set(file.name, { buffer, version: result.receipt.serverVersion });
+            });
+            for (const result of results) if (result.kind === "failed") throw result.error;
+            return stored;
         };
         const submit = async (acknowledged: string | null) => {
             try {

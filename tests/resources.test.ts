@@ -345,15 +345,31 @@ test("a batch starts every ticket before writing and matches replies to their ca
     assert.equal(source.metadata.getSnapshot().dirty, true);
     assert.equal(source.metadata.getSnapshot().serverVersion, "v1");
     assert.equal(peer.metadata.getSnapshot().saveStatus, "conflict");
-    await assert.rejects(runSaveBatch(capture(), () => new Map()), { code: "invalid-save-batch-reply" });
+    const before = workspace.document(source.id);
+    const canonical = await runSaveBatch(capture(), ([first, second]) => new Map<SaveSubmission, SaveResponse>([
+        [first!, { kind: "saved", serverVersion: "v2", canonical: "canonical", applyCanonical: false }],
+        [second!, { kind: "saved", serverVersion: "v2", canonical: "adopted" }],
+    ]));
+    assert.deepEqual(canonical.map(r => r.kind === "saved" && [r.receipt.savedValue, r.receipt.canonicalApplied]),
+        [["canonical", false], ["adopted", true]]);
+    assert.equal(workspace.document(source.id).revision, before.revision);
+    assert.equal(workspace.document(source.id).text(), "later");
+    assert.equal(source.metadata.getSnapshot().dirty, true);
+    assert.equal(workspace.document(peer.id).text(), "adopted");
+    assert.equal(peer.metadata.getSnapshot().dirty, false);
+    const partial = await runSaveBatch(capture(), ([first]) => new Map([[first!, { kind: "saved", serverVersion: "v3" }]]));
+    assert.deepEqual(partial.map(r => r.kind), ["saved", "failed"]);
+    assert.equal(partial[1]?.kind === "failed" && (partial[1].error as { code: string }).code, "invalid-save-batch-reply");
     const tickets = capture();
     workspace.setCapabilities(peer.id, { edit: [], save: false });
     let writes = 0;
-    await assert.rejects(runSaveBatch(tickets, () => { writes++; return new Map(); }));
+    assert.deepEqual((await runSaveBatch(tickets, () => { writes++; return new Map(); })).map(r => r.kind), ["failed", "failed"]);
     assert.equal(writes, 0);
     assert.equal(workspace.ownership(source.id).leases, 0);
     assert.equal(workspace.ownership(peer.id).leases, 0);
     assert.equal(workspace.document(source.id).text(), "later");
+    assert.equal(workspace.undo({ documentId: source.id, expectedRevision: before.revision }).status, "done");
+    assert.equal(workspace.document(source.id).text(), "submitted");
 });
 
 test("canonical saves apply only without later edits or a revoked edit capability; failures/conflicts preserve the baseline", async () => {

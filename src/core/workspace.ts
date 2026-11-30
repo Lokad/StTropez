@@ -91,7 +91,7 @@ export type SaveTicket = Readonly<{ target: ResourceTarget; revision: number; va
     run: (write: (submission: SaveSubmission) => SaveResponse | Promise<SaveResponse>) =>
         Promise<Readonly<{ kind: "saved"; receipt: SaveReceipt } | { kind: "conflict"; serverVersion: string }>>;
 }>;
-export type SaveResponse = Readonly<{ kind: "saved"; serverVersion: string; canonical?: string }
+export type SaveResponse = Readonly<{ kind: "saved"; serverVersion: string; canonical?: string; applyCanonical?: boolean }
     | { kind: "conflict"; serverVersion: string }
     | { kind: "unknown"; serverVersion: string; storedValue: string }>;
 
@@ -104,7 +104,8 @@ export async function runSaveBatch(tickets: readonly SaveTicket[],
     async function submit() {
         if (submissions.length !== batch.length) invalidState("save batch");
         const replies = new Map(await write(Object.freeze(submissions)));
-        if (replies.size !== batch.length || submissions.some(sent => !replies.has(sent))) invalidType("save batch reply");
+        const sent = new Set(submissions);
+        for (const key of replies.keys()) if (!sent.has(key)) invalidType("save batch reply");
         return replies;
     }
     let writing: ReturnType<typeof submit> | undefined;
@@ -112,10 +113,10 @@ export async function runSaveBatch(tickets: readonly SaveTicket[],
         submissions.push(sent);
         // Every ticket starts synchronously. Wait for the last reservation before sending any writes.
         writing ??= Promise.resolve().then(submit);
-        return writing.then(replies => replies.get(sent)!);
+        return writing.then(replies => replies.get(sent) ?? invalidType("save batch reply"));
     })));
     return Object.freeze(results.map(result => {
-        if (result.status === "rejected") throw result.reason;
+        if (result.status === "rejected") return Object.freeze({ kind: "failed" as const, error: result.reason as unknown });
         return result.value;
     }));
 }
@@ -809,7 +810,7 @@ export class Workspace {
             try {
                 const sent = ticket.start();
                 const reply = await write(sent);
-                if (reply.kind === "saved") return { kind: "saved", receipt: ticket.accept(reply) };
+                if (reply.kind === "saved") return { kind: "saved", receipt: ticket.accept(reply, reply) };
                 if (reply.kind === "unknown") {
                     if (reply.storedValue === sent.value) return { kind: "saved", receipt: ticket.accept(reply) };
                     if (reply.serverVersion === sent.expectedServerVersion) throw new Error("Save could not be confirmed.");
