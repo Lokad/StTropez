@@ -17,7 +17,7 @@ export function validDecorationClass(name: string): boolean {
     classes.add(name); return true;
 }
 
-function validInlineClasses(name: string): boolean {
+export function validInlineClasses(name: string): boolean {
     if (validDecorationClass(name)) return true;
     return typeof name === "string" && name.length <= 256
         && name.includes(" ") && name.split(" ").every(validDecorationClass);

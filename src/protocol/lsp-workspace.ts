@@ -1,7 +1,7 @@
 import { emptyList } from "../core/empty-list.ts";
 import { invalidType, invalidRange, isPositiveInteger } from "../core/bounds.ts";
 import { applyEditMethod, didChangeMethod, executeCommandMethod } from "./lsp-methods.ts";
-import { wireLimits, isLspUri, isLspIdentityPart, ProtocolDecodeError, rpcCodes, cancelledRequest, staleRequest, closedConnection, RpcError } from "./wire.ts";
+import { asError, wireLimits, isLspUri, isLspIdentityPart, ProtocolDecodeError, rpcCodes, cancelledRequest, staleRequest, closedConnection, RpcError } from "./wire.ts";
 import type { DocumentId, DocumentLanguage, DocumentSnapshot, ResourceLease, Workspace } from "../core/workspace.ts";
 import { NotificationScope, Store } from "../core/observable.ts";
 import { anchoredRange, positionChanges } from "../core/positions.ts";
@@ -212,7 +212,7 @@ export class LspWorkspace {
             return owner.applyEdit(value, captured);
         }) : undefined;
     }
-    #report(error: unknown): void { try { this.#options.onError?.(error instanceof Error ? error : new Error(String(error))); } catch { /* Reporting cannot prevent cleanup. */ } }
+    #report(error: unknown): void { try { this.#options.onError?.(asError(error)); } catch { /* Reporting cannot prevent cleanup. */ } }
     #commandCurrent(intent: CommandIntent): boolean { const state = this.#session.getSnapshot(); return this.#command === intent && !intent.cancelled && intent.scope.active && intent.scope.generation === intent.generation && state.phase === "ready" && state.epoch === intent.epoch && state.registrationVersion(executeCommandMethod) === intent.registrationGeneration; }
     #endCommand(intent: CommandIntent, quarantine: boolean, cancelled = true): void {
         if (quarantine && intent.reply && !intent.reply.received && this.#session.getSnapshot().epoch === intent.epoch)

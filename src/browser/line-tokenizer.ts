@@ -22,6 +22,7 @@ export function attachLineTokenizer<State>(editor: TextEditor, options: LineToke
     const { workspace, view, signal } = editor;
     if (signal.aborted) throw new Error("Editor is disposed.");
     const observed = workspace.observeDocument(view.documentId);
+    const notifications = workspace.createNotificationScope();
     const runner = createCooperativeRunner(editor.element.ownerDocument.defaultView!);
     let rows: (RowEntry<State> | undefined)[] = [];
     let document = observed.getSnapshot();
@@ -32,12 +33,25 @@ export function attachLineTokenizer<State>(editor: TextEditor, options: LineToke
     function lex(index: number, state: State) {
         const source = document!;
         const line = source.buffer.line(index);
-        const tokenized = options.tokenize(line, state);
+        let tokenized: TokenRow<State>;
+        try { tokenized = options.tokenize(line, state); }
+        catch (error) {
+            notifications.report(error);
+            tokenized = { endState: state, decorations: emptyList };
+        }
         if (source === document) return rows[index] = { ...tokenized, from: line.from, incoming: state };
     }
 
     function advance() {
-        const state = next ? (rows[next - 1] as CachedRow<State>).endState : options.initialState();
+        let state: State;
+        try { state = next ? (rows[next - 1] as CachedRow<State>).endState : options.initialState(); }
+        catch (error) {
+            // A failed seed has no usable lexical state. Retry from the start on the next change.
+            rows = [];
+            next = document!.buffer.lineCount;
+            notifications.report(error);
+            return;
+        }
         const cached = rows[next];
         if (cached && "endState" in cached && Object.is(state, cached.incoming) || lex(next, state)) next++;
     }
@@ -107,7 +121,7 @@ export function attachLineTokenizer<State>(editor: TextEditor, options: LineToke
         } else {
             rows = [];
         }
-        next = Math.min(next, first);
+        next = Math.min(next, first, rows.length);
         layer.invalidate(first);
     });
 

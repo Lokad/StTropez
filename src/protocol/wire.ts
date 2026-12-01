@@ -1,6 +1,11 @@
 import { isNonNegativeInteger } from "../core/bounds.ts";
 export type JsonValue = null | boolean | number | string | readonly JsonValue[] | Readonly<{ [key: string]: JsonValue }>;
 
+/** Transport and host callbacks can throw any value. Preserve Error instances, including RPC codes. */
+export function asError(cause: unknown, fallback?: string): Error {
+    return cause instanceof Error ? cause : new Error(fallback ?? String(cause));
+}
+
 export class RpcError extends Error {
     readonly code: number;
     readonly data: JsonValue | undefined;

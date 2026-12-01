@@ -5,7 +5,7 @@ import { applyEditMethod, codeActionMethod, colorPresentationMethod, completionM
     documentHighlightMethod, documentLinkMethod, executeCommandMethod, foldingRangeMethod,
     hoverMethod, referencesMethod, registerCapabilityMethod, renameMethod, signatureHelpMethod,
     unregisterCapabilityMethod } from "./lsp-methods.ts";
-import { wireLimits, ProtocolDecodeError, isRecord, isLspIdentityPart, isLspUri, rpcCodes, cancelledRequest, staleRequest, closedConnection, RpcError, jsonEqual, jsonSnapshot } from "./wire.ts";
+import { asError, wireLimits, ProtocolDecodeError, isRecord, isLspIdentityPart, isLspUri, rpcCodes, cancelledRequest, staleRequest, closedConnection, RpcError, jsonEqual, jsonSnapshot } from "./wire.ts";
 import type { TextBuffer } from "../core/text-buffer.ts";
 import type { TextEdit } from "../core/changes.ts";
 import { NotificationScope, Store } from "../core/observable.ts";
@@ -197,7 +197,7 @@ export class LspSession {
                     ...(workspaceEdits ? { workspaceEdit: { documentChanges: true, resourceOperations: [], failureHandling: "transactional", normalizesLineEndings: false } } : {}),
                     ...(options.applyEdit ? { applyEdit: true } : {}), ...(commands ? { executeCommand: { dynamicRegistration: true } } : {}) } } : {}) } });
     }
-    #report(error: unknown): void { try { this.#options.onError?.(error instanceof Error ? error : new Error(String(error))); } catch { /* Reporting cannot interrupt disposal. */ } }
+    #report(error: unknown): void { try { this.#options.onError?.(asError(error)); } catch { /* Reporting cannot interrupt disposal. */ } }
     #release(stop: (() => void) | undefined): void { try { stop?.(); } catch (error) { this.#report(error); } }
     #writable(): void { this.#scope.assertWritable(); if (this.#phase === "disposed") throw closed(); }
     #snapshot(phase: LspSessionSnapshot["phase"], error: string | null): LspSessionSnapshot {
@@ -224,7 +224,7 @@ export class LspSession {
             if (cancelled) { this.#release(listener); return () => {}; } listeners.add(listener); return () => { listeners.delete(listener); };
         } });
         this.#publish("connecting");
-        const work = this.#open(epoch, context, cancelledResult).catch(error => { if (this.#current(epoch)) this.#drop(error instanceof Error ? error : new Error(String(error))); throw error; });
+        const work = this.#open(epoch, context, cancelledResult).catch(error => { if (this.#current(epoch)) this.#drop(asError(error)); throw error; });
         this.#connectWork = work; const finished = () => { listeners.clear(); if (this.#connectWork === work) this.#connectWork = undefined; }; void work.then(finished, finished);
         return work;
     }
@@ -461,8 +461,8 @@ export class LspSession {
             this.#scheduled = undefined; if (!this.#current(epoch)) return; this.#pumping = true;
             void this.#pump(epoch).then(() => { if (!this.#current(epoch)) return; this.#pumping = false;
                 if (this.#dirty.size) this.#kick(); else this.#settle();
-            }, error => { if (this.#current(epoch)) this.#drop(error instanceof Error ? error : new Error(String(error))); });
-        }); } catch (error) { this.#drop(error instanceof Error ? error : new Error(String(error))); }
+            }, error => { if (this.#current(epoch)) this.#drop(asError(error)); });
+        }); } catch (error) { this.#drop(asError(error)); }
     }
     #pause(epoch: number): Promise<void> {
         return new Promise((resolve, reject) => {
@@ -548,7 +548,7 @@ export class LspSession {
                 if (error) throw error;
                 if (waiter.ready ? !waiter.ready() : documentsOnly) continue;
                 waiter.resolve();
-            } catch (cause) { waiter.reject(cause instanceof Error ? cause : new Error(String(cause))); }
+            } catch (cause) { waiter.reject(asError(cause)); }
             this.#waiters.delete(waiter);
         }
     }

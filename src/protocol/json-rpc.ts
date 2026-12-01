@@ -1,5 +1,5 @@
 import { invalidType, invalidRange, isPositiveInteger } from "../core/bounds.ts";
-import { wireLimits, rpcCodes, cancelledRequest, closedConnection, RpcError, isRecord, isJson, freezeParsedJson } from "./wire.ts";
+import { asError, wireLimits, rpcCodes, cancelledRequest, closedConnection, RpcError, isRecord, isJson, freezeParsedJson } from "./wire.ts";
 import type { JsonValue } from "./wire.ts";
 export type RpcId = string | number | null;
 export type RpcTransport = Readonly<{
@@ -92,7 +92,7 @@ export class JsonRpcConnection {
         if (this.#disposed) this.#release(this.#stopListening);
     }
     #report(error: Error): void { try { this.#options.onError?.(error); } catch { /* Host diagnostics cannot interrupt protocol cleanup. */ } }
-    #release(stop: () => void): void { try { stop(); } catch (error) { this.#report(error instanceof Error ? error : new Error("RPC cleanup failed.")); } }
+    #release(stop: () => void): void { try { stop(); } catch (error) { this.#report(asError(error, "RPC cleanup failed.")); } }
     #encode(value: unknown): string {
         if (!isJson(value, this.#maxJsonNodes)) invalidType("RPC JSON value");
         const encoded = JSON.stringify(value); if (encoded.length > this.#maxMessageUnits) invalidRange("RPC message size"); return encoded;
@@ -100,12 +100,12 @@ export class JsonRpcConnection {
     #emit(value: unknown): boolean {
         if (this.#disposed) return false;
         try { return this.#send(this.#encode(value)); }
-        catch (error) { this.dispose(error instanceof Error ? error : new Error("RPC encoding failed.")); return false; }
+        catch (error) { this.dispose(asError(error, "RPC encoding failed.")); return false; }
     }
     #send(text: string): boolean {
         if (this.#disposed) return false;
         try { this.#transport.send(text); return true; }
-        catch (error) { this.dispose(error instanceof Error ? error : new Error("RPC transport failed.")); return false; }
+        catch (error) { this.dispose(asError(error, "RPC transport failed.")); return false; }
     }
     request(method: string, params?: unknown, timeoutMs = this.#timeoutMs): RpcCall<JsonValue> {
         methodName(method);
@@ -122,11 +122,11 @@ export class JsonRpcConnection {
             if (this.#pending.get(id) !== entry) return; this.#pending.delete(id); this.#release(entry.stop); reject(error);
             let notify = true;
             try { notify = this.#options.notifyCancellation?.() ?? true; }
-            catch (error) { notify = false; this.#report(error instanceof Error ? error : new Error("RPC cancellation policy failed.")); }
+            catch (error) { notify = false; this.#report(asError(error, "RPC cancellation policy failed.")); }
             if (notify) this.#emit({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id } });
         };
         try { entry.stop = this.#options.schedule(timeoutMs, () => cancel(new RpcError(rpcCodes.timeout, "RPC request timed out."))); }
-        catch (error) { this.#pending.delete(id); reject(error instanceof Error ? error : new Error("RPC scheduling failed.")); }
+        catch (error) { this.#pending.delete(id); reject(asError(error, "RPC scheduling failed.")); }
         if (this.#pending.get(id) === entry) this.#send(encoded); else this.#release(entry.stop);
         return Object.freeze({ id, result, cancel: () => cancel(cancelledRequest()) });
     }
@@ -173,9 +173,9 @@ export class JsonRpcConnection {
             if (!value.length) { this.#emit(failure(null, rpcCodes.invalidRequest, "Invalid Request")); return; }
             void Promise.all(value.map(message => this.#dispatch(message))).then(replies => {
                 const responses = replies.filter(reply => reply !== undefined); if (responses.length) this.#emit(responses);
-            }).catch(error => this.dispose(error instanceof Error ? error : new Error("RPC batch failed.")));
+            }).catch(error => this.dispose(asError(error, "RPC batch failed.")));
         } else void Promise.resolve(this.#dispatch(value)).then(reply => { if (reply !== undefined) this.#emit(reply); })
-            .catch(error => this.dispose(error instanceof Error ? error : new Error("RPC dispatch failed.")));
+            .catch(error => this.dispose(asError(error, "RPC dispatch failed.")));
     }
     #dispatch(value: unknown): unknown | Promise<unknown> {
         if (this.#disposed) return;
@@ -204,8 +204,8 @@ export class JsonRpcConnection {
             if (value.method === "$/cancelRequest" && isRecord(value.params) && idValue(value.params.id)) this.#incoming.get(value.params.id)?.cancel();
             for (const handler of [...this.#notifications.get(value.method) ?? []]) {
                 if (this.#disposed) break;
-                try { void Promise.resolve(handler(value.params)).catch(error => this.#report(error instanceof Error ? error : new Error("RPC notification failed."))); }
-                catch (error) { this.#report(error instanceof Error ? error : new Error("RPC notification failed.")); }
+                try { void Promise.resolve(handler(value.params)).catch(error => this.#report(asError(error, "RPC notification failed."))); }
+                catch (error) { this.#report(asError(error, "RPC notification failed.")); }
             }
             return;
         }
@@ -217,7 +217,7 @@ export class JsonRpcConnection {
             if (cancelled) listener(); else listeners.add(listener); return () => { listeners.delete(listener); };
         } });
         const entry: Incoming = { context, cancel: () => { if (cancelled) return; cancelled = true;
-            for (const listener of [...listeners]) { try { listener(); } catch (error) { this.#report(error instanceof Error ? error : new Error("RPC cancellation failed.")); } } listeners.clear(); } };
+            for (const listener of [...listeners]) { try { listener(); } catch (error) { this.#report(asError(error, "RPC cancellation failed.")); } } listeners.clear(); } };
         this.#incoming.set(id, entry);
         return Promise.resolve().then(() => {
             if (this.#disposed || context.cancelled) throw cancelledRequest(); return handler(value.params, context);
@@ -234,7 +234,7 @@ export class JsonRpcConnection {
         if (this.#disposed) return; this.#disposed = true; this.#release(this.#stopListening);
         for (const entry of this.#pending.values()) { this.#release(entry.stop); entry.reject(reason); } this.#pending.clear();
         for (const entry of this.#incoming.values()) entry.cancel(); this.#incoming.clear(); this.#requests.clear(); this.#notifications.clear();
-        try { this.#transport.dispose(); } catch (error) { this.#report(error instanceof Error ? error : new Error("RPC transport disposal failed.")); }
-        try { this.#options.onClose?.(reason); } catch (error) { this.#report(error instanceof Error ? error : new Error("RPC close listener failed.")); }
+        try { this.#transport.dispose(); } catch (error) { this.#report(asError(error, "RPC transport disposal failed.")); }
+        try { this.#options.onClose?.(reason); } catch (error) { this.#report(asError(error, "RPC close listener failed.")); }
     }
 }

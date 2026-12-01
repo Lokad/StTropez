@@ -71,13 +71,14 @@ a label. Set `afterLineColumn` to align labels at a zero-based column, leaving r
 `afterLineTitle` supplies a native tooltip. Clipboard text contains only the source. Inline classes accept tokens up to 64
 characters each, 256 total.
 
-`set(revision, ranges)` copies ranges, throws on invalid offsets and returns `false` for a stale revision or
+`set(revision, ranges)` copies ranges, throws on invalid offsets or CSS class names and returns `false` for a stale revision or
 retired view. Edits map marks. A deletion removes points inside it and preserves boundary points. Republish
 removed marks after Undo. `clear()` empties the layer, `dispose()` retires it.
 
 For syntax, `addProvider({ order, provide, lineClass })` receives mounted fragments with absolute offsets.
 `lineClass` styles the row. `invalidate(fromLine, toLine)` refreshes a zero-based half-open interval. Omit
-bounds for all lines.
+bounds for all lines. The workspace reports provider and tokenizer exceptions to `onListenerError`. Other layers
+continue painting. A failed token row passes its incoming state to the next line.
 
 Paint order is comparison (10), occurrences (20), snippets (25), links (30), swatches (35), diagnostics
 (40), Find (60), brackets (100), and character warnings and definition links (110). Ties follow registration

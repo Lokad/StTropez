@@ -13,13 +13,6 @@ declare const console: { error: (error: unknown) => void };
 const maxFollowUpsPerChain = 256;
 type FollowUpChain = { scheduled: number; reported: boolean };
 
-function reportError(report: (error: unknown) => void, error: unknown): void {
-    try { report(error); } catch { /* Error reporters cannot interrupt delivery. */ }
-}
-function deliver(work: () => void, report: (error: unknown) => void): void {
-    try { work(); } catch (error) { reportError(report, error); }
-}
-
 /** All stores publish before delivery. Each callback runs once per publication; reentrant writes are rejected. */
 export class NotificationScope {
     readonly #delivery: { depth: number; batches: number; pending: Deliveries; following: (() => void)[]; draining: boolean; activeChain: FollowUpChain | undefined };
@@ -31,6 +24,10 @@ export class NotificationScope {
     }
     assertWritable(): void {
         if (this.#delivery.depth) throw new Error("Reentrant mutation during a read-only callback. Queue the write with afterDelivery.");
+    }
+    /** @internal Report a host callback failure without interrupting delivery or paint. */
+    report(error: unknown): void {
+        try { this.#onListenerError(error); } catch { /* The reporter itself can fail. */ }
     }
     /** @internal Run teardown after the current command if a read-only callback is active. */
     deferCleanup(work: () => void): boolean {
@@ -55,7 +52,7 @@ export class NotificationScope {
         if (chain.scheduled === maxFollowUpsPerChain) {
             if (!chain.reported) {
                 chain.reported = true;
-                reportError(scope.#onListenerError, new RangeError(`Notification follow-up chain exceeded ${maxFollowUpsPerChain} callbacks.`));
+                scope.report(new RangeError(`Notification follow-up chain exceeded ${maxFollowUpsPerChain} callbacks.`));
             }
             return;
         }
@@ -67,7 +64,7 @@ export class NotificationScope {
         const state = this.#delivery;
         state.following.push(() => {
             state.activeChain = chain;
-            deliver(work, this.#onListenerError);
+            try { work(); } catch (error) { this.report(error); }
         });
         if (state.draining) return;
         state.draining = true;
@@ -113,7 +110,7 @@ export class NotificationScope {
                         });
                     });
                 } catch (error) {
-                    reportError(scope.#onListenerError, error);
+                    scope.report(error);
                 } finally {
                     delivering = false;
                     retiredSelf = enteredActive && !active();

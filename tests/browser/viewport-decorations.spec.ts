@@ -163,6 +163,49 @@ test("a retained diagnostic, swatch and point follow typing and history in a scr
     await expect(page.locator(".swatch, .test-diagnostic, .missing-again")).toHaveCount(0);
 });
 
+test("a failed tokenizer seed retries on edit and an offscreen lexer exception preserves subsequent color", async ({ page }) => {
+    const result = await page.evaluate(async () => {
+        const path = "/viewport-decorations/";
+        const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
+        const { attachLineTokenizer, mountTextEditor } = await import(path + "editor.js") as typeof import("../../src/browser/index.ts");
+        const errors: string[] = [];
+        const workspace = new Workspace({ onListenerError: error => errors.push(String(error)) });
+        const id = workspace.createDocument({ scope: "test", resource: "lexer", variant: "work" }, "Lexer",
+            "body\n".repeat(150) + "broken\n" + "body\n".repeat(150));
+        const host = document.createElement("section");
+        host.style.cssText = "height:160px;width:400px";
+        document.body.append(host);
+        const editor = mountTextEditor(host, workspace, id);
+        try {
+            attachLineTokenizer(editor, {
+                initialState() {
+                    if (!errors.length) throw new Error("seed");
+                    return false;
+                },
+                tokenize(line, inside) {
+                    if (line.text === "broken") throw new Error("row");
+                    const endState = inside || line.text.startsWith("!");
+                    return { endState, decorations: [{ from: line.from, to: line.to, className: endState ? "inside" : "outside" }] };
+                },
+            });
+            editor.viewport.flush();
+            const plain = host.querySelector(".st-viewport-row")?.textContent;
+            workspace.edit({ documentId: id, origin: "human", expectedRevision: 0, edits: [{ from: 0, to: 0, insert: "!" }] });
+            editor.reveal({ line: 280, column: 0 }, { align: "start" });
+            editor.viewport.flush();
+            const distant = '.st-viewport-row[data-line="280"] .inside';
+            const limit = performance.now() + 5_000;
+            while (!host.querySelector(distant) && performance.now() < limit)
+                await new Promise(resolve => requestAnimationFrame(resolve));
+            return { plain, painted: host.querySelector(distant)?.textContent, errors };
+        } finally {
+            editor.dispose();
+            host.remove();
+        }
+    });
+    expect(result).toEqual({ plain: "body", painted: "body", errors: ["Error: seed", "Error: row"] });
+});
+
 test("a distant pane receives the correct incoming lexical state after editing or reloading its document", async ({ page }) => {
     const result = await page.evaluate(async () => {
         const path = "/viewport-decorations/";

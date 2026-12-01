@@ -386,7 +386,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             commandGeometry = undefined;
             if (overview) overviewEpoch++;
             if (dirtyRows.size || overview && minimap) schedule();
-        }, () => live());
+        }, live, notifications);
     // Host invalidation and font loading can change inline layout without changing text/classes.
     const invalidate = () => { measuredFont = ""; paintEpoch++; selectionMetrics = undefined; geometries.clear(); commandGeometry = undefined; schedule(); };
     const flush = () => { if (disposed) return; const scheduled = frame !== undefined; if (scheduled) win.cancelAnimationFrame(frame!); render(scheduled); };

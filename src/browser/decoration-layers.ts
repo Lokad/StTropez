@@ -1,11 +1,12 @@
 import { emptyList } from "../core/empty-list.ts";
-import { invalidRange, isNonNegativeInteger, isOffsetRange } from "../core/bounds.ts";
+import { invalidRange, invalidType, isNonNegativeInteger, isOffsetRange } from "../core/bounds.ts";
+import { NotificationScope } from "../core/observable.ts";
 import { partitionPoint } from "../core/bound-search.ts";
 import { composePositionMaps, positionMapSize } from "../core/positions.ts";
 import type { PositionMapping } from "../core/positions.ts";
 import type { DocumentChange, DocumentSnapshot } from "../core/workspace.ts";
 import type { InlineDecoration, LineClass, LineDecorator, PresentedLine } from "./viewport.ts";
-import { validDecorationClass } from "./decoration-parts.ts";
+import { validDecorationClass, validInlineClasses } from "./decoration-parts.ts";
 
 export type DecorationLayerOptions = Readonly<{ order: number; minimap?: boolean }>;
 export type DecorationLayer = Readonly<{
@@ -45,6 +46,8 @@ class RangeIndex {
             const { from, to } = range;
             if (!isOffsetRange(from, to, length))
                 invalidRange("decoration range");
+            if (!validInlineClasses(range.className) || (range.before !== undefined && !validDecorationClass(range.before)))
+                invalidType("decoration class");
             return Object.freeze({ ...range, from, to, ...(range.properties && { properties: Object.freeze({ ...range.properties }) }) });
         }).sort((a, b) => a.from - b.from);
         this.annotations = this.ranges.filter(r => r.afterLine).sort((a, b) => a.to - b.to);
@@ -107,7 +110,8 @@ class RangeIndex {
     }
 }
 
-export function createDecorationLayers(current: () => DocumentSnapshot | undefined, invalidate: (dirty: Dirty, minimap: boolean) => void, live: () => boolean) {
+export function createDecorationLayers(current: () => DocumentSnapshot | undefined,
+    invalidate: (dirty: Dirty, minimap: boolean) => void, live: () => boolean, scope = new NotificationScope()) {
     const entries: Entry[] = [];
     let disposed = false;
     function register(options: DecorationLayerOptions): Entry {
@@ -191,8 +195,10 @@ export function createDecorationLayers(current: () => DocumentSnapshot | undefin
                 result ??= [];
                 entry.ranges.collect(line.from, line.to, line.lineStart, endsLine, result);
             }
-            const provided = entry.provide?.(line);
-            if (provided?.length) { result ??= []; for (const range of provided) result.push(range); }
+            try {
+                const provided = entry.provide?.(line);
+                if (provided?.length) { result ??= []; for (const range of provided) result.push(range); }
+            } catch (error) { scope.report(error); }
         }
         return result ?? emptyList;
     }
@@ -200,8 +206,10 @@ export function createDecorationLayers(current: () => DocumentSnapshot | undefin
         let result = "";
         for (const entry of entries) {
             if (overview && !entry.minimap) continue;
-            const name = entry.lineClass?.(line);
-            if (name && validDecorationClass(name)) result += (result ? " " : "") + name;
+            try {
+                const name = entry.lineClass?.(line);
+                if (name && validDecorationClass(name)) result += (result ? " " : "") + name;
+            } catch (error) { scope.report(error); }
         }
         return result;
     }
