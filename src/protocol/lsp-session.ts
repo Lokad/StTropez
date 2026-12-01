@@ -17,7 +17,7 @@ import { cooperateDuringScan, LspLineIndex, lspTextChanges } from "./lsp-positio
 import type { LspChangeHint } from "./lsp-positions.ts";
 import { commandArguments } from "./lsp-command-value.ts";
 import { compileLspSelector } from "./lsp-selector.ts";
-import type { LspSelector, LspSelectorDocument, LspUriPath } from "./lsp-selector.ts";
+import type { LspSelector, LspSelectorDocument } from "./lsp-selector.ts";
 
 const providers = { [completionMethod]: "completionProvider", [hoverMethod]: "hoverProvider",
     [definitionMethod]: "definitionProvider", [referencesMethod]: "referencesProvider",
@@ -113,7 +113,7 @@ export interface LspSessionSnapshot {
     readonly capabilities: Readonly<Record<string, JsonValue>>;
     readonly registrations: readonly LspRegistration[];
     readonly registrationGeneration: number;
-    readonly registrationVersion: (method: RegistrationMethod) => number;
+    readonly registrationVersion: (method: LspFeature | "textDocument/didChange") => number;
     readonly documents: number;
     readonly error: string | null;
 }
@@ -142,7 +142,7 @@ export interface LspSessionOptions {
     /** Advertise support for server-initiated workspace edit requests. */
     readonly applyEdit?: boolean;
     /** Provide the path used when matching document selectors against a host URI. */
-    readonly pathForUri?: LspUriPath;
+    readonly pathForUri?: (uri: string) => string;
     /** Limit the number of retained language documents. */
     readonly maxDocuments?: number;
     /** Maximum UTF-16 code units per language document. */
@@ -679,7 +679,7 @@ export class LspSession {
     /** With documents, wait only for those exact captures; otherwise drain all synchronization work. */
     flush(documents?: readonly LspDocument[]): Promise<void> { this.#scope.assertWritable(); return this.#waitForSync(documents?.map(document => this.#entry(document))).result; }
     /** The exact sent snapshot, never a guessed provider-analysis revision. Unsynced local edits return undefined. */
-    synchronized(document: LspDocument, method?: RegistrationMethod): LspDocumentCapture | undefined {
+    synchronized(document: LspDocument, method?: LspFeature | "textDocument/didChange"): LspDocumentCapture | undefined {
         const entry = this.#handles.get(document); if (this.#phase !== "ready" || !entry || this.#failed(entry) || this.#documents.get(entry.snapshot.uri) !== entry) return undefined;
         const remote = this.#remote.get(entry.snapshot.uri); if (!remote || remote.snapshot !== entry.snapshot) return undefined;
         const version = () => method ? this.#registrationVersion(method) : this.#generation;
@@ -770,7 +770,7 @@ export class LspSession {
         return () => { if (this.#phase === "disposed") return; this.#writable(); if (this.#requests.get(method) !== handler) return; this.#requests.delete(method); this.#release(this.#requestStops.get(method)); this.#requestStops.delete(method); };
     }
     /** Subscribe to notifications of one method and return the unsubscribe function. */
-    onNotification(method: string, handler: NotificationHandler): () => void {
+    onNotification(method: string, handler: (params: unknown, epoch: number) => void | Promise<void>): () => void {
         this.#writable(); if (!method || method.startsWith("rpc.") || reservedIncoming(method) || !this.#notifications.has(method) && this.#notifications.size >= wireLimits.handlers) throw new TypeError("Reserved or excessive LSP notification."); let handlers = this.#notifications.get(method);
         if (!handlers) { handlers = new Set(); this.#notifications.set(method, handlers); if (this.#rpc) this.#notificationStops.set(method, this.#installNotification(this.#rpc, this.#epoch, method)); } handlers.add(handler);
         return () => { if (this.#phase === "disposed") return; this.#writable(); handlers.delete(handler);

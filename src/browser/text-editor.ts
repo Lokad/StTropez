@@ -42,7 +42,7 @@ import type { ComparisonPresentation, MountedViewport, RevealAlignment, RevealOp
 import { mountTextDragDrop } from "./text-drag-drop.ts";
 import { lineColumnScanner, planLanguageEdit, resolveLanguageConfiguration } from "../core/language-edits.ts";
 import { convertLineEndings, lineBoundary, lineContentEnd, lineEnding } from "../core/newlines.ts";
-import type { EditingCommand, LanguageConfiguration as EditingRules, ResolvedLanguageConfiguration as ResolvedEditingRules } from "../core/language-edits.ts";
+import type { EditingCommand, LanguageConfiguration as EditingRules, EditingPair } from "../core/language-edits.ts";
 import { captureInsertion } from "./captured-insertion.ts";
 import type { CapturedInsertion } from "./captured-insertion.ts";
 import { mountBracketHighlights } from "./bracket-highlights.ts";
@@ -100,14 +100,16 @@ export type TextEditorCommand = EditingCommand | ViewCommand | DeletionCommand |
 /** Ask the host for a one-based line number and cancel the prompt if its target expires. */
 export type LinePrompt = (request: Readonly<{ currentLine: number; lineCount: number; signal: AbortSignal }>) =>
     number | undefined | PromiseLike<number | undefined>;
-/** Per-view language rules, drawing options and input preferences accepted by configure. */
-type LanguagePresentation<State extends TokenizerState> = Readonly<{
-    tokenizer?: LineTokenizer<State> | undefined;
-    folds?: FoldDiscovery | Omit<IndentationFoldingOptions, "tabSize"> | undefined;
-}>;
-/** Editing rules, line coloring and fold discovery shared by the panes that display a language. */
-export type LanguageConfiguration<State extends TokenizerState = null> = EditingRules & LanguagePresentation<State>;
-type ResolvedLanguage = ResolvedEditingRules & LanguagePresentation<TokenizerState>;
+/** Editing rules, line coloring and fold discovery for a language. */
+export interface LanguageConfiguration<State extends TokenizerState = null> extends EditingRules {
+    readonly tokenizer?: LineTokenizer<State> | undefined;
+    readonly folds?: FoldDiscovery | Omit<IndentationFoldingOptions, "tabSize"> | undefined;
+}
+export interface ResolvedEditorLanguage extends LanguageConfiguration<TokenizerState> {
+    readonly tabSize: number;
+    readonly insertSpaces: boolean;
+    readonly pairs: readonly EditingPair[];
+}
 export interface EditorSettings<State extends TokenizerState = TokenizerState> extends Partial<ViewportSettings> {
     readonly language?: LanguageConfiguration<State>;
     readonly pasteLineEndings?: "local" | "preserve";
@@ -115,7 +117,7 @@ export interface EditorSettings<State extends TokenizerState = TokenizerState> e
     readonly characterWarnings?: boolean | CharacterWarningOptions;
 }
 export interface ResolvedEditorSettings extends ViewportSettings {
-    readonly language: ResolvedLanguage;
+    readonly language: ResolvedEditorLanguage;
     readonly pasteLineEndings: "local" | "preserve";
     readonly bracketMatching: false | Required<BracketMatchOptions>;
     readonly characterWarnings: false | CharacterWarningConfiguration;
@@ -237,7 +239,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         return value;
     };
     const strings = resolveControlStrings(options.strings);
-    let language: ResolvedLanguage = resolveLanguageConfiguration(initial?.language);
+    let language: ResolvedEditorLanguage = resolveLanguageConfiguration(initial?.language);
     let tokenizer: (() => void) | undefined;
     let folding: FoldingController | undefined;
     function attachConfiguredFolds(): FoldingController {
@@ -247,7 +249,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
                 : discoverIndentationFolds(doc.buffer, { ...folds, tabSize });
         });
     }
-    function updatePresentation(previous?: ResolvedLanguage): void {
+    function updatePresentation(previous?: ResolvedEditorLanguage): void {
         if (language.tokenizer !== previous?.tokenizer) {
             tokenizer?.();
             tokenizer = language.tokenizer && attachLineTokenizer(editor, language.tokenizer);
@@ -1591,7 +1593,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         configure: changes => {
             if (disposed) return stale;
             if (composing && changes.language !== undefined) return refused("composition-active");
-            const nextLanguage: ResolvedLanguage = changes.language === undefined ? language : resolveLanguageConfiguration({ ...language, ...changes.language });
+            const nextLanguage: ResolvedEditorLanguage = changes.language === undefined ? language : resolveLanguageConfiguration({ ...language, ...changes.language });
             const nextPaste = changes.pasteLineEndings === undefined ? pasteLineEndings : pastePolicy(changes.pasteLineEndings);
             const nextBrackets = changes.bracketMatching === undefined ? bracketOptions : matching(changes.bracketMatching);
             const nextWarnings = changes.characterWarnings === undefined ? warningOptions : classifyWarnings(changes.characterWarnings);

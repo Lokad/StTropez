@@ -75,14 +75,13 @@ export function sameEditAuthority(before: ResourceMetadata, after: ResourceMetad
         && (left === right || left.length === right.length && left.every((origin, index) => origin === right[index]));
 }
 
-type CaptureOwner = Pick<TextEditor, "workspace" | "view" | "signal">;
 
 /** Capture a request until the editor closes or its source changes. */
-export function captureViewRequest(editor: CaptureOwner, options: CapturedViewOptions = {}): CapturedViewRequest | undefined {
+export function captureViewRequest(editor: Pick<TextEditor, "workspace" | "view" | "signal">, options: CapturedViewOptions = {}): CapturedViewRequest | undefined {
     return captureRequest(editor, options, true);
 }
 
-export function captureRequest({ workspace, view, signal }: CaptureOwner,
+export function captureRequest({ workspace, view, signal }: Pick<TextEditor, "workspace" | "view" | "signal">,
     options: CapturedViewOptions, selectionBound: boolean): CapturedViewRequest | undefined {
     const { editOrigin, available = () => true } = options;
     if (signal.aborted || !workspace.ownsDocumentView(view) || !available()) return;

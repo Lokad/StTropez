@@ -1,5 +1,5 @@
 import type { ComparisonBaseline } from "./comparison.ts";
-import { readOnlyRefusal, done, refused, stale, type StateOutcome } from "./outcome.ts";
+import { readOnlyRefusal, done, refused, stale, type Outcome } from "./outcome.ts";
 import { throwError, throwDisposed, invalidType, invalidRange, isNonNegativeInteger } from "./bounds.ts";
 import type { TextEdit } from "./changes.ts";
 import { compactDocumentEdit, replacementSpan, textDifference } from "./changes.ts";
@@ -181,11 +181,11 @@ export type SaveResponse = Readonly<{ kind: "saved"; serverVersion: string; cano
     | { kind: "unknown"; serverVersion: string; storedValue: string }>;
 type SaveFailure = Readonly<{ kind: "failed"; error: unknown }>;
 type Abandoned = Readonly<{ kind: "abandoned" }>;
-type WriteResult = Readonly<{ kind: "saved"; receipt: SaveReceipt } | { kind: "conflict"; serverVersion: string }>;
-type SaveWrite = (submission: SaveSubmission) => SaveResponse | Promise<SaveResponse>;
-type Settlement = SaveResponse | SaveFailure | Abandoned;
-type SaveRefusal = "not-ready" | "save-denied" | "input-pending";
-type Capture<T> = StateOutcome<T, SaveRefusal>;
+export type SaveResult = Readonly<{ kind: "saved"; receipt: SaveReceipt } | { kind: "conflict"; serverVersion: string }>;
+export type SaveWriter = (submission: SaveSubmission) => SaveResponse | Promise<SaveResponse>;
+export type SaveSettlement = SaveResponse | Readonly<{ kind: "failed"; error: unknown } | { kind: "abandoned" }>;
+export type SaveRefusal = "not-ready" | "save-denied" | "input-pending";
+export type SaveCapture<T> = Exclude<Outcome<T, SaveRefusal>, { status: "failed" }>;
 /** One captured write. Call run for storage I/O or settle with the outcome of an externally sequenced write. */
 export interface SaveTicket {
     /** Identify the captured document within its owning workspace. */
@@ -195,9 +195,9 @@ export interface SaveTicket {
     /** Working text captured by this write. */
     readonly text: string;
     /** Wait for earlier writes, call storage with the captured text and settle the response. */
-    readonly run: (write: SaveWrite) => Promise<WriteResult>;
+    readonly run: (write: SaveWriter) => Promise<SaveResult>;
     /** Acknowledge this reservation after an externally sequenced write. */
-    readonly settle: (response: Settlement) => Promise<WriteResult | SaveFailure | Abandoned>;
+    readonly settle: (response: SaveSettlement) => Promise<SaveResult | Extract<SaveSettlement, { kind: "failed" | "abandoned" }>>;
 }
 
 const saveGroup = Symbol.for("sttropez.saveGroup");
@@ -208,7 +208,7 @@ function requireSavePermission(metadata: ResourceMetadata): void {
 /** Write a group from captureSaves after earlier reservations on every participating document have settled. */
 export async function runSaveBatch(tickets: readonly SaveTicket[],
     write: (submissions: readonly SaveSubmission[]) => ReadonlyMap<SaveSubmission, SaveResponse>
-        | Promise<ReadonlyMap<SaveSubmission, SaveResponse>>): Promise<readonly (WriteResult | SaveFailure)[]> {
+        | Promise<ReadonlyMap<SaveSubmission, SaveResponse>>): Promise<readonly (SaveResult | Extract<SaveSettlement, { kind: "failed" }>)[]> {
     const group = [...tickets] as GroupTicket[];
     if (new Set(group).size !== group.length
         || group.some(ticket => ticket[saveGroup] !== group[0]![saveGroup]))
@@ -264,7 +264,7 @@ export interface EditRequest extends TextTransactionOptions {
 /** Range edits or replacement text for a captured revision of one document. */
 export type DocumentEditRequest = EditRequest | (Omit<EditRequest, "edits"> & Readonly<{ text: string | TextBuffer; edits?: never }>);
 export type EditReason = "missing-document" | "not-ready" | "read-only" | "input-pending" | "history-empty" | "history-blocked";
-type EditOutcome<T> = StateOutcome<T, EditReason>;
+export type EditOutcome<T> = Exclude<Outcome<T, EditReason>, { status: "failed" }>;
 type EditRefusal = Exclude<EditOutcome<never>, { status: "done" }>;
 /** Success carries the current revision and whether the text changed. */
 export type TextWriteResult = EditOutcome<Readonly<{ changed: boolean; revision: number }>>;
@@ -956,7 +956,7 @@ export class Workspace {
         return undefined;
     }
     /** Reserve a write of the current text after earlier saves for this document. */
-    captureSave(documentId: DocumentId, review?: SaveReview): Capture<SaveTicket> {
+    captureSave(documentId: DocumentId, review?: SaveReview): SaveCapture<SaveTicket> {
         this.#scope.assertWritable();
         const reason = this.#saveRefusal(documentId);
         if (reason) return refused(reason);
@@ -969,7 +969,7 @@ export class Workspace {
         return done(this.#reserveSave(record, () => requireSavePermission(record.metadata.get()), review?.serverVersion));
     }
     /** Reserve all requested documents together for a batch write. */
-    captureSaves(ids: readonly DocumentId[]): Capture<readonly SaveTicket[]> {
+    captureSaves(ids: readonly DocumentId[]): SaveCapture<readonly SaveTicket[]> {
         this.#scope.assertWritable();
         const group = [...ids];
         if (new Set(group).size !== group.length) throwError("Capture each document once per save.");
@@ -1017,9 +1017,9 @@ export class Workspace {
             this.#syncHistory(changed);
             this.#publish(changed); return receipt;
         };
-        async function execute(operation: SaveWrite): Promise<WriteResult>;
-        async function execute(operation: Settlement): Promise<WriteResult | SaveFailure | Abandoned>;
-        async function execute(operation: SaveWrite | Settlement): Promise<WriteResult | SaveFailure | Abandoned> {
+        async function execute(operation: SaveWriter): Promise<SaveResult>;
+        async function execute(operation: SaveSettlement): Promise<SaveResult | SaveFailure | Abandoned>;
+        async function execute(operation: SaveWriter | SaveSettlement): Promise<SaveResult | SaveFailure | Abandoned> {
             writable();
             if (used) throwError("This save ticket was already used. Capture a new save.");
             used = true;
@@ -1029,7 +1029,7 @@ export class Workspace {
                 const current = record.metadata.get();
                 const submission = Object.freeze({ id, documentId, key: initial.metadata.key, revision, text: value,
                     expectedServerVersion: reviewedVersion === undefined ? current.serverVersion : reviewedVersion });
-                let response: Settlement;
+                let response: SaveSettlement;
                 if (typeof operation === "function") {
                     requireSavePermission(current);
                     status("saving");

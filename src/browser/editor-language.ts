@@ -32,14 +32,13 @@ type FeatureOptions = {
     links: DocumentLinkControllerOptions;
 };
 export type LanguageRefusal = "view-unavailable" | "disconnected" | "unsupported";
-export type LanguageServices = Readonly<{
-    /** Supply the project documents used by cross-file language requests. */
-    documents?: (() => readonly DocumentSnapshot[]) | undefined;
-    /** Receive failures reported by this owner. */
-    onError?: ((error: unknown) => void) | undefined;
-}>;
+export type LanguageServices = Pick<EditorLanguageOptions, "documents" | "onError">;
 /** Features and their controls are enabled unless the host disables them. */
-export interface EditorLanguageOptions extends LanguageServices {
+export interface EditorLanguageOptions {
+    /** Supply project documents for cross-file requests. */
+    readonly documents?: (() => readonly DocumentSnapshot[]) | undefined;
+    /** Receive exceptions from this attachment. */
+    readonly onError?: ((error: unknown) => void) | undefined;
     /** Run host preparation before sending a language request. */
     readonly prepare?: PrepareLanguageRequest | undefined;
     /** Enable execution of authorized server commands on this attachment. */
@@ -69,39 +68,37 @@ export interface EditorLanguageOptions extends LanguageServices {
     /** Configure document links, or disable them for this pane. */
     readonly links?: false | DocumentLinkControllerOptions | undefined;
 }
-type Features = {
-    navigation: NavigationController;
-    rename: RenameController;
-    serverCommands: ServerCommands;
-    codeActions: CodeActionController;
-    completion: CompletionController;
-    diagnostics: DiagnosticController;
-    hover: HoverController;
-    signature: SignatureController;
-    occurrences: OccurrencesController;
-    colors: DocumentColorController;
-    links: DocumentLinkController;
-};
-type DisabledFeatures<O, Optional extends boolean> = keyof {
-    [K in keyof O as Pick<O, K> extends Partial<Record<K, infer Setting>>
-        ? Optional extends true ? Extract<Setting, false> extends never ? never : K
-            : [Setting] extends [false] ? K : never
-        : never]: true;
-};
+export interface EditorLanguageControllers {
+    readonly navigation: NavigationController;
+    readonly rename: RenameController;
+    readonly serverCommands: ServerCommands;
+    readonly codeActions: CodeActionController;
+    readonly completion: CompletionController;
+    readonly diagnostics: DiagnosticController;
+    readonly hover: HoverController;
+    readonly signature: SignatureController;
+    readonly occurrences: OccurrencesController;
+    readonly colors: DocumentColorController;
+    readonly links: DocumentLinkController;
+}
 /** Enabled controllers share the attachment lifetime. A runtime flag makes its controller optional. */
 export type EditorLanguageAttachment<O extends EditorLanguageOptions = EditorLanguageOptions> = Readonly<
-    Omit<Features, DisabledFeatures<O, true>> &
-    Partial<Pick<Features, Extract<Exclude<DisabledFeatures<O, true>, DisabledFeatures<O, false>>, keyof Features>>> &
-    {
-        /** Release this handle and its owned resources. */
-        dispose(): void }
+    Omit<EditorLanguageControllers, keyof {
+        [K in keyof O as Pick<O, K> extends Partial<Record<K, infer Setting>>
+            ? Extract<Setting, false> extends never ? never : K : never]: true;
+    }> & Partial<Omit<EditorLanguageControllers, keyof {
+        [K in keyof O as Pick<O, K> extends Record<K, false> ? K : never]: true;
+    }>> & {
+        /** Release the features installed by this attachment. */
+        dispose(): void;
+    }
 >;
 
 type Mounts = {
-    [K in keyof Features]: (editor: TextEditor, owner: LspDocumentOwner, options: FeatureOptions[K] & LanguageServices,
-        features: Partial<Features>, attachment: EditorLanguageOptions) => Features[K];
+    [K in keyof EditorLanguageControllers]: (editor: TextEditor, owner: LspDocumentOwner, options: FeatureOptions[K] & LanguageServices,
+        features: Partial<EditorLanguageControllers>, attachment: EditorLanguageOptions) => EditorLanguageControllers[K];
 };
-function linkAction(features: Partial<Features>, policy: DocumentationOptions | undefined, at: number,
+function linkAction(features: Partial<EditorLanguageControllers>, policy: DocumentationOptions | undefined, at: number,
     current?: () => boolean) {
     const link = features.links?.linkAt(at);
     const open = policy?.openLink;
@@ -153,7 +150,7 @@ const mounts: Mounts = {
     links: mountDocumentLinks,
 };
 
-type Binding = { owner: LspDocumentOwner; users: number; features: Set<keyof Features> };
+type Binding = { owner: LspDocumentOwner; users: number; features: Set<keyof EditorLanguageControllers> };
 const bindings = new WeakMap<TextEditor, Map<LspWorkspace, Binding>>();
 
 /** Independently mounted panels on the same editor and provider share its source binding. */
@@ -172,12 +169,12 @@ export function attachEditorLanguage(editor: TextEditor, provider: LspWorkspace,
             throw new Error(`The editor already has a ${feature} attachment. Dispose it before attaching another.`);
         }
     }
-    const binding = providers.get(provider) ?? { owner: retainLspDocument(provider, editor.view.documentId), users: 0, features: new Set<keyof Features>() };
+    const binding = providers.get(provider) ?? { owner: retainLspDocument(provider, editor.view.documentId), users: 0, features: new Set<keyof EditorLanguageControllers>() };
     bindings.set(editor, providers);
     providers.set(provider, binding);
     binding.users++;
     let disposed = false;
-    const features: Partial<Features> = {};
+    const features: { -readonly [K in keyof EditorLanguageControllers]?: EditorLanguageControllers[K] } = {};
     const commands: (() => void)[] = [];
     function atCaret(id: string, label: string, action: (at: number) => (() => void) | undefined) {
         const selected = () => action(editor.view.getSnapshot().selection.head);
@@ -185,7 +182,7 @@ export function attachEditorLanguage(editor: TextEditor, provider: LspWorkspace,
             enabled: () => !!selected(), run: () => selected()?.() }));
     }
     const owner: LspDocumentOwner = { ...binding.owner, prepare: options.prepare };
-    function mount<K extends keyof Features>(key: K) {
+    function mount<K extends keyof EditorLanguageControllers>(key: K) {
         const settings = options[key];
         if (settings === false) return;
         features[key] = mounts[key](editor, owner, { control: true, paint: true, ...settings,
@@ -197,7 +194,7 @@ export function attachEditorLanguage(editor: TextEditor, provider: LspWorkspace,
         disposed = true;
         for (const command of commands) command();
         for (const feature of Object.values(features).reverse()) feature.dispose();
-        for (const key of Object.keys(features) as (keyof Features)[]) binding.features.delete(key);
+        for (const key of Object.keys(features) as (keyof EditorLanguageControllers)[]) binding.features.delete(key);
         if (!--binding.users) {
             providers.delete(provider);
             binding.owner.dispose();
@@ -205,7 +202,7 @@ export function attachEditorLanguage(editor: TextEditor, provider: LspWorkspace,
         editor.signal.removeEventListener("abort", dispose);
     }
     try {
-        for (const key of Object.keys(mounts) as (keyof Features)[]) mount(key);
+        for (const key of Object.keys(mounts) as (keyof EditorLanguageControllers)[]) mount(key);
         if (features.links && options.linkPolicy?.openLink) {
             atCaret("links.open", "Open link", at => linkAction(features, options.linkPolicy, at)?.open);
         }

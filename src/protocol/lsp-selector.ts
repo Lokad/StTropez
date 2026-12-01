@@ -1,7 +1,10 @@
 import { invalidRange } from "../core/bounds.ts";
 import { ProtocolDecodeError, isRecord } from "./wire.ts";
 /** Text-document selectors only; notebook and file-watcher registration are not advertised. */
-export type LspSelectorDocument = Readonly<{ uri: string; languageId: string }>;
+export interface LspSelectorDocument {
+    readonly uri: string;
+    readonly languageId: string;
+}
 /** Stable URI-to-path policy for a binding's lifetime; rebind or reconnect after changing that policy. */
 export type LspUriPath = (uri: string) => string;
 export type LspSelector = (document: LspSelectorDocument) => boolean;

@@ -24,20 +24,18 @@ export interface LspClientDiagnostics {
 }
 
 type FeatureOptions = readonly Readonly<Record<string, JsonValue>>[];
-type FeatureControls<Method extends LspDocumentFeature, Diagnostics extends LspClientDiagnostics = LspClientDiagnostics> =
-    Observable<LspWorkspaceSnapshot> & Readonly<{
-        /** Read diagnostic counters on demand. */
-        metrics: () => Diagnostics;
-            /** Indicates whether the feature client has outstanding work. */
-            isBusy: () => boolean;
-            /** Expire the current operation and release its pending work. */
-            cancel: () => void;
-            /** Release this handle and its owned resources. */
-            dispose: () => void;
-        /** Read the negotiated feature options for the specified document. */
-        options: (document: DocumentSnapshot, method?: Method) => FeatureOptions;
-    }>;
-export interface LspFeatureClient<Method extends LspDocumentFeature, Request, Result, Diagnostics extends LspClientDiagnostics = LspClientDiagnostics> extends FeatureControls<Method, Diagnostics> {
+type FeatureControls<Method extends LspDocumentFeature> = Omit<LspFeatureClient<Method, never, never>, "run">;
+export interface LspFeatureClient<Method extends LspDocumentFeature, Request, Result, Diagnostics extends LspClientDiagnostics = LspClientDiagnostics> extends Observable<LspWorkspaceSnapshot> {
+    /** Read counters for this feature without changing its state. */
+    readonly metrics: () => Diagnostics;
+    /** Report whether a request for this feature is pending. */
+    readonly isBusy: () => boolean;
+    /** Cancel this client’s pending requests. */
+    readonly cancel: () => void;
+    /** Release the client and its retained requests. */
+    readonly dispose: () => void;
+    /** Read the negotiated options for this document and method. */
+    readonly options: (document: DocumentSnapshot, method?: Method) => readonly Readonly<Record<string, JsonValue>>[];
     /** Send the feature request and return a cancellable call. */
     readonly run: (request: Request) => LspCall<Result>;
 }
@@ -47,7 +45,7 @@ type Request = { wire: LspReadRequest; pending: number; reject: (error: unknown)
 
 type Project = ReadonlyMap<string, LspDocument>;
 type ResolveMethod = "completionItem/resolve" | "codeAction/resolve" | "documentLink/resolve";
-export type PrepareLanguageRequest = (method: LspFeature | ResolveMethod, scope: LspScopeAccess) => Promise<unknown> | undefined;
+export type PrepareLanguageRequest = (method: LspFeature | "completionItem/resolve" | "codeAction/resolve" | "documentLink/resolve", scope: LspScopeAccess) => Promise<unknown> | undefined;
 export type LspDocumentOwner = ReturnType<typeof retainLspDocument> & {
     prepare?: PrepareLanguageRequest | undefined;
 };

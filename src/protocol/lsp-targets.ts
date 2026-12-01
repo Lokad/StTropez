@@ -13,7 +13,12 @@ export interface LspTargetContext {
 /** A project document, or read-only contents without a project resource. */
 export type LspTargetSource = Readonly<({ document: DocumentSnapshot } | { text: string | TextBuffer; languageId: string }) & { dispose?: () => void }>;
 export type LspTargetResolver = (uri: string, context: LspTargetContext) => Promise<LspTargetSource | undefined>;
-export type LspResolvedTarget = Readonly<{ target: LspEditTarget; dispose: () => void }>;
+export interface LspResolvedTarget {
+    /** Identifies the document and range retained for the request. */
+    readonly target: LspEditTarget;
+    /** Release the resolved document after use. */
+    readonly dispose: () => void;
+}
 export type ResolveRetainedTarget = (uri: string, context: LspTargetContext) => Promise<LspResolvedTarget | undefined>;
 type Lifetime = Pick<LspTargetContext, "source"> & Readonly<{ isCurrent: () => boolean;
     onCancel: (listener: () => void) => () => void; reportError: (error: unknown) => void }>;

@@ -50,11 +50,13 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`DocumentLanguage`](../src/core/workspace.ts) | interface |  |
 | [`DocumentSnapshot`](../src/core/workspace.ts) | interface | An immutable buffer and its local revision. |
 | [`DocumentView`](../src/core/workspace.ts) | interface | A retained selection and fold state that can outlive the editor mounted on it. |
+| [`DocumentViewMapping`](../src/core/selections.ts) | interface | Selections and viewport anchors follow the same text across a document change. |
 | [`DocumentViewSnapshot`](../src/core/workspace.ts) | interface |  |
 | [`EditingPair`](../src/core/language-configuration.ts) | interface |  |
 | [`EditingRules`](../src/core/language-configuration.ts) | interface | Callbacks inspect this exact immutable buffer; language analysis and its cost belong to the host. |
 | [`EditKind`](../src/core/history.ts) | type |  |
 | [`EditOrigin`](../src/core/workspace.ts) | type |  |
+| [`EditOutcome`](../src/core/workspace.ts) | type |  |
 | [`EditReason`](../src/core/workspace.ts) | type |  |
 | [`EditRequest`](../src/core/workspace.ts) | interface |  |
 | [`EditResult`](../src/core/workspace.ts) | type | Success carries the resulting document revision. |
@@ -70,6 +72,8 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`IndentationFoldingCursor`](../src/core/fold-discovery.ts) | type |  |
 | [`IndentationFoldingOptions`](../src/core/fold-discovery.ts) | interface |  |
 | [`IndentationFoldingProgress`](../src/core/fold-discovery.ts) | interface |  |
+| [`KernelCursor`](../src/core/kernel-cursor.ts) | interface |  |
+| [`KernelStatus`](../src/core/kernel-cursor.ts) | type |  |
 | [`LanguageEditContext`](../src/core/language-configuration.ts) | interface |  |
 | [`LoadedResource`](../src/core/workspace.ts) | interface |  |
 | [`MappedPosition`](../src/core/positions.ts) | interface |  |
@@ -86,15 +90,18 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`ResourceSnapshot`](../src/core/workspace.ts) | type |  |
 | [`ResourceVisibility`](../src/core/workspace.ts) | type |  |
 | [`runSaveBatch`](../src/core/workspace.ts) | function | Write a group from captureSaves after earlier reservations on every participating document have settled. |
+| [`SaveCapture`](../src/core/workspace.ts) | type |  |
 | [`SaveReceipt`](../src/core/workspace.ts) | interface |  |
+| [`SaveRefusal`](../src/core/workspace.ts) | type |  |
 | [`SaveResponse`](../src/core/workspace.ts) | type |  |
+| [`SaveResult`](../src/core/workspace.ts) | type |  |
 | [`SaveReview`](../src/core/workspace.ts) | interface | Remote version and local revision explicitly reviewed before retrying a conflict. |
+| [`SaveSettlement`](../src/core/workspace.ts) | type |  |
 | [`SaveSubmission`](../src/core/workspace.ts) | interface | Captured text, revision and expected storage version supplied to a host write. |
 | [`SaveTicket`](../src/core/workspace.ts) | interface | One captured write. |
+| [`SaveWriter`](../src/core/workspace.ts) | type |  |
 | [`Selection`](../src/core/selections.ts) | interface |  |
 | [`SelectionSet`](../src/core/selections.ts) | interface |  |
-| [`SnippetOccurrence`](../src/core/snippets.ts) | interface |  |
-| [`SnippetStop`](../src/core/snippets.ts) | interface |  |
 | [`TextBuffer`](../src/core/text-buffer.ts) | class | Immutable persistent piece tree. |
 | [`textDifference`](../src/core/changes.ts) | function | Minimal single replacement for explicit whole-text boundaries such as native input or canonical saves. |
 | [`TextEdit`](../src/core/changes.ts) | interface | Offsets are UTF-16 code units in the original document. |
@@ -125,6 +132,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`CapturedViewOptions`](../src/browser/captured-view.ts) | interface |  |
 | [`CapturedViewRequest`](../src/browser/captured-view.ts) | interface |  |
 | [`captureViewRequest`](../src/browser/captured-view.ts) | function | Capture a request until the editor closes or its source changes. |
+| [`CaretRectangle`](../src/browser/text-geometry.ts) | interface |  |
 | [`ChangedDocument`](../src/browser/language-command.ts) | interface |  |
 | [`CharacterWarningCapture`](../src/browser/character-warnings.ts) | interface |  |
 | [`CharacterWarningHighlights`](../src/browser/character-warnings.ts) | interface |  |
@@ -133,9 +141,12 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`CodeActionControllerOptions`](../src/browser/code-action-controller.ts) | interface |  |
 | [`CodeActionPopupOptions`](../src/browser/code-action-popup.ts) | interface |  |
 | [`CodeActionPreview`](../src/browser/code-action-controller.ts) | interface |  |
+| [`CodeActionRefusal`](../src/browser/code-action-controller.ts) | type |  |
 | [`CodeActionSnapshot`](../src/browser/code-action-controller.ts) | interface |  |
 | [`ColorPresentationChoice`](../src/browser/document-color-controller.ts) | interface |  |
 | [`ColorPresentationReview`](../src/browser/document-color-controller.ts) | interface |  |
+| [`CommandEditReviewer`](../src/browser/language-command.ts) | type |  |
+| [`CommandId`](../src/browser/command-registry.ts) | type |  |
 | [`ComparisonAlignmentSnapshot`](../src/browser/comparison-alignment.ts) | interface |  |
 | [`ComparisonViewState`](../src/browser/comparison.ts) | interface | Both pane views and layout for one working resource. |
 | [`CompletionChoice`](../src/browser/completion-controller.ts) | interface |  |
@@ -171,6 +182,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`EditorEditIntent`](../src/browser/text-editor.ts) | type |  |
 | [`EditorKeymap`](../src/browser/command-registry.ts) | interface | Bind shortcuts for this mount and forward a shared shortcut from a host control. |
 | [`EditorLanguageAttachment`](../src/browser/editor-language.ts) | type | Enabled controllers share the attachment lifetime. |
+| [`EditorLanguageControllers`](../src/browser/editor-language.ts) | interface |  |
 | [`EditorLanguageOptions`](../src/browser/editor-language.ts) | interface | Features and their controls are enabled unless the host disables them. |
 | [`EditorPasteHandler`](../src/browser/text-editor.ts) | type | Read custom formats during the paste event and return a converter for the captured insertion. |
 | [`EditorRevealOptions`](../src/browser/text-editor.ts) | interface | Set scrolling, selection and focus behavior for a destination. |
@@ -201,7 +213,8 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`inputConflictEvent`](../src/browser/input-events.ts) | value | Dispatched on the editor's input. |
 | [`isEditorIdle`](../src/browser/captured-view.ts) | function | A mounted, enabled editor with no composition, insertion or replacement in progress. |
 | [`KeyBindingOptions`](../src/browser/command-registry.ts) | interface |  |
-| [`LanguageConfiguration`](../src/browser/text-editor.ts) | type | Editing rules, line coloring and fold discovery shared by the panes that display a language. |
+| [`LanguageConfiguration`](../src/browser/text-editor.ts) | interface | Editing rules, line coloring and fold discovery for a language. |
+| [`LanguageRefusal`](../src/browser/editor-language.ts) | type |  |
 | [`LineClass`](../src/browser/viewport.ts) | type |  |
 | [`LineDecorator`](../src/browser/viewport.ts) | type | Return decorations for one requested fragment using absolute document offsets. |
 | [`LinePrompt`](../src/browser/text-editor.ts) | type | Ask the host for a one-based line number and cancel the prompt if its target expires. |
@@ -217,6 +230,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`NavigationController`](../src/browser/navigation-controller.ts) | interface |  |
 | [`NavigationControllerOptions`](../src/browser/navigation-controller.ts) | interface |  |
 | [`NavigationControlOptions`](../src/browser/location-chooser.ts) | interface |  |
+| [`NavigationDepths`](../src/browser/navigation-history.ts) | interface |  |
 | [`NavigationDestination`](../src/browser/navigation-controller.ts) | interface |  |
 | [`NavigationHistory`](../src/browser/navigation-history.ts) | interface |  |
 | [`NavigationKind`](../src/browser/navigation-controller.ts) | type |  |
@@ -225,6 +239,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`NavigationRequest`](../src/browser/navigation-controller.ts) | interface |  |
 | [`NavigationResult`](../src/browser/navigation-controller.ts) | interface |  |
 | [`NavigationSnapshot`](../src/browser/navigation-controller.ts) | interface |  |
+| [`NavigationTravel`](../src/browser/navigation-history.ts) | type |  |
 | [`OccurrencesController`](../src/browser/lsp-highlights.ts) | interface |  |
 | [`openWebSocketTransport`](../src/browser/lsp-websocket.ts) | function | Host-owned, text-message JSON-RPC framing. |
 | [`Outcome`](../src/core/outcome.ts) | type | Result of a command or request against a captured workspace or view. |
@@ -238,6 +253,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`RenameSnapshot`](../src/browser/rename-controller.ts) | interface |  |
 | [`RenderedRowBounds`](../src/browser/viewport.ts) | interface |  |
 | [`ResolvedControlStrings`](../src/browser/control-strings.ts) | interface |  |
+| [`ResolvedEditorLanguage`](../src/browser/text-editor.ts) | interface |  |
 | [`ResolvedEditorSettings`](../src/browser/text-editor.ts) | interface |  |
 | [`RevealAlignment`](../src/browser/viewport.ts) | type |  |
 | [`RevealOptions`](../src/browser/viewport.ts) | interface |  |
@@ -289,17 +305,12 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 | [`LspChangeHint`](../src/protocol/lsp-positions.ts) | interface |  |
 | [`LspClientDiagnostics`](../src/protocol/lsp-client.ts) | interface |  |
 | [`LspClientFeature`](../src/protocol/lsp-session.ts) | type |  |
-| [`LspCodeAction`](../src/protocol/lsp-code-actions.ts) | interface |  |
 | [`LspColor`](../src/protocol/lsp-features.ts) | type |  |
-| [`LspColorPresentation`](../src/protocol/lsp-features.ts) | interface |  |
 | [`LspCommand`](../src/protocol/lsp-command-value.ts) | interface |  |
 | [`LspCommandAuthorization`](../src/protocol/lsp-session.ts) | interface | Host grant for one invocation, including opaque arguments; never inferred from a server response. |
 | [`LspCommandCall`](../src/protocol/lsp-session.ts) | interface |  |
 | [`LspCommandPolicy`](../src/protocol/lsp-command.ts) | type | Called once for each captured invocation. |
 | [`LspCommandRoute`](../src/protocol/lsp-command.ts) | type |  |
-| [`LspCompletion`](../src/protocol/lsp-features.ts) | interface |  |
-| [`LspCompletionPlan`](../src/protocol/lsp-features.ts) | interface |  |
-| [`LspCompletions`](../src/protocol/lsp-features.ts) | interface |  |
 | [`LspConnectContext`](../src/protocol/lsp-session.ts) | interface |  |
 | [`LspCooperate`](../src/protocol/lsp-positions.ts) | type |  |
 | [`LspDiagnostic`](../src/protocol/lsp-features.ts) | interface |  |
@@ -329,7 +340,9 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 | [`LspRegistration`](../src/protocol/lsp-session.ts) | interface |  |
 | [`LspRequestContext`](../src/protocol/lsp-session.ts) | interface |  |
 | [`LspRequestHandler`](../src/protocol/lsp-session.ts) | type |  |
+| [`LspResolvedTarget`](../src/protocol/lsp-targets.ts) | interface |  |
 | [`LspScopeAccess`](../src/protocol/lsp-workspace.ts) | interface |  |
+| [`LspSelectorDocument`](../src/protocol/lsp-selector.ts) | interface | Text-document selectors only; notebook and file-watcher registration are not advertised. |
 | [`LspSessionMetrics`](../src/protocol/lsp-session.ts) | interface |  |
 | [`LspSessionOptions`](../src/protocol/lsp-session.ts) | interface | Provide the connection factory, scheduler and configuration for a protocol session. |
 | [`LspSessionSnapshot`](../src/protocol/lsp-session.ts) | interface |  |

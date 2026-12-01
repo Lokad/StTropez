@@ -23,7 +23,7 @@ type Range = Readonly<{ from: number; to: number }>;
 type Diagnostic = Pick<LspDiagnostic, "from" | "to" | "message">;
 type MatchedDiagnostic = Range & Pick<Diagnostic, "message">;
 /** Hosts with project-wide analysis can supply the diagnostics they actually paint. */
-export type HoverDiagnostics = Observable<Readonly<{ diagnosticRevision: number; diagnostics: readonly Diagnostic[]; diagnosticsPending?: boolean }>>;
+export type HoverDiagnostics = Observable<Readonly<{ diagnosticRevision: number; diagnostics: readonly Pick<LspDiagnostic, "from" | "to" | "message">[]; diagnosticsPending?: boolean }>>;
 export interface HoverControllerOptions {
     /** Supply diagnostics to include in the hover. */
     readonly diagnostics?: HoverDiagnostics;
@@ -34,10 +34,10 @@ export interface HoverSnapshot {
     readonly status: "idle" | "pending" | "ready" | "empty" | "failed" | "expired" | "disposed";
     readonly message: string;
     readonly revision: number | null;
-    readonly range: Range | null;
+    readonly range: Readonly<{ from: number; to: number }> | null;
     readonly text: string;
     readonly content?: DocumentationContent;
-    readonly diagnostics: readonly MatchedDiagnostic[];
+    readonly diagnostics: readonly Readonly<{ from: number; to: number; message: string }>[];
 }
 export interface HoverController extends Observable<HoverSnapshot> {
     /** Look up documentation at the caret or supplied offset. */

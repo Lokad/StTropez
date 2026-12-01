@@ -115,10 +115,10 @@ function mapEndpoints(length: number, value: SelectionSet, map: (offset: number,
 }
 
 /** Selections and viewport anchors follow the same text across a document change. */
-export type DocumentViewMapping = Readonly<{
+export interface DocumentViewMapping {
     mapViewOffset(offset: number, affinity: Affinity): number;
     mapSelections(set: SelectionSet): SelectionSet;
-}>;
+}
 export function documentViewMapping(mapping: PositionMapping, after?: TextBuffer,
     parts?: readonly TextStep[], undo = false): DocumentViewMapping {
     if (!after) return {

@@ -26,7 +26,8 @@ import type { TextEditor } from "./text-editor.ts";
 import { editorInput } from "./editor-input.ts";
 import type { DecorationLayer } from "./decoration-layers.ts";
 import { isMountedEditor, isEditorIdle, sameEditAuthority } from "./captured-view.ts";
-import type { LspCall, LspCompletion, LspWorkspaceSnapshot } from "../protocol/index.ts";
+import type { LspCompletion } from "../protocol/lsp-features.ts";
+import type { LspCall, LspWorkspaceSnapshot } from "../protocol/index.ts";
 import { Store } from "../core/observable.ts";
 import type { Observable } from "../core/observable.ts";
 

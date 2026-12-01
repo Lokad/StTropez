@@ -15,7 +15,7 @@ import { customRequest, rawRequest, readRequest, requestContext, scopeRequestHan
 import type { JsonValue } from "./wire.ts";
 import { decodeLspDiagnostics } from "./lsp-features.ts";
 import type { LspDiagnostics } from "./lsp-features.ts";
-import type { LspResolvedTarget, LspTargetResolver, LspTargetContext, LspTargetSource, ResolveRetainedTarget } from "./lsp-targets.ts";
+import type { LspResolvedTarget, LspTargetResolver, LspTargetContext, LspTargetSource } from "./lsp-targets.ts";
 
 /** Preparation can synchronize the capture and send custom requests on its behalf. */
 export interface LspWorkspaceMetrics {
@@ -36,18 +36,16 @@ export interface LspScopeAccess extends Pick<LspSession, "commandNames"> {
 export type LspReadRequest = LspScopeAccess & Pick<LspSession, "requestDocument"> & Readonly<{ [rawRequest]: WireRequest; dispose: () => void }>;
 export const beginReadRequest = Symbol("LSP read request");
 export const bindProject = Symbol("bind captured documents");
-type ScopeAccess = Pick<LspSession, "flush" | "bindDocument" | "synchronized" | "requestDocument" | "canRequest" | "featureOptions" | "commandNames" | "requestCommand" | "notify" | "onRequest" | "onNotification" | "metrics"> & Pick<LspScopeAccess, "request"> & Readonly<{
-    /** Start or join the owner's shared connection; cancellation expires only this scope's wait. */
-    ensureConnected: () => Promise<void>;
-    /** Cancel this scope's intents, retaining its bindings, handlers and shared connection. */
-    cancel: () => void;
-    /** Cancel intents and release this scope's handlers and document participation. */
-    dispose: () => void;
-}>;
 /** Optional host custom-message preparation, inside the feature's captured request lifetime. */
 export type LspPrepare = (scope: LspScopeAccess) => Promise<unknown>;
 /** Own document bindings, requests and subscriptions that share a workspace connection. */
-export interface LspWorkspaceScope extends ScopeAccess, Observable<LspWorkspaceSnapshot> {
+export interface LspWorkspaceScope extends Pick<LspSession, "flush" | "bindDocument" | "synchronized" | "requestDocument" | "canRequest" | "featureOptions" | "commandNames" | "requestCommand" | "notify" | "onRequest" | "onNotification" | "metrics">, Pick<LspScopeAccess, "request">, Observable<LspWorkspaceSnapshot> {
+    /** Start or join the owner's shared connection; cancellation expires only this scope's wait. */
+    readonly ensureConnected: () => Promise<void>;
+    /** Cancel this scope's intents, retaining its bindings, handlers and shared connection. */
+    readonly cancel: () => void;
+    /** Cancel intents and release this scope's handlers and document participation. */
+    readonly dispose: () => void;
     /** @internal */
     readonly [rawRequest]: WireRequest;
     /** @internal */
@@ -71,7 +69,7 @@ export interface LspWorkspaceScope extends ScopeAccess, Observable<LspWorkspaceS
         requestCommand: (command: string, args?: readonly JsonValue[], timeoutMs?: number, authorization?: LspCommandAuthorization) => LspCommandCall<JsonValue>; isCurrent: () => boolean; dispose: () => void;
     }>;
     /** Resolve a server URI to a workspace edit or navigation target. */
-    readonly resolveTarget: ResolveRetainedTarget;
+    readonly resolveTarget: (uri: string, context: LspTargetContext) => Promise<LspResolvedTarget | undefined>;
     /** Route deferred host callback failures through the provider's existing onError policy. */
     readonly reportError: (error: unknown) => void;
 }

@@ -25,15 +25,14 @@ export interface DocumentColorChoice extends LspDocumentColor {
     readonly revision: number;
     readonly presentations: (color: LspColor) => Promise<Outcome<readonly ColorPresentationChoice[], "view-unavailable" | "invalid-color">>;
 }
-type Changes = readonly ChangedDocument[];
 export interface ColorPresentationChoice {
     /** Display text for this choice. */
     readonly label: string;
     /** Apply this presentation or request a review of its edits. */
     readonly select: {
         (options: Readonly<{ review: true }>): Outcome<ColorPresentationReview, "read-only">;
-        (options?: Readonly<{ review?: false }>): Outcome<Changes, "read-only">;
-        (options: Readonly<{ review?: boolean }>): Outcome<ColorPresentationReview | Changes, "read-only">;
+        (options?: Readonly<{ review?: false }>): Outcome<readonly ChangedDocument[], "read-only">;
+        (options: Readonly<{ review?: boolean }>): Outcome<ColorPresentationReview | readonly ChangedDocument[], "read-only">;
     };
 }
 export interface ColorPresentationReview {
@@ -50,7 +49,7 @@ export interface ColorPresentationReview {
     /** Indicates whether the captured edits can currently be applied. */
     readonly canApply: boolean;
     /** Apply the reviewed edits if their targets are still current. */
-    readonly apply: () => Outcome<Changes, "read-only">;
+    readonly apply: () => Outcome<readonly ChangedDocument[], "read-only">;
 }
 export interface DocumentColorSnapshot {
     readonly status: "idle" | "discovering" | "ready" | "previewing" | "presentations" | "review" | "applied" | "expired" | "failed" | "disposed";
@@ -90,10 +89,10 @@ type Job = TimedRequest & { client: LspColorClient; project: ReturnType<typeof r
 const idle: DocumentColorSnapshot = Object.freeze({ status: "idle", colors: emptyList, presentations: emptyList, review: null, message: "", changed: false });
 
 function colorChoice(label: string, index: number,
-    choose: (choice: ColorPresentationChoice, index: number, review: boolean) => Outcome<ColorPresentationReview | Changes, "read-only">): ColorPresentationChoice {
+    choose: (choice: ColorPresentationChoice, index: number, review: boolean) => Outcome<ColorPresentationReview | readonly ChangedDocument[], "read-only">): ColorPresentationChoice {
     function select(options: Readonly<{ review: true }>): Outcome<ColorPresentationReview, "read-only">;
-    function select(options?: Readonly<{ review?: false }>): Outcome<Changes, "read-only">;
-    function select(options: Readonly<{ review?: boolean }>): Outcome<ColorPresentationReview | Changes, "read-only">;
+    function select(options?: Readonly<{ review?: false }>): Outcome<readonly ChangedDocument[], "read-only">;
+    function select(options: Readonly<{ review?: boolean }>): Outcome<ColorPresentationReview | readonly ChangedDocument[], "read-only">;
     function select(options?: Readonly<{ review?: boolean }>) {
         return choose(choice, index, options?.review === true);
     }
@@ -152,7 +151,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
         if (current(j)) publish("ready", { colors: state.get().colors });
         else expire(j);
     }
-    function apply(p: Preview, edits: readonly TextEdit[]): Outcome<Changes, "read-only"> {
+    function apply(p: Preview, edits: readonly TextEdit[]): Outcome<readonly ChangedDocument[], "read-only"> {
         if (!writable()) return readOnlyRefusal;
         const { document, selectionSet } = p.capture;
         if (!p.capture.commit(() => {
@@ -169,10 +168,10 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
         publish("applied", { changed });
         return done(changed ? Object.freeze([changedDocument(updated)]) : emptyList);
     }
-    function choose(choice: ColorPresentationChoice, index: number, review: false, expected: ColorPresentationReview): Outcome<Changes, "read-only">;
-    function choose(choice: ColorPresentationChoice, index: number, review: boolean): Outcome<ColorPresentationReview | Changes, "read-only">;
+    function choose(choice: ColorPresentationChoice, index: number, review: false, expected: ColorPresentationReview): Outcome<readonly ChangedDocument[], "read-only">;
+    function choose(choice: ColorPresentationChoice, index: number, review: boolean): Outcome<ColorPresentationReview | readonly ChangedDocument[], "read-only">;
     function choose(choice: ColorPresentationChoice, index: number, review: boolean,
-        expected?: ColorPresentationReview): Outcome<ColorPresentationReview | Changes, "read-only"> {
+        expected?: ColorPresentationReview): Outcome<ColorPresentationReview | readonly ChangedDocument[], "read-only"> {
         scope.assertWritable();
         const j = active.job;
         try {

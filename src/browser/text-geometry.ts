@@ -2,7 +2,15 @@ import { graphemeBoundaries } from "../core/graphemes.ts";
 import { partitionPoint } from "../core/bound-search.ts";
 import type { Affinity } from "../core/positions.ts";
 
-export type CaretRectangle = Readonly<{ offset: number; affinity: Affinity; left: number; top: number; height: number; revision: number; padding?: true }>;
+export interface CaretRectangle {
+    readonly offset: number;
+    readonly affinity: Affinity;
+    readonly left: number;
+    readonly top: number;
+    readonly height: number;
+    readonly revision: number;
+    readonly padding?: true;
+}
 export { graphemeBoundaries };
 /** Resolve source offsets within a painted row, skipping ornaments without source text. */
 export function rowTextRanges(element: HTMLElement) {

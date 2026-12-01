@@ -5,7 +5,7 @@ import { planLanguageEdit, resolveLanguageConfiguration } from "../src/core/lang
 import { TextBuffer } from "../src/index.ts";
 import { createSelectionSet, planSelectionEdits } from "../src/core/selections.ts";
 import { parseSnippet, offsetSnippetStops, planSnippetEdit, planSnippetChoice, snippetChoiceText, planLinkedFieldEdit } from "../src/core/snippets.ts";
-import type { SnippetStop } from "../src/index.ts";
+import type { SnippetStop } from "../src/core/snippets.ts";
 
 test("snippets expand forward mirrors, literal defaults, escaped choices and numeric/final stops", () => {
     const result = parseSnippet('$2 ${1:😀name} = ${2|one\\,two,three\\|four|}; $1$0');

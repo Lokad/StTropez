@@ -11,8 +11,7 @@ export { LspLineIndex } from "./lsp-positions.ts";
 export type { LspPosition, LspRange, LspTextChange, LspCooperate, LspChangeHint } from "./lsp-positions.ts";
 export type { LspFeature, LspClientFeature, LspDocumentFeature, LspCommandAuthorization, LspCommandCall, LspDocumentSnapshot, LspDocument, LspDocumentCapture, LspCall, LspConnectContext, LspRequestContext, LspRegistration, LspSessionSnapshot, LspSessionOptions } from "./lsp-session.ts";
 export { lspRangeOffsets } from "./lsp-features.ts";
-export type { LspDiagnostic, LspDiagnostics, LspCompletionPlan, LspCompletion, LspCompletions, LspLocationTarget, LspLocation, LspEditTarget, LspDocumentEdits, LspWorkspaceEdit, LspApplyEdit, LspApplyEditResult } from "./lsp-features.ts";
-export type { LspCodeAction } from "./lsp-code-actions.ts";
+export type { LspDiagnostic, LspDiagnostics, LspLocationTarget, LspLocation, LspEditTarget, LspDocumentEdits, LspWorkspaceEdit, LspApplyEdit, LspApplyEditResult } from "./lsp-features.ts";
 export type { LspCommand } from "./lsp-command-value.ts";
 export { LspWorkspace } from "./lsp-workspace.ts";
 export type { LspWorkspaceOptions, LspWorkspaceScope, LspScopeAccess, LspPrepare, LspBindingCapture, LspDiagnosticState, LspWorkspaceSnapshot } from "./lsp-workspace.ts";
@@ -24,4 +23,6 @@ export { createLspFoldingClient, type LspFoldingClient } from "./lsp-folding.ts"
 export type { DocumentationContent, DocumentationPart } from "../core/documentation.ts";
 export type { LspDocumentHighlight } from "./lsp-highlights.ts";
 
-export type { LspSignature, LspColor, LspDocumentColor, LspColorPresentation } from "./lsp-features.ts";
+export type { LspSignature, LspColor, LspDocumentColor } from "./lsp-features.ts";
+export type { LspSelectorDocument } from "./lsp-selector.ts";
+export type { LspResolvedTarget } from "./lsp-targets.ts";

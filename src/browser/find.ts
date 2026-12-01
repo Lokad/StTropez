@@ -51,11 +51,14 @@ export type FindHost = Readonly<{
     focus: () => void;
 }>;
 /** Stable cause of the last published notice, independent of its display message. */
-export type FindReason = ReplacementRefusal | "backend-unavailable" | "invalid-pattern" | "search-failed"
+export type FindReason = EditReason | "composition-active" | "backend-unavailable" | "invalid-pattern" | "search-failed"
     | "replacement-failed" | "view-unavailable" | "cancelled" | "replaced";
 type FindNotice = Readonly<{ reason: FindReason | null; message: string; replacedCount: number }>;
 /** Current query, revision, match count and replacement notice. */
-export interface FindSnapshot extends FindNotice {
+export interface FindSnapshot {
+    readonly reason: FindReason | null;
+    readonly message: string;
+    readonly replacedCount: number;
     readonly highlightMatches: boolean;
     readonly query: string;
     readonly wholeWord: boolean;

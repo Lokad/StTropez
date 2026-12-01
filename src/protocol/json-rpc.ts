@@ -108,7 +108,7 @@ export class JsonRpcConnection {
     #serial = 0;
     #disposed = false;
 
-    constructor(transport: RpcTransport, options: ConnectionOptions) {
+    constructor(transport: RpcTransport, options: RpcOptions & { readonly onReply?: (id: number) => boolean | undefined }) {
         this.#transport = transport; this.#options = options;
         this.#timeoutMs = options.timeoutMs ?? wireLimits.timeoutMs; this.#maxPending = options.maxPending ?? wireLimits.pendingRequests; this.#maxMessageUnits = options.maxMessageUnits ?? wireLimits.messageUnits;
         this.#maxJsonNodes = options.maxJsonNodes ?? this.#maxMessageUnits;
@@ -170,12 +170,12 @@ export class JsonRpcConnection {
         if (!this.#send(this.#outgoing(method, params))) throw closedConnection("RPC transport is closed.");
     }
     /** Register a handler for requests of one method and return its teardown. */
-    onRequest(method: string, handler: RequestHandler): () => void {
+    onRequest(method: string, handler: (params: unknown, context: RpcRequestContext) => unknown | Promise<unknown>): () => void {
         methodName(method); if (this.#disposed || this.#requests.has(method)) throw new Error("RPC request handler is unavailable.");
         this.#requests.set(method, handler); return () => { if (this.#requests.get(method) === handler) this.#requests.delete(method); };
     }
     /** Subscribe to notifications of one method and return the unsubscribe function. */
-    onNotification(method: string, handler: NotificationHandler): () => void {
+    onNotification(method: string, handler: (params: unknown) => void | Promise<void>): () => void {
         methodName(method); if (this.#disposed) throw new Error("RPC connection is closed.");
         let handlers = this.#notifications.get(method); if (!handlers) { handlers = new Set(); this.#notifications.set(method, handlers); }
         handlers.add(handler); return () => { handlers.delete(handler); if (!handlers.size) this.#notifications.delete(method); };

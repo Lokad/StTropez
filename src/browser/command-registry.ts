@@ -28,7 +28,7 @@ export type BuiltinCommandId =
     | "signature.request" | "snippet.choice-next" | "snippet.choice-previous" | "snippet.next" | "snippet.previous"
     | "undo" | "undo-caret";
 // End built-in commands.
-type CommandId = BuiltinCommandId | (string & {});
+export type CommandId = BuiltinCommandId | (string & {});
 
 export interface EditorCommand {
     readonly id: string;

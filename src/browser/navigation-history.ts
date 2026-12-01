@@ -14,19 +14,22 @@ export interface NavigationOrigin {
     /** Record a successful jump from this captured origin. */
     readonly visit: (open: () => boolean) => boolean;
 }
-type Depths = Readonly<{ back: number; forward: number }>;
-type Travel = (
+export interface NavigationDepths {
+    readonly back: number;
+    readonly forward: number;
+}
+export type NavigationTravel = (
     current: TextEditor | undefined,
     present: (view: DocumentView) => TextEditor | "busy" | undefined,
     options?: Readonly<{ focus?: boolean }>,
 ) => "restored" | "busy" | "empty";
-export interface NavigationHistory extends Observable<Depths> {
+export interface NavigationHistory extends Observable<NavigationDepths> {
     /** Capture the issuing pane and position before navigating elsewhere. */
     readonly capture: (editor: TextEditor, pointedOffset?: number) => NavigationOrigin | undefined;
     /** Visit the previous location in the navigation history. */
-    readonly back: Travel;
+    readonly back: NavigationTravel;
     /** Visit the next location in the navigation history. */
-    readonly forward: Travel;
+    readonly forward: NavigationTravel;
     /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
@@ -35,7 +38,7 @@ type Entry = { view: DocumentView; origin: ViewState; state: ViewState; revision
 /** Keep successful jumps and map the saved positions through document changes. */
 export function createNavigationHistory(workspace: Workspace): NavigationHistory {
     const scope = workspace.createNotificationScope();
-    const depths = new Store<Depths>(Object.freeze({ back: 0, forward: 0 }), scope);
+    const depths = new Store<NavigationDepths>(Object.freeze({ back: 0, forward: 0 }), scope);
     const back: Entry[] = [];
     const forward: Entry[] = [];
     let disposed = false, navigating = false;
@@ -98,7 +101,7 @@ export function createNavigationHistory(workspace: Workspace): NavigationHistory
             } finally { entry?.stop(); navigating = false; }
         } });
     }
-    function travel(from: Entry[], to: Entry[]): Travel {
+    function travel(from: Entry[], to: Entry[]): NavigationTravel {
         return (current, present, { focus = false } = {}) => {
             if (typeof focus !== "boolean") invalidType("navigation focus option");
             if (disposed) return "empty";

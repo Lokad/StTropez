@@ -62,6 +62,11 @@ export function languageAttachment(editor: TextEditor, provider: LspWorkspace, o
     attachEditorLanguage(editor, provider).hover.cancel();
     const scoped = attachEditorLanguage(editor, provider, { completion: false });
     scoped.hover.cancel();
+    attachEditorLanguage(editor, provider, { hover: {} }).hover.cancel();
+    const optional: { hover?: false } = options.hover === false ? { hover: false } : {};
+    attachEditorLanguage(editor, provider, optional).hover?.cancel();
+    // @ts-expect-error An optional flag can leave the controller disabled at runtime.
+    attachEditorLanguage(editor, provider, optional).hover.cancel();
     // @ts-expect-error Disabled features have no controller.
     scoped.completion.cancel();
     // @ts-expect-error A runtime option may disable hover.

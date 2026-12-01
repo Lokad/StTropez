@@ -1,7 +1,7 @@
 import { invalidState, invalidRange, isIndex, isNonNegativeInteger, isOffsetRange } from "./bounds.ts";
 import { changedTextEdits } from "./changes.ts";
 import type { TextEdit } from "./changes.ts";
-import { PositionMap } from "./positions.ts";
+import { PositionMap, type PositionMapping } from "./positions.ts";
 import { lineContentEnd } from "./newlines.ts";
 import { joinTrees } from "./avl.ts";
 import { partitionPoint } from "./bound-search.ts";
@@ -18,7 +18,7 @@ type Root = Node | null;
 type PairRange = Readonly<{ from: number; to: number; otherFrom: number; otherTo: number }>;
 export interface BufferChange {
     readonly buffer: TextBuffer;
-    readonly mapping: PositionMap;
+    readonly mapping: PositionMapping;
     readonly changedUnits: number;
 }
 export interface BufferRetention {
@@ -359,7 +359,7 @@ export class TextBuffer {
      * Lengths are nondecreasing, including repeated zeroes; equal text may prove no span.
      * Ranges use raw UTF-16. Iteration retains captures until it ends or is closed.
      */
-    sharedEdge(other: TextBuffer, side: "start" | "end", range: PairRange = { from: 0, to: this.length, otherFrom: 0, otherTo: other.length }): Iterable<number> {
+    sharedEdge(other: TextBuffer, side: "start" | "end", range: Readonly<{ from: number; to: number; otherFrom: number; otherTo: number }> = { from: 0, to: this.length, otherFrom: 0, otherTo: other.length }): Iterable<number> {
         validateRange(this.length, range.from, range.to); validateRange(other.length, range.otherFrom, range.otherTo);
         return sharedEdge(this.#root, other.#root, side, { ...range });
     }

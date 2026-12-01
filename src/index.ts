@@ -20,9 +20,11 @@ export type { LanguageConfiguration as EditingRules, EditingPair, LanguageEditCo
 export type { BracketMatchOptions, BracketMatchResult } from "./core/bracket-matching.ts";
 export { characterWarningLabel } from "./core/character-warnings.ts";
 export type { CharacterWarningKind, CharacterWarningOptions, CharacterWarningConfiguration, CharacterWarning, CharacterWarningLimits, CharacterWarningBatch } from "./core/character-warnings.ts";
-export type { SnippetStop, SnippetOccurrence } from "./core/snippets.ts";
 export { runSaveBatch, Workspace, type SaveResponse } from "./core/workspace.ts";
 export type { TextTransaction } from "./core/text-transaction.ts";
 export type { BatchEditResult, Capabilities, DocumentChange, DocumentEditRequest, DocumentId, DocumentLanguage, DocumentSnapshot, DocumentView, DocumentViewSnapshot, EditOrigin, EditRequest, EditResult, HistoryRequest, LoadedResource, ResourceLoad, ResourceKey, ResourceLease, ResourceMetadata, ResourceSnapshot, ResourceVisibility, SaveReceipt, SaveReview, SaveSubmission, SaveTicket, TextResourceHandle, TextResourceOptions, TextTransactionOptions, TextWriteResult, ViewId, WorkspaceOptions, WorkspaceSnapshot } from "./core/workspace.ts";
 export type { AfterDelivery, Observable, ObservableListener } from "./core/observable.ts";
 export type { DocumentationContent, DocumentationPart } from "./core/documentation.ts";
+export type { DocumentViewMapping } from "./core/selections.ts";
+export type { EditOutcome, SaveCapture, SaveRefusal, SaveResult, SaveSettlement, SaveWriter } from "./core/workspace.ts";
+export type { KernelCursor, KernelStatus } from "./core/kernel-cursor.ts";
