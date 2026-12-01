@@ -1031,7 +1031,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             for (const item of visibleItems) dirtyRows.add(item.line);
             overviewEpoch++; schedule();
         }
-    }), source.subscribe(documentChanged), view.subscribe(schedule), view.folding.subscribe(foldsChanged), resource.metadata.subscribe(schedule)];
+    }), source.subscribe(documentChanged), view.subscribe(schedule), view.folding.subscribe(foldsChanged)];
 
     let activitySnapshot: ViewportActivity | undefined;
     function activity(): ViewportActivity {

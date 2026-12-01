@@ -1,3 +1,4 @@
+import { sameEditAuthority } from "./captured-view.ts";
 import { attachLineTokenizer, type LineTokenizer, type TokenizerState } from "./line-tokenizer.ts";
 import { createFoldingController, type FoldDiscovery, type FoldingController } from "./folding-controller.ts";
 import { discoverIndentationFolds, type IndentationFoldingOptions } from "../core/fold-discovery.ts";
@@ -1436,10 +1437,15 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         lastCaret = next;
         refresh();
     };
+    let authority = resource.metadata.getSnapshot();
     const subscriptions = [viewport.onRender(scheduleCaret), source.subscribe(refresh), view.subscribe(observeCaret),
         view.folding.subscribe(() => { const revision = currentFolding().revision;
             if (revision === observedFoldRevision) { stopDrag(); preferred = undefined; }
-            observedFoldRevision = revision; refresh(); }), resource.metadata.subscribe(refresh)];
+            observedFoldRevision = revision; refresh(); }), resource.metadata.subscribe(() => {
+            const previous = authority;
+            authority = resource.metadata.getSnapshot();
+            if (!sameEditAuthority(previous, authority)) refresh();
+        })];
 
     let activitySnapshot: TextEditorActivity | undefined;
     function activity(): TextEditorActivity {

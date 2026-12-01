@@ -37,8 +37,8 @@ test("input refresh reuses bounded projections while repairing native state and 
             const buffer = doc().buffer, before = reads.read(buffer).sliceUnits; action();
             work.push({ name, sliceUnits: reads.read(buffer).sliceUnits - before });
         };
-        const edit = (from: number, to: number, insert: string) => {
-            if (workspace.edit({ documentId: source.id, expectedRevision: doc().revision, origin: "host", edits: [{ from, to, insert }] }).status !== "done") throw new Error("Edit rejected");
+        const edit = (from: number, to: number, insert: string, origin: "host" | "human" = "host") => {
+            if (workspace.edit({ documentId: source.id, expectedRevision: doc().revision, origin, edits: [{ from, to, insert }] }).status !== "done") throw new Error("Edit rejected");
         };
         const reads = observeBufferReads();
         try {
@@ -72,10 +72,10 @@ test("input refresh reuses bounded projections while repairing native state and 
                 && doc().buffer.slice(at + 101, at + 102) === "Z" && exact();
             editor.view.setSelection({ expectedRevision: doc().revision, selection: { anchor: at + 1, head: at + 1 } });
             edit(at + 10, at + 11, "X"); const newBuffer = exact() && input.value.includes("X");
-            // Composition keeps its captured projection while a later model revision expires it.
+            // Composition keeps its captured projection while a second human edit advances the revision.
             input.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
             input.setRangeText("あ", input.selectionStart, input.selectionEnd, "end"); const composingValue = input.value;
-            edit(doc().buffer.length, doc().buffer.length, "tail"); refresh();
+            edit(doc().buffer.length, doc().buffer.length, "tail", "human"); refresh();
             const held = input.value === composingValue, conflicts = editor.getDiagnostics().conflicts;
             input.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
             const expiredComposition = held && editor.getDiagnostics().conflicts === conflicts + 1 && exact()
