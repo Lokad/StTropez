@@ -73,7 +73,7 @@ export class HostLanguageTools {
     private attachProvider(session: Session): void {
         const { editor } = session;
         let provider: LspProviderController;
-        try { provider = this.providerFactory(editor, { autoConnect: false, canCapture: () => this.canCapture(editor.view.documentId) }); }
+        try { provider = this.providerFactory(editor, { connectOnOpen: false, canCapture: () => this.canCapture(editor.view.documentId) }); }
         catch (error) {
             // Provider construction owns its partial cleanup. Local editing and Find keep their view.
             session.providerError = error instanceof Error ? error.message : String(error);

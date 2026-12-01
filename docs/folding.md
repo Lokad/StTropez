@@ -4,26 +4,21 @@ Folding hides a block’s body in one pane. Its text, offsets and Undo history s
 
 ## Use
 
-Attach indentation and region-marker discovery to an editor.
+Set `settings.language.folds` at mount or with `configure`. Indentation and marker discovery use the
+language’s tab size. A custom discovery callback receives the document, cancellation signal and tab size.
 
 ```ts
-import { discoverIndentationFolds } from "sttropez";
-import { createFoldingController } from "sttropez/browser";
-import type { FoldingController, TextEditor } from "sttropez/browser";
+import type { LanguageConfiguration } from "sttropez/browser";
 
-export function attachFolding(editor: TextEditor): FoldingController {
-    return createFoldingController(editor, document =>
-        discoverIndentationFolds(document.buffer, {
-            tabSize: 2,
-            group: "blocks",
-            markers: [{ start: "#region", end: "#endregion", group: "regions" }]
-        }));
-}
+export const outline: LanguageConfiguration = {
+    tabSize: 2,
+    folds: { group: "blocks", markers: [{ start: "#region", end: "#endregion", group: "regions" }] },
+};
 ```
 
-`controller.setCollapsed(true, "regions")` collapses a group, preserving focus and logical selection. Omit
-the group for all folds. Bind controls to `getSnapshot()` and `subscribe()`. Call `refresh()` after changing
-discovery rules.
+`editor.folding?.setCollapsed(true, "regions")` collapses a group, preserving focus and selection.
+Omit the group for all folds. Bind controls to the controller’s `getSnapshot()` and `subscribe()`.
+Call `refresh()` when external discovery data changes.
 
 Customize gutter buttons and summaries with `settings.foldLabels`.
 

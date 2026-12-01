@@ -509,12 +509,14 @@ test("custom host controls observe captured selection, alignment, authority and 
     const terminal = await page.evaluate(() => {
         const f = window.comparisonFixture; let notified = false;
         const stop = f.review.subscribe(() => { if (f.review.getSnapshot().disposed) notified = true; });
-        f.dispose(); stop(); const state = f.review.getSnapshot();
+        f.review.panes.reference.dispose();
+        stop(); const state = f.review.getSnapshot();
         return { notified, disposed: state.disposed, status: state.comparison.status, selected: state.selectedHunk,
             navigate: state.canNavigate, revert: state.canRevert, rejected: f.review.hunkAt(0) === undefined, diagnostics: f.snapshot().diagnostics };
     });
     expect(terminal).toMatchObject({ notified: true, disposed: true, status: "disposed", selected: null, navigate: false, revert: false, rejected: true,
         diagnostics: { documents: 1, views: 0, leases: 0, subscriptions: 0 } });
+    await page.evaluate(() => window.comparisonFixture.dispose());
     await expect(controls).toHaveCount(0);
 });
 

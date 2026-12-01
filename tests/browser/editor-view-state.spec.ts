@@ -6,7 +6,7 @@ test("document mounts own Find, fold discovery and pending insertions across a r
         const path = "/presentation-fixture/";
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { createFindController } = await import(path + "find.js") as typeof import("../../src/browser/find.ts");
-        const { mountTextEditor, createFoldingController } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
+        const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace();
         const source = workspace.createTextResource({ scope: "test", resource: "document", variant: "working" }, "Source", { value: "one\n  two\nend" });
         const view = workspace.createDocumentView(source.id);
@@ -15,10 +15,12 @@ test("document mounts own Find, fold discovery and pending insertions across a r
         const mount = () => mountTextEditor(host, workspace, source.id, { view });
         const editor = mount(), find = createFindController(editor);
         let reply: (() => void) | undefined, discoverySignal: AbortSignal | undefined;
-        const folds = createFoldingController(editor, (_document, signal) => {
+        editor.configure({ language: { tabSize: 2, folds: (_document, signal, tabSize) => {
+            if (tabSize !== 2) throw new Error("Discovery used a different tab size from editing.");
             discoverySignal = signal;
             return new Promise(resolve => { reply = () => resolve([{ from: 0, to: 9 }]); });
-        }, { delayMs: 0 });
+        } } });
+        const folds = editor.folding!;
         find.setQuery("two");
         let replacement: typeof editor;
         return {

@@ -35,7 +35,7 @@ export function createLanguageProvider(
 }
 ```
 
-Attach features per pane. `autoConnect` defaults to true. Set it to false when the host controls the connection. Dispose pane attachments first so they release their requests and leases before the shared provider shuts down.
+Attach features per pane and connect the provider when the host is ready. Dispose pane attachments first so they release their requests and leases before the shared provider shuts down.
 [Feature controls](language-features.md)
 
 ```ts
@@ -47,8 +47,8 @@ export function attachLanguage(
     provider: LspWorkspace,
     onError: (error: unknown) => void
 ) {
-    const language = attachEditorLanguage(editor, provider, { autoConnect: false, completion: { onError } });
-    language.completion.connect();
+    const language = attachEditorLanguage(editor, provider, { completion: { onError } });
+    void provider.connect().catch(onError);
     return language;
 }
 ```

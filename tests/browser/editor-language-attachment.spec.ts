@@ -91,6 +91,7 @@ test("definition lookup uses its attached scope and recovers from a refused moun
         sibling.dispose();
         sibling.dispose();
         const { navigation } = language;
+        await provider.connect();
         return { ownership, pointerHits: () => pointerHits, before, after, refusal, retiredHits: () => retiredHits,
             cancelNext() { cancelLookup = true; }, cancelled: () => !cancelLookup, prepared: () => prepared,
             lookup: async () => {
@@ -133,7 +134,7 @@ test("signature help can release focus to a host field and recover from a refuse
         const caret = text.indexOf(")"); editor.view.setSelection({ expectedRevision: 0, selection: { anchor: caret, head: caret } }); editor.focus();
         const connect = (signal: AbortSignal) => openWebSocketTransport("ws://" + location.host + "/lsp-fixture", { signal });
         const provider = new BrowserLspWorkspace(workspace, { connect, maxScopes: 1 });
-        const mount = () => attachEditorLanguage(editor, provider, { autoConnect: false, signature: {}, hover: {} });
+        const mount = () => attachEditorLanguage(editor, provider, { signature: {}, hover: {} });
         let tools = mount();
         const offline = [(await tools.signature.request()).status, (await tools.hover.request()).status,
             provider.getSnapshot().phase];

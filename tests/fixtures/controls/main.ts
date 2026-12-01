@@ -1,5 +1,5 @@
 import { Workspace } from "sttropez";
-import { attachEditorLanguage, attachLineTokenizer, BrowserLspWorkspace, createFoldingController, mountFindBar, mountTextComparison,
+import { attachEditorLanguage, BrowserLspWorkspace, createFoldingController, mountFindBar, mountTextComparison,
     mountTextEditor, openWebSocketTransport } from "sttropez/browser";
 import type { ControlStrings } from "sttropez/browser";
 import "sttropez/editor.css";
@@ -17,14 +17,14 @@ const strings: ControlStrings = location.search === "?locale=fr" ? {
     findStatus: state => String(state.count) + " résultats",
 } : {};
 export const editor = mountTextEditor(document.querySelector("main")!, workspace, file.id, { strings });
-attachLineTokenizer(editor, {
+editor.configure<boolean>({ language: { tokenizer: {
     initialState: () => false,
     tokenize(line, insideComment) {
         const comment = insideComment || line.text.trimStart().startsWith("/*");
         return { endState: comment && !line.text.includes("*/"), decorations: comment
             ? [{ from: line.from, to: line.to, className: "fixture-comment" }] : [] };
     },
-});
+} } });
 const find = mountFindBar(document.querySelector("#find")!, { strings });
 find.attach(editor);
 const provider = new BrowserLspWorkspace(workspace, {
@@ -51,6 +51,7 @@ const language = attachEditorLanguage(editor, provider, {
         actions: point => [{ label: "Inspect offset", run() { editor.element.dataset.inspectedOffset = String(point.offset); } }],
     } },
 });
+void provider.connect().catch(error => { editor.element.dataset.connectionError = String(error); });
 window.addEventListener("pagehide", event => {
     if (event.persisted) return;
     language.dispose();

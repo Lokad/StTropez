@@ -2,7 +2,6 @@ import { onAbort } from "./listen.ts";
 import { requireLanguageView } from "./captured-view.ts";
 import { retainLspDocument, type LspDocumentOwner } from "../protocol/lsp-client.ts";
 import type { LspWorkspace } from "../protocol/lsp-workspace.ts";
-import type { DocumentId } from "../core/workspace.ts";
 import type { DocumentationOptions } from "./documentation.ts";
 import { mountCompletion, type CompletionController, type CompletionControllerOptions } from "./completion-controller.ts";
 import { mountDiagnostic, type DiagnosticController, type DiagnosticControllerOptions } from "./diagnostic-controller.ts";
@@ -20,8 +19,6 @@ import { mountRename, type RenameController, type RenameControllerOptions } from
 
 /** Select the language features to attach to this editor and configure their UI. */
 export type EditorLanguageOptions = {
-    /** With false, the host opens the connection before a language request can run. */
-    autoConnect?: boolean;
     linkPolicy?: DocumentationOptions;
     reviewCommandEdit?: CommandEditReviewer;
     navigation?: NavigationControllerOptions;
@@ -74,7 +71,7 @@ const mounts: Mounts = {
         ...settings, linkAt: settings.linkAt ?? (at => linkAction(features, host.linkPolicy, at)),
     }),
     rename: mountRename,
-    diagnostics: (editor, owner, settings, _, host) => mountDiagnostic(editor, owner, settings, host.autoConnect),
+    diagnostics: mountDiagnostic,
     hover(editor, owner, settings, features, options) {
         const diagnostics = settings.diagnostics ?? features.diagnostics;
         const popup = settings.popup === true ? {} : settings.popup;
@@ -101,7 +98,7 @@ const mounts: Mounts = {
             },
         } });
     },
-    completion: (editor, owner, settings, _, host) => mountCompletion(editor, owner, settings, host.autoConnect),
+    completion: mountCompletion,
     signature: (editor, owner, settings, _, host) => mountSignature(editor, owner, settings.popup ? {
         ...settings, popup: { ...(settings.popup === true ? {} : settings.popup), ...host.linkPolicy },
     } : settings),
@@ -127,8 +124,6 @@ export function attachEditorLanguage<O extends EditorLanguageOptions>(editor: Te
         }
     }
     const binding = providers.get(provider) ?? { owner: retainLspDocument(provider, editor.view.documentId), users: 0, features: new Set<keyof Features>() };
-    const owner: LspDocumentOwner = options.autoConnect === false ? { ...binding.owner,
-        refusal: method => binding.owner.refusal(method, false) } : binding.owner;
     bindings.set(editor, providers);
     providers.set(provider, binding);
     binding.users++;
@@ -143,11 +138,7 @@ export function attachEditorLanguage<O extends EditorLanguageOptions>(editor: Te
     function mount<K extends keyof Features>(key: K) {
         const settings = options[key];
         if (!settings) return;
-        const canCapture = "canCapture" in settings ? settings.canCapture : undefined;
-        const configured = options.autoConnect === false ? { ...settings,
-            canCapture: (id: DocumentId) => provider.getSnapshot().phase === "ready" && (canCapture?.(id) ?? true),
-        } : settings;
-        features[key] = mounts[key](editor, owner, configured, features, options);
+        features[key] = mounts[key](editor, binding.owner, settings, features, options);
         binding.features.add(key);
     }
     function dispose() {

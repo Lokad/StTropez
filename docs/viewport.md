@@ -86,25 +86,23 @@ order. Later layers can override custom properties. CSS determines class precede
 
 ### Color lines with a stateful lexer
 
-For a lexer whose state carries across lines, call `attachLineTokenizer` once per pane. Return an
-immutable end state and decorations in document offsets. Reuse the same state object for equivalent
-states so unchanged lines can keep their tokens. The helper reads toward a distant viewport or minimap
-in small tasks. Each call to the host lexer runs synchronously.
-The editor disposes the attachment on unmount.
+Set `settings.language.tokenizer` to color every pane using the language. Return a string, number,
+boolean or null as the next line’s state. Equal states let the editor reuse unchanged tokens.
+The editor advances toward a distant viewport or minimap in small tasks. Each lexer call is synchronous.
 
 ```ts
-import { attachLineTokenizer, type TextEditor } from "sttropez/browser";
+import type { LanguageConfiguration } from "sttropez/browser";
 
-export function colorFencedBlocks(editor: TextEditor) {
-    return attachLineTokenizer(editor, {
+export const fencedBlocks: LanguageConfiguration<boolean> = {
+    tokenizer: {
         initialState: () => false,
         tokenize(line, inside) {
             const fence = line.text.startsWith("~~~");
             return { endState: fence ? !inside : inside, decorations: inside || fence
                 ? [{ from: line.from, to: line.to, className: "host-code-block" }] : [] };
         },
-    });
-}
+    },
+};
 ```
 
 ### Keep an annotation on its text

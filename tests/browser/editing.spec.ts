@@ -840,9 +840,9 @@ test("a new language configuration applies only to subsequent commands", async (
         f.configure({ language: { tabSize: 4 } });
         f.select("primary", { anchor: 0, head: 0 });
         f.command("indent");
-        return { length, prefix: f.range(0, 9) };
+        return { length, prefix: f.range(0, 9), comment: f.editors.primary.settings().language.lineComment };
     });
-    expect(result).toEqual({ length: 8192 * 5, prefix: "    // x\n" });
+    expect(result).toEqual({ length: 8192 * 5, prefix: "    // x\n", comment: "//" });
 });
 
 test("short shaped rows grow horizontal extent and a later revision discards obsolete measurements", async ({ page }) => {

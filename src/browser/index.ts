@@ -1,4 +1,4 @@
-export { attachLineTokenizer, type LineTokenizerOptions } from "./line-tokenizer.ts";
+export type { LineTokenizer, TokenizerState } from "./line-tokenizer.ts";
 export type { PointerDwell, PointerDwellOptions, PointerDwellPosition } from "./pointer-dwell.ts";
 export type { BuiltinCommandId, EditorCommand, EditorCommands, EditorKeymap } from "./command-registry.ts";
 export type { ViewRestoreOptions, ViewRestoreResult, ViewState } from "./view-state.ts";
@@ -38,7 +38,7 @@ export type { DocumentationContent, DocumentationPart } from "../core/documentat
 export type { LspHighlightSnapshot, LspHighlightController } from "./lsp-highlights.ts";
 export type { ControlStrings } from "./control-strings.ts";
 export type { CompletionController, CompletionControllerOptions, CompletionSnapshot, CompletionSnippet, CompletionChoice } from "./completion-controller.ts";
-export type { EditorEditIntent, EditorPasteHandler, EditorRevealOptions, LocatedRange, EditorSettings, ResolvedEditorSettings, LinePrompt, TextEditor, TextEditorSnapshot, TextEditorDiagnostics, TextEditorActivity, TextEditorCommand, TextEditorEdit, TextEditorEditTransform, TextEditorOptions } from "./text-editor.ts";
+export type { EditorEditIntent, EditorPasteHandler, EditorRevealOptions, LocatedRange, LanguageConfiguration, EditorSettings, ResolvedEditorSettings, LinePrompt, TextEditor, TextEditorSnapshot, TextEditorDiagnostics, TextEditorActivity, TextEditorCommand, TextEditorEdit, TextEditorEditTransform, TextEditorOptions } from "./text-editor.ts";
 export type { CapturedInsertion } from "./captured-insertion.ts";
 export { captureViewRequest, isEditorIdle } from "./captured-view.ts";
 export type { CapturedViewRequest, CapturedViewOptions } from "./captured-view.ts";

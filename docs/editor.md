@@ -184,7 +184,7 @@ export function attachConvertedPaste(
 
 ### Language configuration
 
-`configure({ language })` replaces one view's editing rules. It returns
+`configure({ language })` changes the supplied rules on one pane. Other language settings carry over. It returns
 `false` during composition or after disposal. Read resolved rules from `editor.settings().language`.
 
 | Setting | Behavior |

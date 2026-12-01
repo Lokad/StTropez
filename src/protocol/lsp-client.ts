@@ -52,8 +52,8 @@ export function retainLspDocument(provider: LspWorkspace, id: DocumentId) {
         release(previous);
         return project;
     }
-    function refusal(method: LspDocumentFeature, autoConnect = true) {
-        if (scope.getSnapshot().phase !== "ready") return autoConnect ? undefined : refused("disconnected");
+    function refusal(method: LspDocumentFeature) {
+        if (scope.getSnapshot().phase !== "ready") return refused("disconnected");
         return scope.canRequest(method, binding) ? undefined : refused("unsupported");
     }
     return { provider, scope, binding, replace, release, refusal, dispose: scope.dispose };

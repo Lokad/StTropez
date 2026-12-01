@@ -134,7 +134,6 @@ export function mountDemoLanguage(
                 const tools = attachEditorLanguage(editor, provider, {
                     ...demoActionPolicy(workspace, file, language, idle),
                     occurrences: {},
-                    autoConnect: false,
                     linkPolicy: links,
                     completion: { filterManualCompletions: true, canCapture: valid, list: true },
                     signature: { popup: true, canCapture: valid },
@@ -172,7 +171,6 @@ export function mountDemoLanguage(
                 scope.defer(controller.subscribe(render));
                 const ready = () => {
                     if (valid()) {
-                        controller!.connect();
                         render();
                         commands.ready();
                     }

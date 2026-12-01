@@ -16,7 +16,7 @@ import type { KernelCursor, KernelStatus } from "../core/kernel-cursor.ts";
 export type FoldDiscoveryBatch = Readonly<{ ranges: readonly DiscoveredFold[]; isCurrent?: () => boolean }>;
 export type FoldDiscoveryCursor = KernelCursor<Readonly<{ status: KernelStatus; result: readonly DiscoveredFold[] | null; failure: string | null }>>;
 export type FoldDiscoveryResult = readonly DiscoveredFold[] | FoldDiscoveryCursor | FoldDiscoveryBatch;
-export type FoldDiscovery = (document: DocumentSnapshot, signal: AbortSignal) => FoldDiscoveryResult | Promise<FoldDiscoveryResult>;
+export type FoldDiscovery = (document: DocumentSnapshot, signal: AbortSignal, tabSize: number) => FoldDiscoveryResult | Promise<FoldDiscoveryResult>;
 const foldLabels = { "fold.collapse": "Collapse block", "fold.expand": "Expand block",
     "fold.collapse-all": "Collapse group", "fold.expand-all": "Expand group" } as const;
 export type FoldCommand = keyof typeof foldLabels;
@@ -99,7 +99,7 @@ export function createFoldingController(editor: TextEditor, discover: FoldDiscov
         if (busy()) { later(start, 16); return; }
         const capture = { document: workspace.document(view.documentId), abort: new AbortController() };
         job = capture;
-        void Promise.resolve().then(() => current(capture) ? discover(capture.document, capture.abort.signal) : []).then(result => {
+        void Promise.resolve().then(() => current(capture) ? discover(capture.document, capture.abort.signal, editor.settings().language.tabSize) : []).then(result => {
             if (!current(capture)) { if ("next" in result) result.dispose(); return; }
             if (Array.isArray(result)) accept(capture, result);
             else if ("ranges" in result) accept(capture, result.ranges, result.isCurrent);
@@ -108,8 +108,8 @@ export function createFoldingController(editor: TextEditor, discover: FoldDiscov
     };
     const refresh = () => { if (!available()) return; cancel(); publish("pending", "Discovering folds…"); later(start, delay); };
     const commandTargets = (command: FoldCommand, group?: string) => {
-        const collapsed = command === "fold.expand" || command === "fold.expand-all";
-        const atCaret = command === "fold.collapse" || command === "fold.expand";
+        const collapsed = command.startsWith("fold.expand");
+        const atCaret = !command.endsWith("-all");
         const line = atCaret ? workspace.document(view.documentId).buffer.lineAt(view.getSnapshot().selection.head) : undefined;
         return matchingFoldIds(view.folding.getSnapshot().index, collapsed, group, line);
     };
@@ -117,9 +117,9 @@ export function createFoldingController(editor: TextEditor, discover: FoldDiscov
         notifications.assertWritable();
         if (group !== undefined && typeof group !== "string") return false;
         const before = view.folding.getSnapshot();
-        const collapse = command === "fold.collapse" || command === "fold.collapse-all";
+        const collapse = command.startsWith("fold.collapse");
         let candidates = [...commandTargets(command, group)];
-        if (command === "fold.collapse" || command === "fold.expand") {
+        if (!command.endsWith("-all")) {
             const chosen = collapse ? candidates.at(-1) : candidates[0]; candidates = chosen ? [chosen] : [];
         }
         if (!candidates.length) return false;
@@ -148,9 +148,10 @@ export function createFoldingController(editor: TextEditor, discover: FoldDiscov
         for (const registration of registrations) registration.dispose();
         throw error;
     }
-    let observed = workspace.document(view.documentId).revision;
-    const stopDocument = workspace.observeDocument(view.documentId).subscribe(() => {
-        const next = workspace.observeDocument(view.documentId).getSnapshot();
+    const document = workspace.observeDocument(view.documentId);
+    let observed = document.getSnapshot()!.revision;
+    const stopDocument = document.subscribe(() => {
+        const next = document.getSnapshot();
         if (!next) { cancel(); return; }
         if (next.revision !== observed) { observed = next.revision; refresh(); }
     });

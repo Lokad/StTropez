@@ -4,7 +4,7 @@ import { nextSeed } from "./fixtures/workloads.ts";
 import test from "node:test";
 import { TextBuffer } from "../src/index.ts";
 import { BracketMatcher, bracketNavigation, createBracketNavigationCursor, type BracketMatchCursor } from "../src/core/bracket-matching.ts";
-import type { BracketMatchOptions, LanguageConfiguration, PairingContext } from "../src/index.ts";
+import type { BracketMatchOptions, EditingRules, PairingContext } from "../src/index.ts";
 
 function checkedCursor(matcher: BracketMatcher, buffer: TextBuffer, caret: number, options?: BracketMatchOptions): BracketMatchCursor {
     const beforeConstruction = bufferReads(buffer), cursor = matcher.createCursor(buffer, caret, options);
@@ -41,7 +41,7 @@ function finish(cursor: BracketMatchCursor, budget = 256) {
         }
     } finally { cursor.dispose(); }
 }
-const match = (text: string, caret: number, configuration?: LanguageConfiguration, options?: BracketMatchOptions) =>
+const match = (text: string, caret: number, configuration?: EditingRules, options?: BracketMatchOptions) =>
     finish(checkedCursor(new BracketMatcher(configuration), TextBuffer.from(text), caret, options)).result!;
 
 test("matching follows known nested pairs in both directions and uses absolute UTF-16 offsets", () => {
@@ -79,7 +79,7 @@ test("crossed nesting and EOF are unmatched; symmetric insertion pairs do not be
 });
 
 test("interior navigation skips balanced neighbors and shares eligibility, depth and work limits across both scans", () => {
-    const jump = (text: string, caret: number, options?: BracketMatchOptions, language?: LanguageConfiguration) =>
+    const jump = (text: string, caret: number, options?: BracketMatchOptions, language?: EditingRules) =>
         finish(createBracketNavigationCursor(new BracketMatcher(language).configuration, TextBuffer.from(text), caret, options));
     const nested = "({[]} left 😀 right [()])";
     assert.equal(jump(nested, nested.indexOf("😀")).result!.match, nested.length - 1);

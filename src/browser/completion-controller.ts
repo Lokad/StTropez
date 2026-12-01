@@ -54,7 +54,7 @@ export type CompletionControllerOptions = Readonly<{ automatic?: boolean;
     /** Visible choice rows for PageUp/Down. Defaults to ten. Return zero for a hidden list. */
     getPageSize?: () => number;
     prepareCompletion?: (scope: LspScopeAccess) => Promise<unknown>; onError?: (error: unknown) => void }>;
-export type CompletionController = Observable<CompletionSnapshot> & Readonly<{ request: () => Promise<Outcome<CompletionSnapshot>>; cancel: () => void; connect: () => void;
+export type CompletionController = Observable<CompletionSnapshot> & Readonly<{ request: () => Promise<Outcome<CompletionSnapshot>>; cancel: () => void;
     dispose: () => void;
     getDiagnostics: () => Readonly<{ lastCompletionBeforeInputMs: number; lastCompletionCommandMs: number }> }>;
 function connectionStatus(phase: LspWorkspaceSnapshot["phase"]): CompletionSnapshot["status"] {
@@ -65,7 +65,7 @@ function connectionStatus(phase: LspWorkspaceSnapshot["phase"]): CompletionSnaps
 
 /** The captured editor owns completion acceptance, snippet traversal and the optional list. */
 export function mountCompletion(editor: TextEditor, ownerConnection: LspDocumentOwner,
-    options: CompletionControllerOptions, autoConnect = true): CompletionController {
+    options: CompletionControllerOptions): CompletionController {
     const input = editorInput(editor);
     const { workspace, view } = editor, documentId = view.documentId, resource = workspace.resource(documentId);
     const listeners = new AbortController();
@@ -78,7 +78,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
     const completion = completionClient(ownerConnection);
     let lastCompletionBeforeInputMs = 0;
     let lastCompletionCommandMs = 0;
-    let job: Job | undefined, disposed = false, connecting: Promise<void> | undefined, inputIntent: AutomaticInput | undefined, prefixEdit: PrefixEdit | undefined, autoFrame: number | undefined, autoTurns = 0, applying = false;
+    let job: Job | undefined, disposed = false, inputIntent: AutomaticInput | undefined, prefixEdit: PrefixEdit | undefined, autoFrame: number | undefined, autoTurns = 0, applying = false;
     type SnippetSession = { stops: readonly SnippetStop[]; active: number; revision: number; authority: ResourceMetadata;
         indentation: Job["indentation"]; maxUnits: number; primaryGroup: number };
     let snippet: SnippetSession | undefined, snippetChanging = false;
@@ -166,15 +166,6 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
         release();
         publish(status, reason);
     };
-    const connect = () => {
-        if (disposed || connecting || connectionPhase() === "ready") return;
-        const work = scope.ensureConnected(); connecting = work; publish(connectionStatus(connectionPhase()));
-        void work.then(() => { if (connecting === work) connecting = undefined; }, () => {
-            if (connecting !== work || disposed) return;
-            connecting = undefined;
-            closeList("failed");
-        });
-    };
     function filter(captured: Job, prefix: boolean, selected = captured.visible[captured.choice]) {
         const result = filterCompletions(captured.batch?.items ?? emptyList, captured.buffer, captured.caret, prefix, selected);
         captured.visible = result.visible;
@@ -203,7 +194,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
             }
             const caret = Math.max(selected.anchor, selected.head);
             const field = snippet?.stops[snippet.active]!.ranges.find(range => range.from <= Math.min(selected.anchor, selected.head) && caret <= range.to);
-            if (!connecting && connectionPhase() !== "ready") {
+            if (connectionPhase() !== "ready") {
                 publish("disconnected");
                 return refused("disconnected");
             }
@@ -447,11 +438,11 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
             autoFrame = undefined;
             const intent = inputIntent, state = editor.getSnapshot();
             if (!intent || currentView() !== intent.target || !available() || !state.focused || state.readOnlyReason || state.composing) { cancelAuto(); return; }
-            if (!idle() || connectionPhase() !== "ready" && connecting) {
+            if (!idle()) {
                 if (++autoTurns < 120) scheduleAuto(); else cancelAuto();
                 return;
             }
-            if (!connecting && connectionPhase() !== "ready" || connectionPhase() === "ready" && !scope.canRequest(completionMethod, binding)) { cancelAuto(); return; }
+            if (connectionPhase() !== "ready" || !scope.canRequest(completionMethod, binding)) { cancelAuto(); return; }
             let character: string | undefined;
             for (const trigger of triggers()) if (intent.text.endsWith(trigger) && trigger.length > (character?.length ?? 0)) character = trigger;
             if (!intent.word && !character) { cancelAuto(); return; }
@@ -645,7 +636,6 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
         }
         if (options.list) list = mountCompletionList(editor, cell.observable, !!options.filterManualCompletions);
     } catch (error) { dispose(); throw error; }
-    if (autoConnect) connect();
     return Object.freeze({ ...controllerObservable(cell, "Completion", () => disposed, notifications), request: () => request(),
         cancel: function dismiss() {
             const captured = job, fields = snippet, intent = inputIntent;
@@ -654,7 +644,6 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
             })) return;
             cancel();
         },
-        connect: () => { notifications.assertWritable(); connect(); },
         getDiagnostics: () => Object.freeze({ lastCompletionBeforeInputMs, lastCompletionCommandMs }),
         dispose });
 }

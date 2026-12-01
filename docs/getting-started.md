@@ -349,7 +349,7 @@ suggestion.
 
 ```js file=app.js
 const language = attachEditorLanguage(editor, provider, {
-    autoConnect: false, completion: { list: true }, diagnostics: {}
+    completion: { list: true }, diagnostics: {}
 });
 const { completion, diagnostics } = language;
 const languageStatus = document.createElement("output");
@@ -360,7 +360,7 @@ const showLanguage = () => {
 };
 const stopLanguage = completion.subscribe(showLanguage);
 const stopDiagnostics = diagnostics.subscribe(showLanguage);
-button("Connect", completion.connect);
+button("Connect", () => provider.connect().catch(error => { languageStatus.textContent = String(error); }));
 ```
 
 ## Contract
@@ -369,7 +369,7 @@ Edits and Undo advance the revision. Undo to the saved text marks the file clean
 
 ## Host responsibilities
 
-Check all panes for pending edits before close. Confirm draft discard and dispose attachments before
+Read each document’s pending-input flag before close. Confirm draft discard and dispose attachments before
 releasing their owners.
 
 ```js file=app.js

@@ -4,7 +4,6 @@ import {
     mountTextEditor,
     mountTextComparison,
     mountFindBar,
-    createFoldingController,
     diagnosticDecoration,
     editRefusedEvent
 } from "../../src/browser/index.ts";
@@ -18,7 +17,6 @@ import type {
     DecorationProvider,
     NavigationOrigin
 } from "../../src/browser/index.ts";
-import { discoverIndentationFolds } from "../../src/index.ts";
 import { DemoProject } from "./project.ts";
 import { linePrompt } from "../shared/line-prompt.ts";
 import type { DemoProviderFactory } from "./provider-contract.ts";
@@ -30,7 +28,7 @@ import { mountDemoLanguage } from "./language-view.ts";
 import type { DemoSymbolTarget } from "./symbols.ts";
 import { mountDemoOutput } from "./output.ts";
 import { reviewLayout } from "./review-layout.ts";
-import { initializeDemoFolds, mountDemoFolding, outlineFolds } from "./folding.ts";
+import { initializeDemoFolds, demoFolds, outlineFolds } from "./folding.ts";
 import { mountDemoFoldMenu } from "./fold-menu.ts";
 import { mountCodeMenuCommands } from "./code-menu.ts";
 import { canOpenDemoHelp } from "./diagnostics.ts";
@@ -195,6 +193,7 @@ function renderOutput(): void {
         else {
             host.replaceChildren();
             output = mountDemoOutput(host, text, presentationSettings());
+            find.attach(output.editor);
             observePane(output.editor);
             bindCommands(output.editor.commands);
         }
@@ -470,11 +469,9 @@ function detachView(keepProblems = false): void {
     hostIntegrations = undefined;
     stopFolding?.();
     stopFolding = undefined;
-    folding?.dispose();
     folding = undefined;
     stopReferenceFolding?.();
     stopReferenceFolding = undefined;
-    referenceFolding?.dispose();
     referenceFolding = undefined;
     stopReference?.();
     stopReference = undefined;
@@ -490,8 +487,7 @@ function detachView(keepProblems = false): void {
     syntaxLayer = undefined;
     diagnosticsLayer = undefined;
     paintedDiagnostics = undefined;
-    if (comparison) comparison.dispose();
-    else editor?.dispose();
+    editor?.dispose();
     comparison = undefined;
     editor = undefined;
     reviewLabel = undefined;
@@ -608,7 +604,7 @@ function mountFile(file: DemoFile, focus?: "working" | "reference"): void {
     element("workspace").classList.toggle("reviewing", panel === "changes");
     const settings = {
         ...presentationSettings(),
-        language: editingConfiguration(),
+        language: { ...editingConfiguration(), folds: demoFolds(project) },
         bracketMatching: true,
         characterWarnings: field("character-warnings").checked
     };
@@ -656,7 +652,12 @@ function mountFile(file: DemoFile, focus?: "working" | "reference"): void {
         referencePresentation = syntax;
         if (syntax || project.sample.id === "host")
             tokens = reference.decorations.addProvider({ order: 0, provide: syntax?.decorate ?? hostDecorations });
-        reference.configure({ language: editingConfiguration(syntax?.editing) });
+        reference.configure({
+            language: {
+                ...editingConfiguration(syntax?.editing),
+                folds: plain ? outlineFolds : (capture, signal) => syntax!.discoverFolds(capture, signal)
+            }
+        });
         if (syntax) {
             const source = reference.workspace.observeDocument(reference.view.documentId);
             const update = () => {
@@ -666,11 +667,7 @@ function mountFile(file: DemoFile, focus?: "working" | "reference"): void {
             stopReference = source.subscribe(update);
             update();
         }
-        referenceFolding = createFoldingController(reference, (capture, signal) =>
-            plain
-                ? discoverIndentationFolds(capture.buffer, outlineFolds(editingConfiguration().tabSize!))
-                : syntax!.discoverFolds(capture, signal)
-        );
+        referenceFolding = reference.folding!;
         stopReferenceFolding = foldMenu.bind(reference, referenceFolding, "Saved copy");
     } else {
         editor = mountTextEditor(surface, project.workspace, file.resource.id, {
@@ -692,10 +689,11 @@ function mountFile(file: DemoFile, focus?: "working" | "reference"): void {
     if (saved && !(review && comparison?.restoreView({ ...review, working: saved }, { selection: "current" }))) {
         editor.restoreView(saved, { selection: "current" });
     }
-    folding = mountDemoFolding(project, editor, () => editingConfiguration().tabSize!);
+    folding = editor.folding!;
     stopFolding = foldMenu.bind(editor, folding, comparison ? "Your changes" : "Source");
     viewListeners = new AbortController();
     viewListeners.signal.addEventListener("abort", editor.subscribe(scheduleMetadata), { once: true });
+    find.attach(comparison ?? editor);
     observePane(editor);
     if (comparison) observePane(comparison.panes.reference);
     bindCommands(comparison?.commands ?? editor.commands);
@@ -894,7 +892,6 @@ function setPanel(next: DemoPanel): void {
     mountFile(active, "working");
 }
 function observePane(target: TextEditor): void {
-    find.attach(target);
     target.element.addEventListener(
         editRefusedEvent,
         () => {
@@ -994,8 +991,6 @@ indentation.addEventListener(
     () => {
         editor?.configure({ language: editingConfiguration() });
         comparison?.panes.reference.configure({ language: editingConfiguration(referencePresentation?.editing) });
-        folding?.refresh();
-        referenceFolding?.refresh();
         codeMenu.open = false;
         activePane?.focus();
     },

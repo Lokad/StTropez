@@ -6,7 +6,7 @@ fixes. [Provider setup](language-server.md)
 ## Use
 
 Set the document URI and language ID, then choose controls.
-With `autoConnect: false`, connect the provider before requesting a feature. Requests return
+Connect the provider before requesting a feature. Requests return
 `disconnected` until it is ready. A feature outside the negotiated capabilities returns `unsupported`.
 
 ```ts

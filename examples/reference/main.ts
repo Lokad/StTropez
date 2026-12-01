@@ -1,10 +1,9 @@
-import { discoverIndentationFolds, TextBuffer, Workspace, type SaveReview } from "sttropez";
+import { TextBuffer, Workspace, type SaveReview } from "sttropez";
 import type { ComparisonViewState, TextComparison } from "sttropez/browser";
 import {
     BrowserLspWorkspace,
     isEditorIdle,
     mountFindBar,
-    createFoldingController,
     mountTextComparison,
     mountTextEditor,
     openWebSocketTransport
@@ -52,7 +51,7 @@ const file = workspace.createTextResource({ scope: "quote", resource: name, vari
     language: { uri: "file:///reference/quote.ts", languageId: "typescript" }
 });
 const view = workspace.createDocumentView(file.id);
-const settings = { minimap: true, bracketMatching: true, language: { tabSize: 4, lineComment: "//" } };
+const settings = { minimap: true, bracketMatching: true, language: { tabSize: 4, lineComment: "//", folds: {} } };
 let baseline = { buffer: workspace.document(file.id).buffer, version: opened.version };
 const provider = new BrowserLspWorkspace(workspace, {
     workspaceEdits: true,
@@ -89,12 +88,7 @@ function mount(review: boolean) {
     }
     const stopReview = comparison?.controller.subscribe(showReviewSave);
     showReviewSave();
-    const folds = createFoldingController(editor, (doc) => discoverIndentationFolds(doc.buffer));
-    const referenceFolds =
-        comparison &&
-        createFoldingController(comparison.panes.reference, (doc) => discoverIndentationFolds(doc.buffer));
-    find.attach(editor);
-    if (comparison) find.attach(comparison.panes.reference);
+    find.attach(comparison ?? editor);
     let stopLanguage: (() => void) | undefined;
     function enableLanguage() {
         stopLanguage ??= bindLanguage(editor, provider);
@@ -108,10 +102,7 @@ function mount(review: boolean) {
         dispose() {
             stopReview?.();
             stopLanguage?.();
-            referenceFolds?.dispose();
-            folds.dispose();
-            if (comparison) comparison.dispose();
-            else editor.dispose();
+            editor.dispose();
         }
     };
 }

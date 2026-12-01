@@ -4,7 +4,6 @@ import type { LspWorkspace } from "sttropez/protocol";
 export function bindLanguage(editor: TextEditor, provider: LspWorkspace) {
     const problems = document.querySelector<HTMLElement>("#diagnostics")!;
     const language = attachEditorLanguage(editor, provider, {
-        autoConnect: false,
         completion: { automatic: false, list: true },
         diagnostics: {},
         hover: { popup: true },

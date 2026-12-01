@@ -1,3 +1,4 @@
+import type { TextComparison } from "./comparison.ts";
 import { identifierAt } from "../core/identifier.ts";
 import { onAbort } from "./listen.ts";
 import { editorElement } from "./editor-element.ts";
@@ -18,7 +19,7 @@ export type FindBarOptions = Readonly<{
 export type FindBar = Observable<FindSnapshot | null> & Readonly<{
     element: HTMLElement;
     getDiagnostics(): FindDiagnostics | null;
-    attach(editor: TextEditor): { dispose(): void };
+    attach(target: TextEditor | TextComparison): { dispose(): void };
     setTarget(editor: TextEditor): void;
     open(replace?: boolean): void;
     close(): void;
@@ -269,7 +270,18 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
             if (!control.disabled && focused() !== replacement) query.focus({ preventScroll: true });
         }
     };
-    function attach(editor: TextEditor) {
+    function attach(target: TextEditor | TextComparison): { dispose(): void } {
+        if (!("panes" in target)) return attachPane(target);
+        const first = attachPane(target.panes.working);
+        try {
+            const second = attachPane(target.panes.reference);
+            return { dispose() { first.dispose(); second.dispose(); } };
+        } catch (error) {
+            first.dispose();
+            throw error;
+        }
+    }
+    function attachPane(editor: TextEditor) {
         if (disposed) throw new Error("Find bar is disposed.");
         if (editor.signal.aborted) throw new Error("Editor is disposed.");
         if (panes.has(editor)) throw new Error("This editor is already attached to the Find bar.");

@@ -1,5 +1,5 @@
 import { isEditorIdle, type InlineDecoration, type PresentedLine, type TextEditor } from "../../src/browser/index.ts";
-import type { LanguageConfiguration } from "../../src/index.ts";
+import type { LanguageConfiguration } from "../../src/browser/index.ts";
 import type { DemoFile, DemoProject } from "./project.ts";
 import { CleanupScope } from "../shared/cleanup-scope.ts";
 import { isMountedEditor } from "../shared/language-host.ts";

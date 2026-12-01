@@ -38,7 +38,7 @@ const empty: DiagnosticSnapshot = Object.freeze({ diagnostics: emptyList, diagno
 
 /** Displays pushed diagnostics for one view, including positions mapped while analysis is pending. */
 export function mountDiagnostic(editor: TextEditor, { scope, binding }: LspDocumentOwner,
-    options: DiagnosticControllerOptions, autoConnect = true): DiagnosticController {
+    options: DiagnosticControllerOptions): DiagnosticController {
     const { workspace } = editor;
     const source = scope.observeDiagnostics(binding);
     const layer = editor.decorations.add({ order: 40 });
@@ -80,7 +80,6 @@ export function mountDiagnostic(editor: TextEditor, { scope, binding }: LspDocum
         notifications.assertWritable();
         if (disposed || stop) return;
         stop = source.subscribe(update); update();
-        if (autoConnect) void scope.ensureConnected().catch(error => { if (!disposed) options.onError?.(error); });
     };
     const cancel = () => {
         const captured = stop;

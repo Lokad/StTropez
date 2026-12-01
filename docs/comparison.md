@@ -105,7 +105,7 @@ Unavailable capture can throw. Stale completion returns `false`. Complete, cance
 
 ### Baseline views and decoration
 
-Attach colors, folds and Find to `panes.reference` and `panes.working` using each pane’s revision. Refresh
+Pass language settings to the comparison for coloring and folds on both sides. Use `find.attach(comparison)` to search either pane. Disposing either pane closes the review. Refresh
 preserves the reference editor, reruns Find and maps surviving folds.
 
 Call `comparison.captureView()` before unmounting. After remounting, `comparison.restoreView(saved)` restores

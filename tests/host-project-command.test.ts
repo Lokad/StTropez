@@ -47,6 +47,7 @@ test("a command acknowledges a batch with a newly resolved companion and undoes 
     });
     const language = attachEditorLanguage(editor, provider, { codeActions: {}, reviewCommandEdit: () => true });
     try {
+        await provider.connect();
         const list = await language.codeActions.request();
         assert.equal(list.status, "done");
         const result = await list.value[0]!.select();
@@ -75,6 +76,7 @@ test("an advertised direct command leaves a pending action preview usable when i
     } }]);
     const language = attachEditorLanguage(f.editor, f.provider, { commands: {}, codeActions: {} });
     try {
+        await f.provider.connect();
         const list = await language.codeActions.request();
         assert.equal(list.status, "done");
         const review = await list.value[0]!.select({ review: true });
@@ -108,6 +110,7 @@ test("closing the editor refuses a server edit while host approval is still unan
         return approval.promise;
     } });
     try {
+        await f.provider.connect();
         const choices = await language.codeActions.request();
         assert.equal(choices.status, "done");
         const applying = choices.value[0]!.select();

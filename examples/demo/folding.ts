@@ -1,14 +1,11 @@
-import { discoverIndentationFolds } from "../../src/index.ts";
-import { createFoldingController } from "../../src/browser/index.ts";
-import type { TextEditor } from "../../src/browser/index.ts";
+import type { FoldDiscovery } from "../../src/browser/index.ts";
 import type { DemoProject, DemoFile } from "./project.ts";
 import type { DemoLanguage } from "./language.ts";
 
-export const outlineFolds = (tabSize: number) => ({
-    tabSize,
+export const outlineFolds = {
     group: "blocks",
     markers: [{ start: "#region", end: "#endregion", group: "regions" }]
-});
+};
 /** Sample anchors describe only fresh sample text; retained views and saved/edited text own their choices. */
 export function initializeDemoFolds(project: DemoProject, file: DemoFile): void {
     const ranges = project.sample.initialFolds?.[file.name],
@@ -16,14 +13,10 @@ export function initializeDemoFolds(project: DemoProject, file: DemoFile): void 
     if (ranges && state.revision === 0 && state.generation === 0 && project.baseline(file).version === "sample")
         file.view.folding.setRanges(state, ranges);
 }
-export function mountDemoFolding(project: DemoProject, editor: TextEditor, tabSize: () => number) {
-    if (project.sample.id === "outline" || project.sample.id === "host") {
-        return createFoldingController(editor, (document) =>
-            discoverIndentationFolds(document.buffer, outlineFolds(tabSize()))
-        );
-    }
+export function demoFolds(project: DemoProject): FoldDiscovery | typeof outlineFolds {
+    if (project.sample.id === "outline" || project.sample.id === "host") return outlineFolds;
     const language = project.language;
-    return createFoldingController(editor, async (document, signal) => {
+    return async (document, signal) => {
         // The source view starts the connection after its controllers mount. Fold discovery joins it.
         const client =
             language.foldingClient ??
@@ -60,5 +53,5 @@ export function mountDemoFolding(project: DemoProject, editor: TextEditor, tabSi
         } finally {
             signal.removeEventListener("abort", cancel);
         }
-    });
+    };
 }

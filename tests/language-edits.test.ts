@@ -6,9 +6,9 @@ import { resolveLanguageConfiguration, planLanguageEdit } from "../src/core/lang
 import { TextBuffer, Workspace } from "../src/index.ts";
 import { createSelectionSet } from "../src/core/selections.ts";
 import { nextSeed } from "./fixtures/workloads.ts";
-import type { LanguageConfiguration, Selection } from "../src/index.ts";
+import type { EditingRules, Selection } from "../src/index.ts";
 
-const configuration: LanguageConfiguration = { tabSize: 2, lineComment: "//", blockComment: { open: "/*", close: "*/" }, enter: "keep",
+const configuration: EditingRules = { tabSize: 2, lineComment: "//", blockComment: { open: "/*", close: "*/" }, enter: "keep",
     pairs: [{ open: "{", close: "}" }, { open: '"', close: '"' }] };
 test("deleting the last visible line leaves the caret on the preceding collapsed header", () => {
     const buffer = TextBuffer.from("head\r\ninner\r\nlast"), config = resolveLanguageConfiguration();
@@ -73,7 +73,7 @@ test("indentation and line comments edit a folded block once for carets on its h
 });
 
 test("Tab advances each inline range to a stop and indents complete lines in the same transaction", () => {
-    const config: LanguageConfiguration = { tabSize: 4, enter: () => ({ indent: 1 }) };
+    const config: EditingRules = { tabSize: 4, enter: () => ({ indent: 1 }) };
     const mixed = plan("a\tbcd\nx\n", [{ anchor: 3, head: 2 }, { anchor: 4, head: 5 }, { anchor: 6, head: 7 }], "indent", config);
     assert.equal(mixed.text, "a\t    c  \n    x\n"); assert.deepEqual(mixed.ranges, [[6, 6], [9, 9], [10, 15]]);
     const overlap = plan("   xy\nz", [{ anchor: 1, head: 4 }, { anchor: 5, head: 7 }], "indent", config);
@@ -312,13 +312,13 @@ test("block comment discovery shares bounded scans across distant and adjacent c
 });
 
 test("host pairing and Enter rules see exact buffers and can reject string/comment contexts", () => {
-    const config: LanguageConfiguration = { ...configuration, allowPair: context => context.buffer.slice(0, Math.min(2, context.buffer.length)) !== "//",
+    const config: EditingRules = { ...configuration, allowPair: context => context.buffer.slice(0, Math.min(2, context.buffer.length)) !== "//",
         enter: ({ buffer, from, to }) => ({ indent: buffer.slice(from - 1, from) === "{" ? 1 : 0, split: buffer.slice(to, to + 1) === "}" }) };
     assert.equal(plan("// ", selection(3), { character: '"' }, config).text, '// "');
     const pair = plan("", selection(0), { character: '"' }, config);
     assert.equal(pair.text, '""'); assert.deepEqual(pair.ranges, [[1, 1]]);
     assert.equal(plan(pair.text, pair.value.selectionSet.ranges, { character: '"' }, config).text, '"""');
-    const insideString: LanguageConfiguration = { ...config, allowPair: ({ from }) => from === 0 };
+    const insideString: EditingRules = { ...config, allowPair: ({ from }) => from === 0 };
     const skip = plan(pair.text, pair.value.selectionSet.ranges, { character: '"', canOvertype: at => at === 1 }, insideString);
     assert.equal(skip.text, '""'); assert.equal(skip.value.edits.length, 0); assert.deepEqual(skip.ranges, [[2, 2]]);
     const enter = plan("  {}", selection(3), "newline", config);
@@ -338,7 +338,7 @@ test("newline commands inherit the current or preceding LF/CRLF terminator witho
         const result = plan(text, selection(at), "newline");
         assert.equal(result.text, expected); assert.deepEqual(result.ranges, [[head, head]]);
     }
-    const config: LanguageConfiguration = { tabSize: 4, enter: () => ({ indent: 1, split: true }) };
+    const config: EditingRules = { tabSize: 4, enter: () => ({ indent: 1, split: true }) };
     const split = plan("  {}\r\nnext", selection(3), "newline", config);
     assert.equal(split.text, "  {\r\n      \r\n  }\r\nnext"); assert.deepEqual(split.ranges, [[11, 11]]);
     const selected = plan("one\r\ntwo\nlast", selection(8, 1), "newline", {});
@@ -349,7 +349,7 @@ test("newline commands inherit the current or preceding LF/CRLF terminator witho
 
 test("a first-on-line closer copies its matching opener's indentation in the same edit", () => {
     const source = "\tif (ok) {\r\n\t  [\r\n\t      ";
-    const config: LanguageConfiguration = { allowPair: ({ buffer, from, to }) => {
+    const config: EditingRules = { allowPair: ({ buffer, from, to }) => {
         assert.equal(buffer.length, source.length); assert.ok(from <= to && to <= buffer.length); return true;
     } };
     const close = plan(source, selection(source.length), { character: "]" }, config);
@@ -366,7 +366,7 @@ test("line commands use visual stops and Enter follows its configured indentatio
         ["  \t", "", ""], [" \t\t", " \t", "\t"], ["\t  \t", "\t", "  \t"], ["     \t", "    ", " \t"],
         ["  ", "", ""], ["      ", "    ", "  "], ["", "", ""],
     ]) {
-        const config: LanguageConfiguration = { tabSize: 4, insertSpaces, enter: () => ({ indent: -1 }) };
+        const config: EditingRules = { tabSize: 4, insertSpaces, enter: () => ({ indent: -1 }) };
         const source = prefix + "foo", result = plan(source, selection(source.length, 0), "outdent", config);
         assert.equal(result.text, previousStop + "foo"); assert.deepEqual(result.ranges, [[previousStop!.length + 3, 0]]);
         assert.equal(plan(prefix + "x\r\n", selection(prefix!.length), "newline", config).text, prefix + "\r\n" + enterPrefix + "x\r\n");

@@ -167,7 +167,7 @@ test("a failed tokenizer seed retries on edit and an offscreen lexer exception p
     const result = await page.evaluate(async () => {
         const path = "/viewport-decorations/";
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
-        const { attachLineTokenizer, mountTextEditor } = await import(path + "editor.js") as typeof import("../../src/browser/index.ts");
+        const { mountTextEditor } = await import(path + "editor.js") as typeof import("../../src/browser/index.ts");
         const errors: string[] = [];
         const workspace = new Workspace({ onListenerError: error => errors.push(String(error)) });
         const id = workspace.createDocument({ scope: "test", resource: "lexer", variant: "work" }, "Lexer",
@@ -177,7 +177,7 @@ test("a failed tokenizer seed retries on edit and an offscreen lexer exception p
         document.body.append(host);
         const editor = mountTextEditor(host, workspace, id);
         try {
-            attachLineTokenizer(editor, {
+            editor.configure<boolean>({ language: { tokenizer: {
                 initialState() {
                     if (!errors.length) throw new Error("seed");
                     return false;
@@ -187,7 +187,7 @@ test("a failed tokenizer seed retries on edit and an offscreen lexer exception p
                     const endState = inside || line.text.startsWith("!");
                     return { endState, decorations: [{ from: line.from, to: line.to, className: endState ? "inside" : "outside" }] };
                 },
-            });
+            } } });
             editor.viewport.flush();
             const plain = host.querySelector(".st-viewport-row")?.textContent;
             workspace.edit({ documentId: id, origin: "human", expectedRevision: 0, edits: [{ from: 0, to: 0, insert: "!" }] });
@@ -210,7 +210,7 @@ test("a distant pane receives the correct incoming lexical state after editing o
     const result = await page.evaluate(async () => {
         const path = "/viewport-decorations/";
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
-        const { attachLineTokenizer, mountTextEditor } = await import(path + "editor.js") as typeof import("../../src/browser/index.ts");
+        const { mountTextEditor } = await import(path + "editor.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace();
         const text = "body\n".repeat(1_500);
         const file = workspace.createTextResource({ scope: "test", resource: "source", variant: "work" }, "Source", { value: text });
@@ -219,14 +219,14 @@ test("a distant pane receives the correct incoming lexical state after editing o
         document.body.append(host);
         const editor = mountTextEditor(host, workspace, file.id);
         const reads: number[] = [];
-        attachLineTokenizer(editor, {
+        editor.configure<boolean>({ language: { tokenizer: {
             initialState: () => false,
             tokenize(line, inside) {
                 reads.push(line.from);
                 const endState = line.text.startsWith("/*") || inside && !line.text.startsWith("*/");
                 return { endState, decorations: [{ from: line.from, to: line.to, className: endState ? "block" : "plain" }] };
             },
-        });
+        } } });
         async function waitForPaint(className: string) {
             const end = performance.now() + 5_000;
             while (!host.querySelector(".st-viewport-row ." + className)) {

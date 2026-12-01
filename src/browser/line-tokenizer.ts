@@ -5,20 +5,21 @@ import { createCooperativeRunner } from "./cooperative-runner.ts";
 import type { TextEditor } from "./text-editor.ts";
 import type { InlineDecoration } from "./viewport.ts";
 
+export type TokenizerState = string | number | boolean | null;
 type TokenRow<State> = Readonly<{ endState: State; decorations: readonly InlineDecoration[] }>;
 type CachedRow<State> = TokenRow<State> & { from: number; incoming: State };
 type RowEntry<State> = CachedRow<State> | { incoming: State };
 
 /** A synchronous line lexer with document offsets. Return identical immutable states when lexing converges. */
-export type LineTokenizerOptions<State> = Readonly<{
+export type LineTokenizer<State extends TokenizerState> = Readonly<{
     initialState: () => State;
-    tokenize: (line: BufferLine, state: State) => TokenRow<State>;
+    tokenize(line: BufferLine, state: State): TokenRow<NoInfer<State>>;
     order?: number;
     minimap?: boolean;
 }>;
 
 /** Color one editor and reuse unchanged lines when their incoming lexer state agrees. */
-export function attachLineTokenizer<State>(editor: TextEditor, options: LineTokenizerOptions<State>) {
+export function attachLineTokenizer<State extends TokenizerState>(editor: TextEditor, options: LineTokenizer<State>) {
     const { workspace, view, signal } = editor;
     if (signal.aborted) throw new Error("Editor is disposed.");
     const observed = workspace.observeDocument(view.documentId);

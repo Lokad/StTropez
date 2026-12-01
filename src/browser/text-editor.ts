@@ -1,3 +1,6 @@
+import { attachLineTokenizer, type LineTokenizer, type TokenizerState } from "./line-tokenizer.ts";
+import { createFoldingController, type FoldDiscovery, type FoldingController } from "./folding-controller.ts";
+import { discoverIndentationFolds, type IndentationFoldingOptions } from "../core/fold-discovery.ts";
 import type { NavigationDestination } from "./navigation-controller.ts";
 import { done, refused, stale, type Outcome } from "../core/outcome.ts";
 import { resolveControlStrings, type ControlStrings } from "./control-strings.ts";
@@ -37,7 +40,7 @@ import type { ComparisonPresentation, MountedViewport, RevealAlignment, RevealOp
 import { mountTextDragDrop } from "./text-drag-drop.ts";
 import { lineColumnScanner, planLanguageEdit, resolveLanguageConfiguration } from "../core/language-edits.ts";
 import { convertLineEndings, lineBoundary, lineContentEnd, lineEnding } from "../core/newlines.ts";
-import type { EditingCommand, LanguageConfiguration, ResolvedLanguageConfiguration } from "../core/language-edits.ts";
+import type { EditingCommand, LanguageConfiguration as EditingRules, ResolvedLanguageConfiguration as ResolvedEditingRules } from "../core/language-edits.ts";
 import { captureInsertion } from "./captured-insertion.ts";
 import type { CapturedInsertion } from "./captured-insertion.ts";
 import { mountBracketHighlights } from "./bracket-highlights.ts";
@@ -82,16 +85,23 @@ export type TextEditorCommand = EditingCommand | ViewCommand | DeletionCommand |
 export type LinePrompt = (request: Readonly<{ currentLine: number; lineCount: number; signal: AbortSignal }>) =>
     number | undefined | PromiseLike<number | undefined>;
 /** Per-view language rules, drawing options and input preferences accepted by configure. */
-export type EditorSettings = Partial<ViewportSettings> & Readonly<{ language?: LanguageConfiguration;
+type LanguagePresentation<State extends TokenizerState> = Readonly<{
+    tokenizer?: LineTokenizer<State> | undefined;
+    folds?: FoldDiscovery | Omit<IndentationFoldingOptions, "tabSize"> | undefined;
+}>;
+/** Editing rules, line coloring and fold discovery shared by the panes that display a language. */
+export type LanguageConfiguration<State extends TokenizerState = null> = EditingRules & LanguagePresentation<State>;
+type ResolvedLanguage = ResolvedEditingRules & LanguagePresentation<TokenizerState>;
+export type EditorSettings<State extends TokenizerState = TokenizerState> = Partial<ViewportSettings> & Readonly<{ language?: LanguageConfiguration<State>;
     pasteLineEndings?: "local" | "preserve"; bracketMatching?: boolean | BracketMatchOptions; characterWarnings?: boolean | CharacterWarningOptions }>;
-export type ResolvedEditorSettings = ViewportSettings & Readonly<{ language: ResolvedLanguageConfiguration;
+export type ResolvedEditorSettings = ViewportSettings & Readonly<{ language: ResolvedLanguage;
     pasteLineEndings: "local" | "preserve"; bracketMatching: false | Required<BracketMatchOptions>; characterWarnings: false | CharacterWarningConfiguration }>;
 export type LocatedRange = Readonly<{ revision: number; from: number; to: number }>;
 type RevealTarget = BufferPosition | LocatedRange | NavigationDestination | Readonly<{ start: BufferPosition; end: BufferPosition }>;
 /** Set scrolling, selection and focus behavior for a destination. */
 export type EditorRevealOptions = Readonly<{ align?: RevealAlignment; select?: boolean; focus?: boolean }>;
 /** Choose the retained view, initial settings, read-only mode and Go to Line prompt at mount. */
-export type TextEditorOptions = Readonly<{ strings?: ControlStrings; ariaLabel?: string; view?: DocumentView; readOnly?: boolean; requestLine?: LinePrompt; settings?: EditorSettings }>;
+export type TextEditorOptions<State extends TokenizerState = TokenizerState> = Readonly<{ strings?: ControlStrings; ariaLabel?: string; view?: DocumentView; readOnly?: boolean; requestLine?: LinePrompt; settings?: EditorSettings<State> }>;
 /** Read custom formats during the paste event and return a converter for the captured insertion. */
 export type EditorPasteHandler = (data: DataTransfer) => ((insertion: CapturedInsertion) => void) | undefined;
 const editIntents = ["beforeinput", "compositionstart", "paste", "cut"] as const;
@@ -106,7 +116,8 @@ export type TextEditor = Observable<TextEditorSnapshot> & Readonly<{ element: HT
     onEditIntent: (listener: (kind: EditorEditIntent) => void, signal?: AbortSignal) => { dispose(): void };
     /** One synchronous edit planner per view. Its result still passes Workspace validation/history. */
     registerEditTransform: (transform: TextEditorEditTransform) => () => void;
-    configure: (changes: EditorSettings) => boolean;
+    configure: <State extends TokenizerState>(changes: EditorSettings<State>) => boolean;
+    readonly folding?: FoldingController | undefined;
     settings: () => ResolvedEditorSettings;
     bracketMatching: BracketHighlights;
     characterWarnings: CharacterWarningHighlights;
@@ -121,8 +132,8 @@ export type TextEditor = Observable<TextEditorSnapshot> & Readonly<{ element: HT
 export type MountedTextEditor = Readonly<{ editor: TextEditor; input: HTMLTextAreaElement; setComparisonRows: MountedViewport["setComparisonRows"] }>;
 
 /** Text editor with bounded native input and virtualized rendering. Native IME qualification is separate. */
-export function mountTextEditor(host: HTMLElement, workspace: Workspace, documentId: DocumentId,
-    options: TextEditorOptions = {}): TextEditor {
+export function mountTextEditor<State extends TokenizerState>(host: HTMLElement, workspace: Workspace, documentId: DocumentId,
+    options: TextEditorOptions<State> = {}): TextEditor {
     return mountEditor(host, workspace, documentId, options).editor;
 }
 
@@ -130,6 +141,7 @@ export function mountTextEditor(host: HTMLElement, workspace: Workspace, documen
 export function mountEditor(host: HTMLElement, workspace: Workspace, documentId: DocumentId,
     options: TextEditorOptions = {}, comparison?: ComparisonPresentation & {
         commands: ReadonlyMap<string, EditorCommand>;
+        paneClosed: (editor: TextEditor) => void;
         epoch: () => number | undefined;
     }): MountedTextEditor & { commandScope: ReturnType<typeof createCommandRegistry>["scope"] } {
     const initial = options.settings;
@@ -140,7 +152,27 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         return value;
     };
     const strings = resolveControlStrings(options.strings);
-    let language = resolveLanguageConfiguration(initial?.language);
+    let language: ResolvedLanguage = resolveLanguageConfiguration(initial?.language);
+    let tokenizer: ReturnType<typeof attachLineTokenizer> | undefined;
+    let folding: FoldingController | undefined;
+    function updatePresentation(previous?: ResolvedLanguage): void {
+        if (language.tokenizer !== previous?.tokenizer) {
+            tokenizer?.dispose();
+            tokenizer = language.tokenizer && attachLineTokenizer(editor, language.tokenizer);
+        }
+        const policy = language.folds;
+        if (folding && !policy) {
+            folding.dispose();
+            folding = undefined;
+            view.folding.setRanges(view.folding.getSnapshot(), []);
+        } else if (!folding && policy) {
+            folding = createFoldingController(editor, (doc, signal, tabSize) => {
+                const folds = language.folds;
+                return typeof folds === "function" ? folds(doc, signal, tabSize)
+                    : discoverIndentationFolds(doc.buffer, { ...folds, tabSize });
+            });
+        } else if (policy !== previous?.folds || language.tabSize !== previous?.tabSize) folding?.refresh();
+    }
     let pasteLineEndings: ResolvedEditorSettings["pasteLineEndings"] = pastePolicy(initial?.pasteLineEndings ?? "local");
     let bracketOptions: ResolvedEditorSettings["bracketMatching"] = matching(initial?.bracketMatching ?? false);
     let warningOptions = classifyWarnings(initial?.characterWarnings ?? false);
@@ -549,6 +581,13 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
     function selectRanges(ranges: readonly Selection[], primary: number, expectedRevision = revision): boolean {
         return view.setSelections({ expectedRevision, ranges, primary });
     }
+    function appendRange(base: readonly Selection[], range: Selection, expectedRevision = revision): boolean {
+        return selectRanges([...base, range], base.length, expectedRevision);
+    }
+    function selectDocument(): void {
+        selectRange({ anchor: 0, head: currentDocument().buffer.length });
+        refresh();
+    }
     function setSelectionSet(revision: number, { ranges, primary }: SelectionSet): boolean {
         return selectRanges(ranges, primary, revision);
     }
@@ -646,7 +685,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         commandTurn(() => {
             const range = wordRange(capture.buffer, offset);
             if (!range || !validCommand(capture)) return;
-            if (add) selectRanges([...capture.selectionSet.ranges, range], capture.selectionSet.ranges.length, capture.revision);
+            if (add) appendRange(capture.selectionSet.ranges, range, capture.revision);
             else selectRange(range, capture.revision);
             pointerOrigin = range;
             refresh();
@@ -831,8 +870,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             case "select-all":
                 hostInsertion?.cancel(); group = undefined; preferred = undefined;
                 view.folding.revealSelection(currentFolding());
-                selectRange({ anchor: 0, head: currentDocument().buffer.length });
-                refresh(); return true;
+                selectDocument(); return true;
             case "go-to-line": {
                 const prompt = options.requestLine;
                 if (!prompt) return false;
@@ -1189,7 +1227,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             unit = { kind: "column", middle: event.button === 1, originRow: currentFolds().rowAt(line),
                 anchorColumn: dragColumn(event.clientX, dragBounds()), anchorOffset: point.offset, anchorAffinity: point.affinity };
         } else if (clicks >= 4) {
-            selectRange({ anchor: 0, head: currentDocument().buffer.length }); refresh(); return;
+            selectDocument(); return;
         } else if (gutter || clicks === 3) {
             const buffer = currentDocument().buffer, target = wholeLine(buffer, point.offset);
             origin = gutter && extending ? origin ?? { anchor, head: anchor } : target;
@@ -1197,7 +1235,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             unit = { kind: "line", range: origin, lineStart };
             ({ anchor, head } = extendPointerUnit(origin, target, lineStart));
         } else if (clicks === 2) unit = { kind: "word", origin: point.offset };
-        if (!keepSelection) selectRanges([...baseRanges, { anchor, head, anchorAffinity, headAffinity: point.affinity }], baseRanges.length);
+        if (!keepSelection) appendRange(baseRanges, { anchor, head, anchorAffinity, headAffinity: point.affinity });
         refresh();
         pointerOrigin = origin;
         dragCaretRecorded = state.selectionSet !== currentSelections();
@@ -1292,7 +1330,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             unit.lastHit = point.offset;
             const applyUnits = (origin: Selection, target: Selection) => {
                 const range = extendPointerUnit(origin, target, unit.kind === "line" ? unit.lineStart : undefined);
-                selectRanges([...current.baseRanges, range], current.baseRanges.length, current.revision);
+                appendRange(current.baseRanges, range, current.revision);
                 if (drag?.unit === unit) drag = { ...drag, selectionSet: currentSelections(), padding: point.padding === true };
                 pointerOrigin = origin;
                 refresh();
@@ -1310,7 +1348,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             });
             return;
         }
-        selectRanges([...current.baseRanges, { anchor: current.anchor, head: point.offset, anchorAffinity: current.anchorAffinity, headAffinity: point.affinity }], current.baseRanges.length, current.revision);
+        appendRange(current.baseRanges, { anchor: current.anchor, head: point.offset, anchorAffinity: current.anchorAffinity, headAffinity: point.affinity }, current.revision);
         if (drag === current) drag = { ...current, selectionSet: currentSelections(), padding: point.padding === true }; refresh();
     }
     const dragScrolling = createEdgeAutoscroll(win, viewport, {
@@ -1428,6 +1466,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
     };
     const editor: TextEditor = Object.freeze({ element: root, strings, workspace, signal: listeners.signal, view, viewport, decorations: viewport.decorations, focus, activity, bracketMatching: brackets.handle, characterWarnings: warnings.handle,
         ...editorState.observable,
+        get folding() { return folding; },
         captureInsertion: (kind = "paste") => {
             hostInsertion?.cancel();
             if (!canCaptureInsertion()) return;
@@ -1462,7 +1501,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         settings,
         configure: changes => {
             if (disposed || composing && changes.language !== undefined) return false;
-            const nextLanguage = changes.language === undefined ? language : resolveLanguageConfiguration(changes.language);
+            const nextLanguage = changes.language === undefined ? language : resolveLanguageConfiguration({ ...language, ...changes.language });
             const nextPaste = changes.pasteLineEndings === undefined ? pasteLineEndings : pastePolicy(changes.pasteLineEndings);
             const nextBrackets = changes.bracketMatching === undefined ? bracketOptions : matching(changes.bracketMatching);
             const nextWarnings = changes.characterWarnings === undefined ? warningOptions : classifyWarnings(changes.characterWarnings);
@@ -1477,7 +1516,9 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             }
             if (languageChanged || nextPaste !== pasteLineEndings || nextWarnings !== warningOptions || nextBrackets !== bracketOptions)
                 cachedSettings = undefined;
+            const previousLanguage = language;
             language = nextLanguage; pasteLineEndings = nextPaste;
+            if (languageChanged) updatePresentation(previousLanguage);
             const warningsChanged = nextWarnings !== warningOptions;
             bracketOptions = nextBrackets; warningOptions = nextWarnings;
             if (warningsChanged) warnings!.configure(nextWarnings);
@@ -1520,12 +1561,17 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             caretLayer.dispose();
 
             listeners.abort();
+            folding = undefined;
+            tokenizer = undefined;
             subscriptions.forEach(unsubscribe => unsubscribe());
             input.value = "";
             inputBinding.dispose();
             viewport.dispose(); cachedSettings = undefined; language = resolveLanguageConfiguration();
             warningOptions = undefined; bracketOptions = false; pasteLineEndings = "local";
             if (!options.view) view.dispose();
+            comparison?.paneClosed(editor);
         } });
+    try { updatePresentation(); }
+    catch (error) { editor.dispose(); throw error; }
     return Object.freeze({ editor, input, setComparisonRows, commandScope: registry.scope });
 }

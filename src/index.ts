@@ -15,7 +15,7 @@ export type { DiffHunk, DiffProgress, DiffRange } from "./core/diff.ts";
 export type { ComparisonBaseline, ComparisonCapture, ComparisonController, ComparisonHunk, ComparisonSnapshot, ComparisonTicket, ComparisonReversion } from "./core/comparison.ts";
 export type { EditKind, HistoryOptions, HistorySnapshot, Selection } from "./core/history.ts";
 export type { SelectionSet, SelectionEditPlan } from "./core/selections.ts";
-export type { LanguageConfiguration, ResolvedLanguageConfiguration, EditingCommand, EditingPair, LanguageEditContext, PairingContext, EnterIndent } from "./core/language-edits.ts";
+export type { LanguageConfiguration as EditingRules, EditingCommand, EditingPair, LanguageEditContext, PairingContext, EnterIndent } from "./core/language-edits.ts";
 export type { BracketMatchOptions, BracketMatchResult } from "./core/bracket-matching.ts";
 export { characterWarningLabel } from "./core/character-warnings.ts";
 export type { CharacterWarningKind, CharacterWarningOptions, CharacterWarningConfiguration, CharacterWarning, CharacterWarningLimits, CharacterWarningBatch } from "./core/character-warnings.ts";

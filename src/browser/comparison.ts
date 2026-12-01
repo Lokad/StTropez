@@ -1,3 +1,4 @@
+import type { TokenizerState } from "./line-tokenizer.ts";
 import { resolveControlStrings, type ControlStrings } from "./control-strings.ts";
 import { onAbort } from "./listen.ts";
 import { editorElement, requireEmptyMount } from "./editor-element.ts";
@@ -25,7 +26,7 @@ import { createComparisonPanes } from "./comparison-panes.ts";
 import { createCooperativeRunner } from "./cooperative-runner.ts";
 
 /** Set the working view, pane settings, scroll linking and optional review controls. */
-export type TextComparisonOptions = Readonly<{
+export type TextComparisonOptions<State extends TokenizerState = TokenizerState> = Readonly<{
     ariaLabel?: string;
     workBudget?: number;
     view?: DocumentView;
@@ -33,7 +34,7 @@ export type TextComparisonOptions = Readonly<{
     strings?: ControlStrings;
     scrollLinked?: boolean;
     rowsAligned?: boolean;
-    settings?: EditorSettings;
+    settings?: EditorSettings<State>;
     requestLine?: NonNullable<TextEditorOptions["requestLine"]>;
 }>;
 export type TextComparisonSnapshot = Readonly<{
@@ -87,8 +88,8 @@ function inlineChange(line: number, side: "working" | "baseline", hunk: DiffHunk
 }
 
 /** Two independently virtualized panes. Hosts own reference retrieval, acceptance, saving and execution. */
-export function mountTextComparison(host: HTMLElement, workspace: Workspace, documentId: DocumentId, baseline: ComparisonBaseline | DocumentId,
-    options: TextComparisonOptions = {}): TextComparison {
+export function mountTextComparison<State extends TokenizerState>(host: HTMLElement, workspace: Workspace, documentId: DocumentId, baseline: ComparisonBaseline | DocumentId,
+    options: TextComparisonOptions<State> = {}): TextComparison {
     const requestedBudget = options.workBudget ?? 4096;
     validateWorkBudget(requestedBudget, "Comparison");
     requireEmptyMount(host);
@@ -147,8 +148,12 @@ export function mountTextComparison(host: HTMLElement, workspace: Workspace, doc
     };
     const paneOptions = { strings, ...(options.settings ? { settings: options.settings } : {}), ...(options.requestLine ? { requestLine: options.requestLine } : {}) };
     const sharedCommands = new Map<string, EditorCommand>();
+    let mounted = false;
     const presentation = (side: "baseline" | "working") => ({
         commands: sharedCommands,
+        paneClosed: (editor: TextEditor) => {
+            if (mounted && (editor === working || editor === referenceEditor())) dispose();
+        },
         epoch: () => comparisonState().baseline?.epoch,
         foldContainsChange: (buffer: TextBuffer, from: number, to: number) =>
             (side === "baseline" ? referenceBuffer : state.working?.buffer) === buffer && firstHunkInLines(side, from, to) !== undefined,
@@ -357,6 +362,7 @@ export function mountTextComparison(host: HTMLElement, workspace: Workspace, doc
         render(); setRowsAligned(options.rowsAligned ?? false); setScrollLinked(options.scrollLinked ?? options.rowsAligned ?? false);
         const reference = referenceEditor();
         if (!reference) throw new Error("Comparison reference expired during mount.");
+        mounted = true;
         const editors = Object.freeze({ working, reference });
         const referenceId = typeof baseline === "string" ? baseline : null;
         for (const editor of Object.values(editors)) {

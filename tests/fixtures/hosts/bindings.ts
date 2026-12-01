@@ -185,7 +185,7 @@ export class ViewBindings {
         const view = id === "comparison" ? this.review?.panes.working.view : this.mounted.get(id)?.editor.view;
         return view?.setSelections({ expectedRevision: revision, ranges, primary }) ?? false;
     }
-    configureSource(id: "primary" | "secondary" | "comparison", configuration: import("../../../src/index.ts").LanguageConfiguration): boolean {
+    configureSource(id: "primary" | "secondary" | "comparison", configuration: import("../../../src/browser/index.ts").LanguageConfiguration): boolean {
         const editor = id === "comparison" ? this.review?.panes.working : this.mounted.get(id)?.editor;
         return editor?.configure({ language: configuration }) ?? false;
     }

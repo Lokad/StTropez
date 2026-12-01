@@ -53,6 +53,7 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`DocumentViewSnapshot`](../src/core/workspace.ts) | type |  |
 | [`EditingCommand`](../src/core/language-edits.ts) | type |  |
 | [`EditingPair`](../src/core/language-configuration.ts) | type |  |
+| [`EditingRules`](../src/core/language-configuration.ts) | type | Callbacks inspect this exact immutable buffer; language analysis and its cost belong to the host. |
 | [`EditKind`](../src/core/history.ts) | type |  |
 | [`EditOrigin`](../src/core/workspace.ts) | type |  |
 | [`EditRequest`](../src/core/workspace.ts) | type |  |
@@ -74,7 +75,6 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`IndentationFoldingCursor`](../src/core/fold-discovery.ts) | type |  |
 | [`IndentationFoldingOptions`](../src/core/fold-discovery.ts) | type |  |
 | [`IndentationFoldingProgress`](../src/core/fold-discovery.ts) | type |  |
-| [`LanguageConfiguration`](../src/core/language-configuration.ts) | type | Callbacks inspect this exact immutable buffer; language analysis and its cost belong to the host. |
 | [`LanguageEditContext`](../src/core/language-configuration.ts) | type |  |
 | [`LiteralSearchOptions`](../src/core/search.ts) | type |  |
 | [`LoadedResource`](../src/core/workspace.ts) | type |  |
@@ -84,7 +84,6 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`ObservableListener`](../src/core/observable.ts) | type |  |
 | [`PairingContext`](../src/core/language-configuration.ts) | type |  |
 | [`PositionMapping`](../src/core/positions.ts) | type |  |
-| [`ResolvedLanguageConfiguration`](../src/core/language-configuration.ts) | type |  |
 | [`ResourceKey`](../src/core/workspace.ts) | type | Persistent host key for a resource, scoped by project and variant. |
 | [`ResourceLease`](../src/core/workspace.ts) | type |  |
 | [`ResourceLoad`](../src/core/workspace.ts) | type | Accept or reject the result of one load while it owns the resource. |
@@ -130,7 +129,6 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`AnchoredOverlay`](../src/browser/anchored-overlay.ts) | type |  |
 | [`AnchoredOverlayOptions`](../src/browser/anchored-overlay.ts) | type |  |
 | [`attachEditorLanguage`](../src/browser/editor-language.ts) | function | Independently mounted panels on the same editor and provider share its source binding. |
-| [`attachLineTokenizer`](../src/browser/line-tokenizer.ts) | function | Color one editor and reuse unchanged lines when their incoming lexer state agrees. |
 | [`BracketHighlights`](../src/browser/bracket-highlights.ts) | type |  |
 | [`BracketHighlightSnapshot`](../src/browser/bracket-highlights.ts) | type |  |
 | [`BrowserLspWorkspace`](../src/browser/lsp-workspace.ts) | class | Shares the protocol workspace's bindings and scopes. |
@@ -190,7 +188,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`EditorLanguageOptions`](../src/browser/editor-language.ts) | type | Select the language features to attach to this editor and configure their UI. |
 | [`EditorPasteHandler`](../src/browser/text-editor.ts) | type | Read custom formats during the paste event and return a converter for the captured insertion. |
 | [`EditorRevealOptions`](../src/browser/text-editor.ts) | type | Set scrolling, selection and focus behavior for a destination. |
-| [`EditorSettings`](../src/browser/text-editor.ts) | type | Per-view language rules, drawing options and input preferences accepted by configure. |
+| [`EditorSettings`](../src/browser/text-editor.ts) | type |  |
 | [`EditRefusedDetail`](../src/browser/input-events.ts) | type |  |
 | [`editRefusedEvent`](../src/browser/input-events.ts) | value | Bubbles from the editor root when read-only authority prevents an input gesture. |
 | [`FindBar`](../src/browser/find-bar.ts) | type |  |
@@ -221,10 +219,11 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`isEditorIdle`](../src/browser/captured-view.ts) | function | A mounted, enabled editor with no composition, insertion or replacement in progress. |
 | [`LanguageCommandOptions`](../src/browser/language-command.ts) | type |  |
 | [`LanguageCommands`](../src/browser/language-command.ts) | type |  |
+| [`LanguageConfiguration`](../src/browser/text-editor.ts) | type | Editing rules, line coloring and fold discovery shared by the panes that display a language. |
 | [`LineClass`](../src/browser/viewport.ts) | type |  |
 | [`LineDecorator`](../src/browser/viewport.ts) | type | Return decorations for one requested fragment using absolute document offsets. |
 | [`LinePrompt`](../src/browser/text-editor.ts) | type | Ask the host for a one-based line number and cancel the prompt if its target expires. |
-| [`LineTokenizerOptions`](../src/browser/line-tokenizer.ts) | type | A synchronous line lexer with document offsets. |
+| [`LineTokenizer`](../src/browser/line-tokenizer.ts) | type | A synchronous line lexer with document offsets. |
 | [`LocatedRange`](../src/browser/text-editor.ts) | type |  |
 | [`LocationChooserOptions`](../src/browser/location-chooser.ts) | type |  |
 | [`LspHighlightController`](../src/browser/lsp-highlights.ts) | type |  |
@@ -279,6 +278,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`TextEditorSnapshot`](../src/browser/text-editor.ts) | type | The mount’s focus, composition and edit availability. |
 | [`TextViewport`](../src/browser/viewport.ts) | type | The mounted document surface for scrolling, decoration layers and text geometry. |
 | [`TextViewportOptions`](../src/browser/viewport.ts) | type |  |
+| [`TokenizerState`](../src/browser/line-tokenizer.ts) | type |  |
 | [`ViewportActivity`](../src/browser/viewport.ts) | type |  |
 | [`ViewportDiagnostics`](../src/browser/viewport.ts) | type |  |
 | [`ViewportSettings`](../src/browser/viewport.ts) | type | Presentation choices shared by source and comparison panes. |
