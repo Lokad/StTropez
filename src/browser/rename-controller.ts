@@ -1,3 +1,4 @@
+import type { Observable } from "../core/observable.ts";
 import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
 import { renameMethod } from "../protocol/lsp-methods.ts";
 import { mountRenamePopup, type RenamePopupOptions } from "./rename-popup.ts";
@@ -31,13 +32,19 @@ export type RenameSnapshot = Readonly<{
 export type RenameControllerOptions = Readonly<{
     control?: boolean | RenamePopupOptions;
 }>;
-export type RenameController = ReturnType<typeof mountRename>;
+export interface RenameController extends Observable<RenameSnapshot> {
+    request(name: string, options: Readonly<{ review: true }>): Promise<Outcome<RenamePreview, LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
+    request(name: string, options?: Readonly<{ review?: false }>): Promise<Outcome<Changes, LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
+    request(name: string, options: Readonly<{ review?: boolean }>): Promise<Outcome<RenamePreview | Changes, LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
+    cancel(): void;
+    dispose(): void;
+}
 type Job = { source: CapturedViewRequest; project: ReturnType<typeof retainEditProject>;
     client: LspRenameClient; invalid: boolean; timer?: number; edit?: LspWorkspaceEdit; review?: LspWorkspaceEdit };
 const idle: RenameSnapshot = Object.freeze({ status: "idle", message: "", preview: null, changes: emptyList });
 
 /** Apply or review a rename at the captured caret across its project. */
-export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options: RenameControllerOptions & LanguageServices) {
+export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options: RenameControllerOptions & LanguageServices): RenameController {
     const { workspace, view } = editor, win = editor.element.ownerDocument.defaultView!;
     const { scope, state: cell, signal, active, available, capture, release, expire, mount } =
         languageReview<Job, RenameSnapshot>(editor, "Rename", idle, options.onError,

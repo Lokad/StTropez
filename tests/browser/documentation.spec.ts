@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures.ts";
-import type { DocumentationView } from "../../src/browser/index.ts";
+import type { DocumentationView } from "../../src/browser/documentation.ts";
 declare global { interface Window { documentationTest: { view: DocumentationView; opened: string[]; allowed: boolean; retired?: HTMLButtonElement } } }
 
 test("documentation preserves format, renders the focused subset and leaves HTML and unauthorized links inert", async ({ page }) => {

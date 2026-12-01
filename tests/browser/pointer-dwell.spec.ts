@@ -1,5 +1,5 @@
 import { test, expect, ready } from "./fixtures.ts";
-import type { PointerDwellPosition } from "../../src/browser/index.ts";
+import type { PointerDwellPosition } from "../../src/browser/pointer-dwell.ts";
 
 test("a dwell stays on its source revision and fold projection", async ({ page }) => {
     await page.goto("/editing/");

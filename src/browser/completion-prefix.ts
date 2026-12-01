@@ -1,7 +1,8 @@
 import { invalidRange } from "../core/bounds.ts";
 import type { TextBuffer } from "../core/text-buffer.ts";
 import { codeWordConstituentPattern } from "../core/word-patterns.ts";
-import type { LspCompletion, LspCompletionFallback } from "../protocol/index.ts";
+import type { LspCompletion } from "../protocol/index.ts";
+import type { LspCompletionFallback } from "../protocol/lsp-features.ts";
 
 const word = new RegExp(`^(?:${codeWordConstituentPattern})$`, "u");
 // A word prefix can end in digits. A run of decimal digits on its own has no name to complete.

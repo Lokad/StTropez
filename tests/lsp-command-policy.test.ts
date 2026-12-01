@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import type { LspCommandScope, LspHostCommandContext } from "../src/protocol/index.ts";
+import type { LspHostCommandContext } from "../src/protocol/index.ts";
+import type { LspCommandScope } from "../src/protocol/lsp-command.ts";
 import { applyLspWorkspaceEdit } from "../src/protocol/lsp-workspace-edit.ts";
 import { retainLspDocument } from "../src/protocol/lsp-client.ts";
 import { actionClient } from "../src/protocol/lsp-actions.ts";

@@ -1,4 +1,5 @@
-import type { LspCommandScope, LspScopeAccess, LspWorkspace } from "../../../src/protocol/index.ts";
+import type { LspScopeAccess, LspWorkspace } from "../../../src/protocol/index.ts";
+import type { LspCommandScope } from "../../../src/protocol/lsp-command.ts";
 import type { ProjectCommand } from "./project-commands.ts";
 import { createLspCommandRunner } from "../../../src/protocol/lsp-command.ts";
 

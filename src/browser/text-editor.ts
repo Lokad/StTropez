@@ -98,7 +98,7 @@ export type EditorSettings<State extends TokenizerState = TokenizerState> = Part
 export type ResolvedEditorSettings = ViewportSettings & Readonly<{ language: ResolvedLanguage;
     pasteLineEndings: "local" | "preserve"; bracketMatching: false | Required<BracketMatchOptions>; characterWarnings: false | CharacterWarningConfiguration }>;
 export type LocatedRange = Readonly<{ revision: number; from: number; to: number }>;
-type RevealTarget = BufferPosition | LocatedRange | NavigationDestination | Readonly<{ start: BufferPosition; end: BufferPosition }>;
+export type EditorRevealTarget = BufferPosition | LocatedRange | NavigationDestination | Readonly<{ start: BufferPosition; end: BufferPosition }>;
 /** Set scrolling, selection and focus behavior for a destination. */
 export type EditorRevealOptions = Readonly<{ align?: RevealAlignment; select?: boolean; focus?: boolean }>;
 /** Choose initial settings, read-only mode and Go to Line prompt at mount. */
@@ -124,7 +124,7 @@ export type TextEditor = Observable<TextEditorSnapshot> & Readonly<{ element: HT
     characterWarnings: CharacterWarningHighlights;
     /** Runs registered commands on this mount and reports whether they were accepted. */
     commands: EditorCommands; keymap: EditorKeymap;
-    reveal: (target: RevealTarget, options?: EditorRevealOptions) => Outcome<LocatedRange, "view-unavailable">;
+    reveal: (target: EditorRevealTarget, options?: EditorRevealOptions) => Outcome<LocatedRange, "view-unavailable">;
     /** Current document snapshot for this pane. */
     document: () => DocumentSnapshot;
     /** Zero-based buffer position and UTF-16 offset of the primary caret. */
@@ -374,7 +374,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         }
     }
     const revealScope = workspace.createNotificationScope();
-    function reveal(target: RevealTarget, options: EditorRevealOptions = {}): Outcome<LocatedRange, "view-unavailable"> {
+    function reveal(target: EditorRevealTarget, options: EditorRevealOptions = {}): Outcome<LocatedRange, "view-unavailable"> {
         const { align = "nearest", select = false, focus: takeFocus = false } = options;
         validateRevealAlignment(align);
         if (typeof select !== "boolean" || typeof takeFocus !== "boolean") invalidType("reveal flags");

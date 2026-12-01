@@ -8,7 +8,8 @@ import { createWorkingSource } from "./working-source.ts";
 import type { DocumentId } from "../../../src/index.ts";
 import { attachEditorLanguage } from "../../../src/browser/index.ts";
 import type { NavigationController, NavigationSnapshot as ControllerSnapshot, NavigationPointerLink, TextEditor } from "../../../src/browser/index.ts";
-import type { LspNavigationRequest, LspPrepare, LspWorkspace } from "../../../src/protocol/index.ts";
+import type { LspPrepare, LspWorkspace } from "../../../src/protocol/index.ts";
+import type { LspNavigationRequest } from "../../../src/protocol/lsp-navigation.ts";
 import type { NavigationFault } from "../language/navigation.ts";
 import { HostCell } from "../../../examples/shared/observable.ts";
 

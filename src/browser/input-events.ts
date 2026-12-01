@@ -40,3 +40,10 @@ export type InputConflictDetail = Readonly<{
     /** Original command failure. This value need not be immutable or serializable. */
     cause?: unknown;
 }>;
+
+declare global {
+    interface HTMLElementEventMap {
+        [inputConflictEvent]: CustomEvent<InputConflictDetail>;
+        [editRefusedEvent]: CustomEvent<EditRefusedDetail>;
+    }
+}

@@ -1,13 +1,13 @@
 import { completionFeedback } from "../shared/language/completion-feedback.ts";
 import { attachEditorLanguage, isEditorIdle } from "../../src/browser/index.ts";
 import type {
+    LspWorkspace,
     TextEditor,
     CompletionController,
     CompletionSnippet,
     NavigationController,
     NavigationDestination
 } from "../../src/browser/index.ts";
-import type { LspWorkspace } from "../../src/protocol/index.ts";
 import type { DemoFile, DemoProject } from "./project.ts";
 import type { DemoLanguage } from "./language.ts";
 import { canOpenDemoHelp } from "./diagnostics.ts";

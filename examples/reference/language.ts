@@ -1,5 +1,4 @@
-import { attachEditorLanguage, type TextEditor } from "sttropez/browser";
-import type { LspWorkspace } from "sttropez/protocol";
+import { attachEditorLanguage, type LspWorkspace, type TextEditor } from "sttropez/browser";
 
 export function bindLanguage(editor: TextEditor, provider: LspWorkspace) {
     const problems = document.querySelector<HTMLElement>("#diagnostics")!;

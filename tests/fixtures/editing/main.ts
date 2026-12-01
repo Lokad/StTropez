@@ -5,7 +5,10 @@ import { mountFindBar, mountTextEditor, attachFolding } from "../../../src/brows
 import { inputConflictEvent } from "../../../src/browser/input-events.ts";
 import { mountAnchoredOverlay } from "../../../src/browser/anchored-overlay.ts";
 import { observePointerDwell } from "../../../src/browser/pointer-dwell.ts";
-import type { TextEditorCommand, TextEditorEditTransform, FoldDiscovery, FoldingController, InputConflictDetail, AnchoredOverlayOptions, PointerDwellPosition } from "../../../src/browser/index.ts";
+import type { TextEditorEditTransform, FoldDiscovery, FoldingController, InputConflictDetail } from "../../../src/browser/index.ts";
+import type { TextEditorCommand } from "../../../src/browser/text-editor.ts";
+import type { AnchoredOverlayOptions } from "../../../src/browser/anchored-overlay.ts";
+import type { PointerDwellPosition } from "../../../src/browser/pointer-dwell.ts";
 import { commandCorpus, corpus, corpusIds } from "../workloads.ts";
 import { EditingPresentation } from "../language/presentation.ts";
 import { editorSettled } from "../readiness.ts";

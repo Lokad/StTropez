@@ -7,14 +7,14 @@ import type { TextEditor } from "./text-editor.ts";
 import type { InlineDecoration } from "./viewport.ts";
 
 export type TokenizerState = string | number | boolean | null;
-type TokenRow<State> = Readonly<{ endState: State; decorations: readonly InlineDecoration[] }>;
-type CachedRow<State> = TokenRow<State> & { from: number; incoming: State };
+export type LineTokens<State> = Readonly<{ endState: State; decorations: readonly InlineDecoration[] }>;
+type CachedRow<State> = LineTokens<State> & { from: number; incoming: State };
 type RowEntry<State> = CachedRow<State> | { incoming: State };
 
 /** A synchronous line lexer with document offsets. Return identical immutable states when lexing converges. */
 export type LineTokenizer<State extends TokenizerState> = Readonly<{
     initialState: () => State;
-    tokenize(line: BufferLine, state: State): TokenRow<NoInfer<State>>;
+    tokenize(line: BufferLine, state: State): LineTokens<NoInfer<State>>;
     order?: number;
     minimap?: boolean;
 }>;
@@ -35,7 +35,7 @@ export function attachLineTokenizer<State extends TokenizerState>(editor: TextEd
     function lex(index: number, state: State) {
         const source = document!;
         const line = source.buffer.line(index);
-        let tokenized: TokenRow<State>;
+        let tokenized: LineTokens<State>;
         try { tokenized = options.tokenize(line, state); }
         catch (error) {
             notifications.report(error);

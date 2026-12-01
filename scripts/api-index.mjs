@@ -55,9 +55,11 @@ export function renderApiIndex(root) {
             const url = posix.relative(posix.dirname(apiIndexPath), path);
             const prose = ts.displayPartsToString(target.getDocumentationComment(checker)).trim().replace(/\s+/g, " ");
             const comment = prose.split(/(?<=[.!?])\s+/u, 1)[0] ?? "";
-            lines.push(
-                `| [\`${symbol.name}\`](${url}) | ${exportKind(target, checker)} | ${comment.replaceAll("|", "\\|")} |`
-            );
+            const kind =
+                symbol.declarations?.some(ts.isTypeOnlyExportDeclaration) && target.flags & ts.SymbolFlags.Value
+                    ? "type"
+                    : exportKind(target, checker);
+            lines.push(`| [\`${symbol.name}\`](${url}) | ${kind} | ${comment.replaceAll("|", "\\|")} |`);
         }
     }
     return lines.join("\n") + "\n";

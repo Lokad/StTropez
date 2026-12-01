@@ -21,8 +21,7 @@ with `position: relative`. Opening Find then keeps the editor's height and scrol
 
 ```ts
 import { attachEditorLanguage, mountFindBar } from "sttropez/browser";
-import type { TextEditor } from "sttropez/browser";
-import type { LspWorkspace } from "sttropez/protocol";
+import type { TextEditor, LspWorkspace } from "sttropez/browser";
 
 export function addControls(toolbar: HTMLElement, editor: TextEditor, provider: LspWorkspace) {
     const find = mountFindBar(toolbar);

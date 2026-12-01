@@ -1,4 +1,4 @@
-import type { FoldCommand, FoldingController, TextEditor } from "../../src/browser/index.ts";
+import type { FoldingController, TextEditor } from "../../src/browser/index.ts";
 import { showMenuShortcut } from "./code-menu.ts";
 
 /** A pane offers folding commands when it has a folding controller. */
@@ -23,7 +23,8 @@ export function mountDemoFoldMenu(menu: HTMLDetailsElement, activePane: () => Te
         return editor && targets.get(editor);
     };
     const listeners = new AbortController();
-    const filter = (command: FoldCommand) => (command.endsWith("-all") && group.value ? group.value : undefined);
+    const filter = (command: (typeof commands)[number][1]) =>
+        command.endsWith("-all") && group.value ? group.value : undefined;
     function renderCommands() {
         const active = target();
         for (const { button, command } of buttons) {

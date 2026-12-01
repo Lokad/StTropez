@@ -51,7 +51,6 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`DocumentSnapshot`](../src/core/workspace.ts) | type | An immutable buffer and its local revision. |
 | [`DocumentView`](../src/core/workspace.ts) | type | A retained selection and fold state that can outlive the editor mounted on it. |
 | [`DocumentViewSnapshot`](../src/core/workspace.ts) | type |  |
-| [`EditingCommand`](../src/core/language-edits.ts) | type |  |
 | [`EditingPair`](../src/core/language-configuration.ts) | type |  |
 | [`EditingRules`](../src/core/language-configuration.ts) | type | Callbacks inspect this exact immutable buffer; language analysis and its cost belong to the host. |
 | [`EditKind`](../src/core/history.ts) | type |  |
@@ -60,12 +59,7 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`EditRequest`](../src/core/workspace.ts) | type |  |
 | [`EditResult`](../src/core/workspace.ts) | type | Success carries the resulting document revision. |
 | [`EnterIndent`](../src/core/language-configuration.ts) | type |  |
-| [`FindBackend`](../src/core/find.ts) | type | One controller owns the backend until expiry/destruction. |
-| [`FindPlanCursor`](../src/core/find.ts) | type |  |
-| [`FindPlanStep`](../src/core/find.ts) | type |  |
-| [`FindQueryCapture`](../src/core/find.ts) | type |  |
-| [`FindSearchCursor`](../src/core/find.ts) | type |  |
-| [`FoldIndex`](../src/core/folding.ts) | class | One interval per outer collapsed fold; no array proportional to document line count. |
+| [`FoldIndex`](../src/core/folding.ts) | type | One interval per outer collapsed fold; no array proportional to document line count. |
 | [`FoldingSnapshot`](../src/core/folding.ts) | type |  |
 | [`FoldRange`](../src/core/folding.ts) | type | Host-owned raw anchors include a visible header and at least one complete body row. |
 | [`FoldRegion`](../src/core/folding.ts) | type |  |
@@ -77,10 +71,8 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`IndentationFoldingOptions`](../src/core/fold-discovery.ts) | type |  |
 | [`IndentationFoldingProgress`](../src/core/fold-discovery.ts) | type |  |
 | [`LanguageEditContext`](../src/core/language-configuration.ts) | type |  |
-| [`LiteralSearchOptions`](../src/core/search.ts) | type |  |
 | [`LoadedResource`](../src/core/workspace.ts) | type |  |
 | [`MappedPosition`](../src/core/positions.ts) | type |  |
-| [`NotificationScope`](../src/core/observable.ts) | class | All stores publish before delivery. |
 | [`Observable`](../src/core/observable.ts) | type |  |
 | [`ObservableListener`](../src/core/observable.ts) | type |  |
 | [`Outcome`](../src/core/outcome.ts) | type | Result of a command or request against a captured workspace or view. |
@@ -91,7 +83,6 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`ResourceLoad`](../src/core/workspace.ts) | type | Accept or reject the result of one load while it owns the resource. |
 | [`ResourceMetadata`](../src/core/workspace.ts) | type | Loading, permission, dirty and save state available without reading the document text. |
 | [`ResourceSnapshot`](../src/core/workspace.ts) | type |  |
-| [`ResourceTarget`](../src/core/workspace.ts) | type | Identifies a document in its originating workspace across a delayed operation. |
 | [`ResourceVisibility`](../src/core/workspace.ts) | type |  |
 | [`runSaveBatch`](../src/core/workspace.ts) | function | Write a group from captureSaves after earlier reservations on every participating document have settled. |
 | [`SaveReceipt`](../src/core/workspace.ts) | type |  |
@@ -99,15 +90,9 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`SaveReview`](../src/core/workspace.ts) | type | Remote version and local revision explicitly reviewed before retrying a conflict. |
 | [`SaveSubmission`](../src/core/workspace.ts) | type | Captured text, revision and expected storage version supplied to a host write. |
 | [`SaveTicket`](../src/core/workspace.ts) | type | One captured write. |
-| [`SearchMatch`](../src/core/search.ts) | type |  |
-| [`SearchStep`](../src/core/search.ts) | type |  |
 | [`Selection`](../src/core/selections.ts) | type |  |
-| [`SelectionEditPlan`](../src/core/selections.ts) | type |  |
 | [`SelectionSet`](../src/core/selections.ts) | type |  |
-| [`Snippet`](../src/core/snippets.ts) | type |  |
-| [`SnippetEditPlan`](../src/core/snippets.ts) | type |  |
 | [`SnippetOccurrence`](../src/core/snippets.ts) | type |  |
-| [`SnippetParseResult`](../src/core/snippets.ts) | type |  |
 | [`SnippetStop`](../src/core/snippets.ts) | type |  |
 | [`TextBuffer`](../src/core/text-buffer.ts) | class | Immutable persistent piece tree. |
 | [`textDifference`](../src/core/changes.ts) | function | Minimal single replacement for explicit whole-text boundaries such as native input or canonical saves. |
@@ -128,8 +113,6 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 
 | Export | Kind | Purpose |
 | --- | --- | --- |
-| [`AnchoredOverlay`](../src/browser/anchored-overlay.ts) | type |  |
-| [`AnchoredOverlayOptions`](../src/browser/anchored-overlay.ts) | type |  |
 | [`attachEditorLanguage`](../src/browser/editor-language.ts) | function | Independently mounted panels on the same editor and provider share its source binding. |
 | [`attachFolding`](../src/browser/folding-controller.ts) | function | One discovery policy for one retained view. |
 | [`BracketHighlights`](../src/browser/bracket-highlights.ts) | type |  |
@@ -172,7 +155,6 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`DocumentationContent`](../src/core/documentation.ts) | type |  |
 | [`DocumentationOptions`](../src/browser/documentation.ts) | type |  |
 | [`DocumentationPart`](../src/core/documentation.ts) | type | Provider/host content retains its format; literal text is never inferred to be Markdown. |
-| [`DocumentationView`](../src/browser/documentation.ts) | type |  |
 | [`DocumentColorChoice`](../src/browser/document-color-controller.ts) | type |  |
 | [`DocumentColorController`](../src/browser/document-color-controller.ts) | type |  |
 | [`DocumentColorControllerOptions`](../src/browser/document-color-controller.ts) | type |  |
@@ -182,6 +164,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`DocumentLinkControllerOptions`](../src/browser/document-link-controller.ts) | type |  |
 | [`DocumentLinkSnapshot`](../src/browser/document-link-controller.ts) | type |  |
 | [`EditorCommand`](../src/browser/command-registry.ts) | type |  |
+| [`EditorCommandInfo`](../src/browser/command-registry.ts) | type |  |
 | [`EditorCommands`](../src/browser/command-registry.ts) | type | Register, inspect and run commands on a specific editor mount. |
 | [`EditorDiagnostic`](../src/browser/diagnostic-controller.ts) | type |  |
 | [`EditorEditIntent`](../src/browser/text-editor.ts) | type |  |
@@ -190,19 +173,15 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`EditorLanguageOptions`](../src/browser/editor-language.ts) | type | Features and their controls are enabled unless the host disables them. |
 | [`EditorPasteHandler`](../src/browser/text-editor.ts) | type | Read custom formats during the paste event and return a converter for the captured insertion. |
 | [`EditorRevealOptions`](../src/browser/text-editor.ts) | type | Set scrolling, selection and focus behavior for a destination. |
+| [`EditorRevealTarget`](../src/browser/text-editor.ts) | type |  |
 | [`EditorSettings`](../src/browser/text-editor.ts) | type |  |
 | [`EditRefusedDetail`](../src/browser/input-events.ts) | type |  |
 | [`editRefusedEvent`](../src/browser/input-events.ts) | value | Bubbles from the editor root when read-only authority prevents an input gesture. |
 | [`FindBar`](../src/browser/find-bar.ts) | type |  |
 | [`FindBarOptions`](../src/browser/find-bar.ts) | type |  |
-| [`FindCommandOptions`](../src/browser/find-controls.ts) | type |  |
-| [`FindController`](../src/browser/find.ts) | type | Find and replace within one captured editor view and observe progress as matches arrive. |
-| [`FindControllerOptions`](../src/browser/find.ts) | type | Choose highlights, an optional regex backend and its query delay at construction. |
 | [`FindDiagnostics`](../src/browser/find.ts) | type | Maximum search step and last replacement transaction durations, in milliseconds. |
-| [`FindFlags`](../src/browser/find.ts) | type | Case, whole-word and regular-expression options for one query. |
 | [`FindReason`](../src/browser/find.ts) | type | Stable cause of the last published notice, independent of its display message. |
 | [`FindSnapshot`](../src/browser/find.ts) | type | Current query, revision, match count and replacement notice. |
-| [`FoldCommand`](../src/browser/folding-controller.ts) | type |  |
 | [`FoldDiscovery`](../src/browser/folding-controller.ts) | type |  |
 | [`FoldDiscoveryBatch`](../src/browser/folding-controller.ts) | type |  |
 | [`FoldDiscoveryCursor`](../src/browser/folding-controller.ts) | type |  |
@@ -220,13 +199,16 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`InputConflictDetail`](../src/browser/input-events.ts) | type | A recovery notification, not permission to apply an edit. |
 | [`inputConflictEvent`](../src/browser/input-events.ts) | value | Dispatched on the editor's input. |
 | [`isEditorIdle`](../src/browser/captured-view.ts) | function | A mounted, enabled editor with no composition, insertion or replacement in progress. |
+| [`KeyBindingOptions`](../src/browser/command-registry.ts) | type |  |
 | [`LanguageConfiguration`](../src/browser/text-editor.ts) | type | Editing rules, line coloring and fold discovery shared by the panes that display a language. |
 | [`LineClass`](../src/browser/viewport.ts) | type |  |
 | [`LineDecorator`](../src/browser/viewport.ts) | type | Return decorations for one requested fragment using absolute document offsets. |
 | [`LinePrompt`](../src/browser/text-editor.ts) | type | Ask the host for a one-based line number and cancel the prompt if its target expires. |
 | [`LineTokenizer`](../src/browser/line-tokenizer.ts) | type | A synchronous line lexer with document offsets. |
+| [`LineTokens`](../src/browser/line-tokenizer.ts) | type |  |
 | [`LocatedRange`](../src/browser/text-editor.ts) | type |  |
 | [`LspHighlightSnapshot`](../src/browser/lsp-highlights.ts) | type |  |
+| [`LspWorkspace`](../src/protocol/lsp-workspace.ts) | type | One explicitly owned provider connection and synchronization stream per workspace/configuration. |
 | [`mountFindBar`](../src/browser/find-bar.ts) | function | Mount outside the editor subtree. |
 | [`mountTextComparison`](../src/browser/comparison.ts) | function | Two independently virtualized panes. |
 | [`mountTextEditor`](../src/browser/text-editor.ts) | function | Text editor with bounded native input and virtualized rendering. |
@@ -245,15 +227,9 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`OccurrencesController`](../src/browser/lsp-highlights.ts) | type |  |
 | [`openWebSocketTransport`](../src/browser/lsp-websocket.ts) | function | Host-owned, text-message JSON-RPC framing. |
 | [`Outcome`](../src/core/outcome.ts) | type | Result of a command or request against a captured workspace or view. |
-| [`OverlayAnchor`](../src/browser/anchored-overlay.ts) | type |  |
-| [`OverlayHideReason`](../src/browser/anchored-overlay.ts) | type |  |
 | [`OverlayPosition`](../src/browser/anchored-overlay.ts) | type |  |
-| [`PointerDwell`](../src/browser/pointer-dwell.ts) | type |  |
-| [`PointerDwellOptions`](../src/browser/pointer-dwell.ts) | type |  |
-| [`PointerDwellPosition`](../src/browser/pointer-dwell.ts) | type |  |
 | [`PresentedLine`](../src/browser/viewport.ts) | type | The visible UTF-16 fragment of a source line, identified by document and revision. |
-| [`RegexFindBackendOptions`](../src/browser/regex-find.ts) | type |  |
-| [`RenameController`](../src/browser/rename-controller.ts) | type |  |
+| [`RenameController`](../src/browser/rename-controller.ts) | interface |  |
 | [`RenameControllerOptions`](../src/browser/rename-controller.ts) | type |  |
 | [`RenamePopupOptions`](../src/browser/rename-popup.ts) | type |  |
 | [`RenamePreview`](../src/browser/rename-controller.ts) | type |  |
@@ -274,14 +250,12 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`TextComparisonSnapshot`](../src/browser/comparison.ts) | type |  |
 | [`TextEditor`](../src/browser/text-editor.ts) | type | One mounted editor with its own input, viewport, commands and lifetime signal. |
 | [`TextEditorActivity`](../src/browser/text-editor.ts) | type |  |
-| [`TextEditorCommand`](../src/browser/text-editor.ts) | type |  |
 | [`TextEditorDiagnostics`](../src/browser/text-editor.ts) | type | Input-handler measurements and activity captured when diagnostics are read. |
 | [`TextEditorEdit`](../src/browser/text-editor.ts) | type |  |
 | [`TextEditorEditTransform`](../src/browser/text-editor.ts) | type |  |
 | [`TextEditorOptions`](../src/browser/text-editor.ts) | type | Choose initial settings, read-only mode and Go to Line prompt at mount. |
 | [`TextEditorSnapshot`](../src/browser/text-editor.ts) | type | The mount’s focus, composition and edit availability. |
 | [`TextViewport`](../src/browser/viewport.ts) | type | The mounted document surface for scrolling, decoration layers and text geometry. |
-| [`TextViewportOptions`](../src/browser/viewport.ts) | type |  |
 | [`TokenizerState`](../src/browser/line-tokenizer.ts) | type |  |
 | [`ViewportActivity`](../src/browser/viewport.ts) | type |  |
 | [`ViewportDiagnostics`](../src/browser/viewport.ts) | type |  |
@@ -313,20 +287,14 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 | [`LspClientDiagnostics`](../src/protocol/lsp-client.ts) | type |  |
 | [`LspClientFeature`](../src/protocol/lsp-session.ts) | type |  |
 | [`LspCodeAction`](../src/protocol/lsp-code-actions.ts) | type |  |
-| [`LspCodeActions`](../src/protocol/lsp-code-actions.ts) | type |  |
 | [`LspColor`](../src/protocol/lsp-features.ts) | type |  |
 | [`LspColorPresentation`](../src/protocol/lsp-features.ts) | type |  |
 | [`LspCommand`](../src/protocol/lsp-command-value.ts) | type |  |
 | [`LspCommandAuthorization`](../src/protocol/lsp-session.ts) | type | Host grant for one invocation, including opaque arguments; never inferred from a server response. |
 | [`LspCommandCall`](../src/protocol/lsp-session.ts) | type |  |
 | [`LspCommandPolicy`](../src/protocol/lsp-command.ts) | type | Called once for each captured invocation. |
-| [`LspCommandReceipt`](../src/protocol/lsp-command.ts) | type |  |
 | [`LspCommandRoute`](../src/protocol/lsp-command.ts) | type |  |
-| [`LspCommandRunner`](../src/protocol/lsp-command.ts) | type |  |
-| [`LspCommandScope`](../src/protocol/lsp-command.ts) | type |  |
 | [`LspCompletion`](../src/protocol/lsp-features.ts) | type |  |
-| [`LspCompletionFallback`](../src/protocol/lsp-features.ts) | type |  |
-| [`LspCompletionOptions`](../src/protocol/lsp-features.ts) | type |  |
 | [`LspCompletionPlan`](../src/protocol/lsp-features.ts) | type |  |
 | [`LspCompletions`](../src/protocol/lsp-features.ts) | type |  |
 | [`LspConnectContext`](../src/protocol/lsp-session.ts) | type |  |
@@ -340,8 +308,6 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 | [`LspDocumentEdits`](../src/protocol/lsp-features.ts) | type |  |
 | [`LspDocumentFeature`](../src/protocol/lsp-session.ts) | type |  |
 | [`LspDocumentHighlight`](../src/protocol/lsp-highlights.ts) | type |  |
-| [`LspDocumentHighlights`](../src/protocol/lsp-highlights.ts) | type |  |
-| [`LspDocumentLink`](../src/protocol/lsp-features.ts) | type |  |
 | [`LspDocumentRequest`](../src/protocol/lsp-client.ts) | type |  |
 | [`LspDocumentSnapshot`](../src/protocol/lsp-session.ts) | type |  |
 | [`LspEditNotes`](../src/protocol/lsp-workspace-edit.ts) | type |  |
@@ -350,15 +316,11 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 | [`LspFeatureClient`](../src/protocol/lsp-client.ts) | type |  |
 | [`LspFoldingClient`](../src/protocol/lsp-folding.ts) | type |  |
 | [`LspHostCommandContext`](../src/protocol/lsp-command.ts) | type |  |
-| [`LspHover`](../src/protocol/lsp-features.ts) | type |  |
 | [`LspLineIndex`](../src/protocol/lsp-positions.ts) | class | Reuses the buffer's LF index and retains only additional bare-CR positions. |
 | [`LspLocation`](../src/protocol/lsp-features.ts) | type |  |
 | [`LspLocationTarget`](../src/protocol/lsp-features.ts) | type |  |
-| [`LspNavigationRequest`](../src/protocol/lsp-navigation.ts) | type |  |
 | [`LspPosition`](../src/protocol/lsp-positions.ts) | type |  |
-| [`LspPositionRequest`](../src/protocol/lsp-client.ts) | type |  |
 | [`LspPrepare`](../src/protocol/lsp-workspace.ts) | type | Optional host custom-message preparation, inside the feature's captured request lifetime. |
-| [`LspProjectRequest`](../src/protocol/lsp-client.ts) | type |  |
 | [`LspRange`](../src/protocol/lsp-positions.ts) | type |  |
 | [`lspRangeOffsets`](../src/protocol/lsp-features.ts) | function | LSP clamps characters to the line end; nonexistent lines and reversed wire ranges remain invalid. |
 | [`LspRegistration`](../src/protocol/lsp-session.ts) | type |  |
@@ -367,7 +329,6 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 | [`LspSessionOptions`](../src/protocol/lsp-session.ts) | type | Provide the connection factory, scheduler and configuration for a protocol session. |
 | [`LspSessionSnapshot`](../src/protocol/lsp-session.ts) | type |  |
 | [`LspSignature`](../src/protocol/lsp-features.ts) | type |  |
-| [`LspSignatureHelp`](../src/protocol/lsp-features.ts) | type |  |
 | [`LspTargetContext`](../src/protocol/lsp-targets.ts) | type |  |
 | [`LspTargetResolver`](../src/protocol/lsp-targets.ts) | type |  |
 | [`LspTargetSource`](../src/protocol/lsp-targets.ts) | type | A project document, or read-only contents without a project resource. |
@@ -398,7 +359,5 @@ Declarations start at `kernels/index.d.ts` in the assets directory.
 | [`composePositionMaps`](../src/core/positions.ts) | function | Known maps compile sequential semantics; opaque host mappings retain their own ordered pipeline. |
 | [`decodeLspDiagnostics`](../src/protocol/lsp-features.ts) | function | Place valid wire ranges against this explicit snapshot without inventing a provider version. |
 | [`JsonRpcConnection`](../src/protocol/json-rpc.ts) | class | Bidirectional JSON-RPC 2.0 over an ordered, message-delimited host transport. |
-| [`LiteralSearch`](../src/core/search.ts) | class | Non-overlapping literal UTF-16 matches over immutable pieces. |
-| [`LspSession`](../src/protocol/lsp-session.ts) | class | Host-driven LSP 3.17 session. |
+| [`LspSession`](../src/protocol/lsp-session.ts) | type | Host-driven LSP 3.17 session. |
 | [`Outcome`](../src/core/outcome.ts) | type | Result of a command or request against a captured workspace or view. |
-| [`TextDiff`](../src/core/diff.ts) | class |  |

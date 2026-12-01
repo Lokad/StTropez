@@ -28,8 +28,8 @@ export type EditorCommand = Readonly<{
     enabled?: (argument: unknown, editor: TextEditor) => boolean;
     run: (argument: unknown, editor: TextEditor) => void | boolean;
 }>;
-type CommandInfo = Readonly<{ id: string; label: string; owner: string; category: string; enabled: boolean }>;
-type BindingOptions = Readonly<{ shared?: boolean; priority?: number; repeat?: boolean }>;
+export type EditorCommandInfo = Readonly<{ id: string; label: string; owner: string; category: string; enabled: boolean }>;
+export type KeyBindingOptions = Readonly<{ shared?: boolean; priority?: number; repeat?: boolean }>;
 // Host shortcuts default to zero. Fields and open popups claim their keys before ordinary editing.
 export const builtinKeyPriority = {
     editor: -10, open: -9, signature: -8, hover: -7, completion: -6,
@@ -37,14 +37,14 @@ export const builtinKeyPriority = {
 } as const;
 /** Register, inspect and run commands on a specific editor mount. */
 export type EditorCommands = Readonly<{
-    register: (command: EditorCommand, shortcuts?: BindingOptions & { readonly keys: readonly string[] }) => () => void;
+    register: (command: EditorCommand, shortcuts?: KeyBindingOptions & { readonly keys: readonly string[] }) => () => void;
     run: (id: CommandId, argument?: unknown) => boolean;
-    get: (id: CommandId, argument?: unknown) => CommandInfo | undefined;
-    list: () => readonly CommandInfo[];
+    get: (id: CommandId, argument?: unknown) => EditorCommandInfo | undefined;
+    list: () => readonly EditorCommandInfo[];
 }>;
 /** Bind shortcuts for this mount and forward a shared shortcut from a host control. */
 export type EditorKeymap = Readonly<{
-    bind: (keys: string, id: CommandId, options?: BindingOptions) => () => void;
+    bind: (keys: string, id: CommandId, options?: KeyBindingOptions) => () => void;
     unbind: (keys: string) => void;
     /** Configured sequences for this command on this mount, including shared shortcuts. */
     getShortcuts: (id: CommandId) => readonly string[];
@@ -127,7 +127,7 @@ export function createCommandRegistry(apple: boolean, available: () => boolean, 
     }
     const lookup = (id: string) => disposed ? undefined : entries.get(id) ?? shared?.get(id);
     const enabled = (entry: EditorCommand, argument?: unknown) => available() && (entry.enabled?.(argument, pane()) ?? true);
-    const describe = (entry: EditorCommand, argument?: unknown): CommandInfo =>
+    const describe = (entry: EditorCommand, argument?: unknown): EditorCommandInfo =>
         Object.freeze({ id: entry.id, owner: entry.owner ?? "host",
             label: entry.owner === "editor" ? label?.(entry.id, entry.label) ?? entry.label : entry.label,
             category: entry.category ?? "General", enabled: enabled(entry, argument) });

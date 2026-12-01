@@ -9,7 +9,8 @@ import { Workspace } from "../../src/index.ts";
 import { openWebSocketTransport } from "../../src/browser/index.ts";
 import { LspWorkspace, RpcError } from "../../src/protocol/index.ts";
 import { decodeLspCompletions, decodeLspResolvedCompletion, lspCompletionPlan } from "../../src/protocol/lsp-features.ts";
-import type { LspDocumentCapture, LspCommandScope, LspWorkspaceEdit } from "../../src/protocol/index.ts";
+import type { LspDocumentCapture, LspWorkspaceEdit } from "../../src/protocol/index.ts";
+import type { LspCommandScope } from "../../src/protocol/lsp-command.ts";
 
 test("fixture diagnostics address the requested URI and reject missing, unknown or closed targets", { timeout: 15000 }, async () => withProtocolFixture(async ({ url, defer }) => {
     const firstUri = "host+fixture:first", uri = "host+fixture:second%20document";
