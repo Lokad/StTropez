@@ -19,14 +19,19 @@ import type { NavigationHistory } from "./navigation-history.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 export interface NavigationDestination extends Omit<LspLocation, "target"> {
+    /** Document snapshot that supplies the destination’s offsets. */
     readonly document: LspDocumentSnapshot & Readonly<{ documentId: DocumentId }>;
 }
 export interface NavigationChoice extends NavigationDestination {
+    /** Zero-based index in the captured result list. */
     readonly index: number;
+    /** Present the captured destination only while the result is current. */
     readonly open: (present: (destination: NavigationDestination) => void) => boolean;
 }
 export interface NavigationResult {
+    /** Number of items in the captured result. */
     readonly count: number;
+    /** Read a destination by zero-based result index. */
     readonly locationAt: (index: number) => NavigationChoice | undefined;
 }
 export type NavigationKind = "definition" | "references";
@@ -36,13 +41,17 @@ export interface NavigationRequest {
     readonly includeDeclaration?: boolean;
 }
 export interface NavigationPointerLink {
+    /** Inclusive start in UTF-16 document offsets. */
     readonly from: number;
+    /** Exclusive end in UTF-16 document offsets. */
     readonly to: number;
+    /** Follow this captured pointer target. */
     readonly open: () => void;
 }
 export interface NavigationControllerOptions {
     /** A view-bound chooser expires when its source caret or folded projection changes. */
     readonly resultLifetime?: "document" | "view";
+    /** Enable the built-in control or configure its behavior. */
     readonly control?: boolean | NavigationControlOptions;
     /** Open another document and return its mounted editor. Local jumps always use the issuing pane. */
     readonly openDocument?: (target: NavigationDestination) => TextEditor | undefined | Promise<TextEditor | undefined>;
@@ -58,8 +67,11 @@ export interface NavigationSnapshot {
     readonly result: NavigationResult | null;
 }
 export interface NavigationController extends Observable<NavigationSnapshot> {
+    /** Look up a definition or references from the issuing view. */
     readonly request: (options?: NavigationRequest) => Promise<Outcome<NavigationResult, LanguageRefusal>>;
+    /** Expire the current operation and release its pending work. */
     readonly cancel: () => void;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 const idle: NavigationSnapshot = Object.freeze({ status: "idle", result: null });

@@ -16,7 +16,9 @@ export interface HoverPopupAction {
     readonly run: () => void;
 }
 export interface HoverPopupOptions {
+    /** Provide extra buttons for this hover result. */
     readonly actions?: (point: OverlayPosition, state: HoverSnapshot) => readonly HoverPopupAction[];
+    /** Allow the host to decline a pointer or keyboard hover. */
     readonly beforeInspect?: (trigger: "pointer" | "keyboard") => boolean;
 }
 

@@ -33,9 +33,13 @@ export interface FoldingStatus {
 }
 
 export interface FoldingController extends Observable<FoldingStatus> {
+    /** Collapse discovered folds in the specified group or across all groups. */
     readonly collapse: (group?: string) => boolean;
+    /** Expand discovered folds in the specified group or across all groups. */
     readonly expand: (group?: string) => boolean;
+    /** Restart fold discovery against the current text. */
     readonly refresh: () => void;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 

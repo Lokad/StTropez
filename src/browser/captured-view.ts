@@ -51,12 +51,19 @@ export interface CapturedViewOptions {
     readonly available?: () => boolean;
 }
 export interface CapturedViewRequest {
+    /** Retained view supplying the selection and folds for this pane. */
     readonly view: DocumentView;
+    /** Document snapshot captured in the issuing pane. */
     readonly document: DocumentSnapshot;
+    /** Selection ranges captured before the delayed operation. */
     readonly selectionSet: SelectionSet;
+    /** Fold generation and ranges at capture time. */
     readonly folding: FoldingSnapshot;
+    /** Aborts when the captured operation or its owner expires. */
     readonly signal: AbortSignal;
+    /** Check whether the captured state still matches its owner. */
     readonly isCurrent: () => boolean;
+    /** Expire the current operation and release its pending work. */
     readonly cancel: () => void;
     /** Consume once, keeping retention through this synchronous operation. No edit authority is granted. */
     readonly commit: (operation: () => boolean) => boolean;

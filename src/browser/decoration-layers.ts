@@ -9,20 +9,29 @@ import type { InlineDecoration, LineClass, LineDecorator, PresentedLine } from "
 import { validDecorationClass, validInlineClasses } from "./decoration-parts.ts";
 
 export interface DecorationLayerOptions {
+    /** Order this layer relative to other decorations. */
     readonly order: number;
+    /** Include this layer’s colors when drawing the minimap. */
     readonly minimap?: boolean;
 }
 export interface DecorationLayer {
+    /** Publish ranges only if their document revision is still current. */
     readonly set: (revision: number, ranges: readonly InlineDecoration[]) => boolean;
+    /** Remove all published decorations from this layer. */
     readonly clear: () => void;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 export interface DecorationProvider {
+    /** Repaint the specified line interval after provider data changes. */
     readonly invalidate: (fromLine?: number, toLine?: number) => void;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 export interface DecorationLayers {
+    /** Create a revision-checked decoration layer owned by this editor. */
     readonly add: (options: DecorationLayerOptions) => DecorationLayer;
+    /** Ask the host for spans or classes as visible lines are painted. */
     readonly addProvider: (options: DecorationLayerOptions & Readonly<{ provide?: LineDecorator; lineClass?: LineClass }>) => DecorationProvider;
 }
 

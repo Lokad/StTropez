@@ -7,7 +7,9 @@ import type { EditingPair, LanguageConfiguration, ResolvedLanguageConfiguration 
 import type { TextBuffer } from "./text-buffer.ts";
 
 export interface BracketMatchOptions {
+    /** Limit the amount of scanning for a bracket match. */
     readonly maxWorkUnits?: number;
+    /** Limit nesting depth during bracket matching. */
     readonly maxDepth?: number;
 }
 export interface BracketMatchResult {

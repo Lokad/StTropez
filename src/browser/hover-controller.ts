@@ -25,7 +25,9 @@ type MatchedDiagnostic = Range & Pick<Diagnostic, "message">;
 /** Hosts with project-wide analysis can supply the diagnostics they actually paint. */
 export type HoverDiagnostics = Observable<Readonly<{ diagnosticRevision: number; diagnostics: readonly Diagnostic[]; diagnosticsPending?: boolean }>>;
 export interface HoverControllerOptions {
+    /** Supply diagnostics to include in the hover. */
     readonly diagnostics?: HoverDiagnostics;
+    /** Enable the built-in control or configure its behavior. */
     readonly control?: boolean | HoverPopupOptions;
 }
 export interface HoverSnapshot {
@@ -38,8 +40,11 @@ export interface HoverSnapshot {
     readonly diagnostics: readonly MatchedDiagnostic[];
 }
 export interface HoverController extends Observable<HoverSnapshot> {
+    /** Look up documentation at the caret or supplied offset. */
     readonly request: (anchor?: OverlayPosition, mode?: "refresh" | "reuse") => Promise<Outcome<HoverSnapshot, LanguageRefusal | "unavailable-position">>;
+    /** Expire the current operation and release its pending work. */
     readonly cancel: () => void;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 

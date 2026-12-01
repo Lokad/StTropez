@@ -26,8 +26,11 @@ export function changedDocument(doc: DocumentSnapshot): ChangedDocument {
 
 export type CommandEditReviewer = (request: LspApplyEdit, context: LspRequestContext) => boolean | Promise<boolean>;
 export interface ServerCommands extends Observable<readonly ChangedDocument[]> {
+    /** Execute an authorized command against the captured project. */
     readonly run: (name: string, args?: readonly JsonValue[]) => Promise<Outcome<readonly ChangedDocument[], "read-only" | "command-unavailable" | "view-unavailable" | "declined">>;
+    /** Expire the current operation and release its pending work. */
     readonly cancel: () => void;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 

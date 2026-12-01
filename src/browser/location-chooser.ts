@@ -12,6 +12,7 @@ import type { TextEditor } from "./text-editor.ts";
 
 
 export interface NavigationControlOptions {
+    /** Supply display text identifying a navigation destination. */
     readonly fileLabel?: (target: NavigationDestination) => string;
 }
 

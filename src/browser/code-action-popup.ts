@@ -10,7 +10,9 @@ import { reviewPanel } from "./review-controls.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 export interface CodeActionPopupOptions {
+    /** Allow the host to decline opening the control. */
     readonly beforeOpen?: () => boolean | void;
+    /** Choose whether to apply this reviewed action immediately. */
     readonly quickApply?: (choice: CodeActionChoice, preview: CodeActionPreview) => boolean;
 }
 

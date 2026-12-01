@@ -16,6 +16,7 @@ export interface ViewState extends Selection {
 }
 
 export interface ViewRestoreOptions {
+    /** Choose between the captured selection and the one on the current view. */
     readonly selection?: "captured" | "current";
 }
 export interface ViewRestoreResult {

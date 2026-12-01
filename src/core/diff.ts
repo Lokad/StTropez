@@ -10,9 +10,13 @@ export interface DiffRange {
     readonly lineTo: number;
 }
 export interface DiffHunk {
+    /** Range occupied by the change in the baseline. */
     readonly baseline: DiffRange;
+    /** Range occupied by the change in the working document. */
     readonly working: DiffRange;
+    /** Indicates that the changed lines differ only in whitespace. */
     readonly whitespaceOnly: boolean;
+    /** Indicates that the change consists only of line endings. */
     readonly lineEndingOnly?: true;
 }
 export interface DiffProgress {

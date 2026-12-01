@@ -20,8 +20,11 @@ export interface LspHighlightSnapshot {
 }
 
 export interface OccurrencesController extends Observable<LspHighlightSnapshot> {
+    /** Request highlights for the symbol at the current caret. */
     readonly refresh: () => void;
+    /** Read occurrences intersecting the given document range. */
     readonly intersect: (from: number, to: number) => readonly LspDocumentHighlight[];
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 

@@ -1,5 +1,11 @@
 export type KernelStatus = "running" | "ready" | "failed" | "disposed";
-export type KernelCursor<P> = Readonly<{ next: (workBudget?: number) => P; snapshot: () => P; dispose: () => void }>;
+export type KernelCursor<P> = Readonly<{
+    /** Advance until the first cooperative checkpoint after the work budget is spent. */
+    next: (workBudget?: number) => P;
+    /** Read the last published progress without advancing the computation. */
+    snapshot: () => P;
+    /** Release this handle and its owned resources. */
+    dispose: () => void }>;
 
 /** Work is counted between cooperative checkpoints, which may overshoot the requested budget. */
 export function validateWorkBudget(budget: number, label: string): void {

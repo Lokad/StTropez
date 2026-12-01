@@ -46,8 +46,11 @@ export interface EditorCommandInfo {
     readonly enabled: boolean;
 }
 export interface KeyBindingOptions {
+    /** Allow this binding to share its shortcut with another command. */
     readonly shared?: boolean;
+    /** Order competing bindings when resolving a keypress. */
     readonly priority?: number;
+    /** Allow dispatch on repeated keydown events. */
     readonly repeat?: boolean;
 }
 // Host shortcuts default to zero. Fields and open popups claim their keys before ordinary editing.
@@ -57,14 +60,20 @@ export const builtinKeyPriority = {
 } as const;
 /** Register, inspect and run commands on a specific editor mount. */
 export interface EditorCommands {
+    /** Register a command and its optional shortcuts until the returned teardown runs. */
     readonly register: (command: EditorCommand, shortcuts?: KeyBindingOptions & { readonly keys: readonly string[] }) => () => void;
+    /** Dispatch a registered command if it is enabled. */
     readonly run: (id: CommandId, argument?: unknown) => boolean;
+    /** Read a registered command’s current label and enabled state. */
     readonly get: (id: CommandId, argument?: unknown) => EditorCommandInfo | undefined;
+    /** List commands registered on this editor. */
     readonly list: () => readonly EditorCommandInfo[];
 }
 /** Bind shortcuts for this mount and forward a shared shortcut from a host control. */
 export interface EditorKeymap {
+    /** Bind a shortcut to a registered command and return its teardown. */
     readonly bind: (keys: string, id: CommandId, options?: KeyBindingOptions) => () => void;
+    /** Remove a shortcut binding from this editor. */
     readonly unbind: (keys: string) => void;
     /** Configured sequences for this command on this mount, including shared shortcuts. */
     readonly getShortcuts: (id: CommandId) => readonly string[];

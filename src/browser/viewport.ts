@@ -119,27 +119,43 @@ type ViewportNavigation = Readonly<{
 }>;
 /** The mounted document surface for scrolling, decoration layers and text geometry. */
 export interface TextViewport extends Observable<ViewportSnapshot> {
+    /** Root element owned by this mount. */
     readonly element: HTMLDivElement;
+    /** Retained view supplying the selection and folds for this pane. */
     readonly view: DocumentView;
+    /** Manage layers of spans, markers and line classes for this pane. */
     readonly decorations: DecorationLayers;
     /** Observe completed paints and consumed scheduled renders, including unchanged paints. */
     readonly onRender: (listener: () => void) => () => void;
     /** One input owner controls composition and source-focus recovery. */
     readonly settings: () => ViewportSettings;
+    /** Apply display changes and report whether the settings were accepted. */
     readonly configure: (changes: Partial<ViewportSettings>) => boolean;
+    /** Capture selection, folds and scroll anchors for later restoration. */
     readonly captureView: () => ViewState;
+    /** Restore the captured pane state against the current document. */
     readonly restoreView: (state: ViewState, options?: ViewRestoreOptions) => ViewRestoreResult | null;
+    /** Set the viewport’s scroll offsets in CSS pixels. */
     readonly scrollTo: (position: Readonly<{ top?: number; left?: number }>) => void;
+    /** Read the caret rectangle for a document offset in viewport coordinates. */
     readonly coordsAt: (offset: number, affinity?: Affinity) => CaretRectangle | undefined;
+    /** Read the rendered bounds of a visible logical line. */
     readonly rowBounds: (line: number) => RenderedRowBounds | undefined;
+    /** Resolve browser client coordinates to a position in the document. */
     readonly hitTest: (clientX: number, clientY: number) => CaretRectangle | undefined;
+    /** Flush pending viewport rendering synchronously. */
     readonly flush: () => void;
+    /** Schedule a repaint after layout or decoration changes. */
     readonly invalidate: () => void;
     /** Immutable painted identities and scheduled-work state; reused while unchanged. Does not flush or measure layout. */
     readonly activity: () => ViewportActivity;
+    /** Scroll the requested document offset into view. */
     readonly revealOffset: (offset: number, options?: RevealOptions) => void;
+    /** Scroll the requested document range into view. */
     readonly revealRange: (from: number, to: number, align?: RevealAlignment) => void;
+    /** Read diagnostic counters on demand. */
     readonly metrics: () => ViewportDiagnostics;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 type Row = Readonly<{ line: number; start: number; end: number; breakEnd: number; from: number; to: number; text: string; left: number; complete: boolean; endsLine: boolean }>;
@@ -235,8 +251,11 @@ export function validateRevealAlignment(align: RevealAlignment): void {
     if (align !== "start" && align !== "center" && align !== "nearest" && align !== "center-if-outside") invalidRange("reveal alignment");
 }
 export interface RevealOptions {
+    /** Choose the horizontal scroll alignment for the target. */
     readonly horizontal?: "center" | "nearest";
+    /** Choose the vertical scroll alignment for the target. */
     readonly vertical?: "center" | "nearest" | "center-if-outside";
+    /** Choose the caret side at an ambiguous text boundary. */
     readonly affinity?: Affinity;
 }
 export interface FoldLabels {

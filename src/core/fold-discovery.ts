@@ -16,9 +16,13 @@ export interface DiscoveredFold {
 }
 const discoveredRows = new WeakMap<TextBuffer, WeakMap<DiscoveredFold, Readonly<{ lineFrom: number; lineTo: number }>>>();
 export interface IndentationFoldingOptions {
+    /** Number of columns per tab when measuring indentation. */
     readonly tabSize?: number;
+    /** Enable discovery of blocks by changes in indentation. */
     readonly indentation?: boolean;
+    /** Assign a group to each discovered indentation fold. */
     readonly group?: string | ((headerLine: number, buffer: TextBuffer) => string | undefined);
+    /** Pairs of opening and closing line markers for named fold groups. */
     readonly markers?: readonly Readonly<{ start: string; end: string; group: string }>[];
 }
 export interface IndentationFoldingProgress {

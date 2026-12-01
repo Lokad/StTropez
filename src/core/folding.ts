@@ -37,9 +37,13 @@ export interface FoldingSnapshot extends FoldVersion {
     readonly index: FoldIndex;
 }
 export interface DocumentFolding extends Observable<FoldingSnapshot> {
+    /** Replace the view’s fold ranges if its revision and fold generation still match. */
     readonly setRanges: (expected: FoldVersion, ranges: readonly FoldRange[]) => boolean;
+    /** Change the named fold regions at the specified revision and generation. */
     readonly setCollapsed: (expected: FoldVersion, ids: string | readonly string[], collapsed: boolean, options?: Readonly<{ moveHiddenCarets?: boolean }>) => boolean;
+    /** Expand collapsed regions that hide the requested range. */
     readonly reveal: (expected: FoldVersion, from: number, to?: number) => boolean;
+    /** Expand regions hiding the current selection. */
     readonly revealSelection: (expected: FoldVersion) => boolean;
 }
 type RegionMetadata = Readonly<{ maxTo: number; maxLineTo: number; collapsed: number }>;

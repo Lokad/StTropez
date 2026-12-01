@@ -20,12 +20,19 @@ type ActionRefusal = "read-only" | "disabled" | "command-unavailable" | "decline
 type Changes = readonly ChangedDocument[];
 type SelectionResult = Outcome<CodeActionPreview | Changes, ActionRefusal>;
 export interface CodeActionChoice {
+    /** Zero-based index in the captured result list. */
     readonly index: number;
+    /** Label supplied by the server for this action. */
     readonly title: string;
+    /** Optional LSP category for the action. */
     readonly kind: string | null;
+    /** Indicates that the server recommends this action. */
     readonly preferred: boolean;
+    /** Server or host explanation for a disabled action, when present. */
     readonly disabled: string | null;
+    /** Indicates that more action data must be fetched before applying it. */
     readonly needsResolve: boolean;
+    /** Resolve this captured action and either review or apply it. */
     readonly select: {
         (options: Readonly<{ review: true }>): Promise<Outcome<CodeActionPreview, ActionRefusal>>;
         (options?: Readonly<{ review?: false }>): Promise<Outcome<Changes, ActionRefusal>>;
@@ -33,11 +40,17 @@ export interface CodeActionChoice {
     };
 }
 export interface CodeActionPreview {
+    /** Label of the action being reviewed. */
     readonly title: string;
+    /** Server command associated with the reviewed action, when present. */
     readonly command: string | null;
+    /** Server or host explanation for a disabled action, when present. */
     readonly disabled: string | null;
+    /** Indicates whether the captured edits can currently be applied. */
     readonly canApply: boolean;
+    /** Read a bounded slice of the proposed workspace edit for review. */
     readonly readEdits: (first: number, end: number) => LspEditNotes | undefined;
+    /** Apply the reviewed edits if their targets are still current. */
     readonly apply: () => Promise<Outcome<readonly ChangedDocument[], ActionRefusal>>;
 }
 export interface CodeActionSnapshot {
@@ -51,8 +64,11 @@ export interface CodeActionSnapshot {
 export interface CodeActionControllerOptions {
     /** Allow inspecting available fixes in a read-only pane. Applying a fix requires a writable pane. */
     readonly listWhenReadOnly?: boolean;
+    /** Enable the built-in control or configure its behavior. */
     readonly control?: boolean | CodeActionPopupOptions;
+    /** Decide which server commands this attachment may execute. */
     readonly commandPolicy?: LspCommandPolicy;
+    /** Recheck host permission before dispatching a server command. */
     readonly canRunCommand?: () => boolean;
 }
 
@@ -78,8 +94,11 @@ function afterEdits(reason: string, count?: number) {
 }
 const empty: CodeActionSnapshot = Object.freeze({ status: "idle", message: "", choices: emptyList, choice: null, preview: null, changes: emptyList });
 export interface CodeActionController extends Observable<CodeActionSnapshot> {
+    /** Request fixes for the current range and diagnostics. */
     readonly request: () => Promise<Outcome<readonly CodeActionChoice[], LanguageRefusal | "read-only">>;
+    /** Expire the current operation and release its pending work. */
     readonly cancel: () => void;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 

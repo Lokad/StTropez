@@ -128,16 +128,24 @@ export interface LocatedRange {
 export type EditorRevealTarget = BufferPosition | LocatedRange | NavigationDestination | Readonly<{ start: BufferPosition; end: BufferPosition }>;
 /** Set scrolling, selection and focus behavior for a destination. */
 export interface EditorRevealOptions {
+    /** Choose where to place the revealed range within the viewport. */
     readonly align?: RevealAlignment;
+    /** Select the target range as part of the reveal. */
     readonly select?: boolean;
+    /** Focus this editor after revealing the target. */
     readonly focus?: boolean;
 }
 /** Choose initial settings, read-only mode and Go to Line prompt at mount. */
 export interface TextEditorOptions<State extends TokenizerState = TokenizerState> {
+    /** Supply translated control labels and formatters. */
     readonly strings?: ControlStrings;
+    /** Label for this mount in the browser’s accessibility tree. */
     readonly ariaLabel?: string;
+    /** Prevent edits from this pane while keeping navigation and copying available. */
     readonly readOnly?: boolean;
+    /** Ask the host for a line number when the Go to Line command runs. */
     readonly requestLine?: LinePrompt;
+    /** Initial language and viewport settings for this mount. */
     readonly settings?: EditorSettings<State>;
 }
 /** Read custom formats during the paste event and return a converter for the captured insertion. */
@@ -147,39 +155,59 @@ export type EditorEditIntent = "beforeinput" | "compositionstart" | "paste" | "c
 type PasteOwner = { handler: EditorPasteHandler; pending?: CapturedInsertion };
 /** One mounted editor with its own input, viewport, commands and lifetime signal. */
 export interface TextEditor extends Observable<TextEditorSnapshot> {
+    /** Root element owned by this mount. */
     readonly element: HTMLDivElement;
+    /** Supply translated control labels and formatters. */
     readonly strings: ResolvedControlStrings;
+    /** Workspace that owns this editor’s document. */
     readonly workspace: Workspace;
+    /** Aborts when the captured operation or its owner expires. */
     readonly signal: AbortSignal;
+    /** Retained view supplying the selection and folds for this pane. */
     readonly view: DocumentView;
+    /** Virtualized rendering, scrolling and geometry for this pane. */
     readonly viewport: TextViewport;
+    /** Manage layers of spans, markers and line classes for this pane. */
     readonly decorations: DecorationLayers;
     /** One pending host insertion, invalidated by later editing/selection/authority/lifecycle changes. */
     readonly captureInsertion: (kind?: "paste" | "replace") => CapturedInsertion | undefined;
+    /** Intercept paste and optionally return a callback bound to the captured insertion target. */
     readonly registerPasteHandler: (handler: EditorPasteHandler) => () => void;
     /** Observe native editing gestures on this pane before they reach its editing handlers. */
     readonly onEditIntent: (listener: (kind: EditorEditIntent) => void, signal?: AbortSignal) => () => void;
     /** One synchronous edit planner per view. Its result still passes Workspace validation/history. */
     readonly registerEditTransform: (transform: TextEditorEditTransform) => () => void;
+    /** Merge settings into this pane and report if active composition prevents the update. */
     readonly configure: <State extends TokenizerState>(changes: EditorSettings<State>) => Outcome<void, "composition-active">;
+    /** Access fold discovery when configured for this editor. */
     readonly folding?: FoldingController | undefined;
+    /** Read the effective language and viewport settings. */
     readonly settings: () => ResolvedEditorSettings;
+    /** Control highlighting of the bracket pair at the caret. */
     readonly bracketMatching: BracketHighlights;
+    /** Control highlights for selected classes of Unicode characters. */
     readonly characterWarnings: CharacterWarningHighlights;
     /** Runs registered commands on this mount and reports whether they were accepted. */
     readonly commands: EditorCommands;
+    /** Bind shortcuts to commands on this editor. */
     readonly keymap: EditorKeymap;
+    /** Reveal a location or a revision-checked offset range in this pane. */
     readonly reveal: (target: EditorRevealTarget, options?: EditorRevealOptions) => Outcome<LocatedRange, "view-unavailable">;
     /** Current document snapshot for this pane. */
     readonly document: () => DocumentSnapshot;
     /** Zero-based buffer position and UTF-16 offset of the primary caret. */
     readonly caret: () => BufferPosition & Readonly<{ offset: number; revision: number }>;
+    /** Move keyboard focus to the editor’s input. */
     readonly focus: () => void;
+    /** Capture selection, folds and scroll anchors for later restoration. */
     readonly captureView: () => ViewState;
+    /** Restore the captured pane state against the current document. */
     readonly restoreView: (state: ViewState, options?: ViewRestoreOptions) => ViewRestoreResult | null;
     /** Immutable activity capture, reused while its fields are unchanged. Does not collect metrics. */
     readonly activity: () => TextEditorActivity;
+    /** Read diagnostic counters on demand. */
     readonly metrics: () => TextEditorDiagnostics;
+    /** Unmount the editor and release its input, listeners and attachments. */
     readonly dispose: () => void;
 }
 export type MountedTextEditor = Readonly<{ editor: TextEditor; input: HTMLTextAreaElement; setComparisonRows: MountedViewport["setComparisonRows"] }>;

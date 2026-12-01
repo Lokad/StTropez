@@ -7,13 +7,21 @@ import type { TextEditor } from "./text-editor.ts";
 import { captureViewRequest } from "./captured-view.ts";
 
 export interface CapturedInsertion {
+    /** Identify the captured document within its owning workspace. */
     readonly documentId: DocumentId;
+    /** Local document revision at capture time. */
     readonly revision: number;
+    /** Number of UTF-16 code units in the text. */
     readonly length: number;
+    /** Selection ranges captured before the delayed operation. */
     readonly selectionSet: SelectionSet;
+    /** Aborts when the captured operation or its owner expires. */
     readonly signal: AbortSignal;
+    /** Check whether the captured state still matches its owner. */
     readonly isCurrent: () => boolean;
+    /** Insert at the captured selections if their target remains current. */
     readonly insert: (text: string | readonly string[]) => boolean;
+    /** Expire the current operation and release its pending work. */
     readonly cancel: () => void;
 }
 

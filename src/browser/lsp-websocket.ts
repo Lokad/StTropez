@@ -4,13 +4,19 @@ import { isPositiveInteger } from "../core/bounds.ts";
 import type { RpcTransport } from "../protocol/json-rpc.ts";
 
 export interface WebSocketTransportOptions {
+    /** Subprotocol names offered when opening the WebSocket. */
     readonly protocols?: string | readonly string[];
+    /** Cancel the connection attempt when this signal aborts. */
     readonly signal?: AbortSignal;
     /** Optional host text sent once after opening, before JSON-RPC can send. No acknowledgement is awaited. */
     readonly preProtocolMessage?: string;
+    /** Maximum milliseconds to wait for the socket to open. */
     readonly openTimeoutMs?: number;
+    /** Maximum UTF-16 code units accepted in one transport message. */
     readonly maxMessageUnits?: number;
+    /** Maximum queued socket bytes allowed before another send. */
     readonly maxBufferedBytes?: number;
+    /** Supply the WebSocket constructor or factory used for this connection. */
     readonly create?: (url: string, protocols?: string | string[]) => WebSocket;
 }
 

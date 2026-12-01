@@ -3,7 +3,9 @@ import { LspWorkspace, type LspWorkspaceOptions } from "../protocol/lsp-workspac
 import type { RpcScheduler, RpcTransport } from "../protocol/json-rpc.ts";
 
 export interface BrowserLspWorkspaceOptions extends Omit<LspWorkspaceOptions, "connect" | "schedule"> {
+    /** Open a transport for each connection attempt using the supplied abort signal. */
     readonly connect: (signal: AbortSignal) => Promise<RpcTransport>;
+    /** Defer a callback by the requested milliseconds and return its cancellation function. */
     readonly schedule?: RpcScheduler;
 }
 

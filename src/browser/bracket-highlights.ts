@@ -22,6 +22,7 @@ export interface BracketHighlightSnapshot {
     readonly callbackCalls: number;
 }
 export interface BracketHighlights extends Observable<BracketHighlightSnapshot> {
+    /** Recompute the highlighted pair at the current caret. */
     readonly refresh: () => void;
 }
 

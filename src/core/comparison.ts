@@ -31,33 +31,54 @@ export interface ComparisonCapture {
     readonly serverVersion: string | null;
 }
 export interface ComparisonTicket {
+    /** Distinguishes a baseline refresh from acceptance of the working version. */
     readonly kind: "refresh" | "accept";
+    /** Versions of both sides when the operation began. */
     readonly capture: ComparisonCapture;
+    /** Check whether the captured state still matches its owner. */
     readonly isCurrent: () => boolean;
+    /** Install the supplied baseline while the ticket is current. */
     readonly complete: (baseline: ComparisonBaseline) => boolean;
+    /** Expire the current operation and release its pending work. */
     readonly cancel: () => void;
+    /** Retire the ticket and release its retention. */
     readonly finish: () => void;
 }
 export interface ComparisonReversion {
+    /** Identifies a pending reversion of the working document. */
     readonly kind: "revert";
+    /** Versions of both sides and the working selection at capture time. */
     readonly capture: ComparisonCapture & Readonly<{ generation: number; selectionSet: SelectionSet }>;
+    /** Check whether the captured state still matches its owner. */
     readonly isCurrent: () => boolean;
+    /** Replace the working text with its baseline while the capture is current. */
     readonly complete: () => boolean;
+    /** Expire the current operation and release its pending work. */
     readonly cancel: () => void;
+    /** Retire the reversion and release its retention. */
     readonly finish: () => void;
 }
 /** Exact hunk from one comparison run. Its action expires when either side changes. */
 export interface ComparisonHunk extends DiffHunk {
+    /** Restore this working hunk from its captured baseline. */
     readonly revert: () => boolean;
 }
 export interface ComparisonController extends Observable<ComparisonSnapshot> {
+    /** The working view used for selections and reversions. */
     readonly view: DocumentView;
+    /** Spend one work budget comparing the working and baseline buffers. */
     readonly advance: (workBudget?: number) => ComparisonSnapshot;
+    /** Read the current hunk at a zero-based index. */
     readonly hunkAt: (index: number) => ComparisonHunk | undefined;
+    /** Compare against a supplied buffer or follow the workspace’s saved baseline. */
     readonly replaceBaseline: (baseline: ComparisonBaseline | "saved") => boolean;
+    /** Capture the current comparison before fetching a replacement baseline. */
     readonly beginRefresh: () => ComparisonTicket;
+    /** Capture the working version before accepting a new baseline. */
     readonly beginAcceptance: () => ComparisonTicket;
+    /** Capture the working revision and selections before reverting the document. */
     readonly beginReversion: () => ComparisonReversion;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 function baseline(value: ComparisonBaseline, epoch: number): ComparisonBaseline & Readonly<{ epoch: number }> {

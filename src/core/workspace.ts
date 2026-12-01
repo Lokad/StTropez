@@ -40,11 +40,28 @@ export interface DocumentLanguage {
 }
 /** Omit text to open a loading document. Passing a TextBuffer retains its immutable contents directly. */
 export type TextResourceOptions = Readonly<{
-    title: string; key?: ResourceKey; uri?: string; languageId?: string;
+    /** Display name for this resource. */
+    title: string;
+    /** Stable resource key supplied by the host or allocated by the workspace. */
+    key?: ResourceKey;
+    /** URI used when binding the document to a language provider. */
+    uri?: string;
+    /** Language identifier sent when opening the document with a provider. */
+    languageId?: string;
+    /** Choose whether the resource appears in the workspace’s visible collection. */
     visibility?: ResourceVisibility;
+    /** Initial edit and save permissions for the resource. */
     capabilities?: Capabilities | undefined;
-}> & (Readonly<{ text: string | TextBuffer; serverVersion?: string | null | undefined }>
-    | Readonly<{ text?: never; serverVersion?: undefined }>);
+}> & (Readonly<{
+    /** Supply the initial text to create a ready resource, or omit it to begin loading. */
+    text: string | TextBuffer;
+    /** Storage version associated with the initial text. */
+    serverVersion?: string | null | undefined }>
+    | Readonly<{
+        /** Leave the text absent until a load succeeds. */
+        text?: never;
+        /** A loading resource acquires its storage version with its text. */
+        serverVersion?: undefined }>);
 /** Loading, permission, dirty and save state available without reading the document text. */
 export interface ResourceMetadata {
     readonly documentId: DocumentId;
@@ -63,7 +80,9 @@ export type ResourceSnapshot = Readonly<{ revision: number; metadata: ResourceMe
     (Readonly<{ state: "ready"; text: () => string }> | Readonly<{ state: "loading" | "failed" | "released" }>);
 /** Observe one resource from its creation through release, including periods when its text is unavailable. */
 export interface TextResourceHandle extends Observable<ResourceSnapshot> {
+    /** Identify the captured document within its owning workspace. */
     readonly documentId: DocumentId;
+    /** Observe permissions, loading, saving and dirty state without reading the text. */
     readonly metadata: Observable<ResourceMetadata>;
 }
 export interface LoadedResource {
@@ -100,11 +119,17 @@ export interface DocumentViewSnapshot {
 }
 /** A retained selection and fold state that can outlive the editor mounted on it. */
 export interface DocumentView extends Observable<DocumentViewSnapshot> {
+    /** Stable identity of this view, including when its editor is remounted. */
     readonly id: ViewId;
+    /** Identify the captured document within its owning workspace. */
     readonly documentId: DocumentId;
+    /** Observe and update fold regions for this view. */
     readonly folding: DocumentFolding;
+    /** Replace the primary selection at the expected document revision. */
     readonly setSelection: (request: Readonly<{ expectedRevision: number; selection: Selection }>) => boolean;
+    /** Replace the selection ranges and primary range at the expected revision. */
     readonly setSelections: (request: Readonly<{ expectedRevision: number; ranges: readonly Selection[]; primary?: number }>) => boolean;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 export interface WorkspaceSnapshot {
@@ -115,14 +140,20 @@ export interface WorkspaceSnapshot {
 /** Identifies a document in its originating workspace across a delayed operation. */
 export type ResourceTarget = Readonly<{ workspace: symbol; documentId: DocumentId }>;
 export interface ResourceLease {
+    /** Identify the captured document within its owning workspace. */
     readonly documentId: DocumentId;
+    /** Indicates whether this lease still retains the document. */
     readonly active: () => boolean;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 /** Accept or reject the result of one load while it owns the resource. */
 export interface ResourceLoad {
+    /** Install the loaded text if this load still owns the resource. */
     readonly accept: (loaded: LoadedResource) => boolean;
+    /** Report a load failure if this request is still current. */
     readonly fail: (message: string) => boolean;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 /** Captured text, revision and expected storage version supplied to a host write. */
@@ -157,10 +188,15 @@ type SaveRefusal = "not-ready" | "save-denied" | "input-pending";
 type Capture<T> = StateOutcome<T, SaveRefusal>;
 /** One captured write. Call run for storage I/O or settle with the outcome of an externally sequenced write. */
 export interface SaveTicket {
+    /** Identify the captured document within its owning workspace. */
     readonly documentId: DocumentId;
+    /** Local document revision at capture time. */
     readonly revision: number;
+    /** Working text captured by this write. */
     readonly text: string;
+    /** Wait for earlier writes, call storage with the captured text and settle the response. */
     readonly run: (write: SaveWrite) => Promise<WriteResult>;
+    /** Acknowledge this reservation after an externally sequenced write. */
     readonly settle: (response: Settlement) => Promise<WriteResult | SaveFailure | Abandoned>;
 }
 
@@ -205,11 +241,17 @@ export async function runSaveBatch(tickets: readonly SaveTicket[],
     }))));
 }
 export interface TextTransactionOptions {
+    /** Identify the editing authority used for permission checks. */
     readonly origin: EditOrigin;
+    /** Optional host tag carried by the published change. */
     readonly source?: string;
+    /** View whose selection participates in the transaction. */
     readonly view?: DocumentView;
+    /** Choose how the transaction participates in undo history. */
     readonly history?: "record" | "reset";
+    /** Classify the change for history and observers. */
     readonly kind?: EditKind;
+    /** Identify changes that may share an undo group. */
     readonly group?: string;
 }
 export interface EditRequest extends TextTransactionOptions {
@@ -238,7 +280,9 @@ export interface HistoryRequest {
 }
 /** History limits and the handler for errors thrown by observable listeners. */
 export interface WorkspaceOptions {
+    /** Receive exceptions raised during notification delivery. */
     readonly onListenerError?: (error: unknown) => void;
+    /** Set the limits for retained undo history. */
     readonly history?: HistoryOptions;
 }
 
@@ -325,7 +369,9 @@ export class Workspace {
     readonly #resourceKeys = new Set<string>();
     readonly #state: Store<number>;
     #snapshot: WorkspaceSnapshot | undefined;
+    /** Read the latest published state synchronously. */
     readonly getSnapshot: () => WorkspaceSnapshot;
+    /** Register a state listener and return the function that removes it. */
     readonly subscribe: (listener: ObservableListener) => () => void;
 
     constructor(options: WorkspaceOptions = {}) {
@@ -394,7 +440,9 @@ export class Workspace {
         this.#publish(changed);
         return handle;
     }
+    /** Look up the observable resource by document ID. */
     resource(documentId: DocumentId): TextResourceHandle { return this.#requireDocument(documentId).handle; }
+    /** Read diagnostic counters on demand. */
     metrics(): Readonly<{ documents: number; views: number; leases: number; subscriptions: number;
         history: Readonly<{ groups: number; changes: number; changedUnits: number }> }> {
         let views = 0, leases = 0;
@@ -410,6 +458,7 @@ export class Workspace {
         if (!record) throwError("Unknown document. Use a live document id from this workspace.");
         return record;
     }
+    /** Find the workspace document bound to the given URI. */
     documentForUri(uri: string): DocumentSnapshot | undefined {
         let found: DocumentSnapshot | undefined;
         for (const record of this.#records.values()) {
@@ -426,14 +475,17 @@ export class Workspace {
         if (!saved) throwError("Document has no saved text.");
         return saved;
     }
+    /** Read the current ready document and its revision. */
     document(documentId: DocumentId): DocumentSnapshot {
         const document = this.#requireDocument(documentId).document.get();
         if (!document) throwError("Wait for the resource to be ready before reading the document.");
         return document;
     }
+    /** Observe the current document snapshot, including its removal. */
     observeDocument(documentId: DocumentId): Observable<DocumentSnapshot | undefined> {
         return this.#requireDocument(documentId).document.observable;
     }
+    /** Listen for committed changes to one document. */
     onDocumentChange(documentId: DocumentId, listener: (change: DocumentChange, afterDelivery: AfterDelivery) => void,
         onRelease?: (afterDelivery: AfterDelivery) => void): () => void {
         const record = this.#requireDocument(documentId);
@@ -452,7 +504,9 @@ export class Workspace {
             stopRelease();
         };
     }
+    /** Observe undo and redo availability for the specified document. */
     observeHistory(documentId: DocumentId): Observable<HistorySnapshot> { return this.#requireDocument(documentId).history.observable; }
+    /** Check whether the view is live and belongs to this workspace. */
     ownsDocumentView(view: DocumentView): boolean {
         return this.#records.get(view.documentId)?.views.get(view.id)?.handle === view;
     }
@@ -495,6 +549,7 @@ export class Workspace {
         record.mounted = true;
         return () => { record.mounted = false; };
     }
+    /** Retain independent selection and folding state for one document. */
     createDocumentView(documentId: DocumentId, initial: Selection | SelectionSet = { anchor: 0, head: 0 }): DocumentView {
         // View registration, like subscribing, may occur during host view attachment in a delivery.
         const document = this.document(documentId), record = this.#records.get(documentId)!;
@@ -577,9 +632,11 @@ export class Workspace {
         return target.workspace === this.#lifetime ? this.#records.get(target.documentId)?.handle : undefined;
     }
 
+    /** Apply edits to the captured document revision. */
     edit(request: EditRequest): EditResult {
         return singleRevision(this.editDocuments([request]));
     }
+    /** Replace the working text using the supplied revision and history policy. */
     replaceText(documentId: DocumentId, text: string | TextBuffer, options: TextTransactionOptions & Readonly<{ expectedRevision: number | "latest" }>): TextWriteResult {
         const record = this.#records.get(documentId);
         if (!record) return refused("missing-document");
@@ -589,6 +646,7 @@ export class Workspace {
         const revision = result.value[0]!.revision;
         return done(Object.freeze({ changed: revision !== expectedRevision, revision }));
     }
+    /** Validate and commit a group of edits atomically. */
     transact(documentId: DocumentId, action: (tx: TextTransaction) => void, options: TextTransactionOptions & Readonly<{ expectedRevision: number }>): EditResult {
         if (typeof action !== "function") invalidType("transaction callback");
         return singleRevision(this.#applyDocuments([{ ...options, documentId, edits: [] }], action));
@@ -652,7 +710,9 @@ export class Workspace {
         this.#syncHistory(changed); if (changed.size) { if (actual.length) this.#publish(changed); else this.#scope.deliver([...changed]); }
         return done(revisions);
     }
+    /** Undo a history group at the supplied document revision. */
     undo(request: HistoryRequest): BatchEditResult { return this.#moveHistory(request, "undo"); }
+    /** Reapply an undone history group at the supplied document revision. */
     redo(request: HistoryRequest): BatchEditResult { return this.#moveHistory(request, "redo"); }
     #moveHistory(request: HistoryRequest, direction: "undo" | "redo"): BatchEditResult {
         this.#scope.assertWritable();
@@ -742,6 +802,7 @@ export class Workspace {
         if (state.revision !== revision) return stale;
         return undefined;
     }
+    /** Update the document’s URI and language identity for providers. */
     setDocumentLanguage(documentId: DocumentId, language: DocumentLanguage | null): void {
         this.#scope.assertWritable();
         const record = this.#requireDocument(documentId);
@@ -751,6 +812,7 @@ export class Workspace {
         const changed = new Set<Store<unknown>>();
         this.#projectDocument(record, changed); this.#publish(changed);
     }
+    /** Change which origins may edit the resource and whether it may be saved. */
     setCapabilities(documentId: DocumentId, permissions: Capabilities): void {
         this.#scope.assertWritable();
         const record = this.#requireDocument(documentId), state = record.state.get();
@@ -778,6 +840,7 @@ export class Workspace {
         const record = this.#requireDocument(documentId);
         return Object.freeze({ leases: record.leases.size + record.views.size, saves: record.saveReservations });
     }
+    /** Capture a load request whose reply expires on replacement or release. */
     beginLoad(documentId: DocumentId): ResourceLoad {
         this.#scope.assertWritable();
         const record = this.#requireDocument(documentId);
@@ -892,6 +955,7 @@ export class Workspace {
         if (metadata.inputPending) return "input-pending";
         return undefined;
     }
+    /** Reserve a write of the current text after earlier saves for this document. */
     captureSave(documentId: DocumentId, review?: SaveReview): Capture<SaveTicket> {
         this.#scope.assertWritable();
         const reason = this.#saveRefusal(documentId);
@@ -904,6 +968,7 @@ export class Workspace {
         }
         return done(this.#reserveSave(record, () => requireSavePermission(record.metadata.get()), review?.serverVersion));
     }
+    /** Reserve all requested documents together for a batch write. */
     captureSaves(ids: readonly DocumentId[]): Capture<readonly SaveTicket[]> {
         this.#scope.assertWritable();
         const group = [...ids];

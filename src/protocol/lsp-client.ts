@@ -26,10 +26,19 @@ export interface LspClientDiagnostics {
 type FeatureOptions = readonly Readonly<Record<string, JsonValue>>[];
 type FeatureControls<Method extends LspDocumentFeature, Diagnostics extends LspClientDiagnostics = LspClientDiagnostics> =
     Observable<LspWorkspaceSnapshot> & Readonly<{
-        metrics: () => Diagnostics; isBusy: () => boolean; cancel: () => void; dispose: () => void;
+        /** Read diagnostic counters on demand. */
+        metrics: () => Diagnostics;
+            /** Indicates whether the feature client has outstanding work. */
+            isBusy: () => boolean;
+            /** Expire the current operation and release its pending work. */
+            cancel: () => void;
+            /** Release this handle and its owned resources. */
+            dispose: () => void;
+        /** Read the negotiated feature options for the specified document. */
         options: (document: DocumentSnapshot, method?: Method) => FeatureOptions;
     }>;
 export interface LspFeatureClient<Method extends LspDocumentFeature, Request, Result, Diagnostics extends LspClientDiagnostics = LspClientDiagnostics> extends FeatureControls<Method, Diagnostics> {
+    /** Send the feature request and return a cancellable call. */
     readonly run: (request: Request) => LspCall<Result>;
 }
 

@@ -33,24 +33,40 @@ type FeatureOptions = {
 };
 export type LanguageRefusal = "view-unavailable" | "disconnected" | "unsupported";
 export type LanguageServices = Readonly<{
+    /** Supply the project documents used by cross-file language requests. */
     documents?: (() => readonly DocumentSnapshot[]) | undefined;
+    /** Receive failures reported by this owner. */
     onError?: ((error: unknown) => void) | undefined;
 }>;
 /** Features and their controls are enabled unless the host disables them. */
 export interface EditorLanguageOptions extends LanguageServices {
+    /** Run host preparation before sending a language request. */
     readonly prepare?: PrepareLanguageRequest | undefined;
+    /** Enable execution of authorized server commands on this attachment. */
     readonly serverCommands?: false | Record<string, never>;
+    /** Authorize and open links from documentation and document-link results. */
     readonly linkPolicy?: DocumentationOptions;
+    /** Review server-command edits before applying them to the workspace. */
     readonly reviewCommandEdit?: CommandEditReviewer;
+    /** Configure definition and reference lookup, or disable it for this pane. */
     readonly navigation?: false | NavigationControllerOptions | undefined;
+    /** Configure symbol renaming, or disable it for this pane. */
     readonly rename?: false | RenameControllerOptions | undefined;
+    /** Configure code actions, or disable them for this pane. */
     readonly codeActions?: false | CodeActionControllerOptions | undefined;
+    /** Configure completion, or disable it for this pane. */
     readonly completion?: false | CompletionControllerOptions | undefined;
+    /** Configure diagnostics, or disable them for this pane. */
     readonly diagnostics?: false | DiagnosticControllerOptions | undefined;
+    /** Configure hover documentation, or disable it for this pane. */
     readonly hover?: false | HoverControllerOptions | undefined;
+    /** Configure signature help, or disable it for this pane. */
     readonly signature?: false | SignatureControllerOptions | undefined;
+    /** Configure symbol occurrence highlighting, or disable it for this pane. */
     readonly occurrences?: false | Readonly<{ delayMs?: number }> | undefined;
+    /** Configure document colors, or disable them for this pane. */
     readonly colors?: false | DocumentColorControllerOptions | undefined;
+    /** Configure document links, or disable them for this pane. */
     readonly links?: false | DocumentLinkControllerOptions | undefined;
 }
 type Features = {
@@ -76,7 +92,9 @@ type DisabledFeatures<O, Optional extends boolean> = keyof {
 export type EditorLanguageAttachment<O extends EditorLanguageOptions = EditorLanguageOptions> = Readonly<
     Omit<Features, DisabledFeatures<O, true>> &
     Partial<Pick<Features, Extract<Exclude<DisabledFeatures<O, true>, DisabledFeatures<O, false>>, keyof Features>>> &
-    { dispose(): void }
+    {
+        /** Release this handle and its owned resources. */
+        dispose(): void }
 >;
 
 type Mounts = {

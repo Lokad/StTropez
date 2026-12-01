@@ -9,7 +9,9 @@ import { mapViewAnchor } from "./view-state.ts";
 import { createSelectionSet } from "../core/selections.ts";
 
 export interface NavigationOrigin {
+    /** View state captured at the jump origin. */
     readonly viewState: ViewState;
+    /** Record a successful jump from this captured origin. */
     readonly visit: (open: () => boolean) => boolean;
 }
 type Depths = Readonly<{ back: number; forward: number }>;
@@ -19,9 +21,13 @@ type Travel = (
     options?: Readonly<{ focus?: boolean }>,
 ) => "restored" | "busy" | "empty";
 export interface NavigationHistory extends Observable<Depths> {
+    /** Capture the issuing pane and position before navigating elsewhere. */
     readonly capture: (editor: TextEditor, pointedOffset?: number) => NavigationOrigin | undefined;
+    /** Visit the previous location in the navigation history. */
     readonly back: Travel;
+    /** Visit the next location in the navigation history. */
     readonly forward: Travel;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 type Entry = { view: DocumentView; origin: ViewState; state: ViewState; revision: number; stop: () => void };

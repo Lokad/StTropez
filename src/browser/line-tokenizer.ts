@@ -19,8 +19,11 @@ export interface LineTokenizer<State extends TokenizerState> extends Readonly<{
     /** Return document-offset spans and the state to pass to the next line. */
     tokenize(line: BufferLine, state: State): LineTokens<NoInfer<State>>;
 }> {
+    /** Return the incoming lexer state for the first line. */
     readonly initialState: () => State;
+    /** Order this layer relative to other decorations. */
     readonly order?: number;
+    /** Include this layer’s colors when drawing the minimap. */
     readonly minimap?: boolean;
 }
 

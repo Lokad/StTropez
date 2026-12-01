@@ -15,8 +15,11 @@ import type { TextEditor } from "./text-editor.ts";
 import type { Observable } from "../core/observable.ts";
 
 export interface RenamePopupOptions {
+    /** Present a rename proposal before applying it. */
     readonly review?: boolean;
+    /** Allow the host to decline opening the control. */
     readonly beforeOpen?: () => void;
+    /** Display a notice when the control has no result to present. */
     readonly onNotice?: (message: string) => void;
 }
 

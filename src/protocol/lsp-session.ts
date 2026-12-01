@@ -69,8 +69,11 @@ export interface LspDocumentSnapshot {
     readonly buffer: TextBuffer;
 }
 export interface LspDocument {
+    /** Read the latest published state synchronously. */
     readonly getSnapshot: () => LspDocumentSnapshot;
+    /** Advance the binding from the expected revision to the supplied text. */
     readonly update: (change: Readonly<{ expectedRevision: number; revision: number; buffer: TextBuffer; edits?: readonly TextEdit[] }>) => void;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 export interface LspCall<T> {
@@ -116,26 +119,39 @@ export interface LspSessionSnapshot {
 }
 /** Provide the connection factory, scheduler and configuration for a protocol session. */
 export interface LspSessionOptions {
+    /** Create a fresh transport for the connection attempt. */
     readonly connect: (context: LspConnectContext) => Promise<RpcTransport>;
+    /** Defer a callback by the requested milliseconds and return its cancellation function. */
     readonly schedule: RpcScheduler;
     /** Millisecond clock for cooperative scan slices; defaults to Date.now. */
     readonly now?: () => number;
+    /** Workspace root sent with the initialize request. */
     readonly rootUri?: string | null;
+    /** Host-supplied JSON sent with the initialize request. */
     readonly initializationOptions?: JsonValue;
+    /** Client name and optional version advertised during initialization. */
     readonly clientInfo?: Readonly<{ name: string; version?: string }>;
     /** Opt in when the host presents the documented Markdown subset for hover/signature help. */
     readonly markdownDocumentation?: boolean;
     /** Fixed request methods. When omitted, initialize advertises every supported request method. */
     readonly features?: readonly LspFeature[];
+    /** Enable receiving diagnostics from the server. */
     readonly diagnostics?: boolean;
     /** Advertise transactional text workspace edits. Defaults to false unless applyEdit is enabled. */
     readonly workspaceEdits?: boolean;
+    /** Advertise support for server-initiated workspace edit requests. */
     readonly applyEdit?: boolean;
+    /** Provide the path used when matching document selectors against a host URI. */
     readonly pathForUri?: LspUriPath;
+    /** Limit the number of retained language documents. */
     readonly maxDocuments?: number;
+    /** Maximum UTF-16 code units per language document. */
     readonly maxDocumentUnits?: number;
+    /** Maximum UTF-16 code units across retained language documents. */
     readonly maxTotalUnits?: number;
+    /** Override request deadlines and JSON-RPC resource limits. */
     readonly rpc?: Pick<RpcOptions, "timeoutMs" | "maxPending" | "maxMessageUnits" | "maxJsonNodes">;
+    /** Receive failures reported by this owner. */
     readonly onError?: (error: Error) => void;
 }
 type SelectorEntry = { snapshot: LspSelectorDocument; selectors?: { generation: number; values: Map<LspSelector, boolean> } };
@@ -182,7 +198,9 @@ export class LspSession {
     readonly #options: LspSessionOptions;
     readonly #scope: NotificationScope;
     readonly #store: Store<LspSessionSnapshot>;
+    /** Read the latest published state synchronously. */
     readonly getSnapshot: () => LspSessionSnapshot;
+    /** Register a state listener and return the function that removes it. */
     readonly subscribe: (listener: ObservableListener) => () => void;
     readonly #documents = new Map<string, Entry>();
     readonly #handles = new WeakMap<LspDocument, Entry>();
@@ -292,6 +310,7 @@ export class LspSession {
     #current(epoch: number): boolean { return this.#epoch === epoch && this.#phase !== "disconnected" && this.#phase !== "disposed"; }
     #ready(epoch = this.#epoch): JsonRpcConnection { if (epoch !== this.#epoch || this.#phase !== "ready" || !this.#rpc) throw closed(); return this.#rpc; }
 
+    /** Open the transport, negotiate capabilities and synchronize retained documents. */
     connect(): Promise<void> {
         this.#writable(); if (this.#phase === "ready") return Promise.resolve();
         if (this.#options.applyEdit && !this.#requests.has(applyEditMethod)) return Promise.reject(new TypeError("Advertised applyEdit requires a registered request handler before connection."));
@@ -431,6 +450,7 @@ export class LspSession {
     #failed(entry: Entry): Error | undefined {
         return entry.failure?.snapshot === entry.snapshot && entry.failure.generation === this.#syncGeneration ? entry.failure.error : undefined;
     }
+    /** Check negotiated capabilities and matching dynamic registrations. */
     canRequest(method: LspDocumentFeature, document: LspDocument): boolean {
         const entry = this.#entry(document);
         return !this.#failed(entry) && this.#supports(method, entry);
@@ -468,6 +488,7 @@ export class LspSession {
         for (const item of registrations.values()) if (item.value.method === executeCommandMethod) for (const name of commandOptions(item.value.registerOptions)) values.add(name);
         return Object.freeze([...values]);
     }
+    /** List commands currently advertised by the connected server. */
     commandNames(): readonly string[] { return this.#phase === "ready" && this.#features.has(executeCommandMethod) ? this.#collectCommands() : emptyList; }
     /** Explicit caller policy/confirmation is required; commands are never replayed across a session. */
     requestCommand(command: string, args: readonly JsonValue[] = [], timeoutMs = this.#timeoutMs, authorization?: LspCommandAuthorization): LspCommandCall<JsonValue> {
@@ -483,6 +504,7 @@ export class LspSession {
         return Object.freeze({ id: call.id, cancel: call.cancel, isCurrent, result: call.result.then(result => { if (!isCurrent()) throwStaleRequest(); return result; }) });
     }
     #entry(handle: LspDocument): Entry { const entry = this.#handles.get(handle); if (!entry || this.#documents.get(entry.snapshot.uri) !== entry) throwStaleRequest(); return entry; }
+    /** Report remaining document slots and UTF-16 units for a candidate binding. */
     capacityFor(length: number, previous?: number): Readonly<{ slots: number; units: number }> {
         return {
             slots: this.#documents.size + (previous === undefined ? 1 : 0) - this.#maxDocuments,
@@ -492,6 +514,7 @@ export class LspSession {
     #size(length: number, previous: number): void {
         if (!isNonNegativeInteger(length) || length > this.#maxDocumentUnits || this.#totalUnits - previous + length > this.#maxTotalUnits) invalidRange("LSP document size limit");
     }
+    /** Retain a local document for synchronization with the server. */
     bindDocument(snapshot: LspDocumentSnapshot): LspDocument {
         this.#writable(); const { uri, languageId, documentId, revision, buffer } = snapshot;
         if (!isLspUri(uri) || ![languageId, documentId].every(isLspIdentityPart) || !isNonNegativeInteger(revision)) invalidType("LSP document identity");
@@ -511,6 +534,7 @@ export class LspSession {
         this.#kick(uri);
         return handle;
     }
+    /** @internal */
     [updateBinding](handle: LspDocument, expected: number, revision: number, buffer: TextBuffer,
         getHint: (before: TextBuffer) => ChangeHint | undefined): void {
         this.#writable();
@@ -667,6 +691,7 @@ export class LspSession {
             isCurrent: () => isBindingCurrent()
                 && entry.snapshot === remote.snapshot && this.#remote.get(remote.snapshot.uri) === remote });
     }
+    /** Synchronize the captured document before sending its feature request. */
     requestDocument(method: LspDocumentFeature | "textDocument/prepareRename", document: LspDocument, params: (index: LspLineIndex, snapshot: LspDocumentSnapshot, capture: LspDocumentCapture) => Readonly<Record<string, JsonValue>>): LspCall<JsonValue> {
         this.#writable(); this.#ready(); if (this.#documentCalls.size >= (this.#options.rpc?.maxPending ?? wireLimits.pendingRequests)) throw new RpcError(rpcCodes.pendingLimit, "Too many pending document requests.");
         const feature = method === prepareRenameMethod ? renameMethod : method;
@@ -690,6 +715,7 @@ export class LspSession {
         if (reserved(method)) throw new TypeError("Use the LSP lifecycle or captured document API.");
         return this.#ready();
     }
+    /** Send a request with an optional deadline and synchronization set. */
     request(method: string, params?: JsonValue, timeoutMs = this.#timeoutMs, documents?: readonly LspDocument[]): LspCall<JsonValue> {
         const rpc = this.#customConnection(method);
         if (!isPositiveInteger(timeoutMs)) invalidRange("RPC deadline");
@@ -735,23 +761,28 @@ export class LspSession {
         })();
         return Object.freeze({ result, cancel: () => interrupt(cancelledRequest()) });
     }
+    /** Send a JSON-RPC notification without waiting for a reply. */
     notify(method: string, params?: JsonValue): void { this.#customConnection(method).notify(method, params); }
+    /** Register a handler for requests of one method and return its teardown. */
     onRequest(method: string, handler: LspRequestHandler): () => void {
         this.#writable(); if (!method || method.startsWith("rpc.") || reservedIncoming(method) || method === "window/showMessageRequest" || this.#requests.has(method) || this.#requests.size >= wireLimits.handlers) throw new TypeError("Reserved, duplicate or excessive LSP handler.");
         this.#requests.set(method, handler); if (this.#rpc) this.#requestStops.set(method, this.#installRequest(this.#rpc, this.#epoch, method, handler));
         return () => { if (this.#phase === "disposed") return; this.#writable(); if (this.#requests.get(method) !== handler) return; this.#requests.delete(method); this.#release(this.#requestStops.get(method)); this.#requestStops.delete(method); };
     }
+    /** Subscribe to notifications of one method and return the unsubscribe function. */
     onNotification(method: string, handler: NotificationHandler): () => void {
         this.#writable(); if (!method || method.startsWith("rpc.") || reservedIncoming(method) || !this.#notifications.has(method) && this.#notifications.size >= wireLimits.handlers) throw new TypeError("Reserved or excessive LSP notification."); let handlers = this.#notifications.get(method);
         if (!handlers) { handlers = new Set(); this.#notifications.set(method, handlers); if (this.#rpc) this.#notificationStops.set(method, this.#installNotification(this.#rpc, this.#epoch, method)); } handlers.add(handler);
         return () => { if (this.#phase === "disposed") return; this.#writable(); handlers.delete(handler);
             if (!handlers.size && this.#notifications.get(method) === handlers) { this.#notifications.delete(method); this.#release(this.#notificationStops.get(method)); this.#notificationStops.delete(method); } };
     }
+    /** Ask the server to shut down and close the connection. */
     async shutdown(): Promise<void> {
         this.#writable(); const rpc = this.#ready(), epoch = this.#epoch; do { await this.flush(); this.#ready(epoch); } while (this.#dirty.size || this.#scheduled || this.#pumping); this.#publish("stopping");
         try { const result = await rpc.request("shutdown").result; if (result !== null) invalidType("LSP shutdown result"); if (this.#current(epoch)) rpc.notify("exit"); }
         finally { if (this.#current(epoch)) this.#drop(new Error("LSP session shut down.")); }
     }
+    /** Close the connection while retaining local document bindings. */
     disconnect(): void { this.#writable(); this.#drop(new Error("LSP session disconnected.")); }
     #drop(error: Error, dispose = false): void {
         const failure = error instanceof RpcError ? error : new RpcError(rpcCodes.closed, error.message);
@@ -768,10 +799,12 @@ export class LspSession {
         this.#publish(dispose ? "disposed" : "disconnected", error.message);
         if (dispose) this.#store.close("LSP session");
     }
+    /** Release this handle and its owned resources. */
     dispose(): void {
         if (this.#phase === "disposed" || this.#scope.deferCleanup(() => this.dispose())) return;
         this.#drop(new Error("LSP session disposed."), true);
     }
+    /** Read diagnostic counters on demand. */
     metrics(): LspSessionMetrics {
         const rpc = this.#rpc?.metrics(); return Object.freeze({ documents: this.#documents.size, remoteDocuments: this.#remote.size, registrations: this.#registrations.size, subscriptions: this.#scope.subscriptionCount(),
             scheduledTasks: this.#pauses.size + Number(!!this.#scheduled), pendingDocumentRequests: this.#documentCalls.size, pendingRequests: rpc?.pendingRequests ?? 0, incomingRequests: rpc?.incomingRequests ?? 0 });

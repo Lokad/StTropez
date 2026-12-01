@@ -21,7 +21,9 @@ import { revealSelectionHead } from "./input-caret.ts";
 import { acceptedTypedText, typedTextEvent } from "./input-events.ts";
 
 export interface SignatureControllerOptions {
+    /** Allow the host to suppress a signature lookup. */
     readonly beforeRequest?: () => void;
+    /** Enable the built-in control or configure its behavior. */
     readonly control?: boolean | SignaturePopupOptions;
 }
 export interface SignatureSnapshot {
@@ -33,8 +35,11 @@ export interface SignatureSnapshot {
     readonly signatureCount: number;
 }
 export interface SignatureController extends Observable<SignatureSnapshot> {
+    /** Request signature help for the current call site. */
     readonly request: () => Promise<Outcome<SignatureSnapshot, LanguageRefusal>>;
+    /** Expire the current operation and release its pending work. */
     readonly cancel: () => void;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 type Call = ReturnType<LspSignatureClient["run"]>;

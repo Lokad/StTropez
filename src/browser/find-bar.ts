@@ -12,18 +12,29 @@ import { bindFindCommands } from "./find-controls.ts";
 import { resolveControlStrings, type ControlStrings } from "./control-strings.ts";
 
 export interface FindBarOptions {
+    /** Choose an in-flow bar or an overlay above the editor. */
     readonly placement?: "docked" | "overlay";
+    /** Supply the worker used for regular-expression search. */
     readonly createWorker?: () => Worker;
+    /** Supply display text identifying the current search target. */
     readonly targetLabel?: (editor: TextEditor) => string;
+    /** Supply translated control labels and formatters. */
     readonly strings?: ControlStrings;
 }
 export interface FindBar extends Observable<FindSnapshot | null> {
+    /** Root element owned by this mount. */
     readonly element: HTMLElement;
+    /** Read timing measurements for the active search target when available. */
     readonly metrics: () => FindDiagnostics | null;
+    /** Register the editor or comparison as a search target until detached. */
     readonly attach: (target: TextEditor | TextComparison) => () => void;
+    /** Make the supplied editor the active Find target. */
     readonly setTarget: (editor: TextEditor) => void;
+    /** Open Find and optionally show the replacement field. */
     readonly open: (options?: Readonly<{ replace?: boolean }>) => void;
+    /** Close the bar and return focus to the active editor. */
     readonly close: () => void;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 

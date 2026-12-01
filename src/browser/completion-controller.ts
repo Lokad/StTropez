@@ -39,18 +39,29 @@ type AutomaticInput = { target: DocumentViewSnapshot; text: string; word: boolea
 type PrefixEdit = { before: DocumentViewSnapshot; head: number; backspace: boolean };
 type Invocation = Readonly<{ kind: 1 | 2 | 3; character?: string; automatic?: boolean }>;
 export interface CompletionChoice {
+    /** Display text for this choice. */
     readonly label: string;
+    /** Make this suggestion the active choice. */
     readonly select: () => boolean;
+    /** Insert or replace text with this choice if its capture is current. */
     readonly accept: (mode: "insert" | "replace") => boolean;
 }
 export interface CompletionSnippet {
+    /** Number of the active snippet tab stop. */
     readonly stop: number;
+    /** Position of the active stop in the navigation order. */
     readonly position: number;
+    /** Number of tab stops in this snippet. */
     readonly count: number;
+    /** Available alternatives for the current snippet placeholder. */
     readonly choices: readonly string[];
+    /** Index of the active placeholder choice. */
     readonly choiceIndex: number;
+    /** Move to the next or previous snippet stop. */
     readonly move: (direction: -1 | 1) => boolean;
+    /** Select an alternative for the current snippet placeholder. */
     readonly choose: (index: number) => boolean;
+    /** Leave snippet navigation and retire its tracked ranges. */
     readonly finish: () => boolean;
 }
 export interface CompletionSnapshot {
@@ -70,6 +81,7 @@ export interface CompletionSnapshot {
     readonly resolving: boolean;
 }
 export interface CompletionControllerOptions {
+    /** Request completions automatically from editor input. */
     readonly automatic?: boolean;
     /** Mount a caret-anchored list. Set false for host-rendered choices. */
     readonly control?: boolean;
@@ -79,9 +91,13 @@ export interface CompletionControllerOptions {
     readonly getPageSize?: () => number;
 }
 export interface CompletionController extends Observable<CompletionSnapshot> {
+    /** Request suggestions at the current caret. */
     readonly request: () => Promise<Outcome<CompletionSnapshot, LanguageRefusal | "unsupported-selection" | "read-only">>;
+    /** Expire the current operation and release its pending work. */
     readonly cancel: () => void;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
+    /** Read completion input-handler and command durations in milliseconds. */
     readonly metrics: () => Readonly<{ lastCompletionBeforeInputMs: number; lastCompletionCommandMs: number }>;
 }
 function connectionStatus(phase: LspWorkspaceSnapshot["phase"]): CompletionSnapshot["status"] {

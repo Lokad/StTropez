@@ -28,6 +28,7 @@ export interface LspWorkspaceMetrics {
     readonly protocol: LspSessionMetrics;
 }
 export interface LspScopeAccess extends Pick<LspSession, "commandNames"> {
+    /** Synchronize this scope before sending a cancellable custom request. */
     readonly request: (method: string, params?: JsonValue, options?: Readonly<{ signal?: CancelSignal; timeoutMs?: number }>) =>
         Promise<Outcome<JsonValue, "disconnected">>;
     readonly flush: () => Promise<void>;
@@ -53,22 +54,29 @@ export interface LspWorkspaceScope extends ScopeAccess, Observable<LspWorkspaceS
     readonly [beginReadRequest]: (interrupted: () => void, documents: () => Iterable<LspDocument>) => LspReadRequest;
     /** @internal */
     readonly [bindProject]: (documents: readonly DocumentSnapshot[]) => ReadonlyMap<string, LspDocument>;
+    /** Retain a workspace document in this scope and return its protocol binding. */
     readonly attachDocument: (documentId: DocumentId) => LspDocument;
+    /** Replace the set of project documents retained by this scope. */
     readonly setDocuments: (documents: readonly DocumentSnapshot[]) => ReadonlyMap<string, LspDocument>;
     /** Read-only handle/snapshot validation, including Workspace edits not yet synchronized. */
     readonly isDocumentCurrent: (document: LspDocument, snapshot: LspDocumentSnapshot) => boolean;
+    /** Capture synchronized project documents by URI. */
     readonly captureProject: (method?: LspFeature, documents?: Iterable<LspDocument>) => ReadonlyMap<string, LspDocumentCapture>;
     /** Binding/connection authority independent of this scope's request generation; no new retention. */
     readonly captureBinding: (document: LspDocument, method?: LspFeature) => LspBindingCapture | undefined;
+    /** Observe diagnostic reports for the specified binding. */
     readonly observeDiagnostics: (document: LspDocument) => Observable<LspDiagnosticState>;
+    /** Capture authorization for a negotiated server command. */
     readonly reserveCommand: (applyEdit?: LspRequestHandler) => Readonly<{
         requestCommand: (command: string, args?: readonly JsonValue[], timeoutMs?: number, authorization?: LspCommandAuthorization) => LspCommandCall<JsonValue>; isCurrent: () => boolean; dispose: () => void;
     }>;
+    /** Resolve a server URI to a workspace edit or navigation target. */
     readonly resolveTarget: ResolveRetainedTarget;
     /** Route deferred host callback failures through the provider's existing onError policy. */
     readonly reportError: (error: unknown) => void;
 }
 export interface LspBindingCapture {
+    /** Locally captured protocol identity and document revision. */
     readonly document: LspDocumentSnapshot;
     /** Current local snapshot, including edits awaiting synchronization; undefined after binding authority expires. */
     readonly getSnapshot: () => DocumentSnapshot | undefined;
@@ -97,6 +105,7 @@ export interface LspWorkspaceOptions extends LspSessionOptions {
     readonly resolveTarget?: LspTargetResolver;
     /** Follow workspace language documents and deliver each accepted server report once. */
     readonly onDiagnosticReport?: (documentId: DocumentId, report: LspDiagnostics) => void;
+    /** Limit how many independent request scopes may be live at once. */
     readonly maxScopes?: number;
 }
 
@@ -132,7 +141,9 @@ export class LspWorkspace {
     #disposed = false;
     #command: CommandIntent | undefined;
     #abandoned: CommandReply | undefined;
+    /** Read the latest published state synchronously. */
     readonly getSnapshot: () => LspWorkspaceSnapshot;
+    /** Register a state listener and return the function that removes it. */
     readonly subscribe: (listener: ObservableListener) => () => void;
 
     /** @internal Browser attachments must bind documents from the provider's workspace. */
@@ -371,14 +382,20 @@ export class LspWorkspace {
         delete entry.lease;
         if (lease) void Promise.resolve().then(lease.dispose).catch(error => this.#report(error));
     }
+    /** List commands currently advertised by the connected server. */
     commandNames(): readonly string[] {
         return this.#session.commandNames();
     }
     #synchronizeAll(): void { for (const entry of [...this.#documents.values()]) this.#synchronize(entry); }
+    /** Open the transport, negotiate capabilities and synchronize retained documents. */
     connect(): Promise<void> { this.#writable(); this.#synchronizeAll(); return this.#session.connect(); }
+    /** Wait until the captured document revisions have reached the transport. */
     flush(): Promise<void> { this.#writable(); this.#followDocuments?.(); this.#synchronizeAll(); return this.#session.flush(); }
+    /** Close the connection while retaining local document bindings. */
     disconnect(): void { this.#writable(); this.#session.disconnect(); }
+    /** Reconnect the provider and synchronize its live documents again. */
     async reconnect(): Promise<void> { this.disconnect(); await this.connect(); }
+    /** Ask the server to shut down and close the connection. */
     shutdown(): Promise<void> { this.#writable(); this.#synchronizeAll(); return this.#session.shutdown(); }
 
     async #loadTarget(uri: string, context: LspTargetContext, scopeCurrent: () => boolean): Promise<LspResolvedTarget | undefined> {
@@ -457,6 +474,7 @@ export class LspWorkspace {
         } catch (error) { release(); throw error; }
     }
 
+    /** Own a group of requests and document bindings independently of the connection. */
     createScope(): LspWorkspaceScope {
         this.#writable(); if (this.#scopes.size >= (this.#options.maxScopes ?? wireLimits.scopes)) invalidRange("provider scope limit");
         const scope: Scope = { active: true, generation: 0, close: () => {}, interruptions: new Set() }, documents = new Map<string, LspDocument>();
@@ -658,11 +676,13 @@ export class LspWorkspace {
         });
         return api;
     }
+    /** Read diagnostic counters on demand. */
     metrics(): LspWorkspaceMetrics {
         return Object.freeze({ disposed: this.#disposed, scopes: this.#scopes.size, documents: this.#documents.size,
             documentParticipants: [...this.#documents.values()].reduce((sum, entry) => sum + entry.users.size, 0),
             commandPending: !!this.#command, commandQuarantined: this.getSnapshot().commandRequiresReconnect, protocol: this.#session.metrics() });
     }
+    /** Release this handle and its owned resources. */
     dispose(): void {
         if (this.#disposed || this.#notifications.deferCleanup(() => this.dispose())) return;
         this.#disposed = true;

@@ -3,6 +3,7 @@ import { throwError, throwDisposed } from "./bounds.ts";
 export type AfterDelivery = (work: () => void) => void;
 export type ObservableListener = (afterDelivery: AfterDelivery) => void;
 export interface Observable<T> {
+    /** Read the latest published state synchronously. */
     readonly getSnapshot: () => T;
     /** The listener can queue writes with afterDelivery, including when it unsubscribes itself. */
     readonly subscribe: (listener: ObservableListener) => () => void;

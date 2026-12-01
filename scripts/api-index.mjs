@@ -1,6 +1,7 @@
 import { posix, relative, resolve, sep } from "node:path";
 import ts from "typescript-demo";
 import { libraryModules } from "./library-entries.mjs";
+import { publicDeclarationIssues } from "./public-declarations.mjs";
 
 export const apiIndexPath = "docs/api.md";
 
@@ -23,10 +24,12 @@ export function renderApiIndex(root) {
             module: ts.ModuleKind.NodeNext,
             allowImportingTsExtensions: true,
             noEmit: true,
+            strict: true,
             types: []
         }
     );
     const checker = program.getTypeChecker();
+    const contracts = new Set();
     const lines = [
         "# Public API index",
         "",
@@ -49,6 +52,7 @@ export function renderApiIndex(root) {
         const symbols = checker.getExportsOfModule(entry).sort((a, b) => a.name.localeCompare(b.name, "en"));
         for (const symbol of symbols) {
             const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+            contracts.add(target);
             const declaration = target.declarations?.[0];
             if (!declaration) throw new Error(`Cannot locate ${specifier} export ${symbol.name}.`);
             const path = relative(root, declaration.getSourceFile().fileName).split(sep).join("/");
@@ -61,6 +65,18 @@ export function renderApiIndex(root) {
                     : exportKind(target, checker);
             lines.push(`| [\`${symbol.name}\`](${url}) | ${kind} | ${comment.replaceAll("|", "\\|")} |`);
         }
+    }
+    const issues = publicDeclarationIssues(program, contracts);
+    if (issues.length) {
+        throw new Error(
+            issues
+                .map(({ node, owner, message }) => {
+                    const file = node.getSourceFile();
+                    const line = file.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+                    return `${relative(root, file.fileName)}:${line} ${owner}: ${message}`;
+                })
+                .join("\n")
+        );
     }
     return lines.join("\n") + "\n";
 }

@@ -10,8 +10,11 @@ export interface RpcMetrics {
 }
 export type RpcId = string | number | null;
 export interface RpcTransport {
+    /** Send a serialized JSON-RPC message through this transport. */
     readonly send: (message: string) => void;
+    /** Receive incoming transport messages and closure notifications until unsubscribed. */
     readonly subscribe: (listener: Readonly<{ message: (message: string) => void; close: (reason: Error) => void }>) => () => void;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 /** In-memory client and server endpoints for scripting a provider with a host-controlled delivery queue. */
@@ -47,15 +50,21 @@ export function createRpcTransportPair(enqueue: (deliver: () => void) => void): 
 /** Hosts supply scheduling; this module imports no platform, networking or storage APIs. */
 export type RpcScheduler = (delayMs: number, callback: () => void) => () => void;
 export interface RpcOptions {
+    /** Defer a callback by the requested milliseconds and return its cancellation function. */
     readonly schedule: RpcScheduler;
+    /** Default request timeout in milliseconds. */
     readonly timeoutMs?: number;
+    /** Limit outstanding requests on one connection. */
     readonly maxPending?: number;
+    /** Maximum UTF-16 code units accepted in one transport message. */
     readonly maxMessageUnits?: number;
     /** Maximum JSON values per transport message, including a batch; defaults to maxMessageUnits. */
     readonly maxJsonNodes?: number;
     /** Whether local cancellation/deadline expiry may notify the peer; local rejection always occurs. */
     readonly notifyCancellation?: () => boolean;
+    /** Receive failures reported by this owner. */
     readonly onError?: (error: Error) => void;
+    /** Receive the connection’s close notification. */
     readonly onClose?: (error: Error) => void;
 }
 export interface RpcCall<T> {
@@ -133,6 +142,7 @@ export class JsonRpcConnection {
         return this.#encode({ jsonrpc: "2.0", ...(id === undefined ? {} : { id }),
             method, ...(params === undefined ? {} : { params }) });
     }
+    /** Send a JSON-RPC request and return its result and cancellation handle. */
     request(method: string, params?: unknown, timeoutMs = this.#timeoutMs): RpcCall<JsonValue> {
         methodName(method);
         if (this.#disposed) throw closedConnection();
@@ -154,14 +164,17 @@ export class JsonRpcConnection {
         if (this.#pending.get(id) === entry) this.#send(encoded); else this.#release(entry.stop);
         return Object.freeze({ id, result, cancel: () => cancel(cancelledRequest()) });
     }
+    /** Send a JSON-RPC notification without waiting for a reply. */
     notify(method: string, params?: unknown): void {
         methodName(method); if (this.#disposed) throw closedConnection();
         if (!this.#send(this.#outgoing(method, params))) throw closedConnection("RPC transport is closed.");
     }
+    /** Register a handler for requests of one method and return its teardown. */
     onRequest(method: string, handler: RequestHandler): () => void {
         methodName(method); if (this.#disposed || this.#requests.has(method)) throw new Error("RPC request handler is unavailable.");
         this.#requests.set(method, handler); return () => { if (this.#requests.get(method) === handler) this.#requests.delete(method); };
     }
+    /** Subscribe to notifications of one method and return the unsubscribe function. */
     onNotification(method: string, handler: NotificationHandler): () => void {
         methodName(method); if (this.#disposed) throw new Error("RPC connection is closed.");
         let handlers = this.#notifications.get(method); if (!handlers) { handlers = new Set(); this.#notifications.set(method, handlers); }
@@ -250,8 +263,10 @@ export class JsonRpcConnection {
             : error instanceof RpcError ? failure(id, error.code, error.message, error.data) : failure(id, rpcCodes.internalError, "Internal error"))
             .finally(() => { if (this.#incoming.get(id) === entry) this.#incoming.delete(id); listeners.clear(); });
     }
+    /** Read diagnostic counters on demand. */
     metrics(): RpcMetrics { return Object.freeze({ disposed: this.#disposed, pendingRequests: this.#pending.size, incomingRequests: this.#incoming.size,
         requestHandlers: this.#requests.size, notificationHandlers: [...this.#notifications.values()].reduce((n, handlers) => n + handlers.size, 0) }); }
+    /** Release this handle and its owned resources. */
     dispose(reason: Error = closedConnection()): void {
         if (this.#disposed) return; this.#disposed = true; this.#release(this.#stopListening);
         for (const entry of this.#pending.values()) { this.#release(entry.stop); entry.reject(reason); } this.#pending.clear();

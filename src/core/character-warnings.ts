@@ -12,7 +12,9 @@ const labels = {
 } satisfies Record<CharacterWarningKind, string>;
 export type CharacterWarningKind = "bidi-control" | "invisible" | "bom" | "non-breaking-space" | "unusual-space";
 export interface CharacterWarningOptions {
+    /** Choose which classes of potentially confusing characters to highlight. */
     readonly categories?: Partial<Readonly<Record<CharacterWarningKind, boolean>>>;
+    /** Exclude allowed characters from warnings. */
     readonly allow?: readonly string[];
 }
 export interface CharacterWarningConfiguration {

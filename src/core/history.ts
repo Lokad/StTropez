@@ -5,9 +5,13 @@ export type { Selection } from "./selections.ts";
 
 export type EditKind = "typing" | "delete" | "paste" | "composition" | "form" | "refactor" | "proposal" | "live" | "replace" | "canonical";
 export interface HistoryOptions {
+    /** Maximum number of retained undo groups. */
     readonly maxGroups?: number;
+    /** Maximum number of changes retained in history. */
     readonly maxChanges?: number;
+    /** Maximum number of changed UTF-16 units retained in history. */
     readonly maxChangedUnits?: number;
+    /** Maximum number of selection ranges retained in history. */
     readonly maxSelectionRanges?: number;
 }
 export interface HistorySnapshot {

@@ -29,13 +29,21 @@ import { createCooperativeRunner } from "./cooperative-runner.ts";
 
 /** Set pane settings, scroll linking and optional review controls. */
 export interface TextComparisonOptions<State extends TokenizerState = TokenizerState> {
+    /** Label for this mount in the browser’s accessibility tree. */
     readonly ariaLabel?: string;
+    /** Maximum comparison work units per cooperative step. */
     readonly workBudget?: number;
+    /** Show the built-in comparison controls. */
     readonly controls?: boolean;
+    /** Supply translated control labels and formatters. */
     readonly strings?: ControlStrings;
+    /** Synchronize scrolling of the working and baseline panes. */
     readonly scrollLinked?: boolean;
+    /** Align unchanged lines by padding the shorter side of each change. */
     readonly rowsAligned?: boolean;
+    /** Initial language and viewport settings for this mount. */
     readonly settings?: EditorSettings<State>;
+    /** Ask the host for a line number when the Go to Line command runs. */
     readonly requestLine?: LinePrompt;
 }
 export interface TextComparisonSnapshot {
@@ -62,6 +70,7 @@ export interface TextComparisonDiagnostics {
     readonly disposed: boolean;
 }
 export interface TextComparisonHunk extends ComparisonHunk {
+    /** Select this captured change if both sides are still current. */
     readonly select: () => boolean;
 }
 /** Both pane views and layout for one working resource. The reference view belongs to its captured baseline. */
@@ -76,19 +85,33 @@ export interface ComparisonViewState {
 }
 /** Two review panes with hunk navigation and guarded reversion against the captured baseline. */
 export interface TextComparison extends Observable<TextComparisonSnapshot> {
+    /** Root element owned by this mount. */
     readonly element: HTMLDivElement;
+    /** Headless comparison state and revision-checked actions for both panes. */
     readonly controller: ComparisonController;
+    /** Commands registered for navigating and acting on the comparison. */
     readonly commands: EditorCommands;
+    /** Mounted baseline and working editors. */
     readonly panes: Readonly<{ working: TextEditor; baseline: TextEditor }>;
+    /** Return the editor currently targeted by comparison commands. */
     readonly activePane: () => TextEditor;
+    /** Read diff step durations and alignment diagnostics. */
     readonly metrics: () => TextComparisonDiagnostics;
+    /** Capture selection, folds and scroll anchors for later restoration. */
     readonly captureView: () => ComparisonViewState | undefined;
+    /** Restore the captured pane state against the current document. */
     readonly restoreView: (saved: ComparisonViewState | undefined, options?: ViewRestoreOptions) => Outcome<void, "view-unavailable">;
+    /** Enable or disable synchronized scrolling between panes. */
     readonly setScrollLinked: (linked: boolean) => void;
+    /** Enable or disable padding that aligns matching rows. */
     readonly setRowsAligned: (aligned: boolean) => void;
+    /** Move the active pane to the previous or next change. */
     readonly navigateHunk: (direction: -1 | 1) => boolean;
+    /** Restore the selected working hunk from its current baseline. */
     readonly revertSelectedHunk: (shown?: TextComparisonSnapshot) => boolean;
+    /** Read the current hunk at a zero-based index. */
     readonly hunkAt: (index: number) => TextComparisonHunk | undefined;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 

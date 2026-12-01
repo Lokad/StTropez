@@ -10,8 +10,11 @@ import type { InlineDecoration } from "./viewport.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 export interface EditorDiagnostic extends Pick<LspDiagnostic, "message" | "severity" | "source" | "code" | "tags"> {
+    /** Inclusive start in UTF-16 document offsets. */
     readonly from: number;
+    /** Exclusive end in UTF-16 document offsets. */
     readonly to: number;
+    /** Select this diagnostic’s current range in the issuing pane. */
     readonly select: () => boolean;
 }
 
@@ -33,11 +36,15 @@ export interface DiagnosticSnapshot {
     readonly unversionedDiagnostics: readonly string[];
 }
 export interface DiagnosticControllerOptions {
+    /** Show diagnostic markers in the editor. */
     readonly paint?: boolean;
 }
 export interface DiagnosticController extends Observable<DiagnosticSnapshot> {
+    /** Resume delivery of diagnostics to this pane. */
     readonly resume: () => void;
+    /** Suspend diagnostics in this pane. */
     readonly pause: () => void;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 

@@ -27,7 +27,9 @@ export interface DocumentColorChoice extends LspDocumentColor {
 }
 type Changes = readonly ChangedDocument[];
 export interface ColorPresentationChoice {
+    /** Display text for this choice. */
     readonly label: string;
+    /** Apply this presentation or request a review of its edits. */
     readonly select: {
         (options: Readonly<{ review: true }>): Outcome<ColorPresentationReview, "read-only">;
         (options?: Readonly<{ review?: false }>): Outcome<Changes, "read-only">;
@@ -35,12 +37,19 @@ export interface ColorPresentationChoice {
     };
 }
 export interface ColorPresentationReview {
+    /** Color occurrence captured from the working document. */
     readonly reference: DocumentColorChoice;
+    /** RGBA value selected for the proposed replacement. */
     readonly proposed: LspColor;
+    /** Server presentation whose edits are under review. */
     readonly choice: ColorPresentationChoice;
+    /** Text replacements that would apply this presentation. */
     readonly edits: readonly TextEdit[];
+    /** Per-document edit details available for review. */
     readonly notes: readonly LspWorkspaceEditNote[];
+    /** Indicates whether the captured edits can currently be applied. */
     readonly canApply: boolean;
+    /** Apply the reviewed edits if their targets are still current. */
     readonly apply: () => Outcome<Changes, "read-only">;
 }
 export interface DocumentColorSnapshot {
@@ -52,16 +61,25 @@ export interface DocumentColorSnapshot {
     readonly changed: boolean;
 }
 export interface DocumentColorControllerOptions {
+    /** Enable the picker and optionally apply the presentation as the color changes. */
     readonly control?: boolean | "apply-on-change";
+    /** Show inline swatches or supply a callback for painted colors. */
     readonly paint?: boolean | ((item: LspDocumentColor) => void);
 }
 export interface DocumentColorController extends Observable<DocumentColorSnapshot> {
+    /** Look up the color occurrence at a document offset. */
     readonly colorAt: (offset: number) => LspDocumentColor | undefined;
+    /** Open the built-in color control for a current occurrence. */
     readonly openPicker: (mark: LspDocumentColor) => boolean;
+    /** Show or hide inline color swatches. */
     readonly setSwatches: (enabled: boolean) => void;
+    /** Read document colors for the current editor revision. */
     readonly request: () => Promise<Outcome<readonly DocumentColorChoice[], LanguageRefusal>>;
+    /** Close the pending presentation preview. */
     readonly dismissPreview: () => void;
+    /** Expire the current operation and release its pending work. */
     readonly cancel: () => void;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 type Capture = CapturedViewRequest;

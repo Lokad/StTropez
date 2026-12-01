@@ -7,6 +7,7 @@ import type { SignatureSnapshot } from "./signature-controller.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 export interface SignaturePopupOptions {
+    /** Show controls for stepping through signature overloads. */
     readonly overloadControls?: boolean;
 }
 

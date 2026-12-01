@@ -21,9 +21,13 @@ import type { TextEditor } from "./text-editor.ts";
 type Changes = readonly ChangedDocument[];
 
 export interface RenamePreview {
+    /** Proposed replacement name. */
     readonly name: string;
+    /** Indicates whether the captured edits can currently be applied. */
     readonly canApply: boolean;
+    /** Read a bounded slice of the proposed workspace edit for review. */
     readonly readEdits: (first: number, end: number) => LspEditNotes | undefined;
+    /** Apply the reviewed edits if their targets are still current. */
     readonly apply: () => Outcome<Changes, "read-only" | "no-change">;
 }
 export interface RenameSnapshot {
@@ -33,13 +37,19 @@ export interface RenameSnapshot {
     readonly changes: Changes;
 }
 export interface RenameControllerOptions {
+    /** Enable the built-in control or configure its behavior. */
     readonly control?: boolean | RenamePopupOptions;
 }
 export interface RenameController extends Observable<RenameSnapshot> {
+    /** Prepare or execute a rename from the captured caret position. */
     request(name: string, options: Readonly<{ review: true }>): Promise<Outcome<RenamePreview, LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
+    /** Prepare or execute a rename from the captured caret position. */
     request(name: string, options?: Readonly<{ review?: false }>): Promise<Outcome<Changes, LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
+    /** Prepare or execute a rename from the captured caret position. */
     request(name: string, options: Readonly<{ review?: boolean }>): Promise<Outcome<RenamePreview | Changes, LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
+    /** Expire the current operation and release its pending work. */
     cancel(): void;
+    /** Release this handle and its owned resources. */
     dispose(): void;
 }
 type Job = { source: CapturedViewRequest; project: ReturnType<typeof retainEditProject>;

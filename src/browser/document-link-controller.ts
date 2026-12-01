@@ -16,11 +16,17 @@ import { retainDocuments } from "./retained-documents.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 export interface DocumentLinkChoice {
+    /** Inclusive start in UTF-16 document offsets. */
     readonly from: number;
+    /** Exclusive end in UTF-16 document offsets. */
     readonly to: number;
+    /** Text the server supplied for the link tooltip. */
     readonly tooltip: string;
+    /** Resolved target URI when one is already available. */
     readonly target: string | null;
+    /** Indicates whether the provider can resolve a missing link target. */
     readonly canResolve: boolean;
+    /** Resolve the target if needed and pass the current URI to the host. */
     readonly open: (present: (uri: string) => void) => Promise<Outcome<string, "view-unavailable" | "resolving" | "no-target">>;
 }
 export interface DocumentLinkSnapshot {
@@ -29,13 +35,19 @@ export interface DocumentLinkSnapshot {
     readonly message: string;
 }
 export interface DocumentLinkControllerOptions {
+    /** Decorate document links in the editor. */
     readonly paint?: boolean;
 }
 export interface DocumentLinkController extends Observable<DocumentLinkSnapshot> {
+    /** Ask the provider for links in the current document. */
     readonly request: () => Promise<Outcome<readonly DocumentLinkChoice[], LanguageRefusal>>;
+    /** Expire the current operation and release its pending work. */
     readonly cancel: () => void;
+    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
+    /** Show or hide decorations for document links. */
     readonly setPaint: (enabled: boolean) => void;
+    /** Read the link covering the document offset. */
     readonly linkAt: (offset: number) => DocumentLinkChoice | undefined;
 }
 type Watched = { item: LspDocumentLink; isCurrent(): boolean };

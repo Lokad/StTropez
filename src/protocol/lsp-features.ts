@@ -23,11 +23,16 @@ export interface LspDiagnostic {
     readonly placement: "placed" | "out-of-bounds";
     readonly from: number | null;
     readonly to: number | null;
+    /** Diagnostic text supplied by the server. */
     readonly message: string;
+    /** LSP severity number when supplied by the server. */
     readonly severity: number | null;
+    /** Name of the tool that reported the diagnostic. */
     readonly source: string | null;
+    /** Diagnostic identifier supplied by the server. */
     readonly code?: number | string;
     readonly codeDescription?: Readonly<{ href: string }>;
+    /** LSP diagnostic tags such as unnecessary or deprecated. */
     readonly tags?: readonly number[];
     readonly relatedInformation?: readonly Readonly<{ location: Readonly<{ uri: string; range: LspRange }>; message: string }>[];
     readonly data?: JsonValue;
@@ -78,9 +83,13 @@ export type LspHover = Readonly<{ text: string; content: DocumentationContent; r
 export type LspLocationTarget = Pick<LspDocumentCapture, "document" | "index" | "isCurrent">;
 export interface LspLocation {
     readonly target: LspLocationTarget;
+    /** Inclusive start in UTF-16 document offsets. */
     readonly from: number;
+    /** Exclusive end in UTF-16 document offsets. */
     readonly to: number;
+    /** Full target range supplied by the server. */
     readonly targetRange: Readonly<{ from: number; to: number }>;
+    /** Source selection range supplied by the server for this link. */
     readonly originRange: Readonly<{ from: number; to: number }> | null;
 }
 export interface LspEditTarget extends LspLocationTarget {

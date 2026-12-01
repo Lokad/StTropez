@@ -284,18 +284,24 @@ export class TextBuffer {
     static from(text: string): TextBuffer {
         return new TextBuffer(original(text));
     }
+    /** Number of UTF-16 code units in the text. */
     get length(): number { return this.#root?.length ?? 0; }
+    /** Number of LF-delimited lines, including a final empty line after a trailing LF. */
     get lineCount(): number { return 1 + (this.#root?.breaks ?? 0); }
     /** Longest LF-delimited line in raw UTF-16 units. No document export or line scan. */
     get longestLineLength(): number { return this.#root?.longest ?? 0; }
+    /** Return text between two UTF-16 offsets. */
     slice(from: number, to: number): string {
         validateRange(this.length, from, to);
         return rangeText(this.#root, from, to);
     }
+    /** Iterate the text pieces in a range without building a contiguous string. */
     chunks(from = 0, to = this.length): Iterable<string> { validateRange(this.length, from, to); return ranges(this.#root, from, to); }
     /** Explicit whole-text export. Document/viewport subscribers should use ranges and line indexes. */
     text(): string { return rangeText(this.#root, 0, this.length); }
+    /** Return a new buffer with the specified range replaced. */
     replace(from: number, to: number, insert: string): TextBuffer { return this.apply([{ from, to, insert }]).buffer; }
+    /** Apply edits in the original coordinates and return the buffer and position map. */
     apply(edits: readonly TextEdit[]): BufferChange {
         const effective = changedTextEdits(this, edits);
         const mapping = new PositionMap(this.length, effective);
@@ -311,6 +317,7 @@ export class TextBuffer {
         }
         return Object.freeze({ buffer, mapping, changedUnits: effective.reduce((sum, edit) => sum + edit.to - edit.from + edit.insert.length, 0) });
     }
+    /** Return the zero-based line containing the offset. */
     lineAt(offset: number): number {
         validateRange(this.length, offset); let node = this.#root, count = 0;
         while (node?.kind === "branch") {
@@ -319,14 +326,17 @@ export class TextBuffer {
         }
         return node ? count + lowerBound(node.backing.lines, node.from + offset) - node.firstLine : count;
     }
+    /** Read one line and its document offsets by zero-based line number. */
     line(index: number): BufferLine {
         const from = this.offsetAt(index), to = lineContentEnd(this, index), buffer = this;
         return Object.freeze({ from, to, get text() { return buffer.slice(from, to); } });
     }
+    /** Convert a UTF-16 offset to a zero-based line and column. */
     positionAt(offset: number): BufferPosition {
         const line = this.lineAt(offset), start = this.offsetAt(line);
         return Object.freeze({ line, column: Math.min(offset, lineContentEnd(this, line)) - start });
     }
+    /** Convert a zero-based line and column to a UTF-16 offset. */
     offsetAt(position: number | BufferPosition): number {
         if (typeof position !== "number") {
             if (!position || !Number.isSafeInteger(position.line) || !isNonNegativeInteger(position.column))
@@ -370,6 +380,7 @@ export class TextBuffer {
         }
         return left.done === right.done;
     }
+    /** Read the piece-tree height and retained buffer storage. */
     metrics(): Readonly<{ length: number; lineCount: number; height: number; retention: BufferRetention }> {
         return Object.freeze({ length: this.length, lineCount: this.lineCount, height: this.#root?.height ?? 0,
             retention: TextBuffer.retained([this]) });

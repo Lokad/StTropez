@@ -4,6 +4,7 @@ import type { DocumentationContent, DocumentationInline } from "../core/document
 export interface DocumentationOptions {
     /** Opaque destinations are inert unless the host explicitly supplies an opening policy. */
     readonly canOpenLink?: (target: string) => boolean;
+    /** Open a URI accepted by the host’s link policy. */
     readonly openLink?: (target: string) => void;
 }
 
