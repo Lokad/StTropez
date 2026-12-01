@@ -84,7 +84,7 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`PositionMapper`](../src/core/positions.ts) | type |  |
 | [`PositionMapping`](../src/core/positions.ts) | interface |  |
 | [`ResourceKey`](../src/core/workspace.ts) | interface | Persistent host key for a resource, scoped by project and variant. |
-| [`ResourceLease`](../src/core/workspace.ts) | interface |  |
+| [`ResourceLease`](../src/core/workspace.ts) | interface | Keeps a document in its workspace until the lease is disposed. |
 | [`ResourceLoad`](../src/core/workspace.ts) | interface | Accept or reject the result of one load while it owns the resource. |
 | [`ResourceMetadata`](../src/core/workspace.ts) | interface | Loading, permission, dirty and save state available without reading the document text. |
 | [`ResourceSnapshot`](../src/core/workspace.ts) | type |  |

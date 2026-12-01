@@ -144,13 +144,15 @@ export class Store<T> {
             };
         } });
     }
-    close(owner: string): void {
+    close(owner: string, keepFinalDelivery = false): void {
         this.#closed = owner;
-        this.clearSnapshotListeners();
+        this.clearSnapshotListeners(keepFinalDelivery);
     }
-    clearSnapshotListeners(): void {
+    clearSnapshotListeners(keepFinalDelivery = false): void {
         this.#scope?.subscriptionChanged(-this.#subscriptions.size);
-        for (const registration of this.#subscriptions.keys()) registration.active = false;
+        if (!keepFinalDelivery) {
+            for (const registration of this.#subscriptions.keys()) registration.active = false;
+        }
         this.#subscriptions.clear();
     }
     get(): T { return this.#value; }

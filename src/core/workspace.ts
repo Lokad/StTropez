@@ -137,8 +137,7 @@ export interface WorkspaceSnapshot {
     readonly resources: readonly ResourceMetadata[];
     readonly documents: readonly DocumentSnapshot[];
 }
-/** Identifies a document in its originating workspace across a delayed operation. */
-export type ResourceTarget = Readonly<{ workspace: symbol; documentId: DocumentId }>;
+/** Keeps a document in its workspace until the lease is disposed. */
 export interface ResourceLease {
     /** Identify the captured document within its owning workspace. */
     readonly documentId: DocumentId;
@@ -358,7 +357,6 @@ let nextWorkspace = 0;
 
 /** Framework-free resource ownership and versioned transactions. All I/O is supplied by a host. */
 export class Workspace {
-    readonly #lifetime = Symbol("workspace");
     readonly #idPrefix = moduleId + "-" + ++nextWorkspace;
     #nextId = 0;
     #nextAttachmentId = 0;
@@ -623,15 +621,6 @@ export class Workspace {
         record.views.set(viewId, { handle, state, folds, inputs: 0 });
         return handle;
     }
-    /** @internal Capture a resource for deferred ownership checks. */
-    captureResource(documentId: DocumentId): ResourceTarget {
-        this.#requireDocument(documentId); return Object.freeze({ workspace: this.#lifetime, documentId });
-    }
-    /** @internal Resolve an identity captured by an attachment. */
-    resolveResource(target: ResourceTarget): TextResourceHandle | undefined {
-        return target.workspace === this.#lifetime ? this.#records.get(target.documentId)?.handle : undefined;
-    }
-
     /** Apply edits to the captured document revision. */
     edit(request: EditRequest): EditResult {
         return singleRevision(this.editDocuments([request]));
@@ -1025,7 +1014,7 @@ export class Workspace {
             used = true;
             try {
                 if (previous) await previous;
-                if (typeof operation !== "function" && operation.kind === "abandoned") return operation;
+                if (typeof operation !== "function" && operation?.kind === "abandoned") return operation;
                 const current = record.metadata.get();
                 const submission = Object.freeze({ id, documentId, key: initial.metadata.key, revision, text: value,
                     expectedServerVersion: reviewedVersion === undefined ? current.serverVersion : reviewedVersion });
@@ -1035,9 +1024,14 @@ export class Workspace {
                     status("saving");
                     response = await operation(submission);
                 } else response = operation;
-                if (response.kind === "failed") {
+                if (typeof operation !== "function" && response?.kind === "failed") {
                     status("failed");
                     return response;
+                }
+                if (!(response?.kind === "saved" || response?.kind === "conflict"
+                    || response?.kind === "unknown" && typeof response.storedValue === "string")
+                    || typeof response.serverVersion !== "string") {
+                    return invalidType("save response");
                 }
                 if (response.kind === "saved") return Object.freeze({ kind: "saved", receipt: accept(submission, response) });
                 if (response.kind === "unknown") {
@@ -1095,6 +1089,7 @@ export class Workspace {
             metadata: { ...state.metadata, state: "released", dirty: false, failure: null } }, changed);
         record.history.set(Object.freeze({ undoDepth: 0, redoDepth: 0 }), changed); this.#syncHistory(changed);
         this.#publish(changed);
+        for (const store of [record.state, record.metadata, record.history, record.document]) store.close("Resource", true);
     }
     #projectDocument(record: ResourceRecord, changed: Set<Store<unknown>>): void {
         const state = record.state.get(), previous = record.document.get();
