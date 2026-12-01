@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Workspace } from "../src/index.ts";
 import { applyTextEdits } from "../src/core/changes.ts";
-import type { DocumentChange } from "../src/index.ts";
+import type { DocumentChange, TextEdit } from "../src/index.ts";
 
 function fixture() {
     const workspace = new Workspace();
@@ -296,7 +296,15 @@ test("invalid edit batches leave the document untouched", () => {
     const { workspace, documentId } = fixture();
     assert.throws(() => workspace.edit({ documentId, expectedRevision: 0, origin: "host", edits: [
         { from: 0, to: 2, insert: "x" }, { from: 1, to: 3, insert: "y" },
-    ] }));
+    ] }), /overlap/);
+    for (const [edit, reason] of [
+        [{ from: 0, to: 4, insert: "" }, /outside the document/],
+        [{ from: 2, to: 1, insert: "" }, /end precedes/],
+        [{ from: 0.5, to: 2, insert: "" }, /integer offsets/],
+        [{ from: 0, to: 1 }, /insert as a string/],
+    ] as const) {
+        assert.throws(() => workspace.edit({ documentId, expectedRevision: 0, origin: "host", edits: [edit as TextEdit] }), reason);
+    }
     assert.equal(workspace.document(documentId).revision, 0);
     assert.equal(applyTextEdits("a😀b", [{ from: 1, to: 3, insert: "z" }]), "azb");
 });

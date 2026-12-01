@@ -1,6 +1,6 @@
 export { attachLineTokenizer, type LineTokenizerOptions } from "./line-tokenizer.ts";
 export type { PointerDwell, PointerDwellOptions, PointerDwellPosition } from "./pointer-dwell.ts";
-export type { EditorCommand, EditorCommands, EditorKeymap } from "./command-registry.ts";
+export type { BuiltinCommandId, EditorCommand, EditorCommands, EditorKeymap } from "./command-registry.ts";
 export type { ViewRestoreOptions, ViewRestoreResult, ViewState } from "./view-state.ts";
 export { editRefusedEvent } from "./input-events.ts";
 export type { EditRefusedDetail, InputConflictDetail } from "./input-events.ts";

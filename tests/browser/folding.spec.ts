@@ -385,7 +385,7 @@ test("disposing fold discovery releases its shortcuts and a conflicting remount 
         let conflict = "";
         try { f.discoverFolds(() => []); } catch (error) { conflict = String(error); }
         const partial = f.commands.list().filter(entry => entry.id.startsWith("fold."));
-        const retired = f.commands.run(id);
+        const retired = f.commands.get(id) !== undefined;
         // The remaining host binding handles the French dead-key position.
         const node = document.querySelector<HTMLTextAreaElement>("#primary textarea")!;
         node.dispatchEvent(new KeyboardEvent("keydown", { key: "Dead", code: "BracketLeft", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));

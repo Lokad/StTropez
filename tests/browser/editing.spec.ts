@@ -699,12 +699,15 @@ test("a rebound chord belongs to its editor and leaves host field editing local"
             enabled = false; const disabled = commands.run("sample.action");
             const listed = commands.list().find(entry => entry.id === "sample.action");
             command.dispose();
-            return { prefix, chord, afterBlur, afterMove, local, composing, shiftedDigit, disabled, listed, retired: commands.run("sample.action"), calls,
+            let retired = "";
+            try { commands.run("sample.action"); } catch (error) { retired = (error as Error).message; }
+            return { prefix, chord, afterBlur, afterMove, local, composing, shiftedDigit, disabled, listed, retired, calls,
                 initial, frozen: Object.isFrozen(initial), unbound, rebound, disposed: keymap.getShortcuts("sample.action") };
         } finally { command.dispose(); document.body.removeEventListener("keydown", forward); host.remove(); }
     });
     expect(keys).toEqual({ prefix: true, chord: true, afterBlur: false, afterMove: false, local: false, composing: false, disabled: false,
-        shiftedDigit: true, listed: { id: "sample.action", label: "Sample action", owner: "host", category: "General", enabled: false }, retired: false, calls: 2,
+        shiftedDigit: true, listed: { id: "sample.action", label: "Sample action", owner: "host", category: "General", enabled: false },
+        retired: expect.stringContaining("Unknown command: sample.action"), calls: 2,
         initial: ["Ctrl+k Ctrl+j"], frozen: true, unbound: [], rebound: ["Ctrl+k Ctrl+j"], disposed: [] });
 });
 

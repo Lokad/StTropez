@@ -1,6 +1,19 @@
 import { invalidRange } from "../core/bounds.ts";
 import { listenUntil } from "./listen.ts";
 import type { TextEditor } from "./text-editor.ts";
+import type { BaseCommandId } from "./editor-commands.ts";
+import type { FoldCommand } from "./folding-controller.ts";
+
+type Step = "previous" | "next";
+export type BuiltinCommandId = BaseCommandId | FoldCommand
+    | `comparison.${"nextChange" | "previousChange"}`
+    | `find.${"open" | "replace" | Step | `query.${Step}` | "replaceCurrent" | "replaceAll" | "insertLineBreak" | "close" | "toolbar.close"}`
+    | `completion.${"request" | "dismiss" | Step | `page-${Step}` | "move-left" | "move-right" | "insert" | "replace"}`
+    | `snippet.${Step | `choice-${Step}`}` | `signature.${"request" | "dismiss" | Step}`
+    | `locations.${"definition" | "references" | Step | "pageUp" | "pageDown" | "open" | "dismiss"}`
+    | `hover.${"inspect" | "dismiss"}` | `rename.${"start" | "dismiss" | "submit" | "preview"}`
+    | `quickfix.${"show" | "apply" | "dismiss" | Step}` | "link.open" | "color.edit";
+type CommandId = BuiltinCommandId | (string & {});
 
 export type EditorCommand = Readonly<{
     id: string;
@@ -20,28 +33,29 @@ export const builtinKeyPriority = {
 /** Register, inspect and run commands on a specific editor mount. */
 export type EditorCommands = Readonly<{
     register: (command: EditorCommand, shortcuts?: BindingOptions & { readonly keys: readonly string[] }) => { dispose(): void };
-    run: (id: string, argument?: unknown) => boolean;
-    get: (id: string, argument?: unknown) => CommandInfo | undefined;
+    run: (id: CommandId, argument?: unknown) => boolean;
+    get: (id: CommandId, argument?: unknown) => CommandInfo | undefined;
     list: () => readonly CommandInfo[];
 }>;
 /** Bind shortcuts for this mount and forward a shared shortcut from a host control. */
 export type EditorKeymap = Readonly<{
-    bind: (keys: string, id: string, options?: BindingOptions) => { dispose(): void };
+    bind: (keys: string, id: CommandId, options?: BindingOptions) => { dispose(): void };
     unbind: (keys: string) => void;
     /** Configured sequences for this command on this mount, including shared shortcuts. */
-    getShortcuts: (id: string) => readonly string[];
+    getShortcuts: (id: CommandId) => readonly string[];
     /** Dispatch shared bindings from a host-owned control. Editor input dispatches its own keys. */
     handle: (event: KeyboardEvent) => boolean;
 }>;
 
 const modifiers = ["ctrl", "meta", "alt", "shift"];
+const namedKey = /^(?:enter|tab|space|plus|escape|backspace|delete|insert|home|end|page(?:up|down)|arrow(?:up|down|left|right)|f[1-9]\d?|contextmenu|pause|printscreen|clear|help|capslock|scrolllock|numlock|copy|cut|paste|undo|redo|select|find|cancel|audiovolume(?:up|down|mute)|media(?:playpause|stop|tracknext|trackprevious))$/;
 export function isModifierKey(key: string): boolean {
     return ["Control", "Meta", "Alt", "Shift"].includes(key);
 }
 function stroke(text: string, apple: boolean): string {
     const parts = text.toLowerCase().split("+"), key = parts.pop()!;
     const names = parts.map(part => part === "mod" ? (apple ? "meta" : "ctrl") : part);
-    if (!key || modifiers.includes(key) || (key.startsWith("code:") && !/^code:[a-z0-9]+$/.test(key))
+    if (!(/^[^\s\p{C}]\p{M}*$/u.test(key) || namedKey.test(key) || /^code:[a-z][a-z0-9]*$/.test(key))
         || names.some(part => !modifiers.includes(part)) || new Set(names).size !== names.length)
         throw new TypeError(`Invalid key stroke: ${text}`);
     return [...modifiers.filter(name => names.includes(name)), key].join("+");
@@ -142,7 +156,11 @@ export function createCommandRegistry(apple: boolean, available: () => boolean, 
         register: commandRegistration(entries, [scope]),
         run(id, argument) {
             const entry = lookup(id);
-            return !!entry && enabled(entry, argument) && lookup(id) === entry && entry.run(argument, pane()) !== false;
+            if (!entry) {
+                if (disposed) return false;
+                throw new Error(`Unknown command: ${id}. Register it before running it.`);
+            }
+            return enabled(entry, argument) && lookup(id) === entry && entry.run(argument, pane()) !== false;
         },
         get(id, argument) {
             const entry = lookup(id);

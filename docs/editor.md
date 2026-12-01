@@ -199,7 +199,8 @@ once. Backspace between untouched delimiters removes both. Composition inserts l
 
 ### Running and binding commands
 
-Bind menu items to their pane and argument. `commands.run` rechecks availability.
+Bind menu items to their pane and argument. `commands.run` rechecks availability and throws for an
+unknown id on a live editor. Use `commands.get(id)` when a command belongs to an optional attachment.
 
 ```ts
 import type { TextEditor } from "sttropez/browser";
@@ -213,7 +214,8 @@ export function undoMenuItem(editor: TextEditor) {
 
 `commands.register(command, { keys, priority })` installs both until disposal.
 Translate with `strings.commandLabel(id, fallback)`. For a host chord, choose a free sequence such as `editor.keymap.bind("Mod+k Mod+y", id)`.
-`keymap.unbind(keys)` clears those keys.
+`keymap.unbind(keys)` clears those keys. Join modifiers with `+` and separate chord strokes with a space.
+Use a character, a named editing or function key, or `Code:` followed by a physical key code.
 
 - The keymap checks the normalized character first, then the physical binding such as `Code:BracketLeft`.
   Ctrl and Command punctuation use the key's layout mapping. For a symbol produced with Shift, an explicit

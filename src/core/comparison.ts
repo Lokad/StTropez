@@ -50,7 +50,7 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
     const referenceDocument = typeof initial === "string" ? workspace.observeDocument(initial) : undefined;
     const fromDocument = (value: DocumentSnapshot, epoch: number) => baseline({ buffer: value.buffer, version: String(value.revision) }, epoch);
     const initialBaseline = typeof initial === "string" ? fromDocument(workspace.document(initial), 0) : baseline(initial, 0);
-    if (options.view && (options.view.documentId !== documentId || !workspace.ownsDocumentView(options.view))) throw new Error("View belongs to another document or workspace.");
+    if (options.view) workspace.requireView(documentId, options.view);
     const retention = workspace.acquire(documentId);
     let view: DocumentView;
     try { view = options.view ?? workspace.createDocumentView(documentId); } catch (error) { retention.release(); throw error; }

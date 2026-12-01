@@ -102,7 +102,6 @@ export class LspSession {
     readonly #options: LspSessionOptions;
     readonly #scope: NotificationScope;
     readonly #store: Store<LspSessionSnapshot>;
-    readonly #subscriptions = new Set<() => void>();
     readonly getSnapshot: Observable<LspSessionSnapshot>["getSnapshot"];
     readonly subscribe: Observable<LspSessionSnapshot>["subscribe"];
     readonly #documents = new Map<string, Entry>();
@@ -152,8 +151,7 @@ export class LspSession {
         this.getSnapshot = this.#store.observable.getSnapshot;
         this.subscribe = listener => {
             this.#writable();
-            const stop = this.#store.observable.subscribe(listener); const release = () => { stop(); this.#subscriptions.delete(release); };
-            this.#subscriptions.add(release); return release;
+            return this.#store.observable.subscribe(listener);
         };
     }
     #registrationVersion(method: RegistrationMethod) { return this.#store.get().registrationVersion(method); }
@@ -686,7 +684,7 @@ export class LspSession {
         for (const entry of this.#documents.values()) { delete entry.failure; delete entry.change; delete entry.selectors; }
         if (dispose) { this.#documents.clear(); this.#totalUnits = 0; this.#requests.clear(); this.#notifications.clear(); }
         this.#publish(dispose ? "disposed" : "disconnected", error.message);
-        if (dispose) for (const stop of [...this.#subscriptions]) this.#release(stop);
+        if (dispose) this.#store.close("LSP session");
     }
     dispose(): void {
         if (this.#phase === "disposed" || this.#scope.deferCleanup(() => this.dispose())) return;

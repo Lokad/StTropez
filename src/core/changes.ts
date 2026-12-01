@@ -14,7 +14,7 @@ export function changesText(buffer: TextBuffer, edit: TextEdit): boolean {
 }
 
 export function changedTextEdits(buffer: TextBuffer, edits: readonly TextEdit[]): readonly TextEdit[] {
-    if (edits.every(changesLength)) return edits;
+    if (edits.every(edit => typeof edit?.insert === "string" && changesLength(edit))) return edits;
     // Check original ranges before a content comparison can discard an overlapping no-op.
     validateTextEdits(buffer.length, edits);
     return edits.filter(edit => changesText(buffer, edit));
@@ -22,13 +22,18 @@ export function changedTextEdits(buffer: TextBuffer, edits: readonly TextEdit[])
 
 export function validateTextEdits(length: number, edits: readonly TextEdit[]): void {
     if (!isNonNegativeInteger(length)) invalidRange("document length");
-    let end = 0;
+    let start = 0, end = 0;
     for (const edit of edits) {
-        if (!Number.isSafeInteger(edit.from) || !Number.isSafeInteger(edit.to) || edit.from < end
-            || edit.to < edit.from || edit.to > length) {
-            invalidRange("edit ranges");
-        }
-        end = edit.to;
+        if (typeof edit?.insert !== "string") throw new TypeError("Supply insert as a string on each edit.");
+        const { from, to } = edit;
+        const error = !Number.isSafeInteger(from) || !Number.isSafeInteger(to) ? "Use integer offsets."
+            : from < 0 || to > length ? "Edit outside the document."
+            : to < from ? "Edit end precedes its start."
+            : from < start ? "Sort edits by start offset."
+            : from < end ? "Edit ranges overlap." : undefined;
+        if (error) throw Object.assign(new RangeError(error), { code: "invalid-edit-ranges" });
+        start = from;
+        end = to;
     }
 }
 

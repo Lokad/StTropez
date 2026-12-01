@@ -31,6 +31,17 @@ const bindings = {
     "Ctrl+Shift+Backspace": "delete-word-backward", "Ctrl+Shift+Delete": "delete-word-forward",
 };
 
+test("malformed named keys and comma-separated chords roll back the registration", () => {
+    const registry = createCommandRegistry(false, () => true, () => () => true, () => ({} as TextEditor));
+    for (const keys of ["Ctrl-J", "Mod+k, Mod+j", "ArrrowDown"]) {
+        assert.throws(() => registry.commands.register({ id: "host.test", label: "Test", run() {} },
+            { keys: ["F2", keys] }), /Invalid key stroke/);
+        assert.equal(registry.commands.get("host.test"), undefined);
+        assert.deepEqual(registry.keymap.getShortcuts("host.test"), []);
+    }
+    registry.dispose();
+});
+
 for (const layout of ["US QWERTY and US International", "French AZERTY"]) {
     test(`default editing shortcuts on ${layout}`, t => {
         const pane = {} as TextEditor;

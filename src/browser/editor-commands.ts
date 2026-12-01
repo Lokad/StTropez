@@ -61,6 +61,8 @@ const movements = {
     "word-forward": ["to next word", "Ctrl+ArrowRight", "Alt+ArrowRight"],
 } satisfies Record<Movement, [label: string, keys: string, appleKeys?: string]>;
 
+export type BaseCommandId = keyof typeof definitions | `${"move" | "select"}-${keyof typeof movements}`;
+
 const captions: Partial<Record<TextEditorCommand, string>> = {
     "line-comment": "Toggle line comment",
     "block-comment": "Toggle block comment",

@@ -139,8 +139,8 @@ export class LspWorkspace {
         this.#store = new Store(this.#snapshotState(), this.#notifications);
         this.getSnapshot = this.#store.observable.getSnapshot;
         this.subscribe = listener => {
-            this.#writable(); const stop = this.#store.observable.subscribe(listener);
-            const release = () => { stop(); this.#observers.delete(release); }; this.#observers.add(release); return release;
+            this.#writable();
+            return this.#store.observable.subscribe(listener);
         };
         this.#stopState = this.#session.subscribe(() => {
             const next = this.#session.getSnapshot();
@@ -286,7 +286,7 @@ export class LspWorkspace {
     }
     #document(id: DocumentId, foreground = false): DocumentEntry {
         this.#writable(); const current = this.#workspace.document(id), info = current.language;
-        if (!info) throw new Error("Document is outside this provider configuration.");
+        if (!info) throw new Error("Set the document URI and language id with setDocumentLanguage before attaching it.");
         const old = this.#documents.get(id);
         if (old?.language === info) { this.#synchronize(old, foreground); if (!old.active) throw staleRequest(); return old; }
         if (old) this.#closeDocument(old);
@@ -633,6 +633,8 @@ export class LspWorkspace {
         if (this.#disposed || this.#notifications.deferCleanup(() => this.dispose())) return;
         this.#disposed = true;
         for (const scope of [...this.#scopes]) scope.close(); for (const entry of [...this.#documents.values()]) this.#closeDocument(entry);
-        this.#stopApply?.(); this.#stopDiagnostics?.(); this.#session.dispose(); this.#stopState(); this.#deliver(); for (const stop of [...this.#observers]) stop();
+        this.#stopApply?.(); this.#stopDiagnostics?.(); this.#session.dispose(); this.#stopState(); this.#deliver();
+        this.#store.close("Provider");
+        for (const stop of [...this.#observers]) stop();
     }
 }

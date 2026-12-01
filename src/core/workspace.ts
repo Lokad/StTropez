@@ -312,7 +312,7 @@ export class Workspace {
     }
     #requireDocument(id: DocumentId): ResourceRecord {
         const record = this.#records.get(id);
-        if (!record) throw new Error("Unknown document.");
+        if (!record) throw new Error("Unknown document. Use a live document id from this workspace.");
         return record;
     }
     documentForUri(uri: string): DocumentSnapshot | undefined {
@@ -326,8 +326,8 @@ export class Workspace {
         return found;
     }
     document(id: DocumentId): DocumentSnapshot {
-        const document = this.#records.get(id)?.document.get();
-        if (!document) throw new Error("Document is not ready or has been released.");
+        const document = this.#requireDocument(id).document.get();
+        if (!document) throw new Error("Wait for the resource to be ready before reading the document.");
         return document;
     }
     observeDocument(id: DocumentId): Observable<DocumentSnapshot | undefined> {
@@ -355,10 +355,15 @@ export class Workspace {
     ownsDocumentView(view: DocumentView): boolean {
         return this.#records.get(view.documentId)?.views.get(view.id)?.handle === view;
     }
+    /** @internal Validate a retained view before acquiring a lease or mounting a pane. */
+    requireView(id: DocumentId, view: DocumentView): void {
+        if (view.documentId !== id) throw new Error("Mount the view with its own document id.");
+        if (!this.ownsDocumentView(view)) throw new Error("View is disposed. Create a new view.");
+    }
     /** @internal A retained view can have one mounted selection and scroll owner. */
-    claimView(view: DocumentView): () => void {
-        const record = this.#requireDocument(view.documentId).views.get(view.id);
-        if (!record || record.handle !== view) throw new Error("Mount a live view from this workspace.");
+    claimView(id: DocumentId, view: DocumentView): () => void {
+        this.requireView(id, view);
+        const record = this.#records.get(id)!.views.get(view.id)!;
         if (record.mounted) throw new Error("This view is already mounted. Dispose its editor or create another view.");
         record.mounted = true;
         return () => { record.mounted = false; };

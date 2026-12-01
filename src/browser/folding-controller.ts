@@ -10,6 +10,7 @@ import type { TextEditor } from "./text-editor.ts";
 import { createFoldRegions, foldSummary, matchingFoldIds, revealSelectionFolds } from "../core/folding.ts";
 import { commandBudget, createCooperativeRunner } from "./cooperative-runner.ts";
 import { controllerObservable } from "./controller-observable.ts";
+import { requireLanguageView } from "./captured-view.ts";
 import type { KernelCursor, KernelStatus } from "../core/kernel-cursor.ts";
 
 export type FoldDiscoveryBatch = Readonly<{ ranges: readonly DiscoveredFold[]; isCurrent?: () => boolean }>;
@@ -32,8 +33,8 @@ export type FoldingController = Observable<FoldingStatus> & Readonly<{
 export function createFoldingController(editor: TextEditor, discover: FoldDiscovery,
     options: Readonly<{ delayMs?: number; initiallyCollapseGroup?: string }> = {}): FoldingController {
     const { workspace, view } = editor, win = editor.element.ownerDocument.defaultView!;
-    if (editor.signal.aborted) throw new Error("Editor is disposed.");
-    if (!workspace.ownsDocumentView(view)) throw new Error("Folding requires a live document view.");
+    requireLanguageView(editor);
+    if (editor.commands.get("fold.collapse")) throw new Error("Dispose the owner of fold.collapse before attaching folding.");
     const delay = options.delayMs ?? 100;
     let initialGroup = options.initiallyCollapseGroup;
     if (!Number.isFinite(delay) || delay < 0) invalidRange("fold discovery delay");

@@ -599,7 +599,7 @@ test("shared diagnostic placement preserves unknown freshness and expires on rec
     assert.equal(beforeReuse.status, "pending"); assert.equal(beforeReuse.isPlacementCurrent(), true); left.dispose(); right.dispose(); await settled();
     const buffer = f.workspace.document(f.source.id).buffer; assert.equal(buffer.slice(0, buffer.length), "a😀\r\nsource!?"); assert.deepEqual(f.errors, []);
     f.workspace.releaseResource(f.source.id, true);
-    assert.throws(() => f.workspace.document(f.source.id), /released/);
+    assert.equal(f.source.getSnapshot().state, "released");
     assert.equal(beforeReuse.isCurrent(), false); assert.equal(beforeReuse.isPlacementCurrent(), false); assert.equal(verified.isCurrent(), false);
     const file = f.workspace.createTextResource({ scope: "generic", resource: "replacement", variant: "working" },
         "Replacement", {

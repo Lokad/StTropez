@@ -135,6 +135,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`BracketHighlightSnapshot`](../src/browser/bracket-highlights.ts) | type |  |
 | [`BrowserLspWorkspace`](../src/browser/lsp-workspace.ts) | class | Shares the protocol workspace's bindings and scopes. |
 | [`BrowserLspWorkspaceOptions`](../src/browser/lsp-workspace.ts) | type |  |
+| [`BuiltinCommandId`](../src/browser/command-registry.ts) | type |  |
 | [`CapturedInsertion`](../src/browser/captured-insertion.ts) | type |  |
 | [`CapturedViewOptions`](../src/browser/captured-view.ts) | type |  |
 | [`CapturedViewRequest`](../src/browser/captured-view.ts) | type |  |
