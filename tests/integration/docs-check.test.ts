@@ -86,21 +86,21 @@ test("documentation compiler rejects private imports and reports invalid public 
     assert.doesNotMatch(result.output, /Cannot find module|artifacts[\\/]docs-check/);
 });
 
-test("the handbook's scripted provider opens a document and serves hover", async () => {
+test("the handbook provider opens a document and serves hover and completion", async () => {
     const path = "docs/language-server.md";
     const markdown = await readFile(new URL("../../" + path, import.meta.url), "utf8");
-    const example = documentationExamples(path, markdown).find(block => block.code.includes("function hoverFixture("));
+    const example = documentationExamples(path, markdown).find(block => block.code.includes("function localProvider("));
     assert.ok(example);
     const module = stripTypeScriptTypes(example.code).replace(/"sttropez\/(protocol|kernels)"/g,
         (_, entry: string) => JSON.stringify(new URL(`../../src/${entry}/index.ts`, import.meta.url).href));
-    const { hoverFixture } = await import("data:text/javascript," + encodeURIComponent(module)) as {
-        hoverFixture(schedule: RpcScheduler): { transport: RpcTransport; dispose(): void }
+    const { localProvider } = await import("data:text/javascript," + encodeURIComponent(module)) as {
+        localProvider(schedule: RpcScheduler): { transport: RpcTransport; dispose(): void }
     };
     const schedule: RpcScheduler = (delay, run) => {
         const timer = setTimeout(run, delay);
         return () => clearTimeout(timer);
     };
-    const peer = hoverFixture(schedule);
+    const peer = localProvider(schedule);
     const workspace = new Workspace();
     const file = workspace.createTextResource({
         title: "sample",
@@ -115,7 +115,9 @@ test("the handbook's scripted provider opens a document and serves hover", async
         const document = scope.attachDocument(file.documentId);
         await scope.ensureConnected();
         const reply = await scope.requestDocument("textDocument/hover", document, index => ({ position: index.at(0) })).result;
-        assert.deepEqual(reply, { contents: "Fixture documentation" });
+        assert.deepEqual(reply, { contents: "Inserts an unchecked task." });
+        const suggestions = await scope.requestDocument("textDocument/completion", document, index => ({ position: index.at(0) })).result;
+        assert.deepEqual(suggestions, [{ label: "New task", insertText: "- [ ] " }]);
     } finally {
         provider.dispose();
         peer.dispose();
