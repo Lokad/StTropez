@@ -1,5 +1,5 @@
 import { done, refused, stale } from "./outcome.ts";
-import { invalidType, invalidRange, isNonNegativeInteger } from "./bounds.ts";
+import { throwDisposed, invalidType, invalidRange, isNonNegativeInteger } from "./bounds.ts";
 import type { TextEdit } from "./changes.ts";
 import { compactDocumentEdit, replacementSpan, textDifference } from "./changes.ts";
 import { documentChange } from "./document-change.ts";
@@ -384,7 +384,7 @@ export class Workspace {
     beginInput(view: DocumentView): () => void {
         this.#scope.assertWritable();
         const record = this.#requireDocument(view.documentId), pane = record.views.get(view.id);
-        if (pane?.handle !== view) throw new Error("View is disposed.");
+        if (pane?.handle !== view) throwDisposed("View");
         pane.inputs++;
         this.#publishInput(record);
         let held = true;

@@ -92,8 +92,8 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
     let providerPhase = connectionPhase();
     const cell = new Store<CompletionSnapshot>(Object.freeze({ status: connectionStatus(providerPhase), reason: null, connected: providerPhase === "ready", pending: false, anchor: null, choices: emptyList, choiceIndex: 0, completionAt: () => undefined, completionIncomplete: false, completionDetail: "", resolving: false, snippet: null, omittedCompletions: emptyList }), notifications);
     const available = () => !disposed && isMountedEditor(editor);
-    const idle = () => isEditorIdle(editor);
     const authority = resource.metadata.getSnapshot;
+    const idle = () => isEditorIdle(editor) && !authority().inputPending;
     const authorityCurrent = (before: ResourceMetadata) => sameEditAuthority(before, authority());
     const indentationCurrent = (before: Job["indentation"]) => { const after = editor.settings().language; return before.tabSize === after.tabSize && before.insertSpaces === after.insertSpaces; };
     const current = (captured: Job, selections = captured.selections) => job === captured && available() && idle() && indentationCurrent(captured.indentation) && currentDocument().revision === captured.revision && currentDocument().buffer === captured.buffer
@@ -533,7 +533,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
         if (job.folding.index.sameProjection(folds.index)) job.folding = folds;
         else closeList("expired");
     }),
-    resource.metadata.subscribe(() => { if (snippet && !authorityCurrent(snippet.authority)) { snippet = undefined; publish("expired"); } if (job && !authorityCurrent(job.authority)) closeList("expired"); })];
+    resource.metadata.subscribe(() => { if (snippet && !authorityCurrent(snippet.authority)) { snippet = undefined; publish("expired"); } if (job && (authority().inputPending || !authorityCurrent(job.authority))) closeList("expired"); })];
 
     listen(input, "blur", () => {
         cancelAuto();

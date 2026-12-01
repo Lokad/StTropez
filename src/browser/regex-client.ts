@@ -4,7 +4,7 @@ import type { FindQueryCapture } from "../core/find.ts";
 import type { RegexFindBackendOptions } from "./regex-find.ts";
 import type { TextBuffer } from "../core/text-buffer.ts";
 import { splitsSurrogatePair } from "../core/utf16.ts";
-import { isNonNegativeInteger } from "../core/bounds.ts";
+import { throwDisposed, isNonNegativeInteger } from "../core/bounds.ts";
 import { readRegexResult, regexIdentity, regexOptions, regexOutputLimit, regexProtocolVersion, regexQuery } from "../protocol/regex.ts";
 import type { RegexRequest, RegexResult } from "../protocol/regex.ts";
 
@@ -51,7 +51,7 @@ export function createRegexClient(host: RegexFindBackendOptions) {
         return created;
     }
     function createCursor(capture: FindQueryCapture, replacement?: string, selected?: SearchMatch) {
-        if (disposed) throw new Error("Regex backend is disposed.");
+        if (disposed) throwDisposed("Regex backend");
         const { documentId, revision, query: pattern, matchCase, wholeWord } = capture;
         const length = capture.buffer.length;
         const query = { length, pattern, matchCase, wholeWord };

@@ -1,14 +1,27 @@
-import type { DocumentSnapshot, DocumentView, EditOrigin, ResourceMetadata, Workspace } from "../core/workspace.ts";
+import { throwDisposed } from "../core/bounds.ts";
+import type { DocumentSnapshot, DocumentView, EditOrigin, ResourceMetadata, TextResourceHandle, Workspace } from "../core/workspace.ts";
 import type { FoldingSnapshot } from "../core/folding.ts";
 import type { SelectionSet } from "../core/selections.ts";
 import type { TextEditor } from "./text-editor.ts";
+
+/** Save or permission changes can move a pane. An input reservation alone cannot. */
+export function observeEditorResource(resource: TextResourceHandle, changed: () => void) {
+    const { metadata } = resource;
+    let last = metadata.getSnapshot();
+    return metadata.subscribe(() => {
+        const previous = last;
+        last = metadata.getSnapshot();
+        if (previous.inputPending === last.inputPending || (Object.keys(last) as (keyof ResourceMetadata)[])
+            .some(key => key !== "inputPending" && previous[key] !== last[key])) changed();
+    });
+}
 
 function ownsEditorView(editor: TextEditor) {
     return !editor.signal.aborted && editor.workspace.ownsDocumentView(editor.view);
 }
 
 export function requireLanguageView(editor: TextEditor): void {
-    if (editor.signal.aborted) throw new Error("Editor is disposed.");
+    if (editor.signal.aborted) throwDisposed("Editor");
     if (!editor.workspace.ownsDocumentView(editor.view)) throw new Error("Language features require a live document view.");
 }
 

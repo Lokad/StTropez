@@ -1,5 +1,5 @@
 import { emptyList } from "../core/empty-list.ts";
-import { invalidRange, invalidType, isNonNegativeInteger, isOffsetRange } from "../core/bounds.ts";
+import { throwDisposed, invalidRange, invalidType, isNonNegativeInteger, isOffsetRange } from "../core/bounds.ts";
 import { NotificationScope } from "../core/observable.ts";
 import { partitionPoint } from "../core/bound-search.ts";
 import { composePositionMaps, positionMapSize } from "../core/positions.ts";
@@ -115,7 +115,7 @@ export function createDecorationLayers(current: () => DocumentSnapshot | undefin
     const entries: Entry[] = [];
     let disposed = false;
     function register(options: DecorationLayerOptions): Entry {
-        if (disposed) throw new Error("Decorations owner is disposed.");
+        if (disposed) throwDisposed("Decorations owner");
         if (!live()) throw new Error("Decoration layers require a live view.");
         if (!Number.isFinite(options.order)) invalidRange("decoration order");
         const entry: Entry = { order: options.order, minimap: options.minimap !== false };

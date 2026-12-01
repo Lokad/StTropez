@@ -1,4 +1,4 @@
-import { invalidRange } from "../core/bounds.ts";
+import { throwDisposed, invalidRange } from "../core/bounds.ts";
 import { listenUntil } from "./listen.ts";
 import type { TextEditor } from "./text-editor.ts";
 import type { BaseCommandId } from "./editor-commands.ts";
@@ -141,7 +141,7 @@ export function createCommandRegistry(apple: boolean, available: () => boolean, 
     }
     const scope: CommandScope = {
         conflicts: id => {
-            if (disposed) throw new Error("Editor is disposed.");
+            if (disposed) throwDisposed("Editor");
             return !!lookup(id);
         },
         bind: (...args) => keymap.bind(...args),
@@ -236,7 +236,7 @@ export function createCommandRegistry(apple: boolean, available: () => boolean, 
     }
     const keymap: EditorKeymap = Object.freeze({
         bind(keys, id, options) {
-            if (disposed) throw new Error("Editor is disposed.");
+            if (disposed) throwDisposed("Editor");
             const [first, last] = sequence(keys);
             if (!lookup(id)) throw new Error(`Unknown command: ${id}`);
             const group: Strokes = bindings.get(first) ?? new Map(), choices = group.get(last) ?? [], priority = options?.priority ?? 0;

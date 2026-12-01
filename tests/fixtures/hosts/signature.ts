@@ -13,7 +13,7 @@ import { HostCell } from "../../../examples/shared/observable.ts";
 
 type SignatureFault = NonNullable<SignatureInput["fault"]>;
 export type SignatureHostOptions = Readonly<{ provider: LspWorkspace; prepare?: (policy: FixturePolicy<SignatureFault>) => LspPrepare }>;
-type Session = { editor: TextEditor; controller: SignatureController };
+type Session = { editor: TextEditor; controller?: SignatureController; enable(): void; disable(): void };
 const labels = { "signature.request": "Show signature help", "signature.previous": "Previous signature",
     "signature.next": "Next signature", "signature.dismiss": "Dismiss signature help" } as const;
 type Command = keyof typeof labels;
@@ -43,40 +43,45 @@ export class HostSignatureTools {
     }
     private connected() { return !this.disconnected && this.options.provider.getSnapshot().phase === "ready"; }
     private publish(message?: string) {
-        const state = this.active?.controller.getSnapshot() ?? idle;
+        const state = this.active?.controller?.getSnapshot() ?? idle;
         this.cell.set({ ...state, message: message ?? state.message, visible: !!state.anchor, pending: state.status === "pending",
             connected: this.connected(), disconnected: this.disconnected });
     }
     command(id: Command) {
-        const session = this.active, state = session?.controller.getSnapshot(), entry = session?.editor.commands.get(id);
+        const session = this.active, state = session?.controller?.getSnapshot(), entry = session?.editor.commands.get(id);
         return { label: entry?.label ?? labels[id], disabled: !entry?.enabled,
-            invoke: () => { if (session && this.active === session && (id === "signature.request" || session.controller.getSnapshot() === state)) session.editor.commands.run(id); } };
+            invoke: () => { if (session && this.active === session && (id === "signature.request" || session.controller?.getSnapshot() === state)) session.editor.commands.run(id); } };
     }
     readonly inspect = () => {
-        if (this.active && !this.disconnected && this.canCapture(this.active.editor.view.documentId)) this.active.controller.request();
+        if (this.active && !this.disconnected && this.canCapture(this.active.editor.view.documentId)) this.active.controller?.request();
     };
-    readonly dismiss = () => { this.active?.controller.cancel(); };
-    readonly disconnect = () => { this.disconnected = true; for (const s of this.sessions.keys()) s.controller.cancel(); this.publish("Signature provider disconnected."); };
-    readonly reconnect = () => { this.disconnected = false; this.reconnectProvider?.(); this.publish(); };
+    readonly dismiss = () => { this.active?.controller?.cancel(); };
+    readonly disconnect = () => { this.disconnected = true; for (const s of this.sessions.keys()) s.disable(); this.publish("Signature provider disconnected."); };
+    readonly reconnect = () => { this.disconnected = false; for (const s of this.sessions.keys()) s.enable(); this.reconnectProvider?.(); this.publish(); };
     attach(id: string, editor: TextEditor): () => void {
         if (this.disposed) throw new Error("Signature panel is disposed.");
         const settings = { delay: 0 };
-        const language = attachEditorLanguage(editor, this.options.provider, { ...disabledLanguageFeatures,
-            hover: this.hover.controllerOptions(editor),
-            prepare: (method, access) => method === "textDocument/hover"
-                ? this.hover.prepare(access, settings) : this.options.prepare?.(this.fixture.take())(access),
-            signature: {
-                control: { overloadControls: false },
-                beforeRequest: () => { this.active = session; this.hover.dismiss(); },
-            },
-        });
-        const controller = language.signature;
-        const session: Session = { editor, controller };
         const inspection = new CleanupScope();
-        inspection.defer(language.dispose);
+        const hover = attachEditorLanguage(editor, this.options.provider, { ...disabledLanguageFeatures,
+            hover: this.hover.controllerOptions(editor), prepare: (_, access) => this.hover.prepare(access, settings),
+        });
+        inspection.defer(hover.dispose);
+        let release: (() => void) | undefined;
+        const session: Session = { editor, enable: () => {
+            if (release) return;
+            const language = attachEditorLanguage(editor, this.options.provider, { ...disabledLanguageFeatures,
+                prepare: (_, access) => this.options.prepare?.(this.fixture.take())(access),
+                signature: { control: { overloadControls: false },
+                    beforeRequest: () => { this.active = session; this.hover.dismiss(); } },
+            });
+            release = language.dispose;
+            session.controller = language.signature;
+            session.controller.subscribe(() => { if (this.active === session) this.publish(); });
+        }, disable: () => { delete session.controller; release?.(); release = undefined; } };
+        inspection.defer(session.disable);
         return attachPanelSession(this.sessions, session, signal => {
-            inspection.defer(this.hover.bind(id, editor, language.hover, settings));
-            controller.subscribe(() => { if (this.active === session) this.publish(); });
+            inspection.defer(this.hover.bind(id, editor, hover.hover, settings));
+            if (!this.disconnected) session.enable();
             onSourceFocus(editor, signal, () => { this.active = session; this.publish(); });
         }, () => {
             if (this.active === session) this.active = undefined;

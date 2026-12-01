@@ -39,3 +39,7 @@ export function invalidType(subject: string): never {
 export function invalidState(subject: string): never {
     return invalid(subject, Error);
 }
+
+export function throwDisposed(owner: string): never {
+    throw new Error(owner + " is disposed.");
+}

@@ -1,3 +1,4 @@
+import { throwDisposed } from "./bounds.ts";
 /** Queue work from the active listener for after the synchronous command and its notifications. */
 export type AfterDelivery = (work: () => void) => void;
 export type ObservableListener = (afterDelivery: AfterDelivery) => void;
@@ -131,7 +132,7 @@ export class Store<T> {
     constructor(value: T, scope?: NotificationScope) {
         this.#value = value; this.#scope = scope;
         this.observable = Object.freeze({ getSnapshot: () => this.#value, subscribe: (listener: ObservableListener) => {
-            if (this.#closed) throw new Error(this.#closed + " is disposed.");
+            if (this.#closed) throwDisposed(this.#closed);
             // Registrations have independent lifetimes even when they share a callback.
             const subscription = { active: true };
             this.#subscriptions.set(subscription, listener);

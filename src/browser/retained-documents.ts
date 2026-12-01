@@ -15,7 +15,8 @@ export function observeProjectDocument(workspace: Workspace, expected: () => Doc
         if (current?.revision !== doc.revision || current.buffer !== doc.buffer) expire();
     };
     stops.push(handle.subscribe(checkText), metadata.subscribe(() => {
-        if (!sameEditAuthority(permission, metadata.getSnapshot())) expire();
+        const current = metadata.getSnapshot();
+        if (current.inputPending || !sameEditAuthority(permission, current)) expire();
     }));
     checkText();
 }
@@ -32,6 +33,7 @@ export function retainDocuments(workspace: Workspace, available: (id: DocumentId
         catch { throw staleRequest(); }
         if (live.revision !== snapshot.revision
             || live.buffer !== snapshot.buffer || !available(id) || disposed) throw staleRequest();
+        if (workspace.resource(id).metadata.getSnapshot().inputPending) throw staleRequest();
         if (existing) return;
         const doc = "id" in snapshot ? snapshot : live;
         documents.set(doc.id, doc);

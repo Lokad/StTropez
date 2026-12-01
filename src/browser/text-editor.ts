@@ -1,4 +1,4 @@
-import { sameEditAuthority } from "./captured-view.ts";
+import { observeEditorResource } from "./captured-view.ts";
 import { attachLineTokenizer, type LineTokenizer, type TokenizerState } from "./line-tokenizer.ts";
 import { createFoldingController, type FoldDiscovery, type FoldingController } from "./folding-controller.ts";
 import { discoverIndentationFolds, type IndentationFoldingOptions } from "../core/fold-discovery.ts";
@@ -6,7 +6,7 @@ import type { NavigationDestination } from "./navigation-controller.ts";
 import { done, refused, stale, type Outcome } from "../core/outcome.ts";
 import { resolveControlStrings, type ControlStrings } from "./control-strings.ts";
 import { listenUntil, onAbort } from "./listen.ts";
-import { clamp, invalidType, invalidRange, isNonNegativeInteger, isPositiveInteger } from "../core/bounds.ts";
+import { throwDisposed, clamp, invalidType, invalidRange, isNonNegativeInteger, isPositiveInteger } from "../core/bounds.ts";
 import { mountInputCaret } from "./input-caret.ts";
 import { autoClosedPairs } from "./auto-closed-pairs.ts";
 import { automaticIndentation } from "./automatic-indentation.ts";
@@ -1437,15 +1437,10 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         lastCaret = next;
         refresh();
     };
-    let authority = resource.metadata.getSnapshot();
     const subscriptions = [viewport.onRender(scheduleCaret), source.subscribe(refresh), view.subscribe(observeCaret),
         view.folding.subscribe(() => { const revision = currentFolding().revision;
             if (revision === observedFoldRevision) { stopDrag(); preferred = undefined; }
-            observedFoldRevision = revision; refresh(); }), resource.metadata.subscribe(() => {
-            const previous = authority;
-            authority = resource.metadata.getSnapshot();
-            if (!sameEditAuthority(previous, authority)) refresh();
-        })];
+            observedFoldRevision = revision; refresh(); }), observeEditorResource(resource, refresh)];
 
     let activitySnapshot: TextEditorActivity | undefined;
     function activity(): TextEditorActivity {
@@ -1486,7 +1481,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             return captured;
         },
         onEditIntent(listener, signal) {
-            if (disposed) throw new Error("Editor is disposed.");
+            if (disposed) throwDisposed("Editor");
             const lifetime = signal ? AbortSignal.any([listeners.signal, signal]) : listeners.signal;
             const notify = (event: Event) => listener(event.type as EditorEditIntent);
             for (const kind of editIntents) input.addEventListener(kind, notify, { capture: true, signal: lifetime });
@@ -1494,7 +1489,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         },
         registerPasteHandler(handler: EditorPasteHandler) {
             notifications.assertWritable();
-            if (disposed) throw new Error("Editor is disposed.");
+            if (disposed) throwDisposed("Editor");
             if (pasteOwner) throw new Error("Remove the existing paste handler before registering another.");
             const owner: PasteOwner = { handler }; pasteOwner = owner;
             return function remove() {
@@ -1534,7 +1529,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             return true;
         },
         registerEditTransform: transform => {
-            if (disposed) throw new Error("Editor is disposed.");
+            if (disposed) throwDisposed("Editor");
             if (editTransform) throw new Error("Remove the existing edit planner before registering another.");
             editTransform = transform; return () => { if (editTransform === transform) editTransform = undefined; };
         },

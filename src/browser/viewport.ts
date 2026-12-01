@@ -1,6 +1,7 @@
+import { observeEditorResource } from "./captured-view.ts";
 import { listenUntil } from "./listen.ts";
 import { editorElement, requireEmptyMount } from "./editor-element.ts";
-import { clamp, invalidType, invalidRange, isIndex, isNonNegativeInteger, isOffset, isPositiveInteger } from "../core/bounds.ts";
+import { throwDisposed, clamp, invalidType, invalidRange, isIndex, isNonNegativeInteger, isOffset, isPositiveInteger } from "../core/bounds.ts";
 import { clientBox, cssZoom, minimapWidth, watchViewportStyle } from "./dom-coordinates.ts";
 import { isFocused } from "./dom-focus.ts";
 import { Store, type Observable } from "../core/observable.ts";
@@ -276,7 +277,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
     const events = new win.EventTarget(), observationStops = new Set<() => void>();
     let inputOwner: { composing: boolean; detach: () => void } | undefined;
     const observe = (type: "render" | "focus", listener: () => void): (() => void) => {
-        if (disposed) throw new Error("Viewport is disposed.");
+        if (disposed) throwDisposed("Viewport");
         if (!live()) return () => {};
         const invoke = () => { if (!disposed && live()) listener(); };
         const stop = () => { events.removeEventListener(type, invoke); observationStops.delete(stop); };
@@ -1031,7 +1032,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             for (const item of visibleItems) dirtyRows.add(item.line);
             overviewEpoch++; schedule();
         }
-    }), source.subscribe(documentChanged), view.subscribe(schedule), view.folding.subscribe(foldsChanged)];
+    }), source.subscribe(documentChanged), view.subscribe(schedule), view.folding.subscribe(foldsChanged), observeEditorResource(resource, schedule)];
 
     let activitySnapshot: ViewportActivity | undefined;
     function activity(): ViewportActivity {
@@ -1069,7 +1070,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         activity,
         getSnapshot: geometryState.observable.getSnapshot,
         subscribe(listener) {
-            if (disposed) throw new Error("Viewport is disposed.");
+            if (disposed) throwDisposed("Viewport");
             const unsubscribe = geometryState.observable.subscribe(listener);
             const stop = () => { unsubscribe(); observationStops.delete(stop); };
             observationStops.add(stop); return stop;

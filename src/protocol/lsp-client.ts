@@ -1,3 +1,4 @@
+import { throwDisposed } from "../core/bounds.ts";
 import { rpcCodes, cancelledRequest, staleRequest, closedConnection, RpcError } from "./wire.ts";
 import { refused } from "../core/outcome.ts";
 import { NotificationScope, Store, type Observable, type ObservableListener } from "../core/observable.ts";
@@ -216,7 +217,7 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
     }
     function request<T>(input: LspProjectRequest, method: LspDocumentFeature, params: Params,
         read: (response: Awaited<ReturnType<typeof receive>>) => T | Promise<T>, wireMethod?: ResolveMethod): LspCall<T> {
-        if (disposed) throw new Error("LSP feature client is disposed.");
+        if (disposed) throwDisposed("LSP feature client");
         invalidate(false);
         let reject!: (error: unknown) => void;
         const cancellation = new Promise<never>((_resolve, no) => { reject = no; });
@@ -248,11 +249,11 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
     }
     return Object.freeze({ methods, scope, request, notify, setDocuments, getSnapshot: scope.getSnapshot,
         subscribe: (listener: ObservableListener) => {
-            if (disposed) throw new Error("LSP feature client is disposed.");
+            if (disposed) throwDisposed("LSP feature client");
             return updates.observable.subscribe(listener);
         },
         options: (document: DocumentSnapshot, method: LspDocumentFeature) => {
-            if (disposed) throw new Error("LSP feature client is disposed.");
+            if (disposed) throwDisposed("LSP feature client");
             return provider.queryFeatureOptions(method, document);
         },
         isBusy: () => (latest?.pending ?? 0) > 0,

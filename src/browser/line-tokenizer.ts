@@ -1,3 +1,4 @@
+import { throwDisposed } from "../core/bounds.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { forwardedChanges } from "../core/positions.ts";
 import type { BufferLine } from "../core/text-buffer.ts";
@@ -21,7 +22,7 @@ export type LineTokenizer<State extends TokenizerState> = Readonly<{
 /** Color one editor and reuse unchanged lines when their incoming lexer state agrees. */
 export function attachLineTokenizer<State extends TokenizerState>(editor: TextEditor, options: LineTokenizer<State>) {
     const { workspace, view, signal } = editor;
-    if (signal.aborted) throw new Error("Editor is disposed.");
+    if (signal.aborted) throwDisposed("Editor");
     const observed = workspace.observeDocument(view.documentId);
     const notifications = workspace.createNotificationScope();
     const runner = createCooperativeRunner(editor.element.ownerDocument.defaultView!);

@@ -1,3 +1,4 @@
+import { throwDisposed } from "../core/bounds.ts";
 import type { TextComparison } from "./comparison.ts";
 import { identifierAt } from "../core/identifier.ts";
 import { onAbort } from "./listen.ts";
@@ -282,8 +283,8 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         }
     }
     function attachPane(editor: TextEditor) {
-        if (disposed) throw new Error("Find bar is disposed.");
-        if (editor.signal.aborted) throw new Error("Editor is disposed.");
+        if (disposed) throwDisposed("Find bar");
+        if (editor.signal.aborted) throwDisposed("Editor");
         if (panes.has(editor)) throw new Error("This editor is already attached to the Find bar.");
         const events = new AbortController();
         const { signal } = events;
