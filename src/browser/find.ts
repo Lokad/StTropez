@@ -1,3 +1,4 @@
+import type { EditReason } from "../core/workspace.ts";
 import { done, failed as failure, refused, stale, type Outcome } from "../core/outcome.ts";
 import type { TextEdit } from "../core/changes.ts";
 import { onAbort } from "./listen.ts";
@@ -5,7 +6,7 @@ import { emptyList } from "../core/empty-list.ts";
 import { invalidRange, isOffsetRange } from "../core/bounds.ts";
 import { LiteralSearch } from "../core/search.ts";
 import type { TextEditor, TextEditorActivity } from "./text-editor.ts";
-import type { DocumentSnapshot, DocumentView, EditResult, Workspace } from "../core/workspace.ts";
+import type { DocumentSnapshot, DocumentView, Workspace } from "../core/workspace.ts";
 import { unchangedPositionEdges } from "../core/positions.ts";
 import { FindIndex } from "../core/find-index.ts";
 import { LiteralFindRepair } from "./find-index.ts";
@@ -23,7 +24,7 @@ import { humanEditRefusal } from "./input-events.ts";
 import type { TextViewport } from "./viewport.ts";
 import type { DecorationLayers } from "./decoration-layers.ts";
 const literalBudget = Object.freeze({ units: 4096, matches: 1024, calls: 32 });
-type ReplacementRefusal = Extract<EditResult, { status: "refused" }>["reason"] | "composition-active";
+type ReplacementRefusal = EditReason | "composition-active";
 const replacementMessages: Partial<Record<ReplacementRefusal, string>> = {
     "read-only": "This document is read-only.",
     "not-ready": "The document is unavailable.",

@@ -13,7 +13,7 @@ import type { EditKind, HistoryChange, HistoryOptions, HistorySnapshot, Selectio
 import { createSelectionSet, documentViewMapping, sameSelectionSet } from "./selections.ts";
 import type { DocumentViewMapping, SelectionSet } from "./selections.ts";
 import { NotificationScope, Store } from "./observable.ts";
-import type { AfterDelivery, Observable } from "./observable.ts";
+import type { AfterDelivery, Observable, ObservableListener } from "./observable.ts";
 import { collapseFoldRegions, createFoldRegions, foldingSnapshot, projectFolds,
     revealIndexRange, revealIndexSelection, snapshotFromIndex } from "./folding.ts";
 import { lineContentEnd } from "./newlines.ts";
@@ -172,7 +172,7 @@ function requireSavePermission(metadata: ResourceMetadata): void {
 /** Write a group from captureSaves after earlier reservations on every participating document have settled. */
 export async function runSaveBatch(tickets: readonly SaveTicket[],
     write: (submissions: readonly SaveSubmission[]) => ReadonlyMap<SaveSubmission, SaveResponse>
-        | Promise<ReadonlyMap<SaveSubmission, SaveResponse>>) {
+        | Promise<ReadonlyMap<SaveSubmission, SaveResponse>>): Promise<readonly (WriteResult | SaveFailure)[]> {
     const group = [...tickets] as GroupTicket[];
     if (new Set(group).size !== group.length
         || group.some(ticket => ticket[saveGroup] !== group[0]![saveGroup]))
@@ -326,7 +326,7 @@ export class Workspace {
     readonly #state: Store<number>;
     #snapshot: WorkspaceSnapshot | undefined;
     readonly getSnapshot: () => WorkspaceSnapshot;
-    readonly subscribe: Observable<WorkspaceSnapshot>["subscribe"];
+    readonly subscribe: (listener: ObservableListener) => () => void;
 
     constructor(options: WorkspaceOptions = {}) {
         this.#history = new TextHistory(options.history);

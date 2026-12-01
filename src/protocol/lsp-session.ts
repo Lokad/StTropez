@@ -9,7 +9,7 @@ import { asError, wireLimits, ProtocolDecodeError, isRecord, isLspIdentityPart, 
 import type { TextBuffer } from "../core/text-buffer.ts";
 import type { TextEdit } from "../core/changes.ts";
 import { NotificationScope, Store } from "../core/observable.ts";
-import type { Observable } from "../core/observable.ts";
+import type { ObservableListener } from "../core/observable.ts";
 import { JsonRpcConnection } from "./json-rpc.ts";
 import type { RpcCall, RpcOptions, RpcRequestContext, RpcScheduler, RpcTransport } from "./json-rpc.ts";
 import type { JsonValue } from "./wire.ts";
@@ -23,9 +23,32 @@ const providers = { [completionMethod]: "completionProvider", [hoverMethod]: "ho
     [definitionMethod]: "definitionProvider", [referencesMethod]: "referencesProvider",
     [renameMethod]: "renameProvider", [codeActionMethod]: "codeActionProvider", [executeCommandMethod]: "executeCommandProvider",
     [signatureHelpMethod]: "signatureHelpProvider", [documentLinkMethod]: "documentLinkProvider", [documentColorMethod]: "colorProvider", [colorPresentationMethod]: "colorProvider",
-    [foldingRangeMethod]: "foldingRangeProvider", [documentHighlightMethod]: "documentHighlightProvider" } as const;
+    [foldingRangeMethod]: "foldingRangeProvider", [documentHighlightMethod]: "documentHighlightProvider" } satisfies Record<LspFeature, string>;
+export interface LspSessionMetrics {
+    readonly documents: number;
+    readonly remoteDocuments: number;
+    readonly registrations: number;
+    readonly subscriptions: number;
+    readonly scheduledTasks: number;
+    readonly pendingDocumentRequests: number;
+    readonly pendingRequests: number;
+    readonly incomingRequests: number;
+}
 export const defaultDocumentUnits = 3 * 1024 * 1024;
-export type LspFeature = keyof typeof providers;
+export type LspFeature =
+    "textDocument/completion"
+    | "textDocument/hover"
+    | "textDocument/definition"
+    | "textDocument/references"
+    | "textDocument/rename"
+    | "textDocument/codeAction"
+    | "workspace/executeCommand"
+    | "textDocument/signatureHelp"
+    | "textDocument/documentLink"
+    | "textDocument/documentColor"
+    | "textDocument/colorPresentation"
+    | "textDocument/foldingRange"
+    | "textDocument/documentHighlight";
 type RegistrationMethod = LspFeature | "textDocument/didChange";
 export type LspClientFeature = LspFeature | "textDocument/publishDiagnostics";
 export type LspDocumentFeature = Exclude<LspFeature, "workspace/executeCommand">;
@@ -134,7 +157,7 @@ function preferSingleRange(hint: ChangeHint | undefined, length: number): boolea
 }
 type SyncWaiter = { resolve: () => void; reject: (error: Error) => void; ready: (() => boolean) | undefined };
 type Registration = { value: LspRegistration; selector: LspSelector };
-type RequestHandler = (params: unknown, context: LspRequestContext) => unknown | Promise<unknown>;
+export type LspRequestHandler = (params: unknown, context: LspRequestContext) => unknown | Promise<unknown>;
 type NotificationHandler = (params: unknown, epoch: number) => void | Promise<void>;
 
 const empty = Object.freeze({});
@@ -159,14 +182,14 @@ export class LspSession {
     readonly #options: LspSessionOptions;
     readonly #scope: NotificationScope;
     readonly #store: Store<LspSessionSnapshot>;
-    readonly getSnapshot: Observable<LspSessionSnapshot>["getSnapshot"];
-    readonly subscribe: Observable<LspSessionSnapshot>["subscribe"];
+    readonly getSnapshot: () => LspSessionSnapshot;
+    readonly subscribe: (listener: ObservableListener) => () => void;
     readonly #documents = new Map<string, Entry>();
     readonly #handles = new WeakMap<LspDocument, Entry>();
     readonly #remote = new Map<string, Remote>();
     #registrations = new Map<string, Registration>();
     readonly #staticSelectors = new Map<string, LspSelector>();
-    readonly #requests = new Map<string, RequestHandler>();
+    readonly #requests = new Map<string, LspRequestHandler>();
     readonly #requestStops = new Map<string, () => void>();
     readonly #notifications = new Map<string, Set<NotificationHandler>>();
     readonly #notificationStops = new Map<string, () => void>();
@@ -330,7 +353,7 @@ export class LspSession {
         for (const [method, handler] of this.#requests) this.#requestStops.set(method, this.#installRequest(rpc, epoch, method, handler));
         for (const method of this.#notifications.keys()) this.#notificationStops.set(method, this.#installNotification(rpc, epoch, method));
     }
-    #installRequest(rpc: JsonRpcConnection, epoch: number, method: string, handler: RequestHandler): () => void {
+    #installRequest(rpc: JsonRpcConnection, epoch: number, method: string, handler: LspRequestHandler): () => void {
         return rpc.onRequest(method, (params, context) => {
             if (!this.#current(epoch) || this.#requests.get(method) !== handler) throw closed();
             if (this.#phase !== "ready") throw new RpcError(rpcCodes.serverNotInitialized, "Server not initialized.");
@@ -460,7 +483,7 @@ export class LspSession {
         return Object.freeze({ id: call.id, cancel: call.cancel, isCurrent, result: call.result.then(result => { if (!isCurrent()) throwStaleRequest(); return result; }) });
     }
     #entry(handle: LspDocument): Entry { const entry = this.#handles.get(handle); if (!entry || this.#documents.get(entry.snapshot.uri) !== entry) throwStaleRequest(); return entry; }
-    capacityFor(length: number, previous?: number) {
+    capacityFor(length: number, previous?: number): Readonly<{ slots: number; units: number }> {
         return {
             slots: this.#documents.size + (previous === undefined ? 1 : 0) - this.#maxDocuments,
             units: length > this.#maxDocumentUnits ? Infinity : this.#totalUnits + length - (previous ?? 0) - this.#maxTotalUnits,
@@ -713,7 +736,7 @@ export class LspSession {
         return Object.freeze({ result, cancel: () => interrupt(cancelledRequest()) });
     }
     notify(method: string, params?: JsonValue): void { this.#customConnection(method).notify(method, params); }
-    onRequest(method: string, handler: RequestHandler): () => void {
+    onRequest(method: string, handler: LspRequestHandler): () => void {
         this.#writable(); if (!method || method.startsWith("rpc.") || reservedIncoming(method) || method === "window/showMessageRequest" || this.#requests.has(method) || this.#requests.size >= wireLimits.handlers) throw new TypeError("Reserved, duplicate or excessive LSP handler.");
         this.#requests.set(method, handler); if (this.#rpc) this.#requestStops.set(method, this.#installRequest(this.#rpc, this.#epoch, method, handler));
         return () => { if (this.#phase === "disposed") return; this.#writable(); if (this.#requests.get(method) !== handler) return; this.#requests.delete(method); this.#release(this.#requestStops.get(method)); this.#requestStops.delete(method); };
@@ -749,7 +772,7 @@ export class LspSession {
         if (this.#phase === "disposed" || this.#scope.deferCleanup(() => this.dispose())) return;
         this.#drop(new Error("LSP session disposed."), true);
     }
-    metrics(): Readonly<{ documents: number; remoteDocuments: number; registrations: number; subscriptions: number; scheduledTasks: number; pendingDocumentRequests: number; pendingRequests: number; incomingRequests: number }> {
+    metrics(): LspSessionMetrics {
         const rpc = this.#rpc?.metrics(); return Object.freeze({ documents: this.#documents.size, remoteDocuments: this.#remote.size, registrations: this.#registrations.size, subscriptions: this.#scope.subscriptionCount(),
             scheduledTasks: this.#pauses.size + Number(!!this.#scheduled), pendingDocumentRequests: this.#documentCalls.size, pendingRequests: rpc?.pendingRequests ?? 0, incomingRequests: rpc?.incomingRequests ?? 0 });
     }

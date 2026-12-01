@@ -1,10 +1,11 @@
+import type { DecorationLayers } from "./decoration-layers.ts";
 import { observeEditorResource } from "./captured-view.ts";
 import { attachLineTokenizer, type LineTokenizer, type TokenizerState } from "./line-tokenizer.ts";
 import { attachFolding, type FoldDiscovery, type FoldingController } from "./folding-controller.ts";
 import { discoverIndentationFolds, type IndentationFoldingOptions } from "../core/fold-discovery.ts";
 import type { NavigationDestination } from "./navigation-controller.ts";
 import { viewUnavailable, completed, done, refused, stale, type Outcome } from "../core/outcome.ts";
-import { resolveControlStrings, type ControlStrings } from "./control-strings.ts";
+import { resolveControlStrings, type ControlStrings, type ResolvedControlStrings } from "./control-strings.ts";
 import { listenUntil, onAbort } from "./listen.ts";
 import { throwError, throwDisposed, clamp, invalidType, invalidRange, isNonNegativeInteger, isPositiveInteger } from "../core/bounds.ts";
 import { mountInputCaret } from "./input-caret.ts";
@@ -27,7 +28,7 @@ import type { EditKind, Selection } from "../core/history.ts";
 import type { SelectionSet } from "../core/selections.ts";
 import type { BufferPosition, TextBuffer } from "../core/text-buffer.ts";
 import type { TextEdit } from "../core/changes.ts";
-import type { ViewState } from "./view-state.ts";
+import type { ViewState, ViewRestoreOptions, ViewRestoreResult } from "./view-state.ts";
 import { inputContext, inputContextUnits } from "./input-context.ts";
 import { localAsciiGraphemePoint } from "../core/grapheme-point.ts";
 import type { GraphemePoint } from "../core/grapheme-point.ts";
@@ -93,7 +94,7 @@ export interface TextEditorSnapshot {
     readonly focused: boolean;
     readonly disabled: boolean;
     readonly composing: boolean;
-    readonly readOnlyReason: EditRefusedDetail["reason"] | null;
+    readonly readOnlyReason: "read-only" | null;
 }
 export type TextEditorCommand = EditingCommand | ViewCommand | DeletionCommand | "undo" | "redo";
 /** Ask the host for a one-based line number and cancel the prompt if its target expires. */
@@ -141,18 +142,18 @@ export interface TextEditorOptions<State extends TokenizerState = TokenizerState
 }
 /** Read custom formats during the paste event and return a converter for the captured insertion. */
 export type EditorPasteHandler = (data: DataTransfer) => ((insertion: CapturedInsertion) => void) | undefined;
-const editIntents = ["beforeinput", "compositionstart", "paste", "cut"] as const;
-export type EditorEditIntent = typeof editIntents[number];
+const editIntents: readonly EditorEditIntent[] = ["beforeinput", "compositionstart", "paste", "cut"];
+export type EditorEditIntent = "beforeinput" | "compositionstart" | "paste" | "cut";
 type PasteOwner = { handler: EditorPasteHandler; pending?: CapturedInsertion };
 /** One mounted editor with its own input, viewport, commands and lifetime signal. */
 export interface TextEditor extends Observable<TextEditorSnapshot> {
     readonly element: HTMLDivElement;
-    readonly strings: ReturnType<typeof resolveControlStrings>;
+    readonly strings: ResolvedControlStrings;
     readonly workspace: Workspace;
     readonly signal: AbortSignal;
     readonly view: DocumentView;
     readonly viewport: TextViewport;
-    readonly decorations: TextViewport["decorations"];
+    readonly decorations: DecorationLayers;
     /** One pending host insertion, invalidated by later editing/selection/authority/lifecycle changes. */
     readonly captureInsertion: (kind?: "paste" | "replace") => CapturedInsertion | undefined;
     readonly registerPasteHandler: (handler: EditorPasteHandler) => () => void;
@@ -175,7 +176,7 @@ export interface TextEditor extends Observable<TextEditorSnapshot> {
     readonly caret: () => BufferPosition & Readonly<{ offset: number; revision: number }>;
     readonly focus: () => void;
     readonly captureView: () => ViewState;
-    readonly restoreView: TextViewport["restoreView"];
+    readonly restoreView: (state: ViewState, options?: ViewRestoreOptions) => ViewRestoreResult | null;
     /** Immutable activity capture, reused while its fields are unchanged. Does not collect metrics. */
     readonly activity: () => TextEditorActivity;
     readonly metrics: () => TextEditorDiagnostics;

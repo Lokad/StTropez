@@ -1,7 +1,7 @@
 import type { DocumentSnapshot } from "../core/workspace.ts";
 import { onAbort } from "./listen.ts";
 import { requireLanguageView } from "./captured-view.ts";
-import { retainLspDocument, type LspDocumentOwner } from "../protocol/lsp-client.ts";
+import { retainLspDocument, type LspDocumentOwner, type PrepareLanguageRequest } from "../protocol/lsp-client.ts";
 import type { LspWorkspace } from "../protocol/lsp-workspace.ts";
 import type { DocumentationOptions } from "./documentation.ts";
 import { mountCompletion, type CompletionController, type CompletionControllerOptions } from "./completion-controller.ts";
@@ -37,12 +37,22 @@ export type LanguageServices = Readonly<{
     onError?: ((error: unknown) => void) | undefined;
 }>;
 /** Features and their controls are enabled unless the host disables them. */
-export type EditorLanguageOptions = LanguageServices & {
-    prepare?: LspDocumentOwner["prepare"];
-    serverCommands?: false | Record<string, never>;
-    linkPolicy?: DocumentationOptions;
-    reviewCommandEdit?: CommandEditReviewer;
-} & { [K in Exclude<keyof FeatureOptions, "serverCommands">]?: false | FeatureOptions[K] | undefined };
+export interface EditorLanguageOptions extends LanguageServices {
+    readonly prepare?: PrepareLanguageRequest | undefined;
+    readonly serverCommands?: false | Record<string, never>;
+    readonly linkPolicy?: DocumentationOptions;
+    readonly reviewCommandEdit?: CommandEditReviewer;
+    readonly navigation?: false | NavigationControllerOptions | undefined;
+    readonly rename?: false | RenameControllerOptions | undefined;
+    readonly codeActions?: false | CodeActionControllerOptions | undefined;
+    readonly completion?: false | CompletionControllerOptions | undefined;
+    readonly diagnostics?: false | DiagnosticControllerOptions | undefined;
+    readonly hover?: false | HoverControllerOptions | undefined;
+    readonly signature?: false | SignatureControllerOptions | undefined;
+    readonly occurrences?: false | Readonly<{ delayMs?: number }> | undefined;
+    readonly colors?: false | DocumentColorControllerOptions | undefined;
+    readonly links?: false | DocumentLinkControllerOptions | undefined;
+}
 type Features = {
     navigation: NavigationController;
     rename: RenameController;
@@ -56,13 +66,18 @@ type Features = {
     colors: DocumentColorController;
     links: DocumentLinkController;
 };
-/** The selected controllers and one disposer for their shared attachment. */
-type Setting<O, K> = K extends keyof O ? O[K] : undefined;
-export type EditorLanguageAttachment<O extends EditorLanguageOptions = EditorLanguageOptions> = Readonly<{
-    [K in keyof Features as Extract<Setting<O, K>, false> extends never ? K : never]: Features[K];
-} & {
-    [K in keyof Features as Extract<Setting<O, K>, false> extends never ? never : Setting<O, K> extends false ? never : K]?: Features[K];
-} & { dispose(): void }>;
+type DisabledFeatures<O, Optional extends boolean> = keyof {
+    [K in keyof O as Pick<O, K> extends Partial<Record<K, infer Setting>>
+        ? Optional extends true ? Extract<Setting, false> extends never ? never : K
+            : [Setting] extends [false] ? K : never
+        : never]: true;
+};
+/** Enabled controllers share the attachment lifetime. A runtime flag makes its controller optional. */
+export type EditorLanguageAttachment<O extends EditorLanguageOptions = EditorLanguageOptions> = Readonly<
+    Omit<Features, DisabledFeatures<O, true>> &
+    Partial<Pick<Features, Extract<Exclude<DisabledFeatures<O, true>, DisabledFeatures<O, false>>, keyof Features>>> &
+    { dispose(): void }
+>;
 
 type Mounts = {
     [K in keyof Features]: (editor: TextEditor, owner: LspDocumentOwner, options: FeatureOptions[K] & LanguageServices,

@@ -1,3 +1,6 @@
+export type { RpcMetrics } from "./json-rpc.ts";
+export type { LspSessionMetrics, LspRequestHandler } from "./lsp-session.ts";
+export type { LspWorkspaceMetrics } from "./lsp-workspace.ts";
 export type { Outcome } from "../core/outcome.ts";
 export type { LspClientDiagnostics, LspFeatureClient, LspDocumentRequest } from "./lsp-client.ts";
 export { RpcError, ProtocolDecodeError, isStaleRequest } from "./wire.ts";

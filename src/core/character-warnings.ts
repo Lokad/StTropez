@@ -9,8 +9,8 @@ const labels = {
     bom: "Mid-file byte order mark",
     "non-breaking-space": "Non-breaking space",
     "unusual-space": "Unusual whitespace",
-} as const;
-export type CharacterWarningKind = keyof typeof labels;
+} satisfies Record<CharacterWarningKind, string>;
+export type CharacterWarningKind = "bidi-control" | "invisible" | "bom" | "non-breaking-space" | "unusual-space";
 export interface CharacterWarningOptions {
     readonly categories?: Partial<Readonly<Record<CharacterWarningKind, boolean>>>;
     readonly allow?: readonly string[];

@@ -26,7 +26,7 @@ import type { TextEditor } from "./text-editor.ts";
 import { editorInput } from "./editor-input.ts";
 import type { DecorationLayer } from "./decoration-layers.ts";
 import { isMountedEditor, isEditorIdle, sameEditAuthority } from "./captured-view.ts";
-import type { LspCall, LspCompletion, LspCompletions, LspWorkspaceSnapshot } from "../protocol/index.ts";
+import type { LspCall, LspCompletion, LspWorkspaceSnapshot } from "../protocol/index.ts";
 import { Store } from "../core/observable.ts";
 import type { Observable } from "../core/observable.ts";
 
@@ -61,7 +61,7 @@ export interface CompletionSnapshot {
     readonly pending: boolean;
     readonly anchor: Readonly<{ revision: number; from: number; to: number }> | null;
     readonly snippet: CompletionSnippet | null;
-    readonly omittedCompletions: LspCompletions["omitted"];
+    readonly omittedCompletions: readonly Readonly<{ label: string; reason: string }>[];
     readonly choices: readonly string[];
     readonly choiceIndex: number;
     readonly completionAt: (index: number) => CompletionChoice | undefined;

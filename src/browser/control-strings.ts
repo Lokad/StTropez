@@ -1,3 +1,4 @@
+import type { FindSnapshot } from "./find.ts";
 import type { DiffRange } from "../core/diff.ts";
 import type { TextComparisonSnapshot } from "./comparison.ts";
 import type { CompletionSnapshot } from "./completion-controller.ts";
@@ -22,7 +23,17 @@ const defaults = Object.freeze({
         state.omittedCompletions.map(item => item.label + ": " + item.reason).join("\n"),
 });
 
-export interface ControlStrings extends Partial<typeof defaults> {
+export interface ControlStrings {
+    readonly text?: (label: string) => string;
+    readonly findStatus?: (state: FindSnapshot) => string;
+    readonly reviewChanges?: (count: number) => string;
+    readonly readOnlyFile?: (file: string) => string;
+    readonly resultPosition?: (current: number, total: number) => string;
+    readonly resultPage?: (first: number, last: number, total: number) => string;
+    readonly location?: (file: string, line: number, column: number) => string;
+    readonly truncated?: (prefix: string, units: number) => string;
+    readonly completionStatus?: (state: CompletionSnapshot, filterManual: boolean) => string;
+    readonly omittedCompletions?: (state: CompletionSnapshot) => string;
     readonly commandLabel?: (id: string, fallback: string) => string | undefined;
     readonly heading?: (side: "baseline" | "working", state: TextComparisonSnapshot) => string | undefined;
     readonly excerpt?: (side: "baseline" | "working", range: DiffRange, visibleText: string) => string | undefined;
@@ -30,6 +41,19 @@ export interface ControlStrings extends Partial<typeof defaults> {
     readonly restoreHint?: (state: TextComparisonSnapshot) => string | undefined;
 }
 
-export function resolveControlStrings(strings?: ControlStrings): typeof defaults & ControlStrings {
+export interface ResolvedControlStrings extends ControlStrings {
+    readonly text: (label: string) => string;
+    readonly findStatus: (state: FindSnapshot) => string;
+    readonly reviewChanges: (count: number) => string;
+    readonly readOnlyFile: (file: string) => string;
+    readonly resultPosition: (current: number, total: number) => string;
+    readonly resultPage: (first: number, last: number, total: number) => string;
+    readonly location: (file: string, line: number, column: number) => string;
+    readonly truncated: (prefix: string, units: number) => string;
+    readonly completionStatus: (state: CompletionSnapshot, filterManual: boolean) => string;
+    readonly omittedCompletions: (state: CompletionSnapshot) => string;
+}
+
+export function resolveControlStrings(strings?: ControlStrings): ResolvedControlStrings {
     return strings ? Object.freeze({ ...defaults, ...strings }) : defaults;
 }

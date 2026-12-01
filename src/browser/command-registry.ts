@@ -1,22 +1,32 @@
 import { throwDisposed, invalidRange } from "../core/bounds.ts";
 import { listenUntil } from "./listen.ts";
 import type { TextEditor } from "./text-editor.ts";
-import type { BaseCommandId } from "./editor-commands.ts";
 
 // Built-in commands from the mounted controls.
-export type BuiltinCommandId = BaseCommandId
-    | "code-actions.apply" | "code-actions.dismiss" | "code-actions.next" | "code-actions.previous"
-    | "code-actions.show" | "colors.edit" | "comparison.next-change" | "comparison.previous-change"
-    | "completion.dismiss" | "completion.insert" | "completion.move-left" | "completion.move-right"
-    | "completion.next" | "completion.page-next" | "completion.page-previous" | "completion.previous"
-    | "completion.replace" | "completion.request" | "find.close" | "find.insert-line-break" | "find.next"
+export type BuiltinCommandId =
+    | "add-caret-above" | "add-caret-below" | "add-line-comment" | "block-comment" | "code-actions.apply"
+    | "code-actions.dismiss" | "code-actions.next" | "code-actions.previous" | "code-actions.show" | "colors.edit"
+    | "comparison.next-change" | "comparison.previous-change" | "completion.dismiss" | "completion.insert"
+    | "completion.move-left" | "completion.move-right" | "completion.next" | "completion.page-next"
+    | "completion.page-previous" | "completion.previous" | "completion.replace" | "completion.request"
+    | "copy-line-down" | "copy-line-up" | "delete-backward" | "delete-forward" | "delete-lines"
+    | "delete-word-backward" | "delete-word-forward" | "find.close" | "find.insert-line-break" | "find.next"
     | "find.open" | "find.previous" | "find.query-next" | "find.query-previous" | "find.replace" | "find.replace-all"
     | "find.replace-current" | "find.toolbar-close" | "fold.collapse" | "fold.collapse-all" | "fold.expand"
-    | "fold.expand-all" | "hover.dismiss" | "hover.inspect" | "links.open" | "navigation.definition"
-    | "navigation.dismiss" | "navigation.next" | "navigation.open" | "navigation.page-down" | "navigation.page-up"
-    | "navigation.previous" | "navigation.references" | "rename.dismiss" | "rename.preview" | "rename.start"
-    | "rename.submit" | "signature.dismiss" | "signature.next" | "signature.previous" | "signature.request"
-    | "snippet.choice-next" | "snippet.choice-previous" | "snippet.next" | "snippet.previous";
+    | "fold.expand-all" | "go-to-line" | "hover.dismiss" | "hover.inspect" | "indent" | "indent-lines"
+    | "insert-line-above" | "insert-line-below" | "jump-to-bracket" | "line-comment" | "links.open" | "move-down"
+    | "move-left" | "move-line-down" | "move-line-up" | "move-page-down" | "move-page-up" | "move-right"
+    | "move-to-document-end" | "move-to-document-start" | "move-to-line-end" | "move-to-line-start" | "move-up"
+    | "move-word-backward" | "move-word-forward" | "navigation.definition" | "navigation.dismiss" | "navigation.next"
+    | "navigation.open" | "navigation.page-down" | "navigation.page-up" | "navigation.previous"
+    | "navigation.references" | "newline" | "outdent" | "redo" | "remove-line-comment" | "rename.dismiss"
+    | "rename.preview" | "rename.start" | "rename.submit" | "scroll-line-down" | "scroll-line-up" | "scroll-page-down"
+    | "scroll-page-up" | "select-all" | "select-all-occurrences" | "select-down" | "select-left" | "select-line"
+    | "select-next-occurrence" | "select-page-down" | "select-page-up" | "select-right" | "select-to-document-end"
+    | "select-to-document-start" | "select-to-line-end" | "select-to-line-start" | "select-up"
+    | "select-word-backward" | "select-word-forward" | "signature.dismiss" | "signature.next" | "signature.previous"
+    | "signature.request" | "snippet.choice-next" | "snippet.choice-previous" | "snippet.next" | "snippet.previous"
+    | "undo" | "undo-caret";
 // End built-in commands.
 type CommandId = BuiltinCommandId | (string & {});
 

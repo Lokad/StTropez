@@ -77,6 +77,7 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`ObservableListener`](../src/core/observable.ts) | type |  |
 | [`Outcome`](../src/core/outcome.ts) | type | Result of a command or request against a captured workspace or view. |
 | [`PairingContext`](../src/core/language-configuration.ts) | interface |  |
+| [`PositionMapper`](../src/core/positions.ts) | type |  |
 | [`PositionMapping`](../src/core/positions.ts) | interface |  |
 | [`ResourceKey`](../src/core/workspace.ts) | interface | Persistent host key for a resource, scoped by project and variant. |
 | [`ResourceLease`](../src/core/workspace.ts) | interface |  |
@@ -127,13 +128,13 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`ChangedDocument`](../src/browser/language-command.ts) | interface |  |
 | [`CharacterWarningCapture`](../src/browser/character-warnings.ts) | interface |  |
 | [`CharacterWarningHighlights`](../src/browser/character-warnings.ts) | interface |  |
-| [`CodeActionChoice`](../src/browser/code-action-controller.ts) | type |  |
+| [`CodeActionChoice`](../src/browser/code-action-controller.ts) | interface |  |
 | [`CodeActionController`](../src/browser/code-action-controller.ts) | interface |  |
 | [`CodeActionControllerOptions`](../src/browser/code-action-controller.ts) | interface |  |
 | [`CodeActionPopupOptions`](../src/browser/code-action-popup.ts) | interface |  |
 | [`CodeActionPreview`](../src/browser/code-action-controller.ts) | interface |  |
 | [`CodeActionSnapshot`](../src/browser/code-action-controller.ts) | interface |  |
-| [`ColorPresentationChoice`](../src/browser/document-color-controller.ts) | type |  |
+| [`ColorPresentationChoice`](../src/browser/document-color-controller.ts) | interface |  |
 | [`ColorPresentationReview`](../src/browser/document-color-controller.ts) | interface |  |
 | [`ComparisonAlignmentSnapshot`](../src/browser/comparison-alignment.ts) | interface |  |
 | [`ComparisonViewState`](../src/browser/comparison.ts) | interface | Both pane views and layout for one working resource. |
@@ -169,8 +170,8 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`EditorDiagnostic`](../src/browser/diagnostic-controller.ts) | interface |  |
 | [`EditorEditIntent`](../src/browser/text-editor.ts) | type |  |
 | [`EditorKeymap`](../src/browser/command-registry.ts) | interface | Bind shortcuts for this mount and forward a shared shortcut from a host control. |
-| [`EditorLanguageAttachment`](../src/browser/editor-language.ts) | type |  |
-| [`EditorLanguageOptions`](../src/browser/editor-language.ts) | type | Features and their controls are enabled unless the host disables them. |
+| [`EditorLanguageAttachment`](../src/browser/editor-language.ts) | type | Enabled controllers share the attachment lifetime. |
+| [`EditorLanguageOptions`](../src/browser/editor-language.ts) | interface | Features and their controls are enabled unless the host disables them. |
 | [`EditorPasteHandler`](../src/browser/text-editor.ts) | type | Read custom formats during the paste event and return a converter for the captured insertion. |
 | [`EditorRevealOptions`](../src/browser/text-editor.ts) | interface | Set scrolling, selection and focus behavior for a destination. |
 | [`EditorRevealTarget`](../src/browser/text-editor.ts) | type |  |
@@ -228,6 +229,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`openWebSocketTransport`](../src/browser/lsp-websocket.ts) | function | Host-owned, text-message JSON-RPC framing. |
 | [`Outcome`](../src/core/outcome.ts) | type | Result of a command or request against a captured workspace or view. |
 | [`OverlayPosition`](../src/browser/anchored-overlay.ts) | interface |  |
+| [`PrepareLanguageRequest`](../src/protocol/lsp-client.ts) | type |  |
 | [`PresentedLine`](../src/browser/viewport.ts) | interface | The visible UTF-16 fragment of a source line, identified by document and revision. |
 | [`RenameController`](../src/browser/rename-controller.ts) | interface |  |
 | [`RenameControllerOptions`](../src/browser/rename-controller.ts) | interface |  |
@@ -235,6 +237,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`RenamePreview`](../src/browser/rename-controller.ts) | interface |  |
 | [`RenameSnapshot`](../src/browser/rename-controller.ts) | interface |  |
 | [`RenderedRowBounds`](../src/browser/viewport.ts) | interface |  |
+| [`ResolvedControlStrings`](../src/browser/control-strings.ts) | interface |  |
 | [`ResolvedEditorSettings`](../src/browser/text-editor.ts) | interface |  |
 | [`RevealAlignment`](../src/browser/viewport.ts) | type |  |
 | [`RevealOptions`](../src/browser/viewport.ts) | interface |  |
@@ -325,7 +328,9 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 | [`lspRangeOffsets`](../src/protocol/lsp-features.ts) | function | LSP clamps characters to the line end; nonexistent lines and reversed wire ranges remain invalid. |
 | [`LspRegistration`](../src/protocol/lsp-session.ts) | interface |  |
 | [`LspRequestContext`](../src/protocol/lsp-session.ts) | interface |  |
-| [`LspScopeAccess`](../src/protocol/lsp-workspace.ts) | interface | Preparation can synchronize the capture and send custom requests on its behalf. |
+| [`LspRequestHandler`](../src/protocol/lsp-session.ts) | type |  |
+| [`LspScopeAccess`](../src/protocol/lsp-workspace.ts) | interface |  |
+| [`LspSessionMetrics`](../src/protocol/lsp-session.ts) | interface |  |
 | [`LspSessionOptions`](../src/protocol/lsp-session.ts) | interface | Provide the connection factory, scheduler and configuration for a protocol session. |
 | [`LspSessionSnapshot`](../src/protocol/lsp-session.ts) | interface |  |
 | [`LspSignature`](../src/protocol/lsp-features.ts) | interface |  |
@@ -336,6 +341,7 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 | [`LspWorkspace`](../src/protocol/lsp-workspace.ts) | class | One explicitly owned provider connection and synchronization stream per workspace/configuration. |
 | [`LspWorkspaceEdit`](../src/protocol/lsp-features.ts) | interface |  |
 | [`LspWorkspaceEditNote`](../src/protocol/lsp-workspace-edit.ts) | interface |  |
+| [`LspWorkspaceMetrics`](../src/protocol/lsp-workspace.ts) | interface | Preparation can synchronize the capture and send custom requests on its behalf. |
 | [`LspWorkspaceOptions`](../src/protocol/lsp-workspace.ts) | interface | Configure the shared session, diagnostic delivery and host resolution of unopened targets. |
 | [`LspWorkspaceScope`](../src/protocol/lsp-workspace.ts) | interface | Own document bindings, requests and subscriptions that share a workspace connection. |
 | [`LspWorkspaceSnapshot`](../src/protocol/lsp-workspace.ts) | interface |  |
@@ -344,6 +350,7 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 | [`RpcCall`](../src/protocol/json-rpc.ts) | interface |  |
 | [`RpcError`](../src/protocol/wire.ts) | class |  |
 | [`RpcId`](../src/protocol/json-rpc.ts) | type |  |
+| [`RpcMetrics`](../src/protocol/json-rpc.ts) | interface |  |
 | [`RpcOptions`](../src/protocol/json-rpc.ts) | interface |  |
 | [`RpcRequestContext`](../src/protocol/json-rpc.ts) | interface |  |
 | [`RpcScheduler`](../src/protocol/json-rpc.ts) | type | Hosts supply scheduling; this module imports no platform, networking or storage APIs. |

@@ -1,6 +1,13 @@
 import { invalidType, invalidRange, isPositiveInteger } from "../core/bounds.ts";
 import { asError, wireLimits, rpcCodes, cancelledRequest, closedConnection, RpcError, isRecord, isJson, freezeParsedJson } from "./wire.ts";
 import type { JsonValue } from "./wire.ts";
+export interface RpcMetrics {
+    readonly disposed: boolean;
+    readonly pendingRequests: number;
+    readonly incomingRequests: number;
+    readonly requestHandlers: number;
+    readonly notificationHandlers: number;
+}
 export type RpcId = string | number | null;
 export interface RpcTransport {
     readonly send: (message: string) => void;
@@ -8,7 +15,7 @@ export interface RpcTransport {
     readonly dispose: () => void;
 }
 /** In-memory client and server endpoints for scripting a provider with a host-controlled delivery queue. */
-export function createRpcTransportPair(enqueue: (deliver: () => void) => void) {
+export function createRpcTransportPair(enqueue: (deliver: () => void) => void): Readonly<{ client: RpcTransport; server: RpcTransport }> {
     type Listener = Parameters<RpcTransport["subscribe"]>[0];
     const listeners: ({ listener: Listener } | undefined)[] = [];
     let closed = false;
@@ -243,7 +250,7 @@ export class JsonRpcConnection {
             : error instanceof RpcError ? failure(id, error.code, error.message, error.data) : failure(id, rpcCodes.internalError, "Internal error"))
             .finally(() => { if (this.#incoming.get(id) === entry) this.#incoming.delete(id); listeners.clear(); });
     }
-    metrics() { return Object.freeze({ disposed: this.#disposed, pendingRequests: this.#pending.size, incomingRequests: this.#incoming.size,
+    metrics(): RpcMetrics { return Object.freeze({ disposed: this.#disposed, pendingRequests: this.#pending.size, incomingRequests: this.#incoming.size,
         requestHandlers: this.#requests.size, notificationHandlers: [...this.#notifications.values()].reduce((n, handlers) => n + handlers.size, 0) }); }
     dispose(reason: Error = closedConnection()): void {
         if (this.#disposed) return; this.#disposed = true; this.#release(this.#stopListening);

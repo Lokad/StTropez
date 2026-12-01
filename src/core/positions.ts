@@ -17,12 +17,13 @@ export interface AnchoredRange {
     readonly toAffinity: Affinity;
     readonly onDelete: "collapse" | "invalidate";
 }
+export type PositionMapper = (offset: number, affinity?: Affinity) => MappedPosition;
 export interface PositionMapping {
     readonly oldLength: number;
     readonly newLength: number;
-    readonly map: (offset: number, affinity?: Affinity) => MappedPosition;
+    readonly map: PositionMapper;
     /** Independent lookup cursor. Ordered endpoints reuse progress; arbitrary order remains valid. */
-    readonly createMapper?: () => PositionMapping["map"];
+    readonly createMapper?: () => PositionMapper;
     readonly mapRange: (range: AnchoredRange) => AnchoredRange | undefined;
     readonly invert: () => PositionMapping;
 }
@@ -101,7 +102,7 @@ class ChangePositionMap implements PositionMapping {
         position(this.oldLength, offset);
         return this.#mapped(offset, side, this.#preceding(offset, side));
     }
-    createMapper(): PositionMapping["map"] {
+    createMapper(): PositionMapper {
         let previous = -1, before = -1, after = -1;
         return (offset, side = "after") => {
             position(this.oldLength, offset);

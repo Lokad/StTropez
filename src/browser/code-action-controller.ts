@@ -19,7 +19,19 @@ import { mountCodeActionPopup, type CodeActionPopupOptions } from "./code-action
 type ActionRefusal = "read-only" | "disabled" | "command-unavailable" | "declined";
 type Changes = readonly ChangedDocument[];
 type SelectionResult = Outcome<CodeActionPreview | Changes, ActionRefusal>;
-export type CodeActionChoice = ReturnType<typeof actionChoice>;
+export interface CodeActionChoice {
+    readonly index: number;
+    readonly title: string;
+    readonly kind: string | null;
+    readonly preferred: boolean;
+    readonly disabled: string | null;
+    readonly needsResolve: boolean;
+    readonly select: {
+        (options: Readonly<{ review: true }>): Promise<Outcome<CodeActionPreview, ActionRefusal>>;
+        (options?: Readonly<{ review?: false }>): Promise<Outcome<Changes, ActionRefusal>>;
+        (options: Readonly<{ review?: boolean }>): Promise<SelectionResult>;
+    };
+}
 export interface CodeActionPreview {
     readonly title: string;
     readonly command: string | null;
@@ -51,7 +63,7 @@ type Job = {
     changes?: Map<DocumentId, ChangedDocument>;
     resolving?: { index: number; finish: (resolved?: LspCodeAction) => void };
 };
-function actionChoice(action: LspCodeAction, index: number, disabled: string | null, choose: (review: boolean) => Promise<SelectionResult>) {
+function actionChoice(action: LspCodeAction, index: number, disabled: string | null, choose: (review: boolean) => Promise<SelectionResult>): CodeActionChoice {
     function select(options: Readonly<{ review: true }>): Promise<Outcome<CodeActionPreview, ActionRefusal>>;
     function select(options?: Readonly<{ review?: false }>): Promise<Outcome<Changes, ActionRefusal>>;
     function select(options: Readonly<{ review?: boolean }>): Promise<SelectionResult>;

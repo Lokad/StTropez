@@ -1,3 +1,4 @@
+export type { PrepareLanguageRequest } from "../protocol/lsp-client.ts";
 export type { LspWorkspace } from "../protocol/lsp-workspace.ts";
 export type { LineTokens, LineTokenizer, TokenizerState } from "./line-tokenizer.ts";
 
@@ -37,7 +38,7 @@ export { attachEditorLanguage, type EditorLanguageOptions, type EditorLanguageAt
 export type { DocumentationOptions } from "./documentation.ts";
 export type { DocumentationContent, DocumentationPart } from "../core/documentation.ts";
 export type { LspHighlightSnapshot, OccurrencesController } from "./lsp-highlights.ts";
-export type { ControlStrings } from "./control-strings.ts";
+export type { ControlStrings, ResolvedControlStrings } from "./control-strings.ts";
 export type { CompletionController, CompletionControllerOptions, CompletionSnapshot, CompletionSnippet, CompletionChoice } from "./completion-controller.ts";
 export type { EditorEditIntent, EditorPasteHandler, EditorRevealOptions, EditorRevealTarget, LocatedRange, LanguageConfiguration, EditorSettings, ResolvedEditorSettings, LinePrompt, TextEditor, TextEditorSnapshot, TextEditorDiagnostics, TextEditorActivity, TextEditorEdit, TextEditorEditTransform, TextEditorOptions } from "./text-editor.ts";
 export type { CapturedInsertion } from "./captured-insertion.ts";

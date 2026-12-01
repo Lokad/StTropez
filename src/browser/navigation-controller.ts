@@ -1,3 +1,4 @@
+import type { LspDocumentSnapshot } from "../protocol/lsp-session.ts";
 import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
 import { mountLocationChooser, type NavigationControlOptions } from "./location-chooser.ts";
 import { onAbort } from "./listen.ts";
@@ -18,7 +19,7 @@ import type { NavigationHistory } from "./navigation-history.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 export interface NavigationDestination extends Omit<LspLocation, "target"> {
-    readonly document: LspLocation["target"]["document"] & Readonly<{ documentId: DocumentId }>;
+    readonly document: LspDocumentSnapshot & Readonly<{ documentId: DocumentId }>;
 }
 export interface NavigationChoice extends NavigationDestination {
     readonly index: number;

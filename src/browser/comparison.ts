@@ -17,7 +17,7 @@ import type { TextBuffer } from "../core/text-buffer.ts";
 import type { DocumentId, DocumentView, ResourceKey, TextResourceHandle, Workspace } from "../core/workspace.ts";
 import type { ViewRestoreOptions, ViewState } from "./view-state.ts";
 import { mountEditor } from "./text-editor.ts";
-import type { EditorSettings, TextEditor, TextEditorOptions } from "./text-editor.ts";
+import type { EditorSettings, LinePrompt, TextEditor } from "./text-editor.ts";
 import type { InlineDecoration, PresentedLine, TextViewport } from "./viewport.ts";
 import { createComparisonScroll } from "./comparison-scroll.ts";
 import { createComparisonAlignment } from "./comparison-alignment.ts";
@@ -36,7 +36,7 @@ export interface TextComparisonOptions<State extends TokenizerState = TokenizerS
     readonly scrollLinked?: boolean;
     readonly rowsAligned?: boolean;
     readonly settings?: EditorSettings<State>;
-    readonly requestLine?: NonNullable<TextEditorOptions["requestLine"]>;
+    readonly requestLine?: LinePrompt;
 }
 export interface TextComparisonSnapshot {
     readonly comparison: ComparisonSnapshot;

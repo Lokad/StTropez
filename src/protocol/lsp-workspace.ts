@@ -6,11 +6,11 @@ import { asError, wireLimits, isLspUri, isLspIdentityPart, ProtocolDecodeError, 
 import type { DocumentId, DocumentLanguage, DocumentSnapshot, ResourceLease, Workspace } from "../core/workspace.ts";
 import { NotificationScope, Store } from "../core/observable.ts";
 import { anchoredRange, positionChanges } from "../core/positions.ts";
-import type { Observable } from "../core/observable.ts";
+import type { Observable, ObservableListener } from "../core/observable.ts";
 import { TextBuffer } from "../core/text-buffer.ts";
 import { cooperateDuringScan, LspLineIndex } from "./lsp-positions.ts";
 import { defaultDocumentUnits, LspSession, updateBinding } from "./lsp-session.ts";
-import type { LspDocument, LspDocumentCapture, LspDocumentFeature, LspFeature, LspDocumentSnapshot, LspSessionOptions, LspSessionSnapshot } from "./lsp-session.ts";
+import type { LspSessionMetrics, LspCommandCall, LspCommandAuthorization, LspRequestHandler, LspDocument, LspDocumentCapture, LspDocumentFeature, LspFeature, LspDocumentSnapshot, LspSessionOptions, LspSessionSnapshot } from "./lsp-session.ts";
 import { customRequest, rawRequest, readRequest, requestContext, scopeRequestHandler, type WireRequest, type CancelSignal } from "./lsp-scope-requests.ts";
 import type { JsonValue } from "./wire.ts";
 import { decodeLspDiagnostics } from "./lsp-features.ts";
@@ -18,6 +18,15 @@ import type { LspDiagnostics } from "./lsp-features.ts";
 import type { LspResolvedTarget, LspTargetResolver, LspTargetContext, LspTargetSource, ResolveRetainedTarget } from "./lsp-targets.ts";
 
 /** Preparation can synchronize the capture and send custom requests on its behalf. */
+export interface LspWorkspaceMetrics {
+    readonly disposed: boolean;
+    readonly commandPending: boolean;
+    readonly commandQuarantined: boolean;
+    readonly scopes: number;
+    readonly documents: number;
+    readonly documentParticipants: number;
+    readonly protocol: LspSessionMetrics;
+}
 export interface LspScopeAccess extends Pick<LspSession, "commandNames"> {
     readonly request: (method: string, params?: JsonValue, options?: Readonly<{ signal?: CancelSignal; timeoutMs?: number }>) =>
         Promise<Outcome<JsonValue, "disconnected">>;
@@ -38,8 +47,11 @@ type ScopeAccess = Pick<LspSession, "flush" | "bindDocument" | "synchronized" | 
 export type LspPrepare = (scope: LspScopeAccess) => Promise<unknown>;
 /** Own document bindings, requests and subscriptions that share a workspace connection. */
 export interface LspWorkspaceScope extends ScopeAccess, Observable<LspWorkspaceSnapshot> {
+    /** @internal */
     readonly [rawRequest]: WireRequest;
+    /** @internal */
     readonly [beginReadRequest]: (interrupted: () => void, documents: () => Iterable<LspDocument>) => LspReadRequest;
+    /** @internal */
     readonly [bindProject]: (documents: readonly DocumentSnapshot[]) => ReadonlyMap<string, LspDocument>;
     readonly attachDocument: (documentId: DocumentId) => LspDocument;
     readonly setDocuments: (documents: readonly DocumentSnapshot[]) => ReadonlyMap<string, LspDocument>;
@@ -49,8 +61,8 @@ export interface LspWorkspaceScope extends ScopeAccess, Observable<LspWorkspaceS
     /** Binding/connection authority independent of this scope's request generation; no new retention. */
     readonly captureBinding: (document: LspDocument, method?: LspFeature) => LspBindingCapture | undefined;
     readonly observeDiagnostics: (document: LspDocument) => Observable<LspDiagnosticState>;
-    readonly reserveCommand: (applyEdit?: Handler) => Readonly<{
-        requestCommand: LspSession["requestCommand"]; isCurrent: () => boolean; dispose: () => void;
+    readonly reserveCommand: (applyEdit?: LspRequestHandler) => Readonly<{
+        requestCommand: (command: string, args?: readonly JsonValue[], timeoutMs?: number, authorization?: LspCommandAuthorization) => LspCommandCall<JsonValue>; isCurrent: () => boolean; dispose: () => void;
     }>;
     readonly resolveTarget: ResolveRetainedTarget;
     /** Route deferred host callback failures through the provider's existing onError policy. */
@@ -88,12 +100,12 @@ export interface LspWorkspaceOptions extends LspSessionOptions {
     readonly maxScopes?: number;
 }
 
-type Handler = Parameters<LspSession["onRequest"]>[1];
+
 type DocumentEntry = { documentId: DocumentId; language: DocumentLanguage; binding: LspDocument; lease?: ResourceLease; project: boolean; source: Observable<DocumentSnapshot | undefined>; active: boolean; queued: boolean; stop: () => void; users: Set<() => void>; diagnostics: Store<LspDiagnosticState> };
 type Scope = { active: boolean; generation: number; close: () => void; interruptions: Set<() => void> };
 type CommandReply = { epoch: number; id?: number; received: boolean };
 type CommandIntent = { scope: Scope; epoch: number; generation: number; registrationGeneration: number; reply?: CommandReply;
-    cancelled: boolean; listeners: Set<() => void>; applyEdit: Handler | undefined };
+    cancelled: boolean; listeners: Set<() => void>; applyEdit: LspRequestHandler | undefined };
 export function sameDocument(live: DocumentSnapshot | undefined, snapshot: DocumentSnapshot): boolean {
     return live?.key === snapshot.key && live.documentId === snapshot.documentId && live.revision === snapshot.revision && live.buffer === snapshot.buffer && live.language === snapshot.language;
 }
@@ -120,8 +132,8 @@ export class LspWorkspace {
     #disposed = false;
     #command: CommandIntent | undefined;
     #abandoned: CommandReply | undefined;
-    readonly getSnapshot: Observable<LspWorkspaceSnapshot>["getSnapshot"];
-    readonly subscribe: Observable<LspWorkspaceSnapshot>["subscribe"];
+    readonly getSnapshot: () => LspWorkspaceSnapshot;
+    readonly subscribe: (listener: ObservableListener) => () => void;
 
     /** @internal Browser attachments must bind documents from the provider's workspace. */
     ownsWorkspace(workspace: Workspace): boolean { return this.#workspace === workspace; }
@@ -502,7 +514,7 @@ export class LspWorkspace {
         };
         this.#scopes.add(scope);
         const state: Observable<LspWorkspaceSnapshot> = Object.freeze<Observable<LspWorkspaceSnapshot>>({ getSnapshot: () => closedState ?? this.getSnapshot(), subscribe: listener => { writable(); return listen(this.subscribe(listener)); } });
-        const reserve = (applyEdit?: Handler): CommandIntent => {
+        const reserve = (applyEdit?: LspRequestHandler): CommandIntent => {
             writable(); const state = this.#session.getSnapshot();
             if (state.phase !== "ready" || this.#command || this.#abandoned?.epoch === state.epoch) throwStaleRequest("Provider command lane requires an available captured intent or fresh connection.");
             const intent: CommandIntent = { scope, epoch: state.epoch, generation: scope.generation, registrationGeneration: state.registrationVersion(executeCommandMethod), cancelled: false, listeners: new Set(), applyEdit };
@@ -646,7 +658,7 @@ export class LspWorkspace {
         });
         return api;
     }
-    metrics() {
+    metrics(): LspWorkspaceMetrics {
         return Object.freeze({ disposed: this.#disposed, scopes: this.#scopes.size, documents: this.#documents.size,
             documentParticipants: [...this.#documents.values()].reduce((sum, entry) => sum + entry.users.size, 0),
             commandPending: !!this.#command, commandQuarantined: this.getSnapshot().commandRequiresReconnect, protocol: this.#session.metrics() });

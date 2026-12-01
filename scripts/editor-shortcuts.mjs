@@ -57,8 +57,8 @@ try {
         }
     }
     await update(file, begin, end, [...lines, ""]);
-    const ids = [...commands.keys()].filter((id) => id.includes(".")).sort();
-    const declaration = ["export type BuiltinCommandId = BaseCommandId"];
+    const ids = [...commands.keys()].sort();
+    const declaration = ["export type BuiltinCommandId ="];
     let line = "";
     for (const id of ids) {
         const member = ` | "${id}"`;

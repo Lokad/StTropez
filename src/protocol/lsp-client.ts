@@ -4,9 +4,9 @@ import { disconnected, refused } from "../core/outcome.ts";
 import { NotificationScope, Store, type Observable, type ObservableListener } from "../core/observable.ts";
 import type { DocumentId, DocumentSnapshot } from "../core/workspace.ts";
 import type { JsonValue } from "./wire.ts";
-import type { LspCall, LspConnectContext, LspDocument, LspDocumentCapture, LspDocumentFeature, LspFeature, LspDocumentSnapshot } from "./lsp-session.ts";
+import type { LspSessionMetrics, LspCall, LspConnectContext, LspDocument, LspDocumentCapture, LspDocumentFeature, LspFeature, LspDocumentSnapshot } from "./lsp-session.ts";
 import { rawRequest } from "./lsp-scope-requests.ts";
-import { beginReadRequest, bindProject, sameDocument, type LspPrepare, type LspScopeAccess, type LspReadRequest, type LspWorkspace, type LspWorkspaceScope, type LspWorkspaceSnapshot } from "./lsp-workspace.ts";
+import { beginReadRequest, bindProject, sameDocument, type LspPrepare, type LspScopeAccess, type LspReadRequest, type LspWorkspace, type LspWorkspaceSnapshot } from "./lsp-workspace.ts";
 import { createLspTargets } from "./lsp-targets.ts";
 import type { LspTargetContext } from "./lsp-targets.ts";
 
@@ -20,7 +20,7 @@ export type LspProjectRequest = LspDocumentRequest & Readonly<{ project?: readon
 export interface LspClientDiagnostics {
     readonly connected: boolean;
     readonly disposed: boolean;
-    readonly protocol: ReturnType<LspWorkspaceScope["metrics"]>;
+    readonly protocol: LspSessionMetrics;
 }
 
 type FeatureOptions = readonly Readonly<Record<string, JsonValue>>[];
@@ -38,8 +38,9 @@ type Request = { wire: LspReadRequest; pending: number; reject: (error: unknown)
 
 type Project = ReadonlyMap<string, LspDocument>;
 type ResolveMethod = "completionItem/resolve" | "codeAction/resolve" | "documentLink/resolve";
+export type PrepareLanguageRequest = (method: LspFeature | ResolveMethod, scope: LspScopeAccess) => Promise<unknown> | undefined;
 export type LspDocumentOwner = ReturnType<typeof retainLspDocument> & {
-    prepare?: ((method: LspFeature | ResolveMethod, scope: LspScopeAccess) => Promise<unknown> | undefined) | undefined;
+    prepare?: PrepareLanguageRequest | undefined;
 };
 
 /** Features in a mounted view borrow the same binding. Overlapping projects retain other bindings independently. */
