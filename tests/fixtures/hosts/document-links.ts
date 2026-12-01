@@ -211,7 +211,12 @@ export class HostDocumentLinks {
         if (!origin || !route) return;
         if (keyboard && origin.editor.getSnapshot().focused) route.focusResults = mayFocus;
         void origin.controller.request().then(result => {
-            if (this.route !== route || result.status !== "done") return;
+            if (this.route !== route) return;
+            if (result.status === "refused" && result.reason === "unsupported") {
+                this.releaseResults();
+                this.publish({ ...initial, message: "The provider does not support document links." });
+            }
+            if (result.status !== "done") return;
             const head = route.returnPoint.viewState.head;
             const index = result.value.findIndex(link => link.from <= head && head <= link.to);
             if (index >= 0) this.render(route, Math.floor(index / linkLimits.page));

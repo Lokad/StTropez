@@ -190,6 +190,10 @@ export class HostDocumentColors {
         this.selectedSwatch = swatch;
         if (swatch) this.value = colorReference(this.host.workspace.document(s.editor.view.documentId), swatch).label;
         void s.controller.request().then(result => {
+            if (this.owner === s && result.status === "refused" && result.reason === "unsupported") {
+                this.owner = undefined;
+                this.publish({ ...initial, message: "The provider does not support document colors." });
+            }
             if (keyboard && result.status === "done" && this.owner === s && s.editor.getSnapshot().focused
                 && s.controller.getSnapshot().colors === result.value) this.colorList.element?.focus();
         });

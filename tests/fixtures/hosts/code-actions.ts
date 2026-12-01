@@ -96,6 +96,7 @@ export class HostActionsTools {
                 canCapture: this.host.canCapture,
             },
             codeActions: {
+                listWhenReadOnly: true,
                 documents: this.documents,
                 canCapture: this.host.canCapture,
                 ...(commandPolicy && { commandPolicy }),

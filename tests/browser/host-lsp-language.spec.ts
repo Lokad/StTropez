@@ -830,13 +830,17 @@ test.describe("plain selected LSP features", () => {
     });
 
 });
-test("missing and withdrawn language capabilities fail explicitly without a worker fallback or a late color edit", async ({ page }) => {
+test("missing language capabilities disable commands and withdrawing support expires a color edit", async ({ page }) => {
     const replies = await holdLspReplies(page, "textDocument/colorPresentation");
     await page.goto("/hosts/plain/?language=lsp&lspSubset=dynamic");
     const text = 'lookup("a", )\r\nconst color = "#abc";'; await seed(page, text, text.indexOf(")"));
-    await field(page).press("Control+Shift+Space"); await expect.poll(async () => (await snapshot(page)).bindings.signature.presentation.status).toBe("failed");
-    await button(page, "Discover module links").click(); await expect.poll(async () => (await snapshot(page)).bindings.links.state.status).toBe("failed");
-    await button(page, "Discover document colors").click(); await expect.poll(async () => (await snapshot(page)).bindings.colors.state.status).toBe("failed");
+    await expect(button(page, "Show signature help")).toBeDisabled();
+    await field(page).press("Control+Shift+Space");
+    expect((await snapshot(page)).bindings.signature.presentation.status).toBe("idle");
+    await button(page, "Discover module links").click();
+    await expect.poll(async () => (await snapshot(page)).bindings.links.state.message).toContain("does not support document links");
+    await button(page, "Discover document colors").click();
+    await expect.poll(async () => (await snapshot(page)).bindings.colors.state.message).toContain("does not support document colors");
     const methods = ["textDocument/signatureHelp", "textDocument/documentLink", "textDocument/documentColor"];
     await page.evaluate(methods => window.hostFixture.providerCustom("fixture/register", { registrations: methods.map((method, i) => ({ id: `selected-${i}`, method, registerOptions: { documentSelector: null, ...(i === 0 ? { triggerCharacters: ["("], retriggerCharacters: [","] } : {}), ...(i === 1 ? { resolveProvider: true } : {}) } })) }), methods);
     await field(page).press("Control+Shift+Space"); await expect(page.getByRole("tooltip", { name: "Signature help", exact: true })).toBeVisible(); await field(page).press("Escape");
