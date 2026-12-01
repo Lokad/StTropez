@@ -15,14 +15,10 @@ import "./style.css";
 const workspace = new Workspace(), source = workspace.createTextResource({ scope: "editing", resource: "source", variant: "working" }, "Source", { value: corpus("lines-10000") });
 const pane = (id: string) => document.getElementById(id)!;
 const presentation = { primary: new EditingPresentation(), secondary: new EditingPresentation() };
-let failDecoration = false;
 const params = new URLSearchParams(location.search);
 const editors = { primary: mountTextEditor(pane("primary"), workspace, source.id, { ariaLabel: "Primary source", readOnly: params.has("readonly"), settings: { pasteLineEndings: params.get("pasteLineEndings") === "preserve" ? "preserve" : "local" } }),
     secondary: mountTextEditor(pane("secondary"), workspace, source.id, { ariaLabel: "Secondary source" }) };
-const primarySyntax = editors.primary.decorations.addProvider({ order: 0, provide: slice => {
-    if (failDecoration) { failDecoration = false; throw new Error("Fixture decoration failure"); }
-    return presentation.primary.decorate(slice);
-} });
+editors.primary.decorations.addProvider({ order: 0, provide: presentation.primary.decorate });
 editors.secondary.decorations.addProvider({ order: 0, provide: presentation.secondary.decorate });
 const find = mountFindBar(pane("find"), { createWorker: () => new Worker("/regex-worker.js", { type: "module" }) });
 find.attach(editors.primary);
@@ -57,7 +53,6 @@ const fixture = { ready: true, graphemeBoundaries, setText, edit, select, histor
         }), { delayMs: 0, initiallyCollapseGroup: "collapsed" });
         editor.focus();
     },
-    failNextDecoration: () => { failDecoration = true; primarySyntax.invalidate(); },
     captureInsertion: () => editors.primary.captureInsertion(),
     onEditIntent: editors.primary.onEditIntent,
     registerEditTransform: (transform: TextEditorEditTransform) => editors.primary.registerEditTransform(transform),

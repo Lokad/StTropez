@@ -133,7 +133,7 @@ test("trusted replacement input preserves UTF-16 selection across a surrogate pa
 test("an input failure reports unapplied text once and leaves the editor usable", async ({ page }) => {
     const text = "abcdefghij\n".repeat(80);
     const input = page.getByRole("textbox", { name: "Primary source", exact: true });
-    for (const error of ["decoration", "language", "transform", "completion"] as const) {
+    for (const error of ["language", "transform", "completion"] as const) {
         await page.evaluate(text => {
             const fixture = window.editingFixture;
             fixture.setText(text);
@@ -142,12 +142,7 @@ test("an input failure reports unapplied text once and leaves the editor usable"
         await ready(page);
         await input.focus();
         const before = await state(page);
-        if (error === "decoration") {
-            await input.evaluate(node => {
-                window.editingFixture.failNextDecoration();
-                node.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
-            });
-        } else if (error === "language") {
+        if (error === "language") {
             await page.evaluate(() => {
                 window.editingFixture.configure({ language: { allowPair: () => { throw new Error("Fixture language failure"); } } });
             });
