@@ -192,17 +192,28 @@ button("Undo", () => {
 
 #### Plug in a standalone tokenizer
 
-Save the line tokenizer as `site/checklist.js`. It colors the first five UTF-16 units of a checklist row.
-The spans start at the line’s document offset. Each row can be tokenized independently.
+Save the tokenizer as `site/checklist.js`. It colors checklist markers outside fenced code blocks.
+The state remembers the opening fence character and length so a shorter fence inside the block cannot close it.
 
 ```js file=checklist.js
-/** @type {import("sttropez/browser").LineTokenizer<null>} */
+/** @typedef {{ readonly marker: string, readonly width: number }} Fence */
+/** @type {Fence} */
+const outside = { marker: "", width: 0 };
+/** @type {import("sttropez/browser").LineTokenizer<Fence>} */
 export const checklist = {
-    initialState: () => null,
-    tokenize(line) {
+    initialState: () => outside,
+    sameState: (a, b) => a.marker === b.marker && a.width === b.width,
+    tokenize(line, state) {
+        const fence = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line.text);
+        const run = fence?.[1] ?? "";
+        if (state.width) {
+            const closes = run.startsWith(state.marker) && run.length >= state.width && !fence?.[2]?.trim();
+            return { endState: closes ? outside : state, decorations: [] };
+        }
+        if (run) return { endState: { marker: run.charAt(0), width: run.length }, decorations: [] };
         const prefix = line.text.slice(0, 5).toLowerCase();
         const className = prefix === "- [ ]" ? "open-task" : prefix === "- [x]" ? "done-task" : undefined;
-        return { endState: null, decorations: className ? [{ from: line.from, to: line.from + 5, className }] : [] };
+        return { endState: outside, decorations: className ? [{ from: line.from, to: line.from + 5, className }] : [] };
     }
 };
 ```

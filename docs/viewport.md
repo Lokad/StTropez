@@ -86,8 +86,11 @@ order. Later layers can override custom properties. CSS determines class precede
 
 ### Color lines with a stateful lexer
 
-Set `settings.language.tokenizer` to color every pane using the language. Return a string, number,
-boolean or null as the next line’s state. Equal states let the editor reuse unchanged tokens.
+Set `settings.language.tokenizer` to color every pane using the language. String, number, boolean and
+null states compare with `Object.is`. For object states, supply `sameState(a, b)`. Identity matches
+immediately. Equal states let the editor reuse unchanged tokens after an edit.
+The editor freezes received objects and their nested data properties. Return a fresh state when it changes.
+Keep Map and Set contents and private fields immutable yourself. [Structured tokenizer example](getting-started.md#plug-in-a-standalone-tokenizer)
 The editor advances toward a distant viewport or minimap in small tasks. Each lexer call is synchronous.
 
 ```ts
