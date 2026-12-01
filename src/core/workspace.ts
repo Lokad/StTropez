@@ -22,12 +22,22 @@ export type DocumentId = string & { readonly documentId: unique symbol };
 export type ViewId = string & { readonly viewId: unique symbol };
 
 /** Persistent host key for a resource, scoped by project and variant. */
-export type ResourceKey = Readonly<{ scope: string; resource: string; variant: string }>;
+export interface ResourceKey {
+    readonly scope: string;
+    readonly resource: string;
+    readonly variant: string;
+}
 export type EditOrigin = "human" | "agent" | "host";
 /** Edit origins allowed to change the document and permission to save its text. */
-export type Capabilities = Readonly<{ edit: readonly EditOrigin[]; save: boolean }>;
+export interface Capabilities {
+    readonly edit: readonly EditOrigin[];
+    readonly save: boolean;
+}
 export type ResourceVisibility = "workspace" | "internal";
-export type DocumentLanguage = Readonly<{ uri: string; languageId: string }>;
+export interface DocumentLanguage {
+    readonly uri: string;
+    readonly languageId: string;
+}
 /** Omit text to open a loading document. Passing a TextBuffer retains its immutable contents directly. */
 export type TextResourceOptions = Readonly<{
     title: string; key?: ResourceKey; uri?: string; languageId?: string;
@@ -36,53 +46,105 @@ export type TextResourceOptions = Readonly<{
 }> & (Readonly<{ text: string | TextBuffer; serverVersion?: string | null | undefined }>
     | Readonly<{ text?: never; serverVersion?: undefined }>);
 /** Loading, permission, dirty and save state available without reading the document text. */
-export type ResourceMetadata = Readonly<{
-    documentId: DocumentId; key: ResourceKey; title: string;
-    visibility: ResourceVisibility;
-    state: "loading" | "ready" | "failed" | "released";
-    dirty: boolean; inputPending: boolean; serverVersion: string | null; capabilities: Capabilities;
-    saveStatus: "idle" | "saving" | "failed" | "conflict"; failure: string | null;
-}>;
-export type ResourceSnapshot = Readonly<{ revision: number; metadata: ResourceMetadata }> & Readonly<
-    { state: "ready"; text: () => string } | { state: "loading" | "failed" | "released" }
->;
+export interface ResourceMetadata {
+    readonly documentId: DocumentId;
+    readonly key: ResourceKey;
+    readonly title: string;
+    readonly visibility: ResourceVisibility;
+    readonly state: "loading" | "ready" | "failed" | "released";
+    readonly dirty: boolean;
+    readonly inputPending: boolean;
+    readonly serverVersion: string | null;
+    readonly capabilities: Capabilities;
+    readonly saveStatus: "idle" | "saving" | "failed" | "conflict";
+    readonly failure: string | null;
+}
+export type ResourceSnapshot = Readonly<{ revision: number; metadata: ResourceMetadata }> &
+    (Readonly<{ state: "ready"; text: () => string }> | Readonly<{ state: "loading" | "failed" | "released" }>);
 /** Observe one resource from its creation through release, including periods when its text is unavailable. */
-export type TextResourceHandle = Observable<ResourceSnapshot> & Readonly<{
-    documentId: DocumentId; metadata: Observable<ResourceMetadata>;
-}>;
-export type LoadedResource = Readonly<{ text: string; serverVersion?: string | null }>;
+export interface TextResourceHandle extends Observable<ResourceSnapshot> {
+    readonly documentId: DocumentId;
+    readonly metadata: Observable<ResourceMetadata>;
+}
+export interface LoadedResource {
+    readonly text: string;
+    readonly serverVersion?: string | null;
+}
 /** An immutable buffer and its local revision. Keep them together across asynchronous work. */
-export type DocumentSnapshot = Readonly<{
-    documentId: DocumentId; key: ResourceKey; title: string; buffer: TextBuffer; text: () => string; revision: number;
-    language: DocumentLanguage | null; change: DocumentChange | null;
-}>;
+export interface DocumentSnapshot {
+    readonly documentId: DocumentId;
+    readonly key: ResourceKey;
+    readonly title: string;
+    readonly buffer: TextBuffer;
+    readonly text: () => string;
+    readonly revision: number;
+    readonly language: DocumentLanguage | null;
+    readonly change: DocumentChange | null;
+}
 /** The edits and position mapping between two revisions of one document. */
-export type DocumentChange = Readonly<{ previousRevision: number; revision: number; transactionId: number; origin: EditOrigin;
-    source?: string; kind: EditKind | "undo" | "redo"; mapping: PositionMapping; edits: readonly TextEdit[] } & DocumentViewMapping>;
-export type DocumentViewSnapshot = Readonly<{ documentId: DocumentId; revision: number; selection: Selection; selectionSet: SelectionSet }>;
+export interface DocumentChange extends DocumentViewMapping {
+    readonly previousRevision: number;
+    readonly revision: number;
+    readonly transactionId: number;
+    readonly origin: EditOrigin;
+    readonly source?: string;
+    readonly kind: EditKind | "undo" | "redo";
+    readonly mapping: PositionMapping;
+    readonly edits: readonly TextEdit[];
+}
+export interface DocumentViewSnapshot {
+    readonly documentId: DocumentId;
+    readonly revision: number;
+    readonly selection: Selection;
+    readonly selectionSet: SelectionSet;
+}
 /** A retained selection and fold state that can outlive the editor mounted on it. */
-export type DocumentView = Observable<DocumentViewSnapshot> & Readonly<{ id: ViewId; documentId: DocumentId;
-    folding: DocumentFolding;
-    setSelection: (request: Readonly<{ expectedRevision: number; selection: Selection }>) => boolean;
-    setSelections: (request: Readonly<{ expectedRevision: number; ranges: readonly Selection[]; primary?: number }>) => boolean; dispose: () => void }>;
-export type WorkspaceSnapshot = Readonly<{
-    revision: number; resources: readonly ResourceMetadata[];
-    documents: readonly DocumentSnapshot[];
-}>;
+export interface DocumentView extends Observable<DocumentViewSnapshot> {
+    readonly id: ViewId;
+    readonly documentId: DocumentId;
+    readonly folding: DocumentFolding;
+    readonly setSelection: (request: Readonly<{ expectedRevision: number; selection: Selection }>) => boolean;
+    readonly setSelections: (request: Readonly<{ expectedRevision: number; ranges: readonly Selection[]; primary?: number }>) => boolean;
+    readonly dispose: () => void;
+}
+export interface WorkspaceSnapshot {
+    readonly revision: number;
+    readonly resources: readonly ResourceMetadata[];
+    readonly documents: readonly DocumentSnapshot[];
+}
 /** Identifies a document in its originating workspace across a delayed operation. */
 export type ResourceTarget = Readonly<{ workspace: symbol; documentId: DocumentId }>;
-export type ResourceLease = Readonly<{ documentId: DocumentId; active: () => boolean; dispose: () => void }>;
+export interface ResourceLease {
+    readonly documentId: DocumentId;
+    readonly active: () => boolean;
+    readonly dispose: () => void;
+}
 /** Accept or reject the result of one load while it owns the resource. */
-export type ResourceLoad = Readonly<{
-    accept: (loaded: LoadedResource) => boolean; fail: (message: string) => boolean; dispose: () => void;
-}>;
+export interface ResourceLoad {
+    readonly accept: (loaded: LoadedResource) => boolean;
+    readonly fail: (message: string) => boolean;
+    readonly dispose: () => void;
+}
 /** Captured text, revision and expected storage version supplied to a host write. */
-export type SaveSubmission = Readonly<{ id: string; documentId: DocumentId; key: ResourceKey;
-    revision: number; text: string; expectedServerVersion: string | null }>;
+export interface SaveSubmission {
+    readonly id: string;
+    readonly documentId: DocumentId;
+    readonly key: ResourceKey;
+    readonly revision: number;
+    readonly text: string;
+    readonly expectedServerVersion: string | null;
+}
 /** Remote version and local revision explicitly reviewed before retrying a conflict. */
-export type SaveReview = Readonly<{ revision: number; serverVersion: string | null }>;
-export type SaveReceipt = Readonly<{ submission: SaveSubmission; savedValue: string; serverVersion: string;
-    canonicalApplied: boolean }>;
+export interface SaveReview {
+    readonly revision: number;
+    readonly serverVersion: string | null;
+}
+export interface SaveReceipt {
+    readonly submission: SaveSubmission;
+    readonly savedValue: string;
+    readonly serverVersion: string;
+    readonly canonicalApplied: boolean;
+}
 export type SaveResponse = Readonly<{ kind: "saved"; serverVersion: string; canonical?: string; applyCanonical?: boolean }
     | { kind: "conflict"; serverVersion: string }
     | { kind: "unknown"; serverVersion: string; storedValue: string }>;
@@ -94,10 +156,13 @@ type Settlement = SaveResponse | SaveFailure | Abandoned;
 type SaveRefusal = "not-ready" | "save-denied" | "input-pending";
 type Capture<T> = StateOutcome<T, SaveRefusal>;
 /** One captured write. Call run for storage I/O or settle with the outcome of an externally sequenced write. */
-export type SaveTicket = Readonly<{ documentId: DocumentId; revision: number; text: string;
-    run: (write: SaveWrite) => Promise<WriteResult>;
-    settle: (response: Settlement) => Promise<WriteResult | SaveFailure | Abandoned>;
-}>;
+export interface SaveTicket {
+    readonly documentId: DocumentId;
+    readonly revision: number;
+    readonly text: string;
+    readonly run: (write: SaveWrite) => Promise<WriteResult>;
+    readonly settle: (response: Settlement) => Promise<WriteResult | SaveFailure | Abandoned>;
+}
 
 const saveGroup = Symbol.for("sttropez.saveGroup");
 type GroupTicket = SaveTicket & { readonly [saveGroup]: (documentId: DocumentId) => void };
@@ -139,13 +204,21 @@ export async function runSaveBatch(tickets: readonly SaveTicket[],
         return Object.freeze({ kind: "failed" as const, error });
     }))));
 }
-export type TextTransactionOptions = Readonly<{
-    origin: EditOrigin; source?: string; view?: DocumentView;
-    history?: "record" | "reset"; kind?: EditKind; group?: string;
-}>;
-export type EditRequest = TextTransactionOptions & Readonly<{
-    documentId: DocumentId; expectedRevision: number; edits: readonly TextEdit[]; selection?: Selection; selectionSet?: SelectionSet;
-}>;
+export interface TextTransactionOptions {
+    readonly origin: EditOrigin;
+    readonly source?: string;
+    readonly view?: DocumentView;
+    readonly history?: "record" | "reset";
+    readonly kind?: EditKind;
+    readonly group?: string;
+}
+export interface EditRequest extends TextTransactionOptions {
+    readonly documentId: DocumentId;
+    readonly expectedRevision: number;
+    readonly edits: readonly TextEdit[];
+    readonly selection?: Selection;
+    readonly selectionSet?: SelectionSet;
+}
 /** Range edits or replacement text for a captured revision of one document. */
 export type DocumentEditRequest = EditRequest | (Omit<EditRequest, "edits"> & Readonly<{ text: string | TextBuffer; edits?: never }>);
 export type EditReason = "missing-document" | "not-ready" | "read-only" | "input-pending" | "history-empty" | "history-blocked";
@@ -157,9 +230,17 @@ export type TextWriteResult = EditOutcome<Readonly<{ changed: boolean; revision:
 export type EditResult = EditOutcome<number>;
 /** Success carries one resulting revision per document, in request order. */
 export type BatchEditResult = EditOutcome<readonly Readonly<{ documentId: DocumentId; revision: number }>[]>;
-export type HistoryRequest = Readonly<{ documentId: DocumentId; expectedRevision: number; origin?: EditOrigin; source?: string }>;
+export interface HistoryRequest {
+    readonly documentId: DocumentId;
+    readonly expectedRevision: number;
+    readonly origin?: EditOrigin;
+    readonly source?: string;
+}
 /** History limits and the handler for errors thrown by observable listeners. */
-export type WorkspaceOptions = Readonly<{ onListenerError?: (error: unknown) => void; history?: HistoryOptions }>;
+export interface WorkspaceOptions {
+    readonly onListenerError?: (error: unknown) => void;
+    readonly history?: HistoryOptions;
+}
 
 function singleRevision(result: BatchEditResult): EditResult {
     return result.status === "done" ? done(result.value[0]!.revision) : result;
@@ -447,7 +528,7 @@ export class Workspace {
             this.#scope.deliver([...changed]);
             return true;
         };
-        const folding: DocumentFolding = Object.freeze({ ...folds.observable,
+        const folding: DocumentFolding = Object.freeze<DocumentFolding>({ ...folds.observable,
             setRanges: (expected, ranges) => foldTarget(expected) && setFoldRegions(createFoldRegions(record.buffer!, ranges, folds.get().regions)),
             setCollapsed: (expected, ids, collapsed, options) => {
                 if (!foldTarget(expected)) return false;
@@ -475,7 +556,7 @@ export class Workspace {
             if (!sameSelectionSet(next, previous.selectionSet)) state.set(viewSnapshot(documentId, previous.revision, next), changed);
             this.#scope.deliver([...changed]); return true;
         };
-        const handle: DocumentView = Object.freeze({ ...state.observable, id: viewId, documentId, folding,
+        const handle: DocumentView = Object.freeze<DocumentView>({ ...state.observable, id: viewId, documentId, folding,
             setSelection: ({ expectedRevision, selection }) => setSelections({ expectedRevision, ranges: [selection] }), setSelections,
             dispose: () => {
                 if (this.#scope.deferCleanup(handle.dispose) || !record.views.delete(viewId)) return;

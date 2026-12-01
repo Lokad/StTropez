@@ -2,7 +2,11 @@ import { invalidRange } from "../core/bounds.ts";
 import { isRecord, ProtocolDecodeError, decodeJson, wireLimits, jsonSnapshot } from "./wire.ts";
 import type { JsonValue } from "./wire.ts";
 
-export type LspCommand = Readonly<{ title: string; command: string; arguments: readonly JsonValue[] }>;
+export interface LspCommand {
+    readonly title: string;
+    readonly command: string;
+    readonly arguments: readonly JsonValue[];
+}
 
 /** Decode command data only; execution and authorization belong to the captured command owner. */
 export function decodeLspCommand(value: unknown): LspCommand {

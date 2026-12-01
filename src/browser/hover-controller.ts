@@ -24,19 +24,24 @@ type Diagnostic = Pick<LspDiagnostic, "from" | "to" | "message">;
 type MatchedDiagnostic = Range & Pick<Diagnostic, "message">;
 /** Hosts with project-wide analysis can supply the diagnostics they actually paint. */
 export type HoverDiagnostics = Observable<Readonly<{ diagnosticRevision: number; diagnostics: readonly Diagnostic[]; diagnosticsPending?: boolean }>>;
-export type HoverControllerOptions = Readonly<{
-    diagnostics?: HoverDiagnostics;
-    control?: boolean | HoverPopupOptions;
-}>;
-export type HoverSnapshot = Readonly<{
-    status: "idle" | "pending" | "ready" | "empty" | "failed" | "expired" | "disposed";
-    message: string; revision: number | null; range: Range | null; text: string; content?: DocumentationContent;
-    diagnostics: readonly MatchedDiagnostic[];
-}>;
-export type HoverController = Observable<HoverSnapshot> & Readonly<{
-    request: (anchor?: OverlayPosition, mode?: "refresh" | "reuse") => Promise<Outcome<HoverSnapshot, LanguageRefusal | "unavailable-position">>;
-    cancel: () => void; dispose: () => void;
-}>;
+export interface HoverControllerOptions {
+    readonly diagnostics?: HoverDiagnostics;
+    readonly control?: boolean | HoverPopupOptions;
+}
+export interface HoverSnapshot {
+    readonly status: "idle" | "pending" | "ready" | "empty" | "failed" | "expired" | "disposed";
+    readonly message: string;
+    readonly revision: number | null;
+    readonly range: Range | null;
+    readonly text: string;
+    readonly content?: DocumentationContent;
+    readonly diagnostics: readonly MatchedDiagnostic[];
+}
+export interface HoverController extends Observable<HoverSnapshot> {
+    readonly request: (anchor?: OverlayPosition, mode?: "refresh" | "reuse") => Promise<Outcome<HoverSnapshot, LanguageRefusal | "unavailable-position">>;
+    readonly cancel: () => void;
+    readonly dispose: () => void;
+}
 
 const idle: HoverSnapshot = Object.freeze({ status: "idle", message: "", revision: null, range: null, text: "", diagnostics: emptyList });
 type Inspection = { revision: number; selection: SelectionSet; folds: FoldIndex; offset: number;

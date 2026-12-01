@@ -20,32 +20,42 @@ import { mountColorPicker } from "./color-picker.ts";
 import { mountSwatches } from "./document-color-swatches.ts";
 import type { TextEditor } from "./text-editor.ts";
 
-export type DocumentColorChoice = LspDocumentColor & Readonly<{
-    revision: number;
-    presentations: (color: LspColor) => Promise<Outcome<readonly ColorPresentationChoice[], "view-unavailable" | "invalid-color">>;
-}>;
+export interface DocumentColorChoice extends LspDocumentColor {
+    readonly revision: number;
+    readonly presentations: (color: LspColor) => Promise<Outcome<readonly ColorPresentationChoice[], "view-unavailable" | "invalid-color">>;
+}
 type Changes = readonly ChangedDocument[];
 export type ColorPresentationChoice = ReturnType<typeof colorChoice>;
-export type ColorPresentationReview = Readonly<{
-    reference: DocumentColorChoice; proposed: LspColor; choice: ColorPresentationChoice;
-    edits: LspColorPresentation["edits"]; notes: readonly LspWorkspaceEditNote[]; canApply: boolean; apply: () => Outcome<Changes, "read-only">;
-}>;
-export type DocumentColorSnapshot = Readonly<{
-    status: "idle" | "discovering" | "ready" | "previewing" | "presentations" | "review" | "applied" | "expired" | "failed" | "disposed";
-    colors: readonly DocumentColorChoice[]; presentations: readonly ColorPresentationChoice[]; review: ColorPresentationReview | null;
-    message: string; changed: boolean;
-}>;
-export type DocumentColorControllerOptions = Readonly<{
-    control?: boolean | "apply-on-change";
-    paint?: boolean | ((item: LspDocumentColor) => void);
-}>;
-export type DocumentColorController = Observable<DocumentColorSnapshot> & Readonly<{
-    colorAt: (offset: number) => LspDocumentColor | undefined;
-    openPicker: (mark: LspDocumentColor) => boolean;
-    setSwatches: (enabled: boolean) => void;
-    request: () => Promise<Outcome<readonly DocumentColorChoice[], LanguageRefusal>>;
-    dismissPreview: () => void; cancel: () => void; dispose: () => void;
-}>;
+export interface ColorPresentationReview {
+    readonly reference: DocumentColorChoice;
+    readonly proposed: LspColor;
+    readonly choice: ColorPresentationChoice;
+    readonly edits: LspColorPresentation["edits"];
+    readonly notes: readonly LspWorkspaceEditNote[];
+    readonly canApply: boolean;
+    readonly apply: () => Outcome<Changes, "read-only">;
+}
+export interface DocumentColorSnapshot {
+    readonly status: "idle" | "discovering" | "ready" | "previewing" | "presentations" | "review" | "applied" | "expired" | "failed" | "disposed";
+    readonly colors: readonly DocumentColorChoice[];
+    readonly presentations: readonly ColorPresentationChoice[];
+    readonly review: ColorPresentationReview | null;
+    readonly message: string;
+    readonly changed: boolean;
+}
+export interface DocumentColorControllerOptions {
+    readonly control?: boolean | "apply-on-change";
+    readonly paint?: boolean | ((item: LspDocumentColor) => void);
+}
+export interface DocumentColorController extends Observable<DocumentColorSnapshot> {
+    readonly colorAt: (offset: number) => LspDocumentColor | undefined;
+    readonly openPicker: (mark: LspDocumentColor) => boolean;
+    readonly setSwatches: (enabled: boolean) => void;
+    readonly request: () => Promise<Outcome<readonly DocumentColorChoice[], LanguageRefusal>>;
+    readonly dismissPreview: () => void;
+    readonly cancel: () => void;
+    readonly dispose: () => void;
+}
 type Capture = CapturedViewRequest;
 type TimedRequest = { timeout?: ReturnType<typeof failed> };
 type Preview = TimedRequest & { capture: Capture; reference: DocumentColorChoice; proposed: LspColor; result?: readonly LspColorPresentation[] };
@@ -242,7 +252,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
             source.cancel();
             win.clearTimeout(j.timer);
             const colors = Object.freeze(reply.items.map((raw, index) => {
-                const item: DocumentColorChoice = Object.freeze({
+                const item: DocumentColorChoice = Object.freeze<DocumentColorChoice>({
                     ...raw, revision: document.revision, presentations: color => preview(item, index, color),
                 });
                 return item;
@@ -272,7 +282,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
         swatches?.dispose();
         swatches = undefined;
     });
-    const controller: DocumentColorController = Object.freeze({
+    const controller: DocumentColorController = Object.freeze<DocumentColorController>({
         ...controls, request, dismissPreview, setSwatches, colorAt: offset => swatches?.at(offset),
         openPicker(mark) {
             scope.assertWritable();

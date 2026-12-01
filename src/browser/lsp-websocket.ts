@@ -3,10 +3,16 @@ import { onAbort } from "./listen.ts";
 import { isPositiveInteger } from "../core/bounds.ts";
 import type { RpcTransport } from "../protocol/json-rpc.ts";
 
-export type WebSocketTransportOptions = Readonly<{ protocols?: string | readonly string[]; signal?: AbortSignal;
+export interface WebSocketTransportOptions {
+    readonly protocols?: string | readonly string[];
+    readonly signal?: AbortSignal;
     /** Optional host text sent once after opening, before JSON-RPC can send. No acknowledgement is awaited. */
-    preProtocolMessage?: string;
-    openTimeoutMs?: number; maxMessageUnits?: number; maxBufferedBytes?: number; create?: (url: string, protocols?: string | string[]) => WebSocket }>;
+    readonly preProtocolMessage?: string;
+    readonly openTimeoutMs?: number;
+    readonly maxMessageUnits?: number;
+    readonly maxBufferedBytes?: number;
+    readonly create?: (url: string, protocols?: string | string[]) => WebSocket;
+}
 
 /** Host-owned, text-message JSON-RPC framing. No socket or connection is created by importing this module. */
 export function openWebSocketTransport(url: string, options: WebSocketTransportOptions = {}): Promise<RpcTransport> {
@@ -40,7 +46,7 @@ export function openWebSocketTransport(url: string, options: WebSocketTransportO
             }
             try { socket.send(text); } catch (error) { end(asError(error, "Language transport send failed.")); throw reason; }
         };
-        const transport: RpcTransport = Object.freeze({
+        const transport: RpcTransport = Object.freeze<RpcTransport>({
             send: text => { if (!opened) throw reason; send(text); },
             subscribe: active => {
                 if (listener) throw new Error("Language transport already has an owner.");

@@ -10,11 +10,20 @@ import type { DocumentId, DocumentView, Workspace } from "../core/workspace.ts";
 import type { TextBuffer } from "../core/text-buffer.ts";
 import type { InlineDecoration, TextViewport } from "./viewport.ts";
 
-export type BracketHighlightSnapshot = Readonly<{ status: "disabled" | "idle" | "pending" | "ready" | "failed" | "disposed";
-    documentId: DocumentId; revision: number; caret: number | null; result: BracketMatchResult | null; failure: string | null;
-    workUnits: number; readUnits: number; callbackCalls: number }>;
-export type BracketHighlights = Observable<BracketHighlightSnapshot> & Readonly<{
-    refresh: () => void }>;
+export interface BracketHighlightSnapshot {
+    readonly status: "disabled" | "idle" | "pending" | "ready" | "failed" | "disposed";
+    readonly documentId: DocumentId;
+    readonly revision: number;
+    readonly caret: number | null;
+    readonly result: BracketMatchResult | null;
+    readonly failure: string | null;
+    readonly workUnits: number;
+    readonly readUnits: number;
+    readonly callbackCalls: number;
+}
+export interface BracketHighlights extends Observable<BracketHighlightSnapshot> {
+    readonly refresh: () => void;
+}
 
 /** Internal view owner. The editor supplies its existing activity/configuration without a second editor state. */
 export function mountBracketHighlights(workspace: Workspace, view: DocumentView, viewport: TextViewport, input: HTMLTextAreaElement,

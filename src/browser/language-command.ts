@@ -15,18 +15,21 @@ import { retainEditProject, writableEdit } from "./edit-project.ts";
 import { controllerObservable } from "./controller-observable.ts";
 import type { TextEditor } from "./text-editor.ts";
 
-export type ChangedDocument = Readonly<{ documentId: DocumentId; title: string }>;
+export interface ChangedDocument {
+    readonly documentId: DocumentId;
+    readonly title: string;
+}
 
 export function changedDocument(doc: DocumentSnapshot): ChangedDocument {
     return Object.freeze({ documentId: doc.documentId, title: doc.title });
 }
 
 export type CommandEditReviewer = (request: LspApplyEdit, context: LspRequestContext) => boolean | Promise<boolean>;
-export type ServerCommands = Observable<readonly ChangedDocument[]> & Readonly<{
-    run: (name: string, args?: readonly JsonValue[]) => Promise<Outcome<readonly ChangedDocument[], "read-only" | "command-unavailable" | "view-unavailable" | "declined">>;
-    cancel: () => void;
-    dispose: () => void;
-}>;
+export interface ServerCommands extends Observable<readonly ChangedDocument[]> {
+    readonly run: (name: string, args?: readonly JsonValue[]) => Promise<Outcome<readonly ChangedDocument[], "read-only" | "command-unavailable" | "view-unavailable" | "declined">>;
+    readonly cancel: () => void;
+    readonly dispose: () => void;
+}
 
 /** Retain the requesting view and its exact edit targets until the caller releases the operation. */
 export function captureEditCommand(editor: TextEditor, options: LanguageServices, expire: () => void, selectionBound = true) {

@@ -29,37 +29,92 @@ export type LspFeature = keyof typeof providers;
 type RegistrationMethod = LspFeature | "textDocument/didChange";
 export type LspClientFeature = LspFeature | "textDocument/publishDiagnostics";
 export type LspDocumentFeature = Exclude<LspFeature, "workspace/executeCommand">;
-export type LspCommandCall<T> = RpcCall<T> & Readonly<{ isCurrent: () => boolean }>;
+export interface LspCommandCall<T> extends RpcCall<T> {
+    readonly isCurrent: () => boolean;
+}
 /** Host grant for one invocation, including opaque arguments; never inferred from a server response. */
-export type LspCommandAuthorization = Readonly<{ command: string; arguments: readonly JsonValue[]; isCurrent: () => boolean }>;
-export type LspDocumentSnapshot = Readonly<{ uri: string; languageId: string; documentId: string; revision: number; buffer: TextBuffer }>;
-export type LspDocument = Readonly<{ getSnapshot: () => LspDocumentSnapshot;
-    update: (change: Readonly<{ expectedRevision: number; revision: number; buffer: TextBuffer; edits?: readonly TextEdit[] }>) => void; dispose: () => void }>;
-export type LspCall<T> = Readonly<{ result: Promise<T>; cancel: () => void }>;
-export type LspDocumentCapture = Readonly<{ document: LspDocumentSnapshot; index: LspLineIndex; version: number;
-    epoch: number; registrationGeneration: number; isCurrent: () => boolean;
+export interface LspCommandAuthorization {
+    readonly command: string;
+    readonly arguments: readonly JsonValue[];
+    readonly isCurrent: () => boolean;
+}
+export interface LspDocumentSnapshot {
+    readonly uri: string;
+    readonly languageId: string;
+    readonly documentId: string;
+    readonly revision: number;
+    readonly buffer: TextBuffer;
+}
+export interface LspDocument {
+    readonly getSnapshot: () => LspDocumentSnapshot;
+    readonly update: (change: Readonly<{ expectedRevision: number; revision: number; buffer: TextBuffer; edits?: readonly TextEdit[] }>) => void;
+    readonly dispose: () => void;
+}
+export interface LspCall<T> {
+    readonly result: Promise<T>;
+    readonly cancel: () => void;
+}
+export interface LspDocumentCapture {
+    readonly document: LspDocumentSnapshot;
+    readonly index: LspLineIndex;
+    readonly version: number;
+    readonly epoch: number;
+    readonly registrationGeneration: number;
+    readonly isCurrent: () => boolean;
     /** Existing session size policy, also used to bound expanded snippet text. */
-    maxDocumentUnits?: number;
+    readonly maxDocumentUnits?: number;
     /** Same binding/connection/capabilities; permits local revisions and proves no range freshness. */
-    isBindingCurrent?: () => boolean }>;
-export type LspConnectContext = Readonly<{ epoch: number; cancelled: boolean; onCancel: (listener: () => void) => () => void }>;
-export type LspRequestContext = RpcRequestContext & Readonly<{ epoch: number; isCurrent: () => boolean }>;
-export type LspRegistration = Readonly<{ id: string; method: string; registerOptions: JsonValue }>;
-export type LspSessionSnapshot = Readonly<{ phase: "disconnected" | "connecting" | "initializing" | "ready" | "stopping" | "disposed";
-    epoch: number; clientFeatures: readonly LspClientFeature[]; capabilities: Readonly<Record<string, JsonValue>>; registrations: readonly LspRegistration[];
-    registrationGeneration: number; registrationVersion: (method: RegistrationMethod) => number; documents: number; error: string | null }>;
+    readonly isBindingCurrent?: () => boolean;
+}
+export interface LspConnectContext {
+    readonly epoch: number;
+    readonly cancelled: boolean;
+    readonly onCancel: (listener: () => void) => () => void;
+}
+export interface LspRequestContext extends RpcRequestContext {
+    readonly epoch: number;
+    readonly isCurrent: () => boolean;
+}
+export interface LspRegistration {
+    readonly id: string;
+    readonly method: string;
+    readonly registerOptions: JsonValue;
+}
+export interface LspSessionSnapshot {
+    readonly phase: "disconnected" | "connecting" | "initializing" | "ready" | "stopping" | "disposed";
+    readonly epoch: number;
+    readonly clientFeatures: readonly LspClientFeature[];
+    readonly capabilities: Readonly<Record<string, JsonValue>>;
+    readonly registrations: readonly LspRegistration[];
+    readonly registrationGeneration: number;
+    readonly registrationVersion: (method: RegistrationMethod) => number;
+    readonly documents: number;
+    readonly error: string | null;
+}
 /** Provide the connection factory, scheduler and configuration for a protocol session. */
-export type LspSessionOptions = Readonly<{ connect: (context: LspConnectContext) => Promise<RpcTransport>; schedule: RpcScheduler;
+export interface LspSessionOptions {
+    readonly connect: (context: LspConnectContext) => Promise<RpcTransport>;
+    readonly schedule: RpcScheduler;
     /** Millisecond clock for cooperative scan slices; defaults to Date.now. */
-    now?: () => number;
-    rootUri?: string | null; initializationOptions?: JsonValue; clientInfo?: Readonly<{ name: string; version?: string }>;
+    readonly now?: () => number;
+    readonly rootUri?: string | null;
+    readonly initializationOptions?: JsonValue;
+    readonly clientInfo?: Readonly<{ name: string; version?: string }>;
     /** Opt in when the host presents the documented Markdown subset for hover/signature help. */
-    markdownDocumentation?: boolean;
+    readonly markdownDocumentation?: boolean;
     /** Fixed request methods. When omitted, initialize advertises every supported request method. */
-    features?: readonly LspFeature[]; diagnostics?: boolean;
+    readonly features?: readonly LspFeature[];
+    readonly diagnostics?: boolean;
     /** Advertise transactional text workspace edits. Defaults to false unless applyEdit is enabled. */
-    workspaceEdits?: boolean; applyEdit?: boolean; pathForUri?: LspUriPath; maxDocuments?: number; maxDocumentUnits?: number; maxTotalUnits?: number;
-    rpc?: Pick<RpcOptions, "timeoutMs" | "maxPending" | "maxMessageUnits" | "maxJsonNodes">; onError?: (error: Error) => void }>;
+    readonly workspaceEdits?: boolean;
+    readonly applyEdit?: boolean;
+    readonly pathForUri?: LspUriPath;
+    readonly maxDocuments?: number;
+    readonly maxDocumentUnits?: number;
+    readonly maxTotalUnits?: number;
+    readonly rpc?: Pick<RpcOptions, "timeoutMs" | "maxPending" | "maxMessageUnits" | "maxJsonNodes">;
+    readonly onError?: (error: Error) => void;
+}
 type SelectorEntry = { snapshot: LspSelectorDocument; selectors?: { generation: number; values: Map<LspSelector, boolean> } };
 type ChangeHint = LspChangeHint & { ranges?: readonly Pick<TextEdit, "from" | "to">[] | undefined };
 /** Workspace bindings can defer normalized edits until the wire format needs them. */
@@ -222,7 +277,7 @@ export class LspSession {
         const epoch = ++this.#epoch, listeners = new Set<() => void>(); let cancelled = false, rejectOpening!: (reason: Error) => void;
         const cancelledResult = new Promise<never>((_yes, no) => { rejectOpening = no; });
         this.#cancelOpening = () => { if (cancelled) return; cancelled = true; rejectOpening(closed()); for (const listener of [...listeners]) this.#release(listener); listeners.clear(); };
-        const context: LspConnectContext = Object.freeze({ epoch, get cancelled() { return cancelled; }, onCancel: listener => {
+        const context: LspConnectContext = Object.freeze<LspConnectContext>({ epoch, get cancelled() { return cancelled; }, onCancel: listener => {
             if (cancelled) { this.#release(listener); return () => {}; } listeners.add(listener); return () => { listeners.delete(listener); };
         } });
         this.#publish("connecting");
@@ -419,7 +474,7 @@ export class LspSession {
         if (!isLspUri(uri) || ![languageId, documentId].every(isLspIdentityPart) || !isNonNegativeInteger(revision)) invalidType("LSP document identity");
         if (this.#documents.has(uri) || this.#documents.size >= this.#maxDocuments) throw new Error("LSP URI is already bound or document limit exceeded."); this.#size(buffer.length, 0);
         const entry: Entry = { snapshot: Object.freeze({ uri, languageId, documentId, revision, buffer }) };
-        const handle: LspDocument = Object.freeze({ getSnapshot: () => entry.snapshot,
+        const handle: LspDocument = Object.freeze<LspDocument>({ getSnapshot: () => entry.snapshot,
             update: ({ expectedRevision, revision, buffer, edits }) => this[updateBinding](handle, expectedRevision, revision, buffer,
                 before => edits && { before, edits: edits.map(({ from, to, insert }) => ({ from, to, insert })) }),
             dispose: () => {

@@ -18,38 +18,109 @@ import type { LspDocumentCapture, LspDocumentSnapshot } from "./lsp-session.ts";
 import type { LspLineIndex, LspPosition, LspRange } from "./lsp-positions.ts";
 import { decodeLspCommand } from "./lsp-command-value.ts";
 
-export type LspDiagnostic = Readonly<{ range: LspRange; placement: "placed" | "out-of-bounds"; from: number | null; to: number | null; message: string; severity: number | null; source: string | null;
-    code?: number | string; codeDescription?: Readonly<{ href: string }>; tags?: readonly number[];
-    relatedInformation?: readonly Readonly<{ location: Readonly<{ uri: string; range: LspRange }>; message: string }>[]; data?: JsonValue }>;
-export type LspDiagnostics = Readonly<{ uri: string; version: number | null; revision: number | null; snapshotRevision: number; freshness: "versioned" | "unversioned"; items: readonly LspDiagnostic[] }>;
-export type LspCompletionPlan = Readonly<{ edits: readonly TextEdit[]; head: number; snippet: readonly SnippetStop[] | null }>;
+export interface LspDiagnostic {
+    readonly range: LspRange;
+    readonly placement: "placed" | "out-of-bounds";
+    readonly from: number | null;
+    readonly to: number | null;
+    readonly message: string;
+    readonly severity: number | null;
+    readonly source: string | null;
+    readonly code?: number | string;
+    readonly codeDescription?: Readonly<{ href: string }>;
+    readonly tags?: readonly number[];
+    readonly relatedInformation?: readonly Readonly<{ location: Readonly<{ uri: string; range: LspRange }>; message: string }>[];
+    readonly data?: JsonValue;
+}
+export interface LspDiagnostics {
+    readonly uri: string;
+    readonly version: number | null;
+    readonly revision: number | null;
+    readonly snapshotRevision: number;
+    readonly freshness: "versioned" | "unversioned";
+    readonly items: readonly LspDiagnostic[];
+}
+export interface LspCompletionPlan {
+    readonly edits: readonly TextEdit[];
+    readonly head: number;
+    readonly snippet: readonly SnippetStop[] | null;
+}
 type LspCompletionSelectionPlan = LspCompletionPlan & Readonly<{ selectionSet: SelectionSet }>;
-export type LspCompletion = Readonly<{ label: string; detail: string; documentation: string; filterText: string; sortText: string; preselect: boolean;
-    commitCharacters: readonly string[]; source: LspDocumentSnapshot; offset: number; primary: Readonly<{ from: number; insertTo: number; replaceTo: number; text: string }>;
+export interface LspCompletion {
+    readonly label: string;
+    readonly detail: string;
+    readonly documentation: string;
+    readonly filterText: string;
+    readonly sortText: string;
+    readonly preselect: boolean;
+    readonly commitCharacters: readonly string[];
+    readonly source: LspDocumentSnapshot;
+    readonly offset: number;
+    readonly primary: Readonly<{ from: number; insertTo: number; replaceTo: number; text: string }>;
     /** Raw expanded primary text/stops are retained; plans use this captured formatting policy. */
-    insertion: InsertionIndentation & Readonly<{ mode: 1 | 2; maxUnits: number }>;
-    additional: readonly TextEdit[]; snippet: readonly SnippetStop[] | null; resolve: JsonValue | null; insert: LspCompletionPlan; replace: LspCompletionPlan }>;
+    readonly insertion: InsertionIndentation & Readonly<{ mode: 1 | 2; maxUnits: number }>;
+    readonly additional: readonly TextEdit[];
+    readonly snippet: readonly SnippetStop[] | null;
+    readonly resolve: JsonValue | null;
+    readonly insert: LspCompletionPlan;
+    readonly replace: LspCompletionPlan;
+}
 export type LspCompletionOptions = Readonly<{ resolve?: boolean; commitCharacters?: readonly string[]; indentation?: InsertionIndentation }>;
-export type LspCompletions = Readonly<{ incomplete: boolean; items: readonly LspCompletion[]; omitted: readonly Readonly<{ label: string; reason: string }>[] }>;
+export interface LspCompletions {
+    readonly incomplete: boolean;
+    readonly items: readonly LspCompletion[];
+    readonly omitted: readonly Readonly<{ label: string; reason: string }>[];
+}
 /** A valid completion edit whose optional snippet syntax is outside the supported subset. */
 export class UnsupportedLspSnippetError extends Error {}
 export type LspCompletionFallback = Readonly<{ from: number; to: number; replaceTo: number }>;
 export type LspHover = Readonly<{ text: string; content: DocumentationContent; range: Readonly<{ from: number; to: number }> | null }>;
 export type LspLocationTarget = Pick<LspDocumentCapture, "document" | "index" | "isCurrent">;
-export type LspLocation = Readonly<{ target: LspLocationTarget; from: number; to: number; targetRange: Readonly<{ from: number; to: number }>;
-    originRange: Readonly<{ from: number; to: number }> | null }>;
-export type LspEditTarget = LspLocationTarget & Readonly<{ version: number | null }>;
-export type LspDocumentEdits = Readonly<{ target: LspEditTarget; edits: readonly TextEdit[] }>;
-export type LspWorkspaceEdit = Readonly<{ documents: readonly LspDocumentEdits[]; isCurrent: () => boolean }>;
-export type LspApplyEdit = Readonly<{ label: string | null; edit: LspWorkspaceEdit }>;
-export type LspApplyEditResult = Readonly<{ applied: boolean; failureReason?: string }>;
-export type LspSignature = Readonly<{ label: string; documentation: string; content: DocumentationContent; activeParameter: number | null;
-    parameters: readonly Readonly<{ from: number; to: number; documentation: string; content: DocumentationContent }>[] }>;
+export interface LspLocation {
+    readonly target: LspLocationTarget;
+    readonly from: number;
+    readonly to: number;
+    readonly targetRange: Readonly<{ from: number; to: number }>;
+    readonly originRange: Readonly<{ from: number; to: number }> | null;
+}
+export interface LspEditTarget extends LspLocationTarget {
+    readonly version: number | null;
+}
+export interface LspDocumentEdits {
+    readonly target: LspEditTarget;
+    readonly edits: readonly TextEdit[];
+}
+export interface LspWorkspaceEdit {
+    readonly documents: readonly LspDocumentEdits[];
+    readonly isCurrent: () => boolean;
+}
+export interface LspApplyEdit {
+    readonly label: string | null;
+    readonly edit: LspWorkspaceEdit;
+}
+export interface LspApplyEditResult {
+    readonly applied: boolean;
+    readonly failureReason?: string;
+}
+export interface LspSignature {
+    readonly label: string;
+    readonly documentation: string;
+    readonly content: DocumentationContent;
+    readonly activeParameter: number | null;
+    readonly parameters: readonly Readonly<{ from: number; to: number; documentation: string; content: DocumentationContent }>[];
+}
 export type LspSignatureHelp = Readonly<{ signatures: readonly LspSignature[]; activeSignature: number; wire: JsonValue }>;
 export type LspDocumentLink = Readonly<{ from: number; to: number; target: string | null; tooltip: string; resolve: JsonValue | null }>;
-export type LspColor = Readonly<{ red: number; green: number; blue: number; alpha: number }>;
-export type LspDocumentColor = Readonly<{ from: number; to: number; color: LspColor }>;
-export type LspColorPresentation = Readonly<{ label: string; edits: readonly TextEdit[] }>;
+export type LspColor = Readonly<Record<"red" | "green" | "blue" | "alpha", number>>;
+export interface LspDocumentColor {
+    readonly from: number;
+    readonly to: number;
+    readonly color: LspColor;
+}
+export interface LspColorPresentation {
+    readonly label: string;
+    readonly edits: readonly TextEdit[];
+}
 function invalid(): never { throw new ProtocolDecodeError("Malformed or unsupported LSP feature result."); }
 function current(capture: Pick<LspDocumentCapture, "isCurrent">): void { if (!capture.isCurrent()) throwStaleRequest(); }
 function text(value: unknown, maximum = Number.MAX_SAFE_INTEGER, budget?: { units: number }): string {

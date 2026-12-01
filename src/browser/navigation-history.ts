@@ -8,19 +8,22 @@ import type { ViewState } from "./view-state.ts";
 import { mapViewAnchor } from "./view-state.ts";
 import { createSelectionSet } from "../core/selections.ts";
 
-export type NavigationOrigin = Readonly<{ viewState: ViewState; visit: (open: () => boolean) => boolean }>;
+export interface NavigationOrigin {
+    readonly viewState: ViewState;
+    readonly visit: (open: () => boolean) => boolean;
+}
 type Depths = Readonly<{ back: number; forward: number }>;
 type Travel = (
     current: TextEditor | undefined,
     present: (view: DocumentView) => TextEditor | "busy" | undefined,
     options?: Readonly<{ focus?: boolean }>,
 ) => "restored" | "busy" | "empty";
-export type NavigationHistory = Observable<Depths> & Readonly<{
-    capture: (editor: TextEditor, pointedOffset?: number) => NavigationOrigin | undefined;
-    back: Travel;
-    forward: Travel;
-    dispose: () => void;
-}>;
+export interface NavigationHistory extends Observable<Depths> {
+    readonly capture: (editor: TextEditor, pointedOffset?: number) => NavigationOrigin | undefined;
+    readonly back: Travel;
+    readonly forward: Travel;
+    readonly dispose: () => void;
+}
 type Entry = { view: DocumentView; origin: ViewState; state: ViewState; revision: number; stop: () => void };
 
 /** Keep successful jumps and map the saved positions through document changes. */

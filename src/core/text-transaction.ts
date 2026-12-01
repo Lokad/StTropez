@@ -4,7 +4,10 @@ import { composePositionMapList, positionChanges } from "./positions.ts";
 import type { PositionMapping } from "./positions.ts";
 import type { TextBuffer } from "./text-buffer.ts";
 
-export type TextTransaction = Readonly<{ buffer: TextBuffer; edit: (edits: readonly TextEdit[]) => void }>;
+export interface TextTransaction {
+    readonly buffer: TextBuffer;
+    readonly edit: (edits: readonly TextEdit[]) => void;
+}
 export type TextStep = Readonly<{ before: TextBuffer; after: TextBuffer; mapping: PositionMapping;
     wholeText?: boolean | undefined; parts?: readonly TextStep[] | undefined }>;
 export type StagedText = Pick<TextStep, "mapping" | "parts"> & Readonly<{ buffer: TextBuffer; changedUnits: number }>;

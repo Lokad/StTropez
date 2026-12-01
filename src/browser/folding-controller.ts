@@ -13,22 +13,31 @@ import { controllerObservable } from "./controller-observable.ts";
 import { requireLanguageView } from "./captured-view.ts";
 import type { KernelCursor, KernelStatus } from "../core/kernel-cursor.ts";
 
-export type FoldDiscoveryBatch = Readonly<{ ranges: readonly DiscoveredFold[]; isCurrent?: () => boolean }>;
+export interface FoldDiscoveryBatch {
+    readonly ranges: readonly DiscoveredFold[];
+    readonly isCurrent?: () => boolean;
+}
 export type FoldDiscoveryCursor = KernelCursor<Readonly<{ status: KernelStatus; result: readonly DiscoveredFold[] | null; failure: string | null }>>;
 export type FoldDiscoveryResult = readonly DiscoveredFold[] | FoldDiscoveryCursor | FoldDiscoveryBatch;
 export type FoldDiscovery = (document: DocumentSnapshot, signal: AbortSignal, tabSize: number) => FoldDiscoveryResult | Promise<FoldDiscoveryResult>;
 const foldLabels = { "fold.collapse": "Collapse block", "fold.expand": "Expand block",
     "fold.collapse-all": "Collapse group", "fold.expand-all": "Expand group" } as const;
 export type FoldCommand = keyof typeof foldLabels;
-export type FoldingStatus = Readonly<{ status: "pending" | "ready" | "failed" | "disposed"; revision: number; regions: number; collapsed: number;
-    groups: readonly string[]; message: string }>;
+export interface FoldingStatus {
+    readonly status: "pending" | "ready" | "failed" | "disposed";
+    readonly revision: number;
+    readonly regions: number;
+    readonly collapsed: number;
+    readonly groups: readonly string[];
+    readonly message: string;
+}
 
-export type FoldingController = Observable<FoldingStatus> & Readonly<{
-    collapse: (group?: string) => boolean;
-    expand: (group?: string) => boolean;
-    refresh: () => void;
-    dispose: () => void;
-}>;
+export interface FoldingController extends Observable<FoldingStatus> {
+    readonly collapse: (group?: string) => boolean;
+    readonly expand: (group?: string) => boolean;
+    readonly refresh: () => void;
+    readonly dispose: () => void;
+}
 
 /** One discovery policy for one retained view. Providers own syntax; the editor owns fold projection. */
 export function attachFolding(editor: TextEditor, discover: FoldDiscovery,

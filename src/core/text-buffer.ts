@@ -16,8 +16,19 @@ type Branch = LineMeasure & Readonly<{ kind: "branch"; left: Node; right: Node; 
 type Node = Leaf | Branch;
 type Root = Node | null;
 type PairRange = Readonly<{ from: number; to: number; otherFrom: number; otherTo: number }>;
-export type BufferChange = Readonly<{ buffer: TextBuffer; mapping: PositionMap; changedUnits: number }>;
-export type BufferRetention = Readonly<{ versions: number; nodes: number; backingBuffers: number; backingTextUnits: number; lineEntries: number; gapEntries: number }>;
+export interface BufferChange {
+    readonly buffer: TextBuffer;
+    readonly mapping: PositionMap;
+    readonly changedUnits: number;
+}
+export interface BufferRetention {
+    readonly versions: number;
+    readonly nodes: number;
+    readonly backingBuffers: number;
+    readonly backingTextUnits: number;
+    readonly lineEntries: number;
+    readonly gapEntries: number;
+}
 const smallPieceUnits = 64;
 
 function lowerBound(values: ArrayLike<number>, target: number): number {
@@ -256,8 +267,15 @@ function batch(root: Root, edits: readonly TextEdit[]): Root {
     return result;
 }
 
-export type BufferPosition = Readonly<{ line: number; column: number }>;
-export type BufferLine = Readonly<{ from: number; to: number; text: string }>;
+export interface BufferPosition {
+    readonly line: number;
+    readonly column: number;
+}
+export interface BufferLine {
+    readonly from: number;
+    readonly to: number;
+    readonly text: string;
+}
 
 /** Immutable persistent piece tree. Lines are LF-indexed; raw UTF-16, including CRLF, is preserved. */
 export class TextBuffer {

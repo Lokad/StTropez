@@ -6,8 +6,16 @@ import type { TextBuffer } from "./text-buffer.ts";
 import type { TextStep } from "./text-transaction.ts";
 import { splitsTextPair, splitsTextPairAt } from "./utf16.ts";
 
-export type Selection = Readonly<{ anchor: number; head: number; anchorAffinity?: Affinity; headAffinity?: Affinity }>;
-export type SelectionSet = Readonly<{ ranges: readonly Selection[]; primary: number }>;
+export interface Selection {
+    readonly anchor: number;
+    readonly head: number;
+    readonly anchorAffinity?: Affinity;
+    readonly headAffinity?: Affinity;
+}
+export interface SelectionSet {
+    readonly ranges: readonly Selection[];
+    readonly primary: number;
+}
 export type SelectionEditPlan = Readonly<{ edits: readonly TextEdit[]; selectionSet: SelectionSet }>;
 // Only our deeply frozen output arrays qualify; caller-owned/frozen lookalikes are validated.
 const normalizedSets = new WeakMap<readonly Selection[], SelectionSet>();

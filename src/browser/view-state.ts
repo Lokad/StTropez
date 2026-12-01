@@ -6,17 +6,24 @@ import { createSelectionSet } from "../core/selections.ts";
 import type { SelectionSet } from "../core/selections.ts";
 import type { FoldRange } from "../core/folding.ts";
 
-export type ViewState = Selection & Readonly<{ scrollTop: number; scrollLeft: number;
-    verticalAnchor?: Readonly<{ revision: number; offset: number; topRemainder: number; aligned?: true }>;
-    selectionSet?: SelectionSet;
-    folding?: Readonly<{ documentId: DocumentId; viewId: ViewId; revision: number; generation: number; regions: readonly FoldRange[] }>;
-    horizontalAnchor?: Readonly<{ revision: number; offset: number; affinity: Affinity; left: number }> }>;
+export interface ViewState extends Selection {
+    readonly scrollTop: number;
+    readonly scrollLeft: number;
+    readonly verticalAnchor?: Readonly<{ revision: number; offset: number; topRemainder: number; aligned?: true }>;
+    readonly selectionSet?: SelectionSet;
+    readonly folding?: Readonly<{ documentId: DocumentId; viewId: ViewId; revision: number; generation: number; regions: readonly FoldRange[] }>;
+    readonly horizontalAnchor?: Readonly<{ revision: number; offset: number; affinity: Affinity; left: number }>;
+}
 
-export type ViewRestoreOptions = Readonly<{ selection?: "captured" | "current" }>;
-export type ViewRestoreResult = Readonly<{
-    selection: "captured" | "current" | "mapped" | "clamped";
-    foldsRestored: boolean; horizontalAnchorRestored: boolean; verticalAnchorRestored: boolean;
-}>;
+export interface ViewRestoreOptions {
+    readonly selection?: "captured" | "current";
+}
+export interface ViewRestoreResult {
+    readonly selection: "captured" | "current" | "mapped" | "clamped";
+    readonly foldsRestored: boolean;
+    readonly horizontalAnchorRestored: boolean;
+    readonly verticalAnchorRestored: boolean;
+}
 
 export function mapViewAnchor<T extends { revision: number; offset: number; affinity?: Affinity }>(
     anchor: T | undefined, revision: number, change: DocumentChange | null,

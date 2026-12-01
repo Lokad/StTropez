@@ -20,18 +20,21 @@ import type { TextEditor } from "./text-editor.ts";
 
 type Changes = readonly ChangedDocument[];
 
-export type RenamePreview = Readonly<{
-    name: string; canApply: boolean;
-    readEdits: (first: number, end: number) => LspEditNotes | undefined;
-    apply: () => Outcome<Changes, "read-only" | "no-change">;
-}>;
-export type RenameSnapshot = Readonly<{
-    status: "idle" | "pending" | "ready" | "expired" | "failed" | "applied" | "disposed";
-    message: string; preview: RenamePreview | null; changes: Changes;
-}>;
-export type RenameControllerOptions = Readonly<{
-    control?: boolean | RenamePopupOptions;
-}>;
+export interface RenamePreview {
+    readonly name: string;
+    readonly canApply: boolean;
+    readonly readEdits: (first: number, end: number) => LspEditNotes | undefined;
+    readonly apply: () => Outcome<Changes, "read-only" | "no-change">;
+}
+export interface RenameSnapshot {
+    readonly status: "idle" | "pending" | "ready" | "expired" | "failed" | "applied" | "disposed";
+    readonly message: string;
+    readonly preview: RenamePreview | null;
+    readonly changes: Changes;
+}
+export interface RenameControllerOptions {
+    readonly control?: boolean | RenamePopupOptions;
+}
 export interface RenameController extends Observable<RenameSnapshot> {
     request(name: string, options: Readonly<{ review: true }>): Promise<Outcome<RenamePreview, LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
     request(name: string, options?: Readonly<{ review?: false }>): Promise<Outcome<Changes, LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
@@ -95,7 +98,7 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
     }
     function makePreview(name: string, hasChanges: boolean, canApply: boolean): RenamePreview {
         // A retained button keeps the identity of its preview, never the project's old buffers.
-        const preview: RenamePreview = Object.freeze({ name, canApply, readEdits(first, end) {
+        const preview: RenamePreview = Object.freeze<RenamePreview>({ name, canApply, readEdits(first, end) {
             const j = active.job;
             if (cell.get().preview !== preview || !j?.review || !current(j)) return;
             return j.project.readEdits(j.review, first, end);

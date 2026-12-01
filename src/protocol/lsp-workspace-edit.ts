@@ -58,11 +58,21 @@ export function applyLspWorkspaceEdit(workspace: Workspace, edit: LspWorkspaceEd
     }));
 }
 
-export type LspWorkspaceEditNote = Readonly<{
-    document: string; title: string; revision: number;
-    from: number; to: number; before: string; insert: string; insertUnits: number; context: string;
-}>;
-export type LspEditNotes = Readonly<{ total: number; notes: readonly LspWorkspaceEditNote[] }>;
+export interface LspWorkspaceEditNote {
+    readonly document: string;
+    readonly title: string;
+    readonly revision: number;
+    readonly from: number;
+    readonly to: number;
+    readonly before: string;
+    readonly insert: string;
+    readonly insertUnits: number;
+    readonly context: string;
+}
+export interface LspEditNotes {
+    readonly total: number;
+    readonly notes: readonly LspWorkspaceEditNote[];
+}
 
 export function describeLspEdit(source: Pick<LspDocumentSnapshot, "buffer" | "revision">, document: string, title: string, edit: TextEdit): LspWorkspaceEditNote {
     const { from, to, insert } = edit, { buffer } = source;

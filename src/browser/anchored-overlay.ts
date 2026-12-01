@@ -7,7 +7,11 @@ import { rowTextRanges } from "./text-geometry.ts";
 import { clientBox, cssZoom } from "./dom-coordinates.ts";
 import type { TextEditor } from "./text-editor.ts";
 
-export type OverlayPosition = Readonly<{ revision: number; offset: number; affinity?: Affinity }>;
+export interface OverlayPosition {
+    readonly revision: number;
+    readonly offset: number;
+    readonly affinity?: Affinity;
+}
 export type OverlayAnchor = OverlayPosition | Readonly<{ revision: number; from: number; to: number }>;
 type DismissEvent = "focus-leave" | "outside-pointerdown";
 export type OverlayHideReason = DismissEvent | "clipped" | "expired" | "hide" | "disposed" | "superseded";

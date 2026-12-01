@@ -6,7 +6,14 @@ import type { MountedTextEditor } from "./text-editor.ts";
 import type { ComparisonPanes } from "./comparison-panes.ts";
 import { createCooperativeRunner } from "./cooperative-runner.ts";
 type Capture = { state: ComparisonSnapshot; reference: MountedTextEditor; a: FoldingSnapshot; b: FoldingSnapshot };
-export type ComparisonAlignmentSnapshot = Readonly<{ enabled: boolean; status: "idle" | "building" | "waiting" | "ready" | "failed"; pending: boolean; work: number; runs: number; failure: string | undefined }>;
+export interface ComparisonAlignmentSnapshot {
+    readonly enabled: boolean;
+    readonly status: "idle" | "building" | "waiting" | "ready" | "failed";
+    readonly pending: boolean;
+    readonly work: number;
+    readonly runs: number;
+    readonly failure: string | undefined;
+}
 
 /** Cooperative, view-only publication against one immutable comparison/fold capture. */
 export function createComparisonAlignment(win: Window, panes: ComparisonPanes,

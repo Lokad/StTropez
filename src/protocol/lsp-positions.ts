@@ -6,9 +6,12 @@ import { bufferDifference } from "../core/buffer-change.ts";
 import { partitionPoint } from "../core/bound-search.ts";
 import type { TextEdit } from "../core/changes.ts";
 
-export type LspPosition = Readonly<{ line: number; character: number }>;
-export type LspRange = Readonly<{ start: LspPosition; end: LspPosition }>;
-export type LspTextChange = Readonly<{ range: LspRange; text: string }>;
+export type LspPosition = Readonly<Record<"line" | "character", number>>;
+export type LspRange = Readonly<Record<"start" | "end", LspPosition>>;
+export interface LspTextChange {
+    readonly range: LspRange;
+    readonly text: string;
+}
 export type LspCooperate = () => Promise<void>;
 /** Share a time slice across scan checkpoints, even when the supplied clock stands still. */
 export function cooperateDuringScan(check: () => void, pause: () => Promise<void>, now: () => number = Date.now): LspCooperate {
@@ -21,7 +24,10 @@ export function cooperateDuringScan(check: () => void, pause: () => Promise<void
         started = now(); checkpoints = 0;
     };
 }
-export type LspChangeHint = Readonly<{ before: TextBuffer; edits: readonly TextEdit[] }>;
+export interface LspChangeHint {
+    readonly before: TextBuffer;
+    readonly edits: readonly TextEdit[];
+}
 type Span = { from: number; to: number; insertFrom: number; insertTo: number };
 const chunkUnits = 16384;
 function lowerBound(values: Uint32Array, key: number): number {

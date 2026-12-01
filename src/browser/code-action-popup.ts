@@ -9,10 +9,10 @@ import { listenUntil, onAbort } from "./listen.ts";
 import { reviewPanel } from "./review-controls.ts";
 import type { TextEditor } from "./text-editor.ts";
 
-export type CodeActionPopupOptions = Readonly<{
-    beforeOpen?: () => boolean | void;
-    quickApply?: (choice: CodeActionChoice, preview: CodeActionPreview) => boolean;
-}>;
+export interface CodeActionPopupOptions {
+    readonly beforeOpen?: () => boolean | void;
+    readonly quickApply?: (choice: CodeActionChoice, preview: CodeActionPreview) => boolean;
+}
 
 const pageSize = 16;
 

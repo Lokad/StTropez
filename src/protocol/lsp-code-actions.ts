@@ -7,8 +7,16 @@ import type { LspDocumentCapture } from "./lsp-session.ts";
 import { decodeLspCommand } from "./lsp-command-value.ts";
 import type { LspCommand } from "./lsp-command-value.ts";
 
-export type LspCodeAction = Readonly<{ title: string; kind: string | null; preferred: boolean; disabled: string | null;
-    edit: LspWorkspaceEdit | null; command: LspCommand | null; resolve: JsonValue | null; diagnostics?: readonly LspDiagnostic[] }>;
+export interface LspCodeAction {
+    readonly title: string;
+    readonly kind: string | null;
+    readonly preferred: boolean;
+    readonly disabled: string | null;
+    readonly edit: LspWorkspaceEdit | null;
+    readonly command: LspCommand | null;
+    readonly resolve: JsonValue | null;
+    readonly diagnostics?: readonly LspDiagnostic[];
+}
 export type LspCodeActions = readonly LspCodeAction[];
 function invalid(): never { throw new ProtocolDecodeError("Malformed or unsupported LSP code action."); }
 const current = (capture: LspDocumentCapture) => { if (!capture.isCurrent()) throwStaleRequest(); };

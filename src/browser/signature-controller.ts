@@ -20,18 +20,23 @@ import type { TextEditor } from "./text-editor.ts";
 import { revealSelectionHead } from "./input-caret.ts";
 import { acceptedTypedText, typedTextEvent } from "./input-events.ts";
 
-export type SignatureControllerOptions = Readonly<{
-    beforeRequest?: () => void;
-    control?: boolean | SignaturePopupOptions;
-}>;
-export type SignatureSnapshot = Readonly<{
-    status: "idle" | "pending" | "ready" | "empty" | "expired" | "failed" | "disposed"; message: string;
-    anchor: Readonly<{ revision: number; offset: number }> | null;
-    signature: LspSignature | null; activeSignature: number; signatureCount: number;
-}>;
-export type SignatureController = Observable<SignatureSnapshot> & Readonly<{
-    request: () => Promise<Outcome<SignatureSnapshot, LanguageRefusal>>; cancel: () => void; dispose: () => void;
-}>;
+export interface SignatureControllerOptions {
+    readonly beforeRequest?: () => void;
+    readonly control?: boolean | SignaturePopupOptions;
+}
+export interface SignatureSnapshot {
+    readonly status: "idle" | "pending" | "ready" | "empty" | "expired" | "failed" | "disposed";
+    readonly message: string;
+    readonly anchor: Readonly<{ revision: number; offset: number }> | null;
+    readonly signature: LspSignature | null;
+    readonly activeSignature: number;
+    readonly signatureCount: number;
+}
+export interface SignatureController extends Observable<SignatureSnapshot> {
+    readonly request: () => Promise<Outcome<SignatureSnapshot, LanguageRefusal>>;
+    readonly cancel: () => void;
+    readonly dispose: () => void;
+}
 type Call = ReturnType<LspSignatureClient["run"]>;
 type Request = { capture: CapturedViewRequest; call?: Call; help?: NonNullable<Awaited<Call["result"]>>;
     timer?: number; typing?: boolean; argumentKey?: string; chosen: string | undefined };

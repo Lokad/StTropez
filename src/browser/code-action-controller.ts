@@ -20,22 +20,29 @@ type ActionRefusal = "read-only" | "disabled" | "command-unavailable" | "decline
 type Changes = readonly ChangedDocument[];
 type SelectionResult = Outcome<CodeActionPreview | Changes, ActionRefusal>;
 export type CodeActionChoice = ReturnType<typeof actionChoice>;
-export type CodeActionPreview = Readonly<{
-    title: string; command: string | null; disabled: string | null;
-    canApply: boolean; readEdits: (first: number, end: number) => LspEditNotes | undefined; apply: () => Promise<Outcome<readonly ChangedDocument[], ActionRefusal>>;
-}>;
-export type CodeActionSnapshot = Readonly<{
-    status: "idle" | "pending" | "ready" | "resolving" | "executing" | "expired" | "failed" | "applied" | "executed";
-    message: string; choices: readonly CodeActionChoice[]; choice: number | null;
-    preview: CodeActionPreview | null; changes: readonly ChangedDocument[];
-}>;
-export type CodeActionControllerOptions = Readonly<{
+export interface CodeActionPreview {
+    readonly title: string;
+    readonly command: string | null;
+    readonly disabled: string | null;
+    readonly canApply: boolean;
+    readonly readEdits: (first: number, end: number) => LspEditNotes | undefined;
+    readonly apply: () => Promise<Outcome<readonly ChangedDocument[], ActionRefusal>>;
+}
+export interface CodeActionSnapshot {
+    readonly status: "idle" | "pending" | "ready" | "resolving" | "executing" | "expired" | "failed" | "applied" | "executed";
+    readonly message: string;
+    readonly choices: readonly CodeActionChoice[];
+    readonly choice: number | null;
+    readonly preview: CodeActionPreview | null;
+    readonly changes: readonly ChangedDocument[];
+}
+export interface CodeActionControllerOptions {
     /** Allow inspecting available fixes in a read-only pane. Applying a fix requires a writable pane. */
-    listWhenReadOnly?: boolean;
-    control?: boolean | CodeActionPopupOptions;
-    commandPolicy?: LspCommandPolicy;
-    canRunCommand?: () => boolean;
-}>;
+    readonly listWhenReadOnly?: boolean;
+    readonly control?: boolean | CodeActionPopupOptions;
+    readonly commandPolicy?: LspCommandPolicy;
+    readonly canRunCommand?: () => boolean;
+}
 
 type Job = {
     capture: CapturedCommand;
@@ -58,9 +65,11 @@ function afterEdits(reason: string, count?: number) {
     return count ? reason + " Earlier edits remain applied and undoable." : reason;
 }
 const empty: CodeActionSnapshot = Object.freeze({ status: "idle", message: "", choices: emptyList, choice: null, preview: null, changes: emptyList });
-export type CodeActionController = Observable<CodeActionSnapshot> & Readonly<{
-    request: () => Promise<Outcome<readonly CodeActionChoice[], LanguageRefusal | "read-only">>; cancel: () => void; dispose: () => void;
-}>;
+export interface CodeActionController extends Observable<CodeActionSnapshot> {
+    readonly request: () => Promise<Outcome<readonly CodeActionChoice[], LanguageRefusal | "read-only">>;
+    readonly cancel: () => void;
+    readonly dispose: () => void;
+}
 
 /** Resolve and apply each choice against the editor that requested it. */
 export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, options: CodeActionControllerOptions & LanguageServices,
@@ -165,7 +174,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
         return failure ?? done(changes);
     }
     function makePreview(index: number, title: string, command: string | null, reason: string | null): CodeActionPreview {
-        const preview: CodeActionPreview = Object.freeze({ title, command, disabled: reason, canApply: reason === null,
+        const preview: CodeActionPreview = Object.freeze<CodeActionPreview>({ title, command, disabled: reason, canApply: reason === null,
             readEdits: (first, end) => {
                 const j = job;
                 if (cell.get().preview !== preview || !j || !current(j)) return;

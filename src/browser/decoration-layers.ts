@@ -8,17 +8,23 @@ import type { DocumentChange, DocumentSnapshot } from "../core/workspace.ts";
 import type { InlineDecoration, LineClass, LineDecorator, PresentedLine } from "./viewport.ts";
 import { validDecorationClass, validInlineClasses } from "./decoration-parts.ts";
 
-export type DecorationLayerOptions = Readonly<{ order: number; minimap?: boolean }>;
-export type DecorationLayer = Readonly<{
-    set: (revision: number, ranges: readonly InlineDecoration[]) => boolean;
-    clear: () => void;
-    dispose: () => void;
-}>;
-export type DecorationProvider = Readonly<{ invalidate: (fromLine?: number, toLine?: number) => void; dispose: () => void }>;
-export type DecorationLayers = Readonly<{
-    add: (options: DecorationLayerOptions) => DecorationLayer;
-    addProvider: (options: DecorationLayerOptions & Readonly<{ provide?: LineDecorator; lineClass?: LineClass }>) => DecorationProvider;
-}>;
+export interface DecorationLayerOptions {
+    readonly order: number;
+    readonly minimap?: boolean;
+}
+export interface DecorationLayer {
+    readonly set: (revision: number, ranges: readonly InlineDecoration[]) => boolean;
+    readonly clear: () => void;
+    readonly dispose: () => void;
+}
+export interface DecorationProvider {
+    readonly invalidate: (fromLine?: number, toLine?: number) => void;
+    readonly dispose: () => void;
+}
+export interface DecorationLayers {
+    readonly add: (options: DecorationLayerOptions) => DecorationLayer;
+    readonly addProvider: (options: DecorationLayerOptions & Readonly<{ provide?: LineDecorator; lineClass?: LineClass }>) => DecorationProvider;
+}
 
 type Entry = { order: number; minimap: boolean; provide?: LineDecorator; lineClass?: LineClass; ranges?: RangeIndex };
 type Fragment = Readonly<{ line: number; start: number; from: number; to: number; endsLine: boolean }>;
@@ -143,7 +149,7 @@ export function createDecorationLayers(current: () => DocumentSnapshot | undefin
         }
         return mapped;
     }
-    const handle: DecorationLayers = Object.freeze({
+    const handle: DecorationLayers = Object.freeze<DecorationLayers>({
         add(options) {
             const entry = register(options);
             function replace(next?: RangeIndex): void {

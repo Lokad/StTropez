@@ -1,18 +1,33 @@
 import { invalidRange, isPositiveInteger } from "./bounds.ts";
 import type { TextBuffer } from "./text-buffer.ts";
 
-export type EditingPair = Readonly<{ open: string; close: string }>;
-export type LanguageEditContext = Readonly<{ buffer: TextBuffer; from: number; to: number }>;
-export type PairingContext = LanguageEditContext & Readonly<{ pair: EditingPair; operation: "open" | "close" | "surround" }>;
-export type EnterIndent = Readonly<{ indent: -1 | 0 | 1; split?: boolean }>;
+export interface EditingPair {
+    readonly open: string;
+    readonly close: string;
+}
+export interface LanguageEditContext {
+    readonly buffer: TextBuffer;
+    readonly from: number;
+    readonly to: number;
+}
+export interface PairingContext extends LanguageEditContext {
+    readonly pair: EditingPair;
+    readonly operation: "open" | "close" | "surround";
+}
+export interface EnterIndent {
+    readonly indent: -1 | 0 | 1;
+    readonly split?: boolean;
+}
 /** Callbacks inspect this exact immutable buffer; language analysis and its cost belong to the host. */
-export type LanguageConfiguration = Readonly<{
-    tabSize?: number; insertSpaces?: boolean;
-    lineComment?: string; blockComment?: EditingPair;
-    pairs?: readonly EditingPair[];
-    allowPair?: (context: PairingContext) => boolean;
-    enter?: "keep" | ((context: LanguageEditContext) => EnterIndent);
-}>;
+export interface LanguageConfiguration {
+    readonly tabSize?: number;
+    readonly insertSpaces?: boolean;
+    readonly lineComment?: string;
+    readonly blockComment?: EditingPair;
+    readonly pairs?: readonly EditingPair[];
+    readonly allowPair?: (context: PairingContext) => boolean;
+    readonly enter?: "keep" | ((context: LanguageEditContext) => EnterIndent);
+}
 export type ResolvedLanguageConfiguration = LanguageConfiguration & Readonly<{ tabSize: number; insertSpaces: boolean; pairs: readonly EditingPair[] }>;
 const defaultPairs: readonly EditingPair[] = [{ open: "(", close: ")" }, { open: "[", close: "]" }, { open: "{", close: "}" }];
 

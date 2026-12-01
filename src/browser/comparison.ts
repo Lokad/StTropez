@@ -28,44 +28,69 @@ import { createComparisonPanes } from "./comparison-panes.ts";
 import { createCooperativeRunner } from "./cooperative-runner.ts";
 
 /** Set pane settings, scroll linking and optional review controls. */
-export type TextComparisonOptions<State extends TokenizerState = TokenizerState> = Readonly<{
-    ariaLabel?: string;
-    workBudget?: number;
-    controls?: boolean;
-    strings?: ControlStrings;
-    scrollLinked?: boolean;
-    rowsAligned?: boolean;
-    settings?: EditorSettings<State>;
-    requestLine?: NonNullable<TextEditorOptions["requestLine"]>;
-}>;
-export type TextComparisonSnapshot = Readonly<{
-    comparison: ComparisonSnapshot;
+export interface TextComparisonOptions<State extends TokenizerState = TokenizerState> {
+    readonly ariaLabel?: string;
+    readonly workBudget?: number;
+    readonly controls?: boolean;
+    readonly strings?: ControlStrings;
+    readonly scrollLinked?: boolean;
+    readonly rowsAligned?: boolean;
+    readonly settings?: EditorSettings<State>;
+    readonly requestLine?: NonNullable<TextEditorOptions["requestLine"]>;
+}
+export interface TextComparisonSnapshot {
+    readonly comparison: ComparisonSnapshot;
     /** Ready hunk at the active caret, including an explicitly selected hunk. */
-    selectedHunk: number | null;
-    canNavigate: boolean; canRevert: boolean;
-    scrollLinked: boolean; alignment: ComparisonAlignmentSnapshot; disposed: boolean;
-}>;
+    readonly selectedHunk: number | null;
+    readonly canNavigate: boolean;
+    readonly canRevert: boolean;
+    readonly scrollLinked: boolean;
+    readonly alignment: ComparisonAlignmentSnapshot;
+    readonly disposed: boolean;
+}
 /** Diff step durations and the current scroll and row-alignment state. */
-export type TextComparisonDiagnostics = Readonly<{ generation: number; steps: number; advances: number; maxStepMs: number; totalStepMs: number; scrollLinked: boolean; pendingScroll: boolean; rowsAligned: boolean; alignment: ComparisonAlignmentSnapshot; disposed: boolean }>;
-export type TextComparisonHunk = ComparisonHunk & Readonly<{ select: () => boolean }>;
+export interface TextComparisonDiagnostics {
+    readonly generation: number;
+    readonly steps: number;
+    readonly advances: number;
+    readonly maxStepMs: number;
+    readonly totalStepMs: number;
+    readonly scrollLinked: boolean;
+    readonly pendingScroll: boolean;
+    readonly rowsAligned: boolean;
+    readonly alignment: ComparisonAlignmentSnapshot;
+    readonly disposed: boolean;
+}
+export interface TextComparisonHunk extends ComparisonHunk {
+    readonly select: () => boolean;
+}
 /** Both pane views and layout for one working resource. The reference view belongs to its captured baseline. */
-export type ComparisonViewState = Readonly<{
-    resource: ResourceKey; working: ViewState; documentId: DocumentId | null; baseline: ComparisonBaseline;
-    baselineView: ViewState; scrollLinked: boolean; rowsAligned: boolean;
-}>;
+export interface ComparisonViewState {
+    readonly resource: ResourceKey;
+    readonly working: ViewState;
+    readonly documentId: DocumentId | null;
+    readonly baseline: ComparisonBaseline;
+    readonly baselineView: ViewState;
+    readonly scrollLinked: boolean;
+    readonly rowsAligned: boolean;
+}
 /** Two review panes with hunk navigation and guarded reversion against the captured baseline. */
-export type TextComparison = Observable<TextComparisonSnapshot> & Readonly<{
-    element: HTMLDivElement; controller: ComparisonController; commands: EditorCommands;
-    panes: Readonly<{ working: TextEditor; baseline: TextEditor }>; activePane: () => TextEditor;
-    metrics: () => TextComparisonDiagnostics;
-    captureView: () => ComparisonViewState | undefined;
-    restoreView: (saved: ComparisonViewState | undefined, options?: ViewRestoreOptions) => Outcome<void, "view-unavailable">;
-    setScrollLinked: (linked: boolean) => void;
-    setRowsAligned: (aligned: boolean) => void;
-    navigateHunk: (direction: -1 | 1) => boolean;
-    revertSelectedHunk: (shown?: TextComparisonSnapshot) => boolean;
-    hunkAt: (index: number) => TextComparisonHunk | undefined; dispose: () => void;
-}>;
+export interface TextComparison extends Observable<TextComparisonSnapshot> {
+    readonly element: HTMLDivElement;
+    readonly controller: ComparisonController;
+    readonly commands: EditorCommands;
+    readonly panes: Readonly<{ working: TextEditor; baseline: TextEditor }>;
+    readonly activePane: () => TextEditor;
+    readonly metrics: () => TextComparisonDiagnostics;
+    readonly captureView: () => ComparisonViewState | undefined;
+    readonly restoreView: (saved: ComparisonViewState | undefined, options?: ViewRestoreOptions) => Outcome<void, "view-unavailable">;
+    readonly setScrollLinked: (linked: boolean) => void;
+    readonly setRowsAligned: (aligned: boolean) => void;
+    readonly navigateHunk: (direction: -1 | 1) => boolean;
+    readonly revertSelectedHunk: (shown?: TextComparisonSnapshot) => boolean;
+    readonly hunkAt: (index: number) => TextComparisonHunk | undefined;
+    readonly dispose: () => void;
+}
 
 /** Refine only painted rows. A long or unpaired replacement keeps its line tint. */
 function inlineChange(line: number, side: "working" | "baseline", hunk: DiffHunk, buffer: TextBuffer, other: TextBuffer) {
@@ -381,7 +406,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
             onAbort(editor.signal, stop);
             editor.element.addEventListener("focusin", () => { lastFocused = editor; publishState(); }, { signal: editor.signal });
         }
-        const commands: EditorCommands = Object.freeze({
+        const commands: EditorCommands = Object.freeze<EditorCommands>({
             register: commandRegistration(sharedCommands, commandScopes),
             get: (id, arg) => activePane().commands.get(id, arg),
             run: (id, arg) => activePane().commands.run(id, arg),

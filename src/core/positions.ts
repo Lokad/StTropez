@@ -6,15 +6,26 @@ import type { MappingGeometry } from "./position-geometry.ts";
 import { partitionPoint } from "./bound-search.ts";
 
 export type Affinity = "before" | "after";
-export type MappedPosition = Readonly<{ offset: number; deleted: boolean }>;
-export type AnchoredRange = Readonly<{ from: number; to: number; fromAffinity: Affinity; toAffinity: Affinity;
-    onDelete: "collapse" | "invalidate" }>;
-export type PositionMapping = Readonly<{ oldLength: number; newLength: number;
-    map: (offset: number, affinity?: Affinity) => MappedPosition;
+export interface MappedPosition {
+    readonly offset: number;
+    readonly deleted: boolean;
+}
+export interface AnchoredRange {
+    readonly from: number;
+    readonly to: number;
+    readonly fromAffinity: Affinity;
+    readonly toAffinity: Affinity;
+    readonly onDelete: "collapse" | "invalidate";
+}
+export interface PositionMapping {
+    readonly oldLength: number;
+    readonly newLength: number;
+    readonly map: (offset: number, affinity?: Affinity) => MappedPosition;
     /** Independent lookup cursor. Ordered endpoints reuse progress; arbitrary order remains valid. */
-    createMapper?: () => PositionMapping["map"];
-    mapRange: (range: AnchoredRange) => AnchoredRange | undefined;
-    invert: () => PositionMapping }>;
+    readonly createMapper?: () => PositionMapping["map"];
+    readonly mapRange: (range: AnchoredRange) => AnchoredRange | undefined;
+    readonly invert: () => PositionMapping;
+}
 type Change = Readonly<{ from: number; to: number; insertedLength: number; lineMove?: true | undefined }>;
 type IndexedChange = Change & Readonly<{ deltaBefore: number; coveredTo: number }>;
 type GeometryPair = Readonly<{ forward: MappingGeometry; reverse: MappingGeometry }>;

@@ -7,17 +7,22 @@ import type { TextEditor } from "./text-editor.ts";
 import type { InlineDecoration } from "./viewport.ts";
 
 export type TokenizerState = string | number | boolean | null;
-export type LineTokens<State> = Readonly<{ endState: State; decorations: readonly InlineDecoration[] }>;
+export interface LineTokens<State> {
+    readonly endState: State;
+    readonly decorations: readonly InlineDecoration[];
+}
 type CachedRow<State> = LineTokens<State> & { from: number; incoming: State };
 type RowEntry<State> = CachedRow<State> | { incoming: State };
 
 /** A synchronous line lexer with document offsets. Return identical immutable states when lexing converges. */
-export type LineTokenizer<State extends TokenizerState> = Readonly<{
-    initialState: () => State;
+export interface LineTokenizer<State extends TokenizerState> extends Readonly<{
+    /** Return document-offset spans and the state to pass to the next line. */
     tokenize(line: BufferLine, state: State): LineTokens<NoInfer<State>>;
-    order?: number;
-    minimap?: boolean;
-}>;
+}> {
+    readonly initialState: () => State;
+    readonly order?: number;
+    readonly minimap?: boolean;
+}
 
 /** Color one editor and reuse unchanged lines when their incoming lexer state agrees. */
 export function attachLineTokenizer<State extends TokenizerState>(editor: TextEditor, options: LineTokenizer<State>): () => void {

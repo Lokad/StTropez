@@ -11,21 +11,21 @@ import { createRegexFindBackend } from "./regex-find.ts";
 import { bindFindCommands } from "./find-controls.ts";
 import { resolveControlStrings, type ControlStrings } from "./control-strings.ts";
 
-export type FindBarOptions = Readonly<{
-    placement?: "docked" | "overlay";
-    createWorker?: () => Worker;
-    targetLabel?: (editor: TextEditor) => string;
-    strings?: ControlStrings;
-}>;
-export type FindBar = Observable<FindSnapshot | null> & Readonly<{
-    element: HTMLElement;
-    metrics(): FindDiagnostics | null;
-    attach(target: TextEditor | TextComparison): () => void;
-    setTarget(editor: TextEditor): void;
-    open(options?: Readonly<{ replace?: boolean }>): void;
-    close(): void;
-    dispose(): void;
-}>;
+export interface FindBarOptions {
+    readonly placement?: "docked" | "overlay";
+    readonly createWorker?: () => Worker;
+    readonly targetLabel?: (editor: TextEditor) => string;
+    readonly strings?: ControlStrings;
+}
+export interface FindBar extends Observable<FindSnapshot | null> {
+    readonly element: HTMLElement;
+    readonly metrics: () => FindDiagnostics | null;
+    readonly attach: (target: TextEditor | TextComparison) => () => void;
+    readonly setTarget: (editor: TextEditor) => void;
+    readonly open: (options?: Readonly<{ replace?: boolean }>) => void;
+    readonly close: () => void;
+    readonly dispose: () => void;
+}
 
 function selectedFindQuery(source: TextEditor, regex: boolean): string | undefined {
     const { anchor, head } = source.view.getSnapshot().selection;

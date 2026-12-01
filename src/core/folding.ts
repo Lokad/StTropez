@@ -12,16 +12,36 @@ import { lineSwaps, type LineSwap } from "./line-moves.ts";
 import type { TextStep } from "./text-transaction.ts";
 
 /** Host-owned raw anchors include a visible header and at least one complete body row. */
-export type FoldRange = Readonly<{ id: string; from: number; to: number; collapsed?: boolean; group?: string }>;
-export type FoldRegion = Readonly<{ id: string; from: number; to: number; lineFrom: number; lineTo: number; collapsed: boolean; group?: string }>;
-export type FoldVersion = Readonly<{ revision: number; generation: number }>;
-export type FoldingSnapshot = FoldVersion & Readonly<{ regions: readonly FoldRegion[]; index: FoldIndex }>;
-export type DocumentFolding = Observable<FoldingSnapshot> & Readonly<{
-    setRanges: (expected: FoldVersion, ranges: readonly FoldRange[]) => boolean;
-    setCollapsed: (expected: FoldVersion, ids: string | readonly string[], collapsed: boolean, options?: Readonly<{ moveHiddenCarets?: boolean }>) => boolean;
-    reveal: (expected: FoldVersion, from: number, to?: number) => boolean;
-    revealSelection: (expected: FoldVersion) => boolean;
-}>;
+export interface FoldRange {
+    readonly id: string;
+    readonly from: number;
+    readonly to: number;
+    readonly collapsed?: boolean;
+    readonly group?: string;
+}
+export interface FoldRegion {
+    readonly id: string;
+    readonly from: number;
+    readonly to: number;
+    readonly lineFrom: number;
+    readonly lineTo: number;
+    readonly collapsed: boolean;
+    readonly group?: string;
+}
+export interface FoldVersion {
+    readonly revision: number;
+    readonly generation: number;
+}
+export interface FoldingSnapshot extends FoldVersion {
+    readonly regions: readonly FoldRegion[];
+    readonly index: FoldIndex;
+}
+export interface DocumentFolding extends Observable<FoldingSnapshot> {
+    readonly setRanges: (expected: FoldVersion, ranges: readonly FoldRange[]) => boolean;
+    readonly setCollapsed: (expected: FoldVersion, ids: string | readonly string[], collapsed: boolean, options?: Readonly<{ moveHiddenCarets?: boolean }>) => boolean;
+    readonly reveal: (expected: FoldVersion, from: number, to?: number) => boolean;
+    readonly revealSelection: (expected: FoldVersion) => boolean;
+}
 type RegionMetadata = Readonly<{ maxTo: number; maxLineTo: number; collapsed: number }>;
 const owned = new WeakMap<readonly FoldRegion[], RegionMetadata>();
 const resolved = new WeakMap<TextBuffer, WeakMap<readonly FoldRange[], readonly FoldRegion[]>>();

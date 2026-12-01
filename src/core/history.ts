@@ -4,8 +4,16 @@ import type { SelectionSet } from "./selections.ts";
 export type { Selection } from "./selections.ts";
 
 export type EditKind = "typing" | "delete" | "paste" | "composition" | "form" | "refactor" | "proposal" | "live" | "replace" | "canonical";
-export type HistoryOptions = Readonly<{ maxGroups?: number; maxChanges?: number; maxChangedUnits?: number; maxSelectionRanges?: number }>;
-export type HistorySnapshot = Readonly<{ undoDepth: number; redoDepth: number }>;
+export interface HistoryOptions {
+    readonly maxGroups?: number;
+    readonly maxChanges?: number;
+    readonly maxChangedUnits?: number;
+    readonly maxSelectionRanges?: number;
+}
+export interface HistorySnapshot {
+    readonly undoDepth: number;
+    readonly redoDepth: number;
+}
 export type HistorySelection = Readonly<{ viewId: string; before: SelectionSet; after: SelectionSet }>;
 export type HistoryChange = TextStep & Readonly<{ documentId: string;
     units: number; initiatingView: string | null; selections: readonly HistorySelection[] }>;

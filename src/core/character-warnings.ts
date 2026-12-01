@@ -11,12 +11,34 @@ const labels = {
     "unusual-space": "Unusual whitespace",
 } as const;
 export type CharacterWarningKind = keyof typeof labels;
-export type CharacterWarningOptions = Readonly<{ categories?: Partial<Readonly<Record<CharacterWarningKind, boolean>>>; allow?: readonly string[] }>;
-export type CharacterWarningConfiguration = Readonly<{ categories: Readonly<Record<CharacterWarningKind, boolean>>; allow: readonly string[] }>;
-export type CharacterWarning = Readonly<{ from: number; to: number; codePoint: number; kind: CharacterWarningKind }>;
-export type CharacterWarningLimits = Readonly<{ maxUnits?: number; maxWarnings?: number }>;
-export type CharacterWarningBatch = Readonly<{ from: number; to: number; nextFrom: number; complete: boolean;
-    limit: "units" | "warnings" | null; warnings: readonly CharacterWarning[]; scannedUnits: number; readUnits: number }>;
+export interface CharacterWarningOptions {
+    readonly categories?: Partial<Readonly<Record<CharacterWarningKind, boolean>>>;
+    readonly allow?: readonly string[];
+}
+export interface CharacterWarningConfiguration {
+    readonly categories: Readonly<Record<CharacterWarningKind, boolean>>;
+    readonly allow: readonly string[];
+}
+export interface CharacterWarning {
+    readonly from: number;
+    readonly to: number;
+    readonly codePoint: number;
+    readonly kind: CharacterWarningKind;
+}
+export interface CharacterWarningLimits {
+    readonly maxUnits?: number;
+    readonly maxWarnings?: number;
+}
+export interface CharacterWarningBatch {
+    readonly from: number;
+    readonly to: number;
+    readonly nextFrom: number;
+    readonly complete: boolean;
+    readonly limit: "units" | "warnings" | null;
+    readonly warnings: readonly CharacterWarning[];
+    readonly scannedUnits: number;
+    readonly readUnits: number;
+}
 export function characterWarningLabel(warning: Pick<CharacterWarning, "kind" | "codePoint">): string {
     return `${labels[warning.kind]} (U+${warning.codePoint.toString(16).toUpperCase().padStart(4, "0")})`;
 }

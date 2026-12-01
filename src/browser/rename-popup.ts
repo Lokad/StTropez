@@ -14,11 +14,11 @@ import type { RenamePreview, RenameSnapshot } from "./rename-controller.ts";
 import type { TextEditor } from "./text-editor.ts";
 import type { Observable } from "../core/observable.ts";
 
-export type RenamePopupOptions = Readonly<{
-    review?: boolean;
-    beforeOpen?: () => void;
-    onNotice?: (message: string) => void;
-}>;
+export interface RenamePopupOptions {
+    readonly review?: boolean;
+    readonly beforeOpen?: () => void;
+    readonly onNotice?: (message: string) => void;
+}
 
 type Source = CapturedViewRequest;
 type Review = Observable<RenameSnapshot> & {

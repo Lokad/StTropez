@@ -22,13 +22,13 @@ const defaults = Object.freeze({
         state.omittedCompletions.map(item => item.label + ": " + item.reason).join("\n"),
 });
 
-export type ControlStrings = Readonly<Partial<typeof defaults> & {
-    commandLabel?: (id: string, fallback: string) => string | undefined;
-    heading?: (side: "baseline" | "working", state: TextComparisonSnapshot) => string | undefined;
-    excerpt?: (side: "baseline" | "working", range: DiffRange, visibleText: string) => string | undefined;
-    statusText?: (state: TextComparisonSnapshot) => string | undefined;
-    restoreHint?: (state: TextComparisonSnapshot) => string | undefined;
-}>;
+export interface ControlStrings extends Partial<typeof defaults> {
+    readonly commandLabel?: (id: string, fallback: string) => string | undefined;
+    readonly heading?: (side: "baseline" | "working", state: TextComparisonSnapshot) => string | undefined;
+    readonly excerpt?: (side: "baseline" | "working", range: DiffRange, visibleText: string) => string | undefined;
+    readonly statusText?: (state: TextComparisonSnapshot) => string | undefined;
+    readonly restoreHint?: (state: TextComparisonSnapshot) => string | undefined;
+}
 
 export function resolveControlStrings(strings?: ControlStrings): typeof defaults & ControlStrings {
     return strings ? Object.freeze({ ...defaults, ...strings }) : defaults;

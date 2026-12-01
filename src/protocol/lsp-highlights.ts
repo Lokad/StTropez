@@ -7,7 +7,11 @@ import { lspRangeOffsets } from "./lsp-features.ts";
 import type { LspDocumentCapture } from "./lsp-session.ts";
 import type { LspWorkspace } from "./lsp-workspace.ts";
 
-export type LspDocumentHighlight = Readonly<{ from: number; to: number; kind: "text" | "read" | "write" }>;
+export interface LspDocumentHighlight {
+    readonly from: number;
+    readonly to: number;
+    readonly kind: "text" | "read" | "write";
+}
 export type LspDocumentHighlights = Readonly<{ items: readonly LspDocumentHighlight[];
     intersect: (from: number, to: number) => readonly LspDocumentHighlight[] }>;
 

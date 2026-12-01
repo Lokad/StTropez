@@ -38,22 +38,68 @@ const overscanLines = 4, overscanUnits = 32;
 /** Shared by view-only scroll coordination; this is independent of source coordinates. */
 export const viewportPadding = 12;
 export type ViewportComparisonRows = Readonly<{ documentId: DocumentId; revision: number; foldGeneration: number; id: number; lineHeight: number; index: ComparisonRowIndex }>;
-export type RenderedRowBounds = Readonly<{ revision: number; foldGeneration: number; line: number; top: number; height: number }>;
+export interface RenderedRowBounds {
+    readonly revision: number;
+    readonly foldGeneration: number;
+    readonly line: number;
+    readonly top: number;
+    readonly height: number;
+}
 
-export type ViewportActivity = Readonly<{ revision: number | null; selectionSet: SelectionSet | null; foldGeneration: number;
-    aligned: boolean; alignmentId: number | null; rowGeneration: number; pending: boolean; disposed: boolean }>;
-export type ViewportSnapshot = Readonly<{ lineFrom: number; lineTo: number; scrollTop: number; scrollLeft: number;
-    width: number; height: number; gutterWidth: number; lineHeight: number; naturalLineHeight: number; columnWidth: number;
-    verticalExtent: number; horizontalExtent: number }>;
+export interface ViewportActivity {
+    readonly revision: number | null;
+    readonly selectionSet: SelectionSet | null;
+    readonly foldGeneration: number;
+    readonly aligned: boolean;
+    readonly alignmentId: number | null;
+    readonly rowGeneration: number;
+    readonly pending: boolean;
+    readonly disposed: boolean;
+}
+export interface ViewportSnapshot {
+    readonly lineFrom: number;
+    readonly lineTo: number;
+    readonly scrollTop: number;
+    readonly scrollLeft: number;
+    readonly width: number;
+    readonly height: number;
+    readonly gutterWidth: number;
+    readonly lineHeight: number;
+    readonly naturalLineHeight: number;
+    readonly columnWidth: number;
+    readonly verticalExtent: number;
+    readonly horizontalExtent: number;
+}
 const emptyViewport: ViewportSnapshot = Object.freeze({ lineFrom: 0, lineTo: 0, scrollTop: 0, scrollLeft: 0,
     width: 0, height: 0, gutterWidth: 0, lineHeight: 0, naturalLineHeight: 0, columnWidth: 0, verticalExtent: 0, horizontalExtent: 0 });
 const geometryKeys = Object.keys(emptyViewport) as (keyof ViewportSnapshot)[];
-export type ViewportDiagnostics = ViewportActivity & Readonly<{ selection: Selection | null; renders: number; firstLine: number; lastLine: number;
-    visibleLines: number; collapsedFolds: number; visualRows: number; paddingRows: number; naturalLineHeight: number;
-    rows: number; partialRows: number; textUnits: number; readUnits: number; lastRenderMs: number;
-    scrollTop: number; scrollLeft: number; width: number; height: number; gutterWidth: number;
-    lineHeight: number; columnWidth: number; verticalExtent: number; horizontalExtent: number;
-    physicalHeight: number; physicalWidth: number }>;
+export interface ViewportDiagnostics extends ViewportActivity {
+    readonly selection: Selection | null;
+    readonly renders: number;
+    readonly firstLine: number;
+    readonly lastLine: number;
+    readonly visibleLines: number;
+    readonly collapsedFolds: number;
+    readonly visualRows: number;
+    readonly paddingRows: number;
+    readonly naturalLineHeight: number;
+    readonly rows: number;
+    readonly partialRows: number;
+    readonly textUnits: number;
+    readonly readUnits: number;
+    readonly lastRenderMs: number;
+    readonly scrollTop: number;
+    readonly scrollLeft: number;
+    readonly width: number;
+    readonly height: number;
+    readonly gutterWidth: number;
+    readonly lineHeight: number;
+    readonly columnWidth: number;
+    readonly verticalExtent: number;
+    readonly horizontalExtent: number;
+    readonly physicalHeight: number;
+    readonly physicalWidth: number;
+}
 type ViewportInputBinding = Readonly<{ setComposing: (active: boolean) => boolean;
     dispose: () => void }>;
 
@@ -72,24 +118,30 @@ type ViewportNavigation = Readonly<{
     styledRow: (line: number) => boolean;
 }>;
 /** The mounted document surface for scrolling, decoration layers and text geometry. */
-export type TextViewport = Observable<ViewportSnapshot> & Readonly<{ element: HTMLDivElement; view: DocumentView; decorations: DecorationLayers;
+export interface TextViewport extends Observable<ViewportSnapshot> {
+    readonly element: HTMLDivElement;
+    readonly view: DocumentView;
+    readonly decorations: DecorationLayers;
     /** Observe completed paints and consumed scheduled renders, including unchanged paints. */
-    onRender: (listener: () => void) => () => void;
+    readonly onRender: (listener: () => void) => () => void;
     /** One input owner controls composition and source-focus recovery. */
-    settings: () => ViewportSettings;
-    configure: (changes: Partial<ViewportSettings>) => boolean;
-    captureView: () => ViewState; restoreView: (state: ViewState, options?: ViewRestoreOptions) => ViewRestoreResult | null;
-    scrollTo: (position: Readonly<{ top?: number; left?: number }>) => void;
-    coordsAt: (offset: number, affinity?: Affinity) => CaretRectangle | undefined;
-    rowBounds: (line: number) => RenderedRowBounds | undefined;
-    hitTest: (clientX: number, clientY: number) => CaretRectangle | undefined;
-    flush: () => void;
-    invalidate: () => void;
+    readonly settings: () => ViewportSettings;
+    readonly configure: (changes: Partial<ViewportSettings>) => boolean;
+    readonly captureView: () => ViewState;
+    readonly restoreView: (state: ViewState, options?: ViewRestoreOptions) => ViewRestoreResult | null;
+    readonly scrollTo: (position: Readonly<{ top?: number; left?: number }>) => void;
+    readonly coordsAt: (offset: number, affinity?: Affinity) => CaretRectangle | undefined;
+    readonly rowBounds: (line: number) => RenderedRowBounds | undefined;
+    readonly hitTest: (clientX: number, clientY: number) => CaretRectangle | undefined;
+    readonly flush: () => void;
+    readonly invalidate: () => void;
     /** Immutable painted identities and scheduled-work state; reused while unchanged. Does not flush or measure layout. */
-    activity: () => ViewportActivity;
-    revealOffset: (offset: number, options?: RevealOptions) => void;
-    revealRange: (from: number, to: number, align?: RevealAlignment) => void;
-    metrics: () => ViewportDiagnostics; dispose: () => void }>;
+    readonly activity: () => ViewportActivity;
+    readonly revealOffset: (offset: number, options?: RevealOptions) => void;
+    readonly revealRange: (from: number, to: number, align?: RevealAlignment) => void;
+    readonly metrics: () => ViewportDiagnostics;
+    readonly dispose: () => void;
+}
 type Row = Readonly<{ line: number; start: number; end: number; breakEnd: number; from: number; to: number; text: string; left: number; complete: boolean; endsLine: boolean }>;
 /** CRLF has two raw positions at one painted line edge. Keep the requested model offset. */
 function rowCaretOffset(buffer: TextBuffer, end: number, offset: number): number | undefined {
@@ -155,11 +207,26 @@ function renderRowChildren(element: HTMLElement, parts: readonly RowChild[]): bo
     element.replaceChildren(...parts.map(part => rowNode(element.ownerDocument, part)));
     return true;
 }
-export type InlineDecoration = Readonly<{ from: number; to: number; className: string;
-    properties?: Readonly<Record<`--${string}`, string>>; before?: string;
-    afterLine?: string; afterLineColumn?: number; afterLineTitle?: string }>;
+export interface InlineDecoration {
+    readonly from: number;
+    readonly to: number;
+    readonly className: string;
+    readonly properties?: Readonly<Record<`--${string}`, string>>;
+    readonly before?: string;
+    readonly afterLine?: string;
+    readonly afterLineColumn?: number;
+    readonly afterLineTitle?: string;
+}
 /** The visible UTF-16 fragment of a source line, identified by document and revision. */
-export type PresentedLine = Readonly<{ documentId: DocumentId; revision: number; line: number; lineStart: number; from: number; to: number; text: string }>;
+export interface PresentedLine {
+    readonly documentId: DocumentId;
+    readonly revision: number;
+    readonly line: number;
+    readonly lineStart: number;
+    readonly from: number;
+    readonly to: number;
+    readonly text: string;
+}
 /** Return decorations for one requested fragment using absolute document offsets. */
 export type LineDecorator = (line: PresentedLine) => readonly InlineDecoration[];
 export type LineClass = (line: PresentedLine) => string | undefined;
@@ -167,21 +234,33 @@ export type RevealAlignment = "start" | "center" | "nearest" | "center-if-outsid
 export function validateRevealAlignment(align: RevealAlignment): void {
     if (align !== "start" && align !== "center" && align !== "nearest" && align !== "center-if-outside") invalidRange("reveal alignment");
 }
-export type RevealOptions = Readonly<{ horizontal?: "center" | "nearest"; vertical?: "center" | "nearest" | "center-if-outside"; affinity?: Affinity }>;
-export type FoldLabels = Readonly<{
-    action?: (region: FoldRegion) => string | undefined;
-    summary?: (region: FoldRegion, containsChanges: boolean) => string | undefined;
-}>;
+export interface RevealOptions {
+    readonly horizontal?: "center" | "nearest";
+    readonly vertical?: "center" | "nearest" | "center-if-outside";
+    readonly affinity?: Affinity;
+}
+export interface FoldLabels {
+    readonly action?: (region: FoldRegion) => string | undefined;
+    readonly summary?: (region: FoldRegion, containsChanges: boolean) => string | undefined;
+}
 /** Presentation choices shared by source and comparison panes. */
-export type ViewportSettings = Readonly<{ columnRulers: readonly number[]; highlightCurrentLine: boolean; gutter: boolean;
-    fontLigatures: boolean; scrollBeyondLastLine: boolean; minimap: boolean; minimapLabel: (line: number | null) => string; foldLabels: FoldLabels }>;
+export interface ViewportSettings {
+    readonly columnRulers: readonly number[];
+    readonly highlightCurrentLine: boolean;
+    readonly gutter: boolean;
+    readonly fontLigatures: boolean;
+    readonly scrollBeyondLastLine: boolean;
+    readonly minimap: boolean;
+    readonly minimapLabel: (line: number | null) => string;
+    readonly foldLabels: FoldLabels;
+}
 export type TextViewportOptions = Readonly<{ ariaLabel?: string; view?: DocumentView; settings?: Partial<ViewportSettings> }>;
 export type ComparisonPresentation = Readonly<{
     foldContainsChange: (buffer: TextBuffer, firstHiddenLine: number, lineTo: number) => boolean;
     gutterLineCount: () => number;
 }>;
 
-const defaultSettings: ViewportSettings = Object.freeze({ columnRulers: resolveColumnRulers(), highlightCurrentLine: false,
+const defaultSettings: ViewportSettings = Object.freeze<ViewportSettings>({ columnRulers: resolveColumnRulers(), highlightCurrentLine: false,
     fontLigatures: false, scrollBeyondLastLine: false, minimap: false, gutter: true,
     minimapLabel: line => line === null ? "Alignment gap" : "Line " + line.toLocaleString(), foldLabels: Object.freeze({}) });
 const settingKeys = Object.keys(defaultSettings) as (keyof ViewportSettings)[];
@@ -1063,7 +1142,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
                 if (!disposed) invalidate();
             } });
     }
-    const viewport: TextViewport = Object.freeze({
+    const viewport: TextViewport = Object.freeze<TextViewport>({
         decorations: decorations.handle,
         element: root,
         view,

@@ -8,16 +8,28 @@ import { lineBoundary } from "./newlines.ts";
 import { kernelCursor } from "./kernel-cursor.ts";
 import type { KernelCursor, KernelStatus } from "./kernel-cursor.ts";
 
-export type DiscoveredFold = Readonly<{ from: number; to: number; group?: string | undefined; initiallyCollapsed?: boolean }>;
+export interface DiscoveredFold {
+    readonly from: number;
+    readonly to: number;
+    readonly group?: string | undefined;
+    readonly initiallyCollapsed?: boolean;
+}
 const discoveredRows = new WeakMap<TextBuffer, WeakMap<DiscoveredFold, Readonly<{ lineFrom: number; lineTo: number }>>>();
-export type IndentationFoldingOptions = Readonly<{ tabSize?: number; indentation?: boolean;
-    group?: string | ((headerLine: number, buffer: TextBuffer) => string | undefined);
-    markers?: readonly Readonly<{ start: string; end: string; group: string }>[] }>;
-export type IndentationFoldingProgress = Readonly<{
-    status: KernelStatus; phase: "validate" | "scan" | "finish" | "publish";
-    workUnits: number; readUnits: number; bulkWorkUnits: number;
-    result: readonly DiscoveredFold[] | null; failure: string | null;
-}>;
+export interface IndentationFoldingOptions {
+    readonly tabSize?: number;
+    readonly indentation?: boolean;
+    readonly group?: string | ((headerLine: number, buffer: TextBuffer) => string | undefined);
+    readonly markers?: readonly Readonly<{ start: string; end: string; group: string }>[];
+}
+export interface IndentationFoldingProgress {
+    readonly status: KernelStatus;
+    readonly phase: "validate" | "scan" | "finish" | "publish";
+    readonly workUnits: number;
+    readonly readUnits: number;
+    readonly bulkWorkUnits: number;
+    readonly result: readonly DiscoveredFold[] | null;
+    readonly failure: string | null;
+}
 export type IndentationFoldingCursor = KernelCursor<IndentationFoldingProgress>;
 type Work = { phase: IndentationFoldingProgress["phase"]; workUnits: number; readUnits: number; bulkWorkUnits: number; checkpoint: number };
 function bulk(work: Work, units: number): void { work.workUnits += units; work.bulkWorkUnits += units; }

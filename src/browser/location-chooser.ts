@@ -11,9 +11,9 @@ import type { NavigationOrigin } from "./navigation-history.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 
-export type NavigationControlOptions = Readonly<{
-    fileLabel?: (target: NavigationDestination) => string;
-}>;
+export interface NavigationControlOptions {
+    readonly fileLabel?: (target: NavigationDestination) => string;
+}
 
 export function mountLocationChooser(editor: TextEditor, navigation: NavigationController, options: NavigationControllerOptions,
     refusal: (kind: NavigationKind) => ReturnType<typeof refused<"unsupported" | "disconnected">> | undefined) {

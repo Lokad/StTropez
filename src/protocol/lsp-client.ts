@@ -10,12 +10,18 @@ import { beginReadRequest, bindProject, sameDocument, type LspPrepare, type LspS
 import { createLspTargets } from "./lsp-targets.ts";
 import type { LspTargetContext } from "./lsp-targets.ts";
 
-export type LspDocumentRequest = Readonly<{ document: DocumentSnapshot; prepare?: LspPrepare | undefined }>;
+export interface LspDocumentRequest {
+    readonly document: DocumentSnapshot;
+    readonly prepare?: LspPrepare | undefined;
+}
 export type LspPositionRequest = LspDocumentRequest & Readonly<{ offset: number }>;
 export type LspProjectRequest = LspDocumentRequest & Readonly<{ project?: readonly DocumentSnapshot[] }>;
 
-export type LspClientDiagnostics = Readonly<{ connected: boolean; disposed: boolean;
-    protocol: ReturnType<LspWorkspaceScope["metrics"]> }>;
+export interface LspClientDiagnostics {
+    readonly connected: boolean;
+    readonly disposed: boolean;
+    readonly protocol: ReturnType<LspWorkspaceScope["metrics"]>;
+}
 
 type FeatureOptions = readonly Readonly<Record<string, JsonValue>>[];
 type FeatureControls<Method extends LspDocumentFeature, Diagnostics extends LspClientDiagnostics = LspClientDiagnostics> =
@@ -23,8 +29,9 @@ type FeatureControls<Method extends LspDocumentFeature, Diagnostics extends LspC
         metrics: () => Diagnostics; isBusy: () => boolean; cancel: () => void; dispose: () => void;
         options: (document: DocumentSnapshot, method?: Method) => FeatureOptions;
     }>;
-export type LspFeatureClient<Method extends LspDocumentFeature, Request, Result, Diagnostics extends LspClientDiagnostics = LspClientDiagnostics> =
-    FeatureControls<Method, Diagnostics> & Readonly<{ run: (request: Request) => LspCall<Result> }>;
+export interface LspFeatureClient<Method extends LspDocumentFeature, Request, Result, Diagnostics extends LspClientDiagnostics = LspClientDiagnostics> extends FeatureControls<Method, Diagnostics> {
+    readonly run: (request: Request) => LspCall<Result>;
+}
 
 type Request = { wire: LspReadRequest; pending: number; reject: (error: unknown) => void;
     cancellation: Promise<never>; cleanups: Set<() => void>; identities: ReadonlyMap<LspDocument, LspDocumentSnapshot> };

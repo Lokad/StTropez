@@ -6,9 +6,18 @@ import { resolveLanguageConfiguration } from "./language-configuration.ts";
 import type { EditingPair, LanguageConfiguration, ResolvedLanguageConfiguration } from "./language-configuration.ts";
 import type { TextBuffer } from "./text-buffer.ts";
 
-export type BracketMatchOptions = Readonly<{ maxWorkUnits?: number; maxDepth?: number }>;
-export type BracketMatchResult = Readonly<{ kind: "none" | "vetoed" | "matched" | "unmatched" | "ambiguous" | "limited";
-    at: number | null; match: number | null; pair: EditingPair | null; direction: -1 | 1 | null; limit: "work" | "depth" | null }>;
+export interface BracketMatchOptions {
+    readonly maxWorkUnits?: number;
+    readonly maxDepth?: number;
+}
+export interface BracketMatchResult {
+    readonly kind: "none" | "vetoed" | "matched" | "unmatched" | "ambiguous" | "limited";
+    readonly at: number | null;
+    readonly match: number | null;
+    readonly pair: EditingPair | null;
+    readonly direction: -1 | 1 | null;
+    readonly limit: "work" | "depth" | null;
+}
 export type BracketMatchProgress = Readonly<{ status: KernelStatus; scannedUnits: number; readUnits: number; workUnits: number;
     callbackCalls: number; result: BracketMatchResult | null; failure: string | null }>;
 export type BracketMatchCursor = KernelCursor<BracketMatchProgress>;

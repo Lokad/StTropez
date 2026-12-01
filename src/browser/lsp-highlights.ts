@@ -11,12 +11,19 @@ import type { LspDocumentHighlight } from "../protocol/lsp-highlights.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
 import type { TextEditor } from "./text-editor.ts";
 
-export type LspHighlightSnapshot = Readonly<{ status: "idle" | "pending" | "ready" | "unavailable" | "disposed";
-    documentId: DocumentId; revision: number; caret: number | null; items: readonly LspDocumentHighlight[] }>;
+export interface LspHighlightSnapshot {
+    readonly status: "idle" | "pending" | "ready" | "unavailable" | "disposed";
+    readonly documentId: DocumentId;
+    readonly revision: number;
+    readonly caret: number | null;
+    readonly items: readonly LspDocumentHighlight[];
+}
 
-export type OccurrencesController = Observable<LspHighlightSnapshot> & Readonly<{
-    refresh: () => void; intersect: (from: number, to: number) => readonly LspDocumentHighlight[]; dispose: () => void;
-}>;
+export interface OccurrencesController extends Observable<LspHighlightSnapshot> {
+    readonly refresh: () => void;
+    readonly intersect: (from: number, to: number) => readonly LspDocumentHighlight[];
+    readonly dispose: () => void;
+}
 
 const identifier = new RegExp(`^(?:\\$|${codeWordConstituentPattern})+$`, "u");
 

@@ -38,26 +38,52 @@ type Job = { id: number; revision: number; buffer: TextBuffer; caret: number; se
 type AutomaticInput = { target: DocumentViewSnapshot; text: string; word: boolean; backspace: boolean };
 type PrefixEdit = { before: DocumentViewSnapshot; head: number; backspace: boolean };
 type Invocation = Readonly<{ kind: 1 | 2 | 3; character?: string; automatic?: boolean }>;
-export type CompletionChoice = Readonly<{ label: string; select: () => boolean; accept: (mode: "insert" | "replace") => boolean }>;
-export type CompletionSnippet = Readonly<{ stop: number; position: number; count: number; choices: readonly string[]; choiceIndex: number;
-    move: (direction: -1 | 1) => boolean; choose: (index: number) => boolean; finish: () => boolean }>;
-export type CompletionSnapshot = Readonly<{ status: "idle" | "connecting" | "disconnected" | "pending" | "ready" | "empty" | "busy" | "unsupported-selection"
+export interface CompletionChoice {
+    readonly label: string;
+    readonly select: () => boolean;
+    readonly accept: (mode: "insert" | "replace") => boolean;
+}
+export interface CompletionSnippet {
+    readonly stop: number;
+    readonly position: number;
+    readonly count: number;
+    readonly choices: readonly string[];
+    readonly choiceIndex: number;
+    readonly move: (direction: -1 | 1) => boolean;
+    readonly choose: (index: number) => boolean;
+    readonly finish: () => boolean;
+}
+export interface CompletionSnapshot {
+    readonly status: "idle" | "connecting" | "disconnected" | "pending" | "ready" | "empty" | "busy" | "unsupported-selection"
         | "malformed" | "failed" | "expired" | "applied" | "rejected" | "resolving" | "accepting" | "snippet" | "disposed";
-    reason: string | null; connected: boolean; pending: boolean;
-    anchor: Readonly<{ revision: number; from: number; to: number }> | null;
-    snippet: CompletionSnippet | null; omittedCompletions: LspCompletions["omitted"];
-    choices: readonly string[]; choiceIndex: number; completionAt: (index: number) => CompletionChoice | undefined; completionIncomplete: boolean; completionDetail: string; resolving: boolean }>;
-export type CompletionControllerOptions = Readonly<{ automatic?: boolean;
+    readonly reason: string | null;
+    readonly connected: boolean;
+    readonly pending: boolean;
+    readonly anchor: Readonly<{ revision: number; from: number; to: number }> | null;
+    readonly snippet: CompletionSnippet | null;
+    readonly omittedCompletions: LspCompletions["omitted"];
+    readonly choices: readonly string[];
+    readonly choiceIndex: number;
+    readonly completionAt: (index: number) => CompletionChoice | undefined;
+    readonly completionIncomplete: boolean;
+    readonly completionDetail: string;
+    readonly resolving: boolean;
+}
+export interface CompletionControllerOptions {
+    readonly automatic?: boolean;
     /** Mount a caret-anchored list. Set false for host-rendered choices. */
-    control?: boolean;
+    readonly control?: boolean;
     /** Narrow explicit requests using each item's captured edit prefix, as automatic requests do. */
-    filterManualCompletions?: boolean;
+    readonly filterManualCompletions?: boolean;
     /** Visible choice rows for PageUp/Down. Defaults to ten. Return zero for a hidden list. */
-    getPageSize?: () => number;
-    }>;
-export type CompletionController = Observable<CompletionSnapshot> & Readonly<{ request: () => Promise<Outcome<CompletionSnapshot, LanguageRefusal | "unsupported-selection" | "read-only">>; cancel: () => void;
-    dispose: () => void;
-    metrics: () => Readonly<{ lastCompletionBeforeInputMs: number; lastCompletionCommandMs: number }> }>;
+    readonly getPageSize?: () => number;
+}
+export interface CompletionController extends Observable<CompletionSnapshot> {
+    readonly request: () => Promise<Outcome<CompletionSnapshot, LanguageRefusal | "unsupported-selection" | "read-only">>;
+    readonly cancel: () => void;
+    readonly dispose: () => void;
+    readonly metrics: () => Readonly<{ lastCompletionBeforeInputMs: number; lastCompletionCommandMs: number }>;
+}
 function connectionStatus(phase: LspWorkspaceSnapshot["phase"]): CompletionSnapshot["status"] {
     if (phase === "ready") return "idle";
     if (phase === "connecting" || phase === "initializing") return "connecting";
@@ -109,7 +135,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
     function completionAt(generation: number | undefined, index: number): CompletionChoice | undefined {
         if (generation === undefined || disposed || !job?.batch || job.id !== generation || !Number.isSafeInteger(index)) return;
         const item = job.visible[index]; if (!item) return;
-        return Object.freeze({ label: item.label,
+        return Object.freeze<CompletionChoice>({ label: item.label,
             select: () => { notifications.assertWritable(); return !disposed && chooseCompletion(index, generation); },
             accept: mode => {
                 notifications.assertWritable();
@@ -131,7 +157,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
                 fieldMarkers.set(captured.revision, captured.stops.flatMap(other => other === stop || other.index === 0 ? []
                     : other.ranges.map(({ from, to }) => ({ from, to, className: "st-snippet-field" }))));
                 const liveField = () => { notifications.assertWritable(); return !disposed && snippetCurrent(captured) && idle(); };
-                field = Object.freeze({ stop: stop.index, position: captured.active + 1, count: captured.stops.length - 1,
+                field = Object.freeze<CompletionSnippet>({ stop: stop.index, position: captured.active + 1, count: captured.stops.length - 1,
                     choices: stop.choices, choiceIndex: snippetChoiceIndex(captured, stop),
                     move: direction => liveField() && moveSnippet(direction), choose: index => liveField() && chooseSnippet(index),
                     finish: () => { if (!liveField()) return false; cancel(); return true; } });

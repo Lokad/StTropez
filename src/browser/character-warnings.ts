@@ -5,11 +5,15 @@ import type { CharacterWarningBatch, CharacterWarningLimits } from "../core/char
 import type { DocumentId, DocumentView, Workspace } from "../core/workspace.ts";
 import type { InlineDecoration, PresentedLine, TextViewport } from "./viewport.ts";
 
-export type CharacterWarningCapture = CharacterWarningBatch & Readonly<{ documentId: DocumentId; revision: number; isCurrent: () => boolean }>;
-export type CharacterWarningHighlights = Readonly<{
+export interface CharacterWarningCapture extends CharacterWarningBatch {
+    readonly documentId: DocumentId;
+    readonly revision: number;
+    readonly isCurrent: () => boolean;
+}
+export interface CharacterWarningHighlights {
     /** Bounded source query. Retain the capture and check isCurrent before acting on its ranges. */
-    query: (from: number, to: number, limits?: CharacterWarningLimits) => CharacterWarningCapture | null;
-}>;
+    readonly query: (from: number, to: number, limits?: CharacterWarningLimits) => CharacterWarningCapture | null;
+}
 
 /** Internal view owner: no document scans, subscriptions or asynchronous work. */
 export function mountCharacterWarnings(workspace: Workspace, view: DocumentView, viewport: TextViewport, initial?: CharacterWarnings) {
@@ -17,7 +21,7 @@ export function mountCharacterWarnings(workspace: Workspace, view: DocumentView,
     let classifier = initial, disposed = false;
     const rows = new Map<number, Readonly<{ from: number; text: string; decorations: readonly InlineDecoration[] }>>();
     const available = () => !disposed && workspace.ownsDocumentView(view) && resource.getSnapshot().state === "ready";
-    const handle: CharacterWarningHighlights = Object.freeze({
+    const handle: CharacterWarningHighlights = Object.freeze<CharacterWarningHighlights>({
         query: (from, to, limits) => {
             if (!classifier || !available()) return null;
             const captured = classifier, document = workspace.document(documentId), batch = captured.scan(document.buffer, from, to, limits);

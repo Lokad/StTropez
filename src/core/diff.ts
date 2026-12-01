@@ -3,9 +3,26 @@ import type { TextBuffer } from "./text-buffer.ts";
 import { kernelCursor } from "./kernel-cursor.ts";
 import type { KernelCursor, KernelStatus } from "./kernel-cursor.ts";
 
-export type DiffRange = Readonly<{ from: number; to: number; lineFrom: number; lineTo: number }>;
-export type DiffHunk = Readonly<{ baseline: DiffRange; working: DiffRange; whitespaceOnly: boolean; lineEndingOnly?: true }>;
-export type DiffProgress = Readonly<{ status: KernelStatus; work: number; readUnits: number; lineEdits: number; hunks: readonly DiffHunk[]; failure: string | null }>;
+export interface DiffRange {
+    readonly from: number;
+    readonly to: number;
+    readonly lineFrom: number;
+    readonly lineTo: number;
+}
+export interface DiffHunk {
+    readonly baseline: DiffRange;
+    readonly working: DiffRange;
+    readonly whitespaceOnly: boolean;
+    readonly lineEndingOnly?: true;
+}
+export interface DiffProgress {
+    readonly status: KernelStatus;
+    readonly work: number;
+    readonly readUnits: number;
+    readonly lineEdits: number;
+    readonly hunks: readonly DiffHunk[];
+    readonly failure: string | null;
+}
 
 type Stats = { work: number; yielded: number; readUnits: number; lineEdits: number };
 const block = 256;

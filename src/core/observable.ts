@@ -2,11 +2,11 @@ import { throwError, throwDisposed } from "./bounds.ts";
 /** Queue work from the active listener for after the synchronous command and its notifications. */
 export type AfterDelivery = (work: () => void) => void;
 export type ObservableListener = (afterDelivery: AfterDelivery) => void;
-export type Observable<T> = Readonly<{
-    getSnapshot: () => T;
+export interface Observable<T> {
+    readonly getSnapshot: () => T;
     /** The listener can queue writes with afterDelivery, including when it unsubscribes itself. */
-    subscribe: (listener: ObservableListener) => () => void;
-}>;
+    readonly subscribe: (listener: ObservableListener) => () => void;
+}
 type Registration = { active: boolean };
 type Deliveries = Map<ObservableListener, { scope: NotificationScope; registrations: Registration[] }>;
 // Browsers and headless hosts both provide a console without importing platform types.

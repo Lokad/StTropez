@@ -10,34 +10,56 @@ import type { Observable } from "./observable.ts";
 import type { DocumentId, DocumentSnapshot, DocumentView, Workspace } from "./workspace.ts";
 import type { SelectionSet } from "./selections.ts";
 
-export type ComparisonBaseline = Readonly<{ buffer: TextBuffer; version: string | null }>;
-export type ComparisonSnapshot = Readonly<{
-    status: "running" | "ready" | "failed" | "expired" | "disposed";
-    generation: number; baseline: (ComparisonBaseline & Readonly<{ epoch: number }>) | null;
-    working: DocumentSnapshot | null;
+export interface ComparisonBaseline {
+    readonly buffer: TextBuffer;
+    readonly version: string | null;
+}
+export interface ComparisonSnapshot {
+    readonly status: "running" | "ready" | "failed" | "expired" | "disposed";
+    readonly generation: number;
+    readonly baseline: (ComparisonBaseline & Readonly<{ epoch: number }>) | null;
+    readonly working: DocumentSnapshot | null;
     /** Exact when ready; while running, mapped prior hunks are presentation only. */
-    hunks: readonly DiffHunk[]; progress: DiffProgress | null; failure: string | null;
-}>;
-export type ComparisonCapture = Readonly<{
-    baselineEpoch: number; baselineVersion: string | null; working: DocumentSnapshot; serverVersion: string | null;
-}>;
-export type ComparisonTicket = Readonly<{
-    kind: "refresh" | "accept"; capture: ComparisonCapture; isCurrent: () => boolean;
-    complete: (baseline: ComparisonBaseline) => boolean; cancel: () => void; finish: () => void;
-}>;
-export type ComparisonReversion = Readonly<{
-    kind: "revert"; capture: ComparisonCapture & Readonly<{ generation: number; selectionSet: SelectionSet }>;
-    isCurrent: () => boolean; complete: () => boolean; cancel: () => void; finish: () => void;
-}>;
+    readonly hunks: readonly DiffHunk[];
+    readonly progress: DiffProgress | null;
+    readonly failure: string | null;
+}
+export interface ComparisonCapture {
+    readonly baselineEpoch: number;
+    readonly baselineVersion: string | null;
+    readonly working: DocumentSnapshot;
+    readonly serverVersion: string | null;
+}
+export interface ComparisonTicket {
+    readonly kind: "refresh" | "accept";
+    readonly capture: ComparisonCapture;
+    readonly isCurrent: () => boolean;
+    readonly complete: (baseline: ComparisonBaseline) => boolean;
+    readonly cancel: () => void;
+    readonly finish: () => void;
+}
+export interface ComparisonReversion {
+    readonly kind: "revert";
+    readonly capture: ComparisonCapture & Readonly<{ generation: number; selectionSet: SelectionSet }>;
+    readonly isCurrent: () => boolean;
+    readonly complete: () => boolean;
+    readonly cancel: () => void;
+    readonly finish: () => void;
+}
 /** Exact hunk from one comparison run. Its action expires when either side changes. */
-export type ComparisonHunk = DiffHunk & Readonly<{ revert: () => boolean }>;
-export type ComparisonController = Observable<ComparisonSnapshot> & Readonly<{
-    view: DocumentView; advance: (workBudget?: number) => ComparisonSnapshot;
-    hunkAt: (index: number) => ComparisonHunk | undefined;
-    replaceBaseline: (baseline: ComparisonBaseline | "saved") => boolean;
-    beginRefresh: () => ComparisonTicket; beginAcceptance: () => ComparisonTicket; beginReversion: () => ComparisonReversion;
-    dispose: () => void;
-}>;
+export interface ComparisonHunk extends DiffHunk {
+    readonly revert: () => boolean;
+}
+export interface ComparisonController extends Observable<ComparisonSnapshot> {
+    readonly view: DocumentView;
+    readonly advance: (workBudget?: number) => ComparisonSnapshot;
+    readonly hunkAt: (index: number) => ComparisonHunk | undefined;
+    readonly replaceBaseline: (baseline: ComparisonBaseline | "saved") => boolean;
+    readonly beginRefresh: () => ComparisonTicket;
+    readonly beginAcceptance: () => ComparisonTicket;
+    readonly beginReversion: () => ComparisonReversion;
+    readonly dispose: () => void;
+}
 function baseline(value: ComparisonBaseline, epoch: number): ComparisonBaseline & Readonly<{ epoch: number }> {
     return Object.freeze({ buffer: value.buffer, version: value.version, epoch });
 }
@@ -160,7 +182,7 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
             } finally { finish(); }
         }, cancel: finish, finish });
     }
-    return Object.freeze({ ...state.observable, view, advance: (workBudget = 32768) => {
+    return Object.freeze<ComparisonController>({ ...state.observable, view, advance: (workBudget = 32768) => {
         scope.assertWritable();
         validateWorkBudget(workBudget, "Comparison");
         if (job && !live()) expire();

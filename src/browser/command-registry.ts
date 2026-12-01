@@ -20,37 +20,47 @@ export type BuiltinCommandId = BaseCommandId
 // End built-in commands.
 type CommandId = BuiltinCommandId | (string & {});
 
-export type EditorCommand = Readonly<{
-    id: string;
-    label: string;
-    owner?: string;
-    category?: string;
-    enabled?: (argument: unknown, editor: TextEditor) => boolean;
-    run: (argument: unknown, editor: TextEditor) => void | boolean;
-}>;
-export type EditorCommandInfo = Readonly<{ id: string; label: string; owner: string; category: string; enabled: boolean }>;
-export type KeyBindingOptions = Readonly<{ shared?: boolean; priority?: number; repeat?: boolean }>;
+export interface EditorCommand {
+    readonly id: string;
+    readonly label: string;
+    readonly owner?: string;
+    readonly category?: string;
+    readonly enabled?: (argument: unknown, editor: TextEditor) => boolean;
+    readonly run: (argument: unknown, editor: TextEditor) => void | boolean;
+}
+export interface EditorCommandInfo {
+    readonly id: string;
+    readonly label: string;
+    readonly owner: string;
+    readonly category: string;
+    readonly enabled: boolean;
+}
+export interface KeyBindingOptions {
+    readonly shared?: boolean;
+    readonly priority?: number;
+    readonly repeat?: boolean;
+}
 // Host shortcuts default to zero. Fields and open popups claim their keys before ordinary editing.
 export const builtinKeyPriority = {
     editor: -10, open: -9, signature: -8, hover: -7, completion: -6,
     renameSubmit: -5, quickFix: -4, renameDismiss: -3, field: -2, replacement: -1,
 } as const;
 /** Register, inspect and run commands on a specific editor mount. */
-export type EditorCommands = Readonly<{
-    register: (command: EditorCommand, shortcuts?: KeyBindingOptions & { readonly keys: readonly string[] }) => () => void;
-    run: (id: CommandId, argument?: unknown) => boolean;
-    get: (id: CommandId, argument?: unknown) => EditorCommandInfo | undefined;
-    list: () => readonly EditorCommandInfo[];
-}>;
+export interface EditorCommands {
+    readonly register: (command: EditorCommand, shortcuts?: KeyBindingOptions & { readonly keys: readonly string[] }) => () => void;
+    readonly run: (id: CommandId, argument?: unknown) => boolean;
+    readonly get: (id: CommandId, argument?: unknown) => EditorCommandInfo | undefined;
+    readonly list: () => readonly EditorCommandInfo[];
+}
 /** Bind shortcuts for this mount and forward a shared shortcut from a host control. */
-export type EditorKeymap = Readonly<{
-    bind: (keys: string, id: CommandId, options?: KeyBindingOptions) => () => void;
-    unbind: (keys: string) => void;
+export interface EditorKeymap {
+    readonly bind: (keys: string, id: CommandId, options?: KeyBindingOptions) => () => void;
+    readonly unbind: (keys: string) => void;
     /** Configured sequences for this command on this mount, including shared shortcuts. */
-    getShortcuts: (id: CommandId) => readonly string[];
+    readonly getShortcuts: (id: CommandId) => readonly string[];
     /** Dispatch shared bindings from a host-owned control. Editor input dispatches its own keys. */
-    handle: (event: KeyboardEvent) => boolean;
-}>;
+    readonly handle: (event: KeyboardEvent) => boolean;
+}
 
 const modifiers = ["ctrl", "meta", "alt", "shift"];
 const namedKey = /^(?:enter|tab|space|plus|escape|backspace|delete|insert|home|end|page(?:up|down)|arrow(?:up|down|left|right)|f[1-9]\d?|contextmenu|pause|printscreen|clear|help|capslock|scrolllock|numlock|copy|cut|paste|undo|redo|select|find|cancel|audiovolume(?:up|down|mute)|media(?:playpause|stop|tracknext|trackprevious))$/;
@@ -157,7 +167,7 @@ export function createCommandRegistry(apple: boolean, available: () => boolean, 
             }
         },
     };
-    const commands: EditorCommands = Object.freeze({
+    const commands: EditorCommands = Object.freeze<EditorCommands>({
         register: commandRegistration(entries, [scope]),
         run(id, argument) {
             const entry = lookup(id);
@@ -239,7 +249,7 @@ export function createCommandRegistry(apple: boolean, available: () => boolean, 
         }
         event.preventDefault(); return true;
     }
-    const keymap: EditorKeymap = Object.freeze({
+    const keymap: EditorKeymap = Object.freeze<EditorKeymap>({
         bind(keys, id, options) {
             if (disposed) throwDisposed("Editor");
             const [first, last] = sequence(keys);

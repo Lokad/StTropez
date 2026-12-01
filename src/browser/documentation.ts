@@ -1,11 +1,11 @@
 import { parseDocumentation } from "../core/documentation.ts";
 import type { DocumentationContent, DocumentationInline } from "../core/documentation.ts";
 
-export type DocumentationOptions = Readonly<{
+export interface DocumentationOptions {
     /** Opaque destinations are inert unless the host explicitly supplies an opening policy. */
-    canOpenLink?: (target: string) => boolean;
-    openLink?: (target: string) => void;
-}>;
+    readonly canOpenLink?: (target: string) => boolean;
+    readonly openLink?: (target: string) => void;
+}
 
 export type DocumentationView = Readonly<{ element: HTMLDivElement; setContent: (content: DocumentationContent) => void; dispose: () => void }>;
 

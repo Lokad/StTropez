@@ -54,24 +54,27 @@ export type FindReason = ReplacementRefusal | "backend-unavailable" | "invalid-p
     | "replacement-failed" | "view-unavailable" | "cancelled" | "replaced";
 type FindNotice = Readonly<{ reason: FindReason | null; message: string; replacedCount: number }>;
 /** Current query, revision, match count and replacement notice. */
-export type FindSnapshot = FindNotice & Readonly<{
-    highlightMatches: boolean;
-    query: string;
-    wholeWord: boolean;
-    matchCase: boolean;
-    regularExpression: boolean;
-    revision: number;
-    status: "idle" | "searching" | "ready" | "replacing" | "failed" | "cancelled" | "expired" | "disposed";
-    count: number;
-    scanned: number;
-    length: number;
-    retained: boolean;
-    current: number | null;
-    wrappedTo: "start" | "end" | null;
-    matchesVersion: number;
-}>;
+export interface FindSnapshot extends FindNotice {
+    readonly highlightMatches: boolean;
+    readonly query: string;
+    readonly wholeWord: boolean;
+    readonly matchCase: boolean;
+    readonly regularExpression: boolean;
+    readonly revision: number;
+    readonly status: "idle" | "searching" | "ready" | "replacing" | "failed" | "cancelled" | "expired" | "disposed";
+    readonly count: number;
+    readonly scanned: number;
+    readonly length: number;
+    readonly retained: boolean;
+    readonly current: number | null;
+    readonly wrappedTo: "start" | "end" | null;
+    readonly matchesVersion: number;
+}
 /** Maximum search step and last replacement transaction durations, in milliseconds. */
-export type FindDiagnostics = Readonly<{ maxScanStepMs: number; replaceTransactionMs: number }>;
+export interface FindDiagnostics {
+    readonly maxScanStepMs: number;
+    readonly replaceTransactionMs: number;
+}
 /** Immediate effect of a Find command. A queued operation publishes its final state to the controller. */
 type FindAction = Outcome<"selected" | "replaced" | "queued", ReplacementRefusal | "no-preview" | "no-match" | "backend-unavailable" | "no-change">;
 const selected = done("selected" as const);
@@ -660,7 +663,7 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
         store.clearSnapshotListeners();
     };
     onAbort(editor.signal, dispose);
-    return Object.freeze({ ...controllerObservable(store, "Find", () => disposed),
+    return Object.freeze<FindController>({ ...controllerObservable(store, "Find", () => disposed),
         metrics: () => Object.freeze({ maxScanStepMs: scanMaximum, replaceTransactionMs }), matchesIn,
         setQuery: (query, queryOptions) => {
             scope.assertWritable(); if (disposed) return;

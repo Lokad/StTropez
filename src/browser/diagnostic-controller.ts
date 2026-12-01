@@ -9,8 +9,11 @@ import type { LspDiagnostic, LspDiagnostics } from "../protocol/index.ts";
 import type { InlineDecoration } from "./viewport.ts";
 import type { TextEditor } from "./text-editor.ts";
 
-export type EditorDiagnostic = Pick<LspDiagnostic, "message" | "severity" | "source" | "code" | "tags"> &
-    Readonly<{ from: number; to: number; select: () => boolean }>;
+export interface EditorDiagnostic extends Pick<LspDiagnostic, "message" | "severity" | "source" | "code" | "tags"> {
+    readonly from: number;
+    readonly to: number;
+    readonly select: () => boolean;
+}
 
 const severities = ["error", "warning", "information", "hint"] as const;
 
@@ -23,14 +26,20 @@ export function diagnosticDecoration(
     return { from, to, className: `st-diagnostic st-diagnostic-${level}${deprecated}` };
 }
 
-export type DiagnosticSnapshot = Readonly<{
-    diagnostics: readonly EditorDiagnostic[]; diagnosticRevision: number; diagnosticsPending: boolean;
-    unversionedDiagnostics: readonly string[];
-}>;
-export type DiagnosticControllerOptions = Readonly<{ paint?: boolean }>;
-export type DiagnosticController = Observable<DiagnosticSnapshot> & Readonly<{
-    resume: () => void; pause: () => void; dispose: () => void;
-}>;
+export interface DiagnosticSnapshot {
+    readonly diagnostics: readonly EditorDiagnostic[];
+    readonly diagnosticRevision: number;
+    readonly diagnosticsPending: boolean;
+    readonly unversionedDiagnostics: readonly string[];
+}
+export interface DiagnosticControllerOptions {
+    readonly paint?: boolean;
+}
+export interface DiagnosticController extends Observable<DiagnosticSnapshot> {
+    readonly resume: () => void;
+    readonly pause: () => void;
+    readonly dispose: () => void;
+}
 
 const empty: DiagnosticSnapshot = Object.freeze({ diagnostics: emptyList, diagnosticRevision: -1,
     diagnosticsPending: false, unversionedDiagnostics: emptyList });

@@ -2,11 +2,11 @@ import { invalidType, invalidRange, isPositiveInteger } from "../core/bounds.ts"
 import { asError, wireLimits, rpcCodes, cancelledRequest, closedConnection, RpcError, isRecord, isJson, freezeParsedJson } from "./wire.ts";
 import type { JsonValue } from "./wire.ts";
 export type RpcId = string | number | null;
-export type RpcTransport = Readonly<{
-    send: (message: string) => void;
-    subscribe: (listener: Readonly<{ message: (message: string) => void; close: (reason: Error) => void }>) => () => void;
-    dispose: () => void;
-}>;
+export interface RpcTransport {
+    readonly send: (message: string) => void;
+    readonly subscribe: (listener: Readonly<{ message: (message: string) => void; close: (reason: Error) => void }>) => () => void;
+    readonly dispose: () => void;
+}
 /** In-memory client and server endpoints for scripting a provider with a host-controlled delivery queue. */
 export function createRpcTransportPair(enqueue: (deliver: () => void) => void) {
     type Listener = Parameters<RpcTransport["subscribe"]>[0];
@@ -39,14 +39,28 @@ export function createRpcTransportPair(enqueue: (deliver: () => void) => void) {
 
 /** Hosts supply scheduling; this module imports no platform, networking or storage APIs. */
 export type RpcScheduler = (delayMs: number, callback: () => void) => () => void;
-export type RpcOptions = Readonly<{ schedule: RpcScheduler; timeoutMs?: number; maxPending?: number; maxMessageUnits?: number;
+export interface RpcOptions {
+    readonly schedule: RpcScheduler;
+    readonly timeoutMs?: number;
+    readonly maxPending?: number;
+    readonly maxMessageUnits?: number;
     /** Maximum JSON values per transport message, including a batch; defaults to maxMessageUnits. */
-    maxJsonNodes?: number;
+    readonly maxJsonNodes?: number;
     /** Whether local cancellation/deadline expiry may notify the peer; local rejection always occurs. */
-    notifyCancellation?: () => boolean;
-    onError?: (error: Error) => void; onClose?: (error: Error) => void }>;
-export type RpcCall<T> = Readonly<{ id: number; result: Promise<T>; cancel: () => void }>;
-export type RpcRequestContext = Readonly<{ id: RpcId; cancelled: boolean; onCancel: (listener: () => void) => () => void }>;
+    readonly notifyCancellation?: () => boolean;
+    readonly onError?: (error: Error) => void;
+    readonly onClose?: (error: Error) => void;
+}
+export interface RpcCall<T> {
+    readonly id: number;
+    readonly result: Promise<T>;
+    readonly cancel: () => void;
+}
+export interface RpcRequestContext {
+    readonly id: RpcId;
+    readonly cancelled: boolean;
+    readonly onCancel: (listener: () => void) => () => void;
+}
 type RequestHandler = (params: unknown, context: RpcRequestContext) => unknown | Promise<unknown>;
 type NotificationHandler = (params: unknown) => void | Promise<void>;
 type Message = Record<string, unknown>;

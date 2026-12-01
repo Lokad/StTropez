@@ -5,8 +5,11 @@ import type { LspEditTarget } from "./lsp-features.ts";
 import type { DocumentSnapshot } from "../core/workspace.ts";
 import type { TextBuffer } from "../core/text-buffer.ts";
 
-export type LspTargetContext = Readonly<{ purpose: "navigation" | "edit"; source: LspDocumentSnapshot | null;
-    signal: CancelSignal }>;
+export interface LspTargetContext {
+    readonly purpose: "navigation" | "edit";
+    readonly source: LspDocumentSnapshot | null;
+    readonly signal: CancelSignal;
+}
 /** A project document, or read-only contents without a project resource. */
 export type LspTargetSource = Readonly<({ document: DocumentSnapshot } | { text: string | TextBuffer; languageId: string }) & { dispose?: () => void }>;
 export type LspTargetResolver = (uri: string, context: LspTargetContext) => Promise<LspTargetSource | undefined>;

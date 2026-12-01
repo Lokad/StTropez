@@ -62,25 +62,39 @@ function typingRun(text: string): "word" | "space" | "mixed" {
     return !text.includes(" ") ? "word" : /^ +$/.test(text) ? "space" : "mixed";
 }
 
-export type TextEditorEdit = Readonly<{ expectedRevision: number; edits: readonly TextEdit[]; selectionSet: SelectionSet; kind: EditKind;
+export interface TextEditorEdit {
+    readonly expectedRevision: number;
+    readonly edits: readonly TextEdit[];
+    readonly selectionSet: SelectionSet;
+    readonly kind: EditKind;
     /** The editor's newline command supplied contextual indentation, rather than literal text. */
-    adjustNewlines?: boolean }>;
+    readonly adjustNewlines?: boolean;
+}
 export type TextEditorEditTransform = (edit: TextEditorEdit) => Readonly<{ edits: readonly TextEdit[]; selectionSet: SelectionSet; complete?: (applied: boolean) => void }> | undefined;
-export type TextEditorActivity = Readonly<{
-    disposed: boolean;
-    input: "idle" | "composing" | "host-insertion";
-    pendingCaret: boolean;
-    pendingDragScroll: boolean;
-}>;
+export interface TextEditorActivity {
+    readonly disposed: boolean;
+    readonly input: "idle" | "composing" | "host-insertion";
+    readonly pendingCaret: boolean;
+    readonly pendingDragScroll: boolean;
+}
 /** Input-handler measurements and activity captured when diagnostics are read. */
-export type TextEditorDiagnostics = TextEditorActivity & Readonly<{
-    inputUnits: number; inputEvents: number; lastInputMs: number; beforeInputEvents: number; lastBeforeInputMs: number;
-    keydownEvents: number; lastKeydownMs: number;
-    conflicts: number;
-}>;
+export interface TextEditorDiagnostics extends TextEditorActivity {
+    readonly inputUnits: number;
+    readonly inputEvents: number;
+    readonly lastInputMs: number;
+    readonly beforeInputEvents: number;
+    readonly lastBeforeInputMs: number;
+    readonly keydownEvents: number;
+    readonly lastKeydownMs: number;
+    readonly conflicts: number;
+}
 /** The mount’s focus, composition and edit availability. */
-export type TextEditorSnapshot = Readonly<{ focused: boolean; disabled: boolean; composing: boolean;
-    readOnlyReason: EditRefusedDetail["reason"] | null }>;
+export interface TextEditorSnapshot {
+    readonly focused: boolean;
+    readonly disabled: boolean;
+    readonly composing: boolean;
+    readonly readOnlyReason: EditRefusedDetail["reason"] | null;
+}
 export type TextEditorCommand = EditingCommand | ViewCommand | DeletionCommand | "undo" | "redo";
 /** Ask the host for a one-based line number and cancel the prompt if its target expires. */
 export type LinePrompt = (request: Readonly<{ currentLine: number; lineCount: number; signal: AbortSignal }>) =>
@@ -93,47 +107,80 @@ type LanguagePresentation<State extends TokenizerState> = Readonly<{
 /** Editing rules, line coloring and fold discovery shared by the panes that display a language. */
 export type LanguageConfiguration<State extends TokenizerState = null> = EditingRules & LanguagePresentation<State>;
 type ResolvedLanguage = ResolvedEditingRules & LanguagePresentation<TokenizerState>;
-export type EditorSettings<State extends TokenizerState = TokenizerState> = Partial<ViewportSettings> & Readonly<{ language?: LanguageConfiguration<State>;
-    pasteLineEndings?: "local" | "preserve"; bracketMatching?: boolean | BracketMatchOptions; characterWarnings?: boolean | CharacterWarningOptions }>;
-export type ResolvedEditorSettings = ViewportSettings & Readonly<{ language: ResolvedLanguage;
-    pasteLineEndings: "local" | "preserve"; bracketMatching: false | Required<BracketMatchOptions>; characterWarnings: false | CharacterWarningConfiguration }>;
-export type LocatedRange = Readonly<{ revision: number; from: number; to: number }>;
+export interface EditorSettings<State extends TokenizerState = TokenizerState> extends Partial<ViewportSettings> {
+    readonly language?: LanguageConfiguration<State>;
+    readonly pasteLineEndings?: "local" | "preserve";
+    readonly bracketMatching?: boolean | BracketMatchOptions;
+    readonly characterWarnings?: boolean | CharacterWarningOptions;
+}
+export interface ResolvedEditorSettings extends ViewportSettings {
+    readonly language: ResolvedLanguage;
+    readonly pasteLineEndings: "local" | "preserve";
+    readonly bracketMatching: false | Required<BracketMatchOptions>;
+    readonly characterWarnings: false | CharacterWarningConfiguration;
+}
+export interface LocatedRange {
+    readonly revision: number;
+    readonly from: number;
+    readonly to: number;
+}
 export type EditorRevealTarget = BufferPosition | LocatedRange | NavigationDestination | Readonly<{ start: BufferPosition; end: BufferPosition }>;
 /** Set scrolling, selection and focus behavior for a destination. */
-export type EditorRevealOptions = Readonly<{ align?: RevealAlignment; select?: boolean; focus?: boolean }>;
+export interface EditorRevealOptions {
+    readonly align?: RevealAlignment;
+    readonly select?: boolean;
+    readonly focus?: boolean;
+}
 /** Choose initial settings, read-only mode and Go to Line prompt at mount. */
-export type TextEditorOptions<State extends TokenizerState = TokenizerState> = Readonly<{ strings?: ControlStrings; ariaLabel?: string; readOnly?: boolean; requestLine?: LinePrompt; settings?: EditorSettings<State> }>;
+export interface TextEditorOptions<State extends TokenizerState = TokenizerState> {
+    readonly strings?: ControlStrings;
+    readonly ariaLabel?: string;
+    readonly readOnly?: boolean;
+    readonly requestLine?: LinePrompt;
+    readonly settings?: EditorSettings<State>;
+}
 /** Read custom formats during the paste event and return a converter for the captured insertion. */
 export type EditorPasteHandler = (data: DataTransfer) => ((insertion: CapturedInsertion) => void) | undefined;
 const editIntents = ["beforeinput", "compositionstart", "paste", "cut"] as const;
 export type EditorEditIntent = typeof editIntents[number];
 type PasteOwner = { handler: EditorPasteHandler; pending?: CapturedInsertion };
 /** One mounted editor with its own input, viewport, commands and lifetime signal. */
-export type TextEditor = Observable<TextEditorSnapshot> & Readonly<{ element: HTMLDivElement; strings: ReturnType<typeof resolveControlStrings>; workspace: Workspace; signal: AbortSignal; view: DocumentView; viewport: TextViewport; decorations: TextViewport["decorations"];
+export interface TextEditor extends Observable<TextEditorSnapshot> {
+    readonly element: HTMLDivElement;
+    readonly strings: ReturnType<typeof resolveControlStrings>;
+    readonly workspace: Workspace;
+    readonly signal: AbortSignal;
+    readonly view: DocumentView;
+    readonly viewport: TextViewport;
+    readonly decorations: TextViewport["decorations"];
     /** One pending host insertion, invalidated by later editing/selection/authority/lifecycle changes. */
-    captureInsertion: (kind?: "paste" | "replace") => CapturedInsertion | undefined;
-    registerPasteHandler: (handler: EditorPasteHandler) => () => void;
+    readonly captureInsertion: (kind?: "paste" | "replace") => CapturedInsertion | undefined;
+    readonly registerPasteHandler: (handler: EditorPasteHandler) => () => void;
     /** Observe native editing gestures on this pane before they reach its editing handlers. */
-    onEditIntent: (listener: (kind: EditorEditIntent) => void, signal?: AbortSignal) => () => void;
+    readonly onEditIntent: (listener: (kind: EditorEditIntent) => void, signal?: AbortSignal) => () => void;
     /** One synchronous edit planner per view. Its result still passes Workspace validation/history. */
-    registerEditTransform: (transform: TextEditorEditTransform) => () => void;
-    configure: <State extends TokenizerState>(changes: EditorSettings<State>) => Outcome<void, "composition-active">;
+    readonly registerEditTransform: (transform: TextEditorEditTransform) => () => void;
+    readonly configure: <State extends TokenizerState>(changes: EditorSettings<State>) => Outcome<void, "composition-active">;
     readonly folding?: FoldingController | undefined;
-    settings: () => ResolvedEditorSettings;
-    bracketMatching: BracketHighlights;
-    characterWarnings: CharacterWarningHighlights;
+    readonly settings: () => ResolvedEditorSettings;
+    readonly bracketMatching: BracketHighlights;
+    readonly characterWarnings: CharacterWarningHighlights;
     /** Runs registered commands on this mount and reports whether they were accepted. */
-    commands: EditorCommands; keymap: EditorKeymap;
-    reveal: (target: EditorRevealTarget, options?: EditorRevealOptions) => Outcome<LocatedRange, "view-unavailable">;
+    readonly commands: EditorCommands;
+    readonly keymap: EditorKeymap;
+    readonly reveal: (target: EditorRevealTarget, options?: EditorRevealOptions) => Outcome<LocatedRange, "view-unavailable">;
     /** Current document snapshot for this pane. */
-    document: () => DocumentSnapshot;
+    readonly document: () => DocumentSnapshot;
     /** Zero-based buffer position and UTF-16 offset of the primary caret. */
-    caret: () => BufferPosition & Readonly<{ offset: number; revision: number }>;
-    focus: () => void; captureView: () => ViewState; restoreView: TextViewport["restoreView"];
+    readonly caret: () => BufferPosition & Readonly<{ offset: number; revision: number }>;
+    readonly focus: () => void;
+    readonly captureView: () => ViewState;
+    readonly restoreView: TextViewport["restoreView"];
     /** Immutable activity capture, reused while its fields are unchanged. Does not collect metrics. */
-    activity: () => TextEditorActivity;
-    metrics: () => TextEditorDiagnostics;
-    dispose: () => void }>;
+    readonly activity: () => TextEditorActivity;
+    readonly metrics: () => TextEditorDiagnostics;
+    readonly dispose: () => void;
+}
 export type MountedTextEditor = Readonly<{ editor: TextEditor; input: HTMLTextAreaElement; setComparisonRows: MountedViewport["setComparisonRows"] }>;
 
 const retainedViews = new WeakMap<DocumentView, ViewState>();
@@ -1477,7 +1524,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         return cachedSettings = Object.freeze({ ...presentation, language, pasteLineEndings, bracketMatching: bracketOptions,
             characterWarnings: warningOptions?.configuration ?? false });
     };
-    const editor: TextEditor = Object.freeze({ element: root, strings, workspace, signal: listeners.signal, view, viewport, decorations: viewport.decorations, focus, activity, bracketMatching: brackets.handle, characterWarnings: warnings.handle,
+    const editor: TextEditor = Object.freeze<TextEditor>({ element: root, strings, workspace, signal: listeners.signal, view, viewport, decorations: viewport.decorations, focus, activity, bracketMatching: brackets.handle, characterWarnings: warnings.handle,
         ...editorState.observable,
         get folding() { return folding; },
         captureInsertion: (kind = "paste") => {

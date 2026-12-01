@@ -2,9 +2,13 @@ import { invalidRange, isNonNegativeInteger } from "./bounds.ts";
 import type { TextBuffer } from "./text-buffer.ts";
 
 /** Offsets are UTF-16 code units in the original document. Ranges are half-open. */
-export type TextEdit = Readonly<{ from: number; to: number; insert: string;
+export interface TextEdit {
+    readonly from: number;
+    readonly to: number;
+    readonly insert: string;
     /** First edit of a paired whole-line move produced by the language planner. */
-    lineMove?: true }>;
+    readonly lineMove?: true;
+}
 
 const changesLength = (edit: TextEdit) => edit.to - edit.from !== edit.insert.length;
 

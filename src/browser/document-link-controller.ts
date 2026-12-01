@@ -15,23 +15,29 @@ import type { CapturedViewRequest } from "./captured-view.ts";
 import { retainDocuments } from "./retained-documents.ts";
 import type { TextEditor } from "./text-editor.ts";
 
-export type DocumentLinkChoice = Readonly<{
-    from: number; to: number; tooltip: string; target: string | null; canResolve: boolean;
-    open: (present: (uri: string) => void) => Promise<Outcome<string, "view-unavailable" | "resolving" | "no-target">>;
-}>;
-export type DocumentLinkSnapshot = Readonly<{
-    status: "idle" | "pending" | "ready" | "resolving" | "expired" | "failed" | "disposed";
-    links: readonly DocumentLinkChoice[]; message: string;
-}>;
-export type DocumentLinkControllerOptions = Readonly<{
-    paint?: boolean;
-
-}>;
-export type DocumentLinkController = Observable<DocumentLinkSnapshot> & Readonly<{
-    request: () => Promise<Outcome<readonly DocumentLinkChoice[], LanguageRefusal>>; cancel: () => void; dispose: () => void;
-    setPaint: (enabled: boolean) => void;
-    linkAt: (offset: number) => DocumentLinkChoice | undefined;
-}>;
+export interface DocumentLinkChoice {
+    readonly from: number;
+    readonly to: number;
+    readonly tooltip: string;
+    readonly target: string | null;
+    readonly canResolve: boolean;
+    readonly open: (present: (uri: string) => void) => Promise<Outcome<string, "view-unavailable" | "resolving" | "no-target">>;
+}
+export interface DocumentLinkSnapshot {
+    readonly status: "idle" | "pending" | "ready" | "resolving" | "expired" | "failed" | "disposed";
+    readonly links: readonly DocumentLinkChoice[];
+    readonly message: string;
+}
+export interface DocumentLinkControllerOptions {
+    readonly paint?: boolean;
+}
+export interface DocumentLinkController extends Observable<DocumentLinkSnapshot> {
+    readonly request: () => Promise<Outcome<readonly DocumentLinkChoice[], LanguageRefusal>>;
+    readonly cancel: () => void;
+    readonly dispose: () => void;
+    readonly setPaint: (enabled: boolean) => void;
+    readonly linkAt: (offset: number) => DocumentLinkChoice | undefined;
+}
 type Watched = { item: LspDocumentLink; isCurrent(): boolean };
 type Job = {
     watched?: Watched | undefined;
@@ -113,7 +119,7 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
         }
     }
     function choice(item: LspDocumentLink, index: number, watched?: Watched): DocumentLinkChoice {
-        const result: DocumentLinkChoice = Object.freeze({ from: item.from, to: item.to, target: item.target,
+        const result: DocumentLinkChoice = Object.freeze<DocumentLinkChoice>({ from: item.from, to: item.to, target: item.target,
             tooltip: item.tooltip, canResolve: item.target === null && !!item.resolve,
             open: present => open(result, index, present, watched) });
         return result;

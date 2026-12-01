@@ -17,36 +17,50 @@ import type { DefinitionHit } from "./definition-pointer.ts";
 import type { NavigationHistory } from "./navigation-history.ts";
 import type { TextEditor } from "./text-editor.ts";
 
-export type NavigationDestination = Omit<LspLocation, "target"> & Readonly<{
-    document: LspLocation["target"]["document"] & Readonly<{ documentId: DocumentId }>;
-}>;
-export type NavigationChoice = NavigationDestination & Readonly<{ index: number; open: (present: (destination: NavigationDestination) => void) => boolean }>;
-export type NavigationResult = Readonly<{ count: number; locationAt: (index: number) => NavigationChoice | undefined }>;
+export interface NavigationDestination extends Omit<LspLocation, "target"> {
+    readonly document: LspLocation["target"]["document"] & Readonly<{ documentId: DocumentId }>;
+}
+export interface NavigationChoice extends NavigationDestination {
+    readonly index: number;
+    readonly open: (present: (destination: NavigationDestination) => void) => boolean;
+}
+export interface NavigationResult {
+    readonly count: number;
+    readonly locationAt: (index: number) => NavigationChoice | undefined;
+}
 export type NavigationKind = "definition" | "references";
 export interface NavigationRequest {
     readonly kind?: NavigationKind;
     readonly offset?: number;
     readonly includeDeclaration?: boolean;
 }
-export type NavigationPointerLink = Readonly<{ from: number; to: number; open: () => void }>;
-export type NavigationControllerOptions = Readonly<{
+export interface NavigationPointerLink {
+    readonly from: number;
+    readonly to: number;
+    readonly open: () => void;
+}
+export interface NavigationControllerOptions {
     /** A view-bound chooser expires when its source caret or folded projection changes. */
-    resultLifetime?: "document" | "view";
-    control?: boolean | NavigationControlOptions;
+    readonly resultLifetime?: "document" | "view";
+    readonly control?: boolean | NavigationControlOptions;
     /** Open another document and return its mounted editor. Local jumps always use the issuing pane. */
-    openDocument?: (target: NavigationDestination) => TextEditor | undefined | Promise<TextEditor | undefined>;
+    readonly openDocument?: (target: NavigationDestination) => TextEditor | undefined | Promise<TextEditor | undefined>;
     /** Capture the issuing position for Back before looking up the destination. */
-    history?: Pick<NavigationHistory, "capture">;
+    readonly history?: Pick<NavigationHistory, "capture">;
     /** Handle a modifier click through the host's usual definition command. Call request synchronously to reuse its lookup. */
-    onDefinition?: (offset: number) => void;
+    readonly onDefinition?: (offset: number) => void;
     /** A document link at this UTF-16 offset takes precedence over a symbol under the pointer. */
-    linkAt?: (offset: number) => NavigationPointerLink | undefined;
-}>;
-export type NavigationSnapshot = Readonly<{ status: "idle" | "pending" | "ready" | "empty" | "expired" | "failed" | "disposed"; result: NavigationResult | null }>;
-export type NavigationController = Observable<NavigationSnapshot> & Readonly<{
-    request: (options?: NavigationRequest) => Promise<Outcome<NavigationResult, LanguageRefusal>>;
-    cancel: () => void; dispose: () => void;
-}>;
+    readonly linkAt?: (offset: number) => NavigationPointerLink | undefined;
+}
+export interface NavigationSnapshot {
+    readonly status: "idle" | "pending" | "ready" | "empty" | "expired" | "failed" | "disposed";
+    readonly result: NavigationResult | null;
+}
+export interface NavigationController extends Observable<NavigationSnapshot> {
+    readonly request: (options?: NavigationRequest) => Promise<Outcome<NavigationResult, LanguageRefusal>>;
+    readonly cancel: () => void;
+    readonly dispose: () => void;
+}
 const idle: NavigationSnapshot = Object.freeze({ status: "idle", result: null });
 
 function navigationResult(reply: LspNavigationResult, canOpen: () => boolean): NavigationResult {

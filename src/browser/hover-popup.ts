@@ -11,11 +11,14 @@ import type { HoverController, HoverSnapshot } from "./hover-controller.ts";
 import { observePointerDwell } from "./pointer-dwell.ts";
 import type { TextEditor } from "./text-editor.ts";
 
-export type HoverPopupAction = Readonly<{ label: string; run: () => void }>;
-export type HoverPopupOptions = Readonly<{
-    actions?: (point: OverlayPosition, state: HoverSnapshot) => readonly HoverPopupAction[];
-    beforeInspect?: (trigger: "pointer" | "keyboard") => boolean;
-}>;
+export interface HoverPopupAction {
+    readonly label: string;
+    readonly run: () => void;
+}
+export interface HoverPopupOptions {
+    readonly actions?: (point: OverlayPosition, state: HoverSnapshot) => readonly HoverPopupAction[];
+    readonly beforeInspect?: (trigger: "pointer" | "keyboard") => boolean;
+}
 
 export function mountHoverPopup(editor: TextEditor, hover: HoverController, options: HoverPopupOptions & DocumentationOptions,
     canInspect: () => boolean) {

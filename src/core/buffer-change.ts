@@ -1,5 +1,10 @@
 import type { TextBuffer } from "./text-buffer.ts";
-export type BufferChangeSpan = Readonly<{ from: number; to: number; insertFrom: number; insertTo: number }>;
+export interface BufferChangeSpan {
+    readonly from: number;
+    readonly to: number;
+    readonly insertFrom: number;
+    readonly insertTo: number;
+}
 
 /** Return a replacement span after skipping storage shared by the two versions. */
 export function bufferDifference(before: TextBuffer, after: TextBuffer): BufferChangeSpan {

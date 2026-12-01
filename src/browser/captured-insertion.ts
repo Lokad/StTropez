@@ -6,8 +6,16 @@ import type { DocumentId } from "../core/workspace.ts";
 import type { TextEditor } from "./text-editor.ts";
 import { captureViewRequest } from "./captured-view.ts";
 
-export type CapturedInsertion = Readonly<{ documentId: DocumentId; revision: number; length: number; selectionSet: SelectionSet;
-    signal: AbortSignal; isCurrent: () => boolean; insert: (text: string | readonly string[]) => boolean; cancel: () => void }>;
+export interface CapturedInsertion {
+    readonly documentId: DocumentId;
+    readonly revision: number;
+    readonly length: number;
+    readonly selectionSet: SelectionSet;
+    readonly signal: AbortSignal;
+    readonly isCurrent: () => boolean;
+    readonly insert: (text: string | readonly string[]) => boolean;
+    readonly cancel: () => void;
+}
 
 /** Internal capture shared by the browser input owner and host-controller contract tests. */
 export function captureInsertion(editor: TextEditor, available: () => boolean,
@@ -18,7 +26,7 @@ export function captureInsertion(editor: TextEditor, available: () => boolean,
     const finish = () => { if (done) return; done = true; ended(); };
     const cancel = () => { try { capture.cancel(); } finally { finish(); } };
     onAbort(capture.signal, finish);
-    return Object.freeze({ documentId: document.documentId, revision: document.revision, length: document.buffer.length, selectionSet,
+    return Object.freeze<CapturedInsertion>({ documentId: document.documentId, revision: document.revision, length: document.buffer.length, selectionSet,
         signal: capture.signal, isCurrent: capture.isCurrent, cancel, insert: text => {
             if (!capture.isCurrent()) { cancel(); return false; }
             try {

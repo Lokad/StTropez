@@ -44,18 +44,23 @@ export function observeViewSource(workspace: Workspace, view: DocumentView, chan
     return stops;
 }
 
-export type CapturedViewOptions = Readonly<{
+export interface CapturedViewOptions {
     /** Omit for a read request. Edits require permission for this origin. */
-    editOrigin?: EditOrigin;
+    readonly editOrigin?: EditOrigin;
     /** Host lifecycle/input guard; call cancel when unobserved host state changes. */
-    available?: () => boolean;
-}>;
-export type CapturedViewRequest = Readonly<{
-    view: DocumentView; document: DocumentSnapshot; selectionSet: SelectionSet; folding: FoldingSnapshot;
-    signal: AbortSignal; isCurrent: () => boolean; cancel: () => void;
+    readonly available?: () => boolean;
+}
+export interface CapturedViewRequest {
+    readonly view: DocumentView;
+    readonly document: DocumentSnapshot;
+    readonly selectionSet: SelectionSet;
+    readonly folding: FoldingSnapshot;
+    readonly signal: AbortSignal;
+    readonly isCurrent: () => boolean;
+    readonly cancel: () => void;
     /** Consume once, keeping retention through this synchronous operation. No edit authority is granted. */
-    commit: (operation: () => boolean) => boolean;
-}>;
+    readonly commit: (operation: () => boolean) => boolean;
+}
 
 export function sameEditAuthority(before: ResourceMetadata, after: ResourceMetadata): boolean {
     const left = before.capabilities.edit, right = after.capabilities.edit;
@@ -103,7 +108,7 @@ export function captureRequest({ workspace, view, signal }: CaptureOwner,
     stops.push(...observeViewSource(workspace, view, changed), resource.metadata.subscribe(changed));
     signal.addEventListener("abort", () => cancel(), { once: true, signal: abort.signal });
     if (!isCurrent()) return;
-    return Object.freeze({ view, document, selectionSet, folding, signal: abort.signal, isCurrent,
+    return Object.freeze<CapturedViewRequest | undefined>({ view, document, selectionSet, folding, signal: abort.signal, isCurrent,
         cancel: () => cancel(), commit: operation => {
             if (!isCurrent()) return false;
             detach();

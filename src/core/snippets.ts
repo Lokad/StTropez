@@ -10,8 +10,19 @@ import { adjustInsertionText, insertionContext, reindentInsertionText } from "./
 import type { InsertionContext, InsertionMarkerIndentation } from "./insertion-text.ts";
 import { snippetFieldMapper } from "./snippet-fields.ts";
 
-export type SnippetOccurrence = Readonly<{ from: number; to: number; order: number; insertion?: InsertionContext; firstLine?: InsertionMarkerIndentation; group?: number }>;
-export type SnippetStop = Readonly<{ index: number; choices: readonly string[]; ranges: readonly SnippetOccurrence[] }>;
+export interface SnippetOccurrence {
+    readonly from: number;
+    readonly to: number;
+    readonly order: number;
+    readonly insertion?: InsertionContext;
+    readonly firstLine?: InsertionMarkerIndentation;
+    readonly group?: number;
+}
+export interface SnippetStop {
+    readonly index: number;
+    readonly choices: readonly string[];
+    readonly ranges: readonly SnippetOccurrence[];
+}
 export type Snippet = Readonly<{ text: string; stops: readonly SnippetStop[] }>;
 export type SnippetParseResult = Readonly<{ snippet: Snippet; reason?: never } | { reason: string; snippet?: never }>;
 class UnsupportedSnippet extends Error {}

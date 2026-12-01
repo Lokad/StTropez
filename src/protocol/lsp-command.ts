@@ -13,10 +13,13 @@ import { commandArguments, type LspCommand } from "./lsp-command-value.ts";
 export type LspCommandScope = Readonly<{ snapshots: () => readonly DocumentSnapshot[]; isCurrent: () => boolean;
     prepare?: () => void; review: (request: LspApplyEdit, context: LspRequestContext) => Promise<LspApplyEditResult> }>;
 export type LspCommandReceipt = Readonly<{ value: JsonValue; decision: LspApplyEditResult | undefined }>;
-export type LspHostCommandContext = Readonly<{ snapshots: () => readonly DocumentSnapshot[]; isCurrent: () => boolean;
-    onCancel: (listener: () => void) => () => void;
+export interface LspHostCommandContext {
+    readonly snapshots: () => readonly DocumentSnapshot[];
+    readonly isCurrent: () => boolean;
+    readonly onCancel: (listener: () => void) => () => void;
     /** LSP ApplyWorkspaceEditParams, validated through the same captured edit policy as server requests. */
-    applyEdit: (request: unknown) => Promise<LspApplyEditResult> }>;
+    readonly applyEdit: (request: unknown) => Promise<LspApplyEditResult>;
+}
 export type LspCommandRoute = Readonly<{ kind: "server"; isCurrent?: () => boolean } | { kind: "host"; isCurrent?: () => boolean;
     run: (invocation: LspCommand, context: LspHostCommandContext) => JsonValue | Promise<JsonValue> }>;
 /** Called once for each captured invocation. Null denies it; no policy retains advertised server commands. */
@@ -46,7 +49,7 @@ export function commandRunner(session: LspWorkspaceScope, notify: () => void = (
     const changed = () => { for (const invalid of [...invalidations]) invalid(); notify(); };
     function requestContext(id: LspRequestContext["id"], epoch: number, isCurrent: () => boolean,
         parent?: LspRequestContext["onCancel"]): LspRequestContext {
-        return Object.freeze({ id, epoch, isCurrent, get cancelled() { return !isCurrent(); },
+        return Object.freeze<LspRequestContext>({ id, epoch, isCurrent, get cancelled() { return !isCurrent(); },
             onCancel(listener) {
                 const check = () => {
                     if (!isCurrent() && invalidations.delete(check)) {
@@ -130,7 +133,7 @@ export function commandRunner(session: LspWorkspaceScope, notify: () => void = (
                 const cancelled = new Promise<never>((_resolve, reject) => { stopCancel = onCancel(() => reject(cancelledRequest())); });
                 value = jsonSnapshot(await Promise.race([Promise.resolve().then(() => {
                     if (!isCurrent()) throwStaleRequest();
-                    return route.run(captured, Object.freeze({ snapshots: () => Object.freeze([...scope.snapshots()]), isCurrent, onCancel,
+                    return route.run(captured, Object.freeze<LspHostCommandContext>({ snapshots: () => Object.freeze([...scope.snapshots()]), isCurrent, onCancel,
                         applyEdit: request => apply(op, request, context) }));
                 }), cancelled]));
             }
