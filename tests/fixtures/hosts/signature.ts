@@ -1,3 +1,4 @@
+import { disabledLanguageFeatures } from "../../helpers/language-options.ts";
 import { fixtureRequests, type FixturePolicy } from "../language/fixture-requests.ts";
 import { onSourceFocus } from "./source-focus.ts";
 import { attachPanelSession } from "./editor-attachment.ts";
@@ -51,20 +52,22 @@ export class HostSignatureTools {
         return { label: entry?.label ?? labels[id], disabled: !entry?.enabled,
             invoke: () => { if (session && this.active === session && (id === "signature.request" || session.controller.getSnapshot() === state)) session.editor.commands.run(id); } };
     }
-    readonly inspect = () => { this.active?.controller.request(); };
+    readonly inspect = () => {
+        if (this.active && !this.disconnected && this.canCapture(this.active.editor.view.documentId)) this.active.controller.request();
+    };
     readonly dismiss = () => { this.active?.controller.cancel(); };
     readonly disconnect = () => { this.disconnected = true; for (const s of this.sessions.keys()) s.controller.cancel(); this.publish("Signature provider disconnected."); };
     readonly reconnect = () => { this.disconnected = false; this.reconnectProvider?.(); this.publish(); };
     attach(id: string, editor: TextEditor): () => void {
         if (this.disposed) throw new Error("Signature panel is disposed.");
         const settings = { delay: 0 };
-        const language = attachEditorLanguage(editor, this.options.provider, {
-            hover: this.hover.controllerOptions(editor, settings),
+        const language = attachEditorLanguage(editor, this.options.provider, { ...disabledLanguageFeatures,
+            hover: this.hover.controllerOptions(editor),
+            prepare: (method, access) => method === "textDocument/hover"
+                ? this.hover.prepare(access, settings) : this.options.prepare?.(this.fixture.take())(access),
             signature: {
-                popup: { overloadControls: false },
-                canCapture: () => !this.disconnected && this.canCapture(editor.view.documentId),
+                control: { overloadControls: false },
                 beforeRequest: () => { this.active = session; this.hover.dismiss(); },
-                ...(this.options.prepare ? { prepareRequest: access => this.options.prepare!(this.fixture.take())(access) } : {}),
             },
         });
         const controller = language.signature;

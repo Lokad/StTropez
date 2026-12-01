@@ -1,3 +1,4 @@
+import type { DocumentSnapshot } from "../core/workspace.ts";
 import { onAbort } from "./listen.ts";
 import { requireLanguageView } from "./captured-view.ts";
 import { retainLspDocument, type LspDocumentOwner } from "../protocol/lsp-client.ts";
@@ -13,26 +14,34 @@ import type { TextEditor } from "./text-editor.ts";
 import { mountSignature, type SignatureController, type SignatureControllerOptions } from "./signature-controller.ts";
 import { mountOccurrences, type LspHighlightController } from "./lsp-highlights.ts";
 import { mountCodeActions, type CodeActionController, type CodeActionControllerOptions } from "./code-action-controller.ts";
-import { mountLanguageCommands, type CommandEditReviewer, type LanguageCommands, type LanguageCommandOptions } from "./language-command.ts";
+import { mountLanguageCommands, type CommandEditReviewer, type LanguageCommands } from "./language-command.ts";
 import { mountNavigation, type NavigationController, type NavigationControllerOptions } from "./navigation-controller.ts";
 import { mountRename, type RenameController, type RenameControllerOptions } from "./rename-controller.ts";
 
-/** Select the language features to attach to this editor and configure their UI. */
-export type EditorLanguageOptions = {
+type FeatureOptions = {
+    navigation: NavigationControllerOptions;
+    rename: RenameControllerOptions;
+    commands: object;
+    codeActions: CodeActionControllerOptions;
+    completion: CompletionControllerOptions;
+    diagnostics: DiagnosticControllerOptions;
+    hover: HoverControllerOptions;
+    signature: SignatureControllerOptions;
+    occurrences: Readonly<{ delayMs?: number }>;
+    colors: DocumentColorControllerOptions;
+    links: DocumentLinkControllerOptions;
+};
+export type LanguageServices = Readonly<{
+    documents?: (() => readonly DocumentSnapshot[]) | undefined;
+    onError?: ((error: unknown) => void) | undefined;
+}>;
+/** Features and their controls are enabled unless the host disables them. */
+export type EditorLanguageOptions = LanguageServices & {
+    prepare?: LspDocumentOwner["prepare"];
+    commands?: false | Record<string, never>;
     linkPolicy?: DocumentationOptions;
     reviewCommandEdit?: CommandEditReviewer;
-    navigation?: NavigationControllerOptions;
-    rename?: RenameControllerOptions;
-    commands?: LanguageCommandOptions;
-    codeActions?: CodeActionControllerOptions;
-    completion?: CompletionControllerOptions;
-    diagnostics?: DiagnosticControllerOptions;
-    hover?: HoverControllerOptions;
-    signature?: SignatureControllerOptions;
-    occurrences?: Readonly<{ delayMs?: number }>;
-    colors?: DocumentColorControllerOptions;
-    links?: DocumentLinkControllerOptions;
-};
+} & { [K in Exclude<keyof FeatureOptions, "commands">]?: false | FeatureOptions[K] | undefined };
 type Features = {
     navigation: NavigationController;
     rename: RenameController;
@@ -47,12 +56,15 @@ type Features = {
     links: DocumentLinkController;
 };
 /** The selected controllers and one disposer for their shared attachment. */
-export type EditorLanguageAttachment<O extends EditorLanguageOptions = EditorLanguageOptions> =
-    Readonly<Pick<Features, keyof O & keyof Features>>
-    & Readonly<{ dispose: () => void }>;
+type Setting<O, K> = K extends keyof O ? O[K] : undefined;
+export type EditorLanguageAttachment<O extends EditorLanguageOptions = EditorLanguageOptions> = Readonly<{
+    [K in keyof Features as Extract<Setting<O, K>, false> extends never ? K : never]: Features[K];
+} & {
+    [K in keyof Features as Extract<Setting<O, K>, false> extends never ? never : Setting<O, K> extends false ? never : K]?: Features[K];
+} & { dispose(): void }>;
 
 type Mounts = {
-    [K in keyof Features]: (editor: TextEditor, owner: LspDocumentOwner, options: NonNullable<EditorLanguageOptions[K]>,
+    [K in keyof Features]: (editor: TextEditor, owner: LspDocumentOwner, options: FeatureOptions[K] & LanguageServices,
         features: Partial<Features>, attachment: EditorLanguageOptions) => Features[K];
 };
 function linkAction(features: Partial<Features>, policy: DocumentationOptions | undefined, at: number,
@@ -74,23 +86,23 @@ const mounts: Mounts = {
     diagnostics: mountDiagnostic,
     hover(editor, owner, settings, features, options) {
         const diagnostics = settings.diagnostics ?? features.diagnostics;
-        const popup = settings.popup === true ? {} : settings.popup;
+        const popup = settings.control === true ? {} : settings.control;
         if (!popup) return mountHover(editor, owner, { ...settings, ...(diagnostics && { diagnostics }) });
-        return mountHover(editor, owner, { ...settings, ...(diagnostics && { diagnostics }), popup: {
+        return mountHover(editor, owner, { ...settings, ...(diagnostics && { diagnostics }), control: {
             ...popup, ...options.linkPolicy, actions(point, state) {
                 const actions: HoverPopupAction[] = [];
                 const { anchor, head } = editor.view.getSnapshot().selection;
                 const inSelection = point.offset >= Math.min(anchor, head) && point.offset <= Math.max(anchor, head);
                 const hasFix = state.diagnostics.length || inSelection
                     && features.codeActions?.getSnapshot().choices.some(choice => choice.disabled === null);
-                if (hasFix && options.codeActions?.popup && editor.commands.get("quickfix.show")?.enabled) {
+                if (hasFix && features.codeActions && editor.commands.get("quickfix.show")?.enabled) {
                     actions.push({ label: editor.strings.text("Code actions"), run() {
                         if (!inSelection && editor.reveal({ from: point.offset, to: point.offset, revision: point.revision },
                             { select: true }).status !== "done") return;
                         editor.commands.run("quickfix.show");
                     } });
                 }
-                const mark = options.colors?.picker && features.colors?.colorAt(point.offset);
+                const mark = options.colors !== false && options.colors?.control !== false && features.colors?.colorAt(point.offset);
                 if (mark) actions.push({ label: editor.strings.text("Edit color"), run: () => { features.colors?.openPicker(mark); } });
                 const link = linkAction(features, options.linkPolicy, point.offset, () => features.hover?.getSnapshot() === state);
                 if (link) actions.push({ label: editor.strings.text("Open link"), run: link.open });
@@ -99,8 +111,8 @@ const mounts: Mounts = {
         } });
     },
     completion: mountCompletion,
-    signature: (editor, owner, settings, _, host) => mountSignature(editor, owner, settings.popup ? {
-        ...settings, popup: { ...(settings.popup === true ? {} : settings.popup), ...host.linkPolicy },
+    signature: (editor, owner, settings, _, host) => mountSignature(editor, owner, settings.control ? {
+        ...settings, control: { ...(settings.control === true ? {} : settings.control), ...host.linkPolicy },
     } : settings),
     occurrences: mountOccurrences,
     colors: mountDocumentColors,
@@ -111,15 +123,18 @@ type Binding = { owner: LspDocumentOwner; users: number; features: Set<keyof Fea
 const bindings = new WeakMap<TextEditor, Map<LspWorkspace, Binding>>();
 
 /** Independently mounted panels on the same editor and provider share its source binding. */
+export function attachEditorLanguage(editor: TextEditor, provider: LspWorkspace): EditorLanguageAttachment<{}>;
 export function attachEditorLanguage<O extends EditorLanguageOptions>(editor: TextEditor, provider: LspWorkspace,
-    options: O): EditorLanguageAttachment<O> {
+    options: O & Record<Exclude<keyof O, keyof EditorLanguageOptions>, never>): EditorLanguageAttachment<O>;
+export function attachEditorLanguage(editor: TextEditor, provider: LspWorkspace,
+    options: EditorLanguageOptions = {}): EditorLanguageAttachment {
     requireLanguageView(editor);
     if (!provider.ownsWorkspace(editor.workspace)) throw new Error("Attach a language provider from the editor's workspace.");
     const scope = editor.workspace.createNotificationScope();
     scope.assertWritable();
     const providers = bindings.get(editor) ?? new Map<LspWorkspace, Binding>();
     for (const active of providers.values()) {
-        for (const feature of active.features) if (options[feature]) {
+        for (const feature of active.features) if (options[feature] !== false) {
             throw new Error(`The editor already has a ${feature} attachment. Dispose it before attaching another.`);
         }
     }
@@ -135,10 +150,12 @@ export function attachEditorLanguage<O extends EditorLanguageOptions>(editor: Te
         commands.push(editor.commands.register({ id, label, owner: "editor", category: "Language",
             enabled: () => !!selected(), run: () => selected()?.() }));
     }
+    const owner: LspDocumentOwner = { ...binding.owner, prepare: options.prepare };
     function mount<K extends keyof Features>(key: K) {
         const settings = options[key];
-        if (!settings) return;
-        features[key] = mounts[key](editor, binding.owner, settings, features, options);
+        if (settings === false) return;
+        features[key] = mounts[key](editor, owner, { control: true, paint: true, ...settings,
+            documents: options.documents, onError: options.onError }, features, options);
         binding.features.add(key);
     }
     function dispose() {
@@ -158,12 +175,12 @@ export function attachEditorLanguage<O extends EditorLanguageOptions>(editor: Te
         if (features.links && options.linkPolicy?.openLink) {
             atCaret("link.open", "Open link", at => linkAction(features, options.linkPolicy, at)?.open);
         }
-        if (options.colors?.picker) atCaret("color.edit", "Edit color", at => {
+        if (features.colors && options.colors !== false && options.colors?.control !== false) atCaret("color.edit", "Edit color", at => {
             const mark = !editor.getSnapshot().readOnlyReason && features.colors?.colorAt(at);
             if (mark) return () => { features.colors?.openPicker(mark); };
         });
         onAbort(editor.signal, dispose);
-        return Object.freeze({ ...features, dispose }) as EditorLanguageAttachment<O>;
+        return Object.freeze({ ...features, dispose });
     } catch (error) {
         dispose();
         throw error;

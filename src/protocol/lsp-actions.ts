@@ -65,7 +65,7 @@ export function actionClient(owner: LspWorkspace | LspDocumentOwner, options: Ls
                         // The runner rechecks the route and reserves the connection before applying the initial edit.
                         executing = true;
                         try {
-                            runner ??= commandRunner(session, client.notify, client.setDocuments);
+                            runner ??= commandRunner(session, client.notify, client.setDocuments, "scope" in owner ? owner.prepare : undefined);
                             return await runner.runAuthorized(action.command, scope, route);
                         }
                         finally { executing = false; client.notify(); }

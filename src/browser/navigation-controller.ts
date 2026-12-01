@@ -1,16 +1,16 @@
+import type { LanguageServices } from "./editor-language.ts";
 import { mountLocationChooser, type LocationChooserOptions } from "./location-chooser.ts";
 import { onAbort } from "./listen.ts";
 import { controllerObservable } from "./controller-observable.ts";
 import { Store } from "../core/observable.ts";
 import type { Observable } from "../core/observable.ts";
 import { done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
-import type { DocumentId, DocumentSnapshot } from "../core/workspace.ts";
+import type { DocumentId } from "../core/workspace.ts";
 import { navigationClient, type LspNavigationClient, type LspNavigationResult, type LspDefinitionPreview } from "../protocol/lsp-navigation.ts";
 import type { LspLocation } from "../protocol/lsp-features.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
-import type { LspPrepare } from "../protocol/lsp-workspace.ts";
 import { isStaleRequest } from "../protocol/wire.ts";
-import { canInspectView, captureViewRequest } from "./captured-view.ts";
+import { isEditorIdle, captureViewRequest } from "./captured-view.ts";
 import { observeProjectDocument } from "./retained-documents.ts";
 import { bindDefinitionPointer } from "./definition-pointer.ts";
 import type { DefinitionHit } from "./definition-pointer.ts";
@@ -24,11 +24,9 @@ export type NavigationResult = Readonly<{ count: number; locationAt: (index: num
 type Kind = "definition" | "references";
 export type NavigationPointerLink = Readonly<{ from: number; to: number; open: () => void }>;
 export type NavigationControllerOptions = Readonly<{
-    documents?: () => readonly DocumentSnapshot[]; canCapture?: () => boolean;
     /** A view-bound chooser expires when its source caret or folded projection changes. */
     resultLifetime?: "document" | "view";
-    chooser?: LocationChooserOptions;
-    prepareRequest?: (kind: Kind) => LspPrepare | undefined;
+    control?: boolean | LocationChooserOptions;
     /** Handle a modifier click through the host's usual definition command. Call request synchronously to reuse its lookup. */
     onDefinition?: (offset: number) => void;
     /** A document link at this UTF-16 offset takes precedence over a symbol under the pointer. */
@@ -58,11 +56,11 @@ function navigationResult(reply: LspNavigationResult, canOpen: () => boolean): N
 }
 
 /** A passive definition lookup can paint a link. Only an explicit request resolves its target URIs. */
-export function mountNavigation(editor: TextEditor, owner: LspDocumentOwner, options: NavigationControllerOptions): NavigationController {
+export function mountNavigation(editor: TextEditor, owner: LspDocumentOwner, options: NavigationControllerOptions & LanguageServices): NavigationController {
     const { workspace, view } = editor;
-    const notifications = workspace.createNotificationScope(), state = new Store(idle, notifications);
+    const notifications = workspace.createNotificationScope(options.onError), state = new Store(idle, notifications);
     const events = new AbortController();
-    const available = () => !events.signal.aborted && canInspectView(editor, options.canCapture);
+    const available = () => !events.signal.aborted && isEditorIdle(editor);
     const capture = () => captureViewRequest(editor, { available });
     type Source = NonNullable<ReturnType<typeof capture>>;
     type Hover = { hit: DefinitionHit; client: LspNavigationClient; source: Source; reply?: Promise<LspDefinitionPreview>; result?: LspDefinitionPreview };
@@ -122,9 +120,8 @@ export function mountNavigation(editor: TextEditor, owner: LspDocumentOwner, opt
             onAbort(source.signal, () => { if (hover === job) leave(); });
             const documents = project(source);
             if (hover !== job) return;
-            const prepare = options.prepareRequest?.("definition");
             if (hover !== job || !source.isCurrent()) return;
-            job.reply = client.prepareDefinition({ document: source.document, project: documents, offset: hit.offset, prepare }).result;
+            job.reply = client.prepareDefinition({ document: source.document, project: documents, offset: hit.offset }).result;
             void job.reply.then(result => {
                 if (hover !== job || !source.isCurrent() || !result.isCurrent()) return;
                 job.result = result;
@@ -179,8 +176,7 @@ export function mountNavigation(editor: TextEditor, owner: LspDocumentOwner, opt
             }
             if (job.expired) return stale;
             publish("pending");
-            const query = () => client.run({ document: source.document, project: documents, offset, kind, includeDeclaration,
-                prepare: options.prepareRequest?.(kind) }).result;
+            const query = () => client.run({ document: source.document, project: documents, offset, kind, includeDeclaration }).result;
             let reply: LspNavigationResult;
             if (prepared?.reply) {
                 const preview = await prepared.reply;
@@ -193,7 +189,7 @@ export function mountNavigation(editor: TextEditor, owner: LspDocumentOwner, opt
                 expire(job);
                 return stale;
             }
-            if (!options.chooser && options.resultLifetime !== "view") { delete job.source; source.cancel(); }
+            if (!options.control && options.resultLifetime !== "view") { delete job.source; source.cancel(); }
             job.reply = reply;
             const result = navigationResult(reply, () => {
                 notifications.assertWritable();
@@ -244,7 +240,7 @@ export function mountNavigation(editor: TextEditor, owner: LspDocumentOwner, opt
     }
     const plain = { request, cancel, dispose, ...controllerObservable(state, "Navigation", () => events.signal.aborted) };
     let chooser: ReturnType<typeof mountLocationChooser> | undefined;
-    try { if (options.chooser) chooser = mountLocationChooser(editor, plain, options.chooser, kind => owner.refusal(`textDocument/${kind}`)); }
+    try { if (options.control) chooser = mountLocationChooser(editor, plain, options.control === true ? {} : options.control, kind => owner.refusal(`textDocument/${kind}`)); }
     catch (error) { dispose(); throw error; }
     const controller = Object.freeze(chooser ? { ...plain, request: chooser.request, cancel: chooser.cancel } : plain);
     return controller;

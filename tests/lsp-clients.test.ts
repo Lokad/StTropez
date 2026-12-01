@@ -17,6 +17,7 @@ const cancelled = (error: unknown) => error instanceof RpcError && error.code ==
 
 test("features sharing a mounted scope cancel independently and capture only their own project", { timeout: 5000 }, async t => {
     const f = clientFixture(t);
+    await f.provider.connect();
     const owner = retainLspDocument(f.provider, f.source.id);
     const hover = createLspClient(owner, "textDocument/hover");
     const navigation = createLspClient(owner, "textDocument/definition");

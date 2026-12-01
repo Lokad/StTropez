@@ -1,3 +1,4 @@
+import type { LanguageServices } from "./editor-language.ts";
 import { moveChoice } from "./choice-rows.ts";
 import { transientSurface } from "./transient-surface.ts";
 import { builtinKeyPriority } from "./command-registry.ts";
@@ -24,8 +25,8 @@ import type { FoldingSnapshot } from "../core/folding.ts";
 import type { TextEditor } from "./text-editor.ts";
 import { editorInput } from "./editor-input.ts";
 import type { DecorationLayer } from "./decoration-layers.ts";
-import { isMountedEditor, sameEditAuthority } from "./captured-view.ts";
-import type { LspCall, LspCompletion, LspCompletions, LspScopeAccess, LspWorkspaceSnapshot } from "../protocol/index.ts";
+import { isMountedEditor, isEditorIdle, sameEditAuthority } from "./captured-view.ts";
+import type { LspCall, LspCompletion, LspCompletions, LspWorkspaceSnapshot } from "../protocol/index.ts";
 import { Store } from "../core/observable.ts";
 import type { Observable } from "../core/observable.ts";
 
@@ -47,13 +48,13 @@ export type CompletionSnapshot = Readonly<{ status: "idle" | "connecting" | "dis
     snippet: CompletionSnippet | null; omittedCompletions: LspCompletions["omitted"];
     choices: readonly string[]; choiceIndex: number; completionAt: (index: number) => CompletionChoice | undefined; completionIncomplete: boolean; completionDetail: string; resolving: boolean }>;
 export type CompletionControllerOptions = Readonly<{ automatic?: boolean;
-    /** Mount a caret-anchored list. Omit for host-rendered choices. */
-    list?: boolean;
+    /** Mount a caret-anchored list. Set false for host-rendered choices. */
+    control?: boolean;
     /** Narrow explicit requests using each item's captured edit prefix, as automatic requests do. */
-    filterManualCompletions?: boolean; canCapture?: () => boolean;
+    filterManualCompletions?: boolean;
     /** Visible choice rows for PageUp/Down. Defaults to ten. Return zero for a hidden list. */
     getPageSize?: () => number;
-    prepareCompletion?: (scope: LspScopeAccess) => Promise<unknown>; onError?: (error: unknown) => void }>;
+    }>;
 export type CompletionController = Observable<CompletionSnapshot> & Readonly<{ request: () => Promise<Outcome<CompletionSnapshot>>; cancel: () => void;
     dispose: () => void;
     getDiagnostics: () => Readonly<{ lastCompletionBeforeInputMs: number; lastCompletionCommandMs: number }> }>;
@@ -65,7 +66,7 @@ function connectionStatus(phase: LspWorkspaceSnapshot["phase"]): CompletionSnaps
 
 /** The captured editor owns completion acceptance, snippet traversal and the optional list. */
 export function mountCompletion(editor: TextEditor, ownerConnection: LspDocumentOwner,
-    options: CompletionControllerOptions): CompletionController {
+    options: CompletionControllerOptions & LanguageServices): CompletionController {
     const input = editorInput(editor);
     const { workspace, view } = editor, documentId = view.documentId, resource = workspace.resource(documentId);
     const listeners = new AbortController();
@@ -87,11 +88,11 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
     const owner = editor.element.ownerDocument, clock = owner.defaultView!;
     const emptyMessages: readonly string[] = emptyList;
     let labelItems: readonly LspCompletion[] | undefined, labels = emptyMessages;
-    const notifications = workspace.createNotificationScope(error => options.onError?.(error));
+    const notifications = workspace.createNotificationScope(options.onError);
     let providerPhase = connectionPhase();
     const cell = new Store<CompletionSnapshot>(Object.freeze({ status: connectionStatus(providerPhase), reason: null, connected: providerPhase === "ready", pending: false, anchor: null, choices: emptyList, choiceIndex: 0, completionAt: () => undefined, completionIncomplete: false, completionDetail: "", resolving: false, snippet: null, omittedCompletions: emptyList }), notifications);
     const available = () => !disposed && isMountedEditor(editor);
-    const idle = () => { const m = editor.activity(); return m.input === "idle" && !m.disposed && !editor.getSnapshot().disabled && (options.canCapture?.() ?? true); };
+    const idle = () => isEditorIdle(editor);
     const authority = resource.metadata.getSnapshot;
     const authorityCurrent = (before: ResourceMetadata) => sameEditAuthority(before, authority());
     const indentationCurrent = (before: Job["indentation"]) => { const after = editor.settings().language; return before.tabSize === after.tabSize && before.insertSpaces === after.insertSpaces; };
@@ -149,7 +150,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
         notifications.publish(cell, snapshot);
         return snapshot;
     };
-    const surface = options.list ? transientSurface(editor, () => {
+    const surface = options.control ? transientSurface(editor, () => {
         cancelAuto();
         closeList("idle");
     }, "completion") : undefined;
@@ -224,8 +225,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
                     return field ? { from: Math.max(field.from, fallback.from), to: caret, replaceTo: Math.min(field.to, fallback.replaceTo) } : fallback;
                 }, indentation: captured.indentation,
                 ...(previous?.batch ? { retain: previous.batch } : {}),
-                prepare: async scope => {
-                    if (options.prepareCompletion) await options.prepareCompletion(scope);
+                prepare: async () => {
                     if (captured.listStatus === "cancelled" || !current(captured)) throw staleRequest();
                 },
             });
@@ -634,7 +634,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
             register("completion." + mode, mode === "insert" ? "Insert completion" : "Replace with completion",
                 mode === "insert" ? ["Tab"] : ["Enter", "Alt+Enter"], visible, () => { if (job?.batch && !accept(mode) && job) closeList("expired"); });
         }
-        if (options.list) list = mountCompletionList(editor, cell.observable, !!options.filterManualCompletions);
+        if (options.control) list = mountCompletionList(editor, cell.observable, !!options.filterManualCompletions);
     } catch (error) { dispose(); throw error; }
     return Object.freeze({ ...controllerObservable(cell, "Completion", () => disposed, notifications), request: () => request(),
         cancel: function dismiss() {

@@ -1,3 +1,4 @@
+import { disabledLanguageFeatures } from "../../helpers/language-options.ts";
 import { fixtureRequests } from "../language/fixture-requests.ts";
 import { type PanelPaging } from "../../../examples/shared/panel-actions.ts";
 import { createReviewKey } from "./panel-actions.ts";
@@ -89,25 +90,30 @@ export class HostActionsTools {
             if (panel?.source.editor !== editor) throw new Error("The action panel has closed.");
             return panel.settings;
         };
-        const { codeActions: controller, commands, dispose } = attachEditorLanguage(editor, provider, {
+        const commandsPanel = attachEditorLanguage(editor, provider, {
+            ...disabledLanguageFeatures, commands: {},
+            documents: () => this.documents().filter(doc => doc.key.variant === "working"),
             ...(review && { reviewCommandEdit: review.reviewActionEdit }),
-            commands: {
-                documents: () => this.documents().filter(doc => doc.key.variant === "working"),
-                canCapture: this.host.canCapture,
-            },
-            codeActions: {
-                listWhenReadOnly: true,
-                documents: this.documents,
-                canCapture: this.host.canCapture,
-                ...(commandPolicy && { commandPolicy }),
-                ...(beforeRequest && { prepareRequest: session => beforeRequest(session, settings()) }),
-                ...(beforeResolve && {
-                    prepareResolve: session => beforeResolve(session, { module: settings().module, ...this.fixture.take() })
-                }),
-                ...(review && { canRunCommand: () => review.canRunAction(editor) })
-            }
         });
-        const stopAction = review?.observeActions(editor, controller, commands);
+        const attachActions = () => attachEditorLanguage(editor, provider, {
+            ...disabledLanguageFeatures,
+            documents: this.documents,
+            prepare: (method, scope) => {
+                if (method === "textDocument/codeAction") return beforeRequest?.(scope, settings());
+                if (method === "codeAction/resolve") {
+                    return beforeResolve?.(scope, { module: settings().module, ...this.fixture.take() });
+                }
+            },
+            ...(review && { reviewCommandEdit: review.reviewActionEdit }),
+            codeActions: { control: false, listWhenReadOnly: true,
+                ...(commandPolicy && { commandPolicy }),
+                ...(review && { canRunCommand: () => review.canRunAction(editor) }),
+            },
+        });
+        let actionsPanel;
+        try { actionsPanel = attachActions(); } catch (error) { commandsPanel.dispose(); throw error; }
+        const { codeActions: controller } = actionsPanel;
+        const stopAction = review?.observeActions(editor, controller, commandsPanel.commands);
         const s = { id, editor, controller };
         const ownsModule = () => this.moduleField.focused && this.moduleSource === s;
         return attachPanelSession(this.sessions, s, (signal, register) => {
@@ -129,7 +135,7 @@ export class HostActionsTools {
                 else { this.panel.stop(); this.panel = undefined; }
             }
             this.publish();
-        }, () => { dispose(); stopAction?.(); });
+        }, () => { actionsPanel.dispose(); commandsPanel.dispose(); stopAction?.(); });
     }
     readonly request = (): void => {
         if (!this.moduleSource?.editor.commands.run("actions.request", "panel"))

@@ -3,8 +3,8 @@ import { refused } from "../core/outcome.ts";
 import { NotificationScope, Store, type Observable, type ObservableListener } from "../core/observable.ts";
 import type { DocumentId, DocumentSnapshot } from "../core/workspace.ts";
 import type { JsonValue } from "./wire.ts";
-import type { LspCall, LspConnectContext, LspDocument, LspDocumentCapture, LspDocumentFeature, LspDocumentSnapshot } from "./lsp-session.ts";
-import { beginReadRequest, bindProject, sameDocument, type LspPrepare, type LspReadRequest, type LspWorkspace, type LspWorkspaceScope, type LspWorkspaceSnapshot } from "./lsp-workspace.ts";
+import type { LspCall, LspConnectContext, LspDocument, LspDocumentCapture, LspDocumentFeature, LspFeature, LspDocumentSnapshot } from "./lsp-session.ts";
+import { beginReadRequest, bindProject, sameDocument, type LspPrepare, type LspScopeAccess, type LspReadRequest, type LspWorkspace, type LspWorkspaceScope, type LspWorkspaceSnapshot } from "./lsp-workspace.ts";
 import { createLspTargets } from "./lsp-targets.ts";
 import type { LspTargetContext } from "./lsp-targets.ts";
 
@@ -28,7 +28,10 @@ type Request = { wire: LspReadRequest; pending: number; reject: (error: unknown)
     cancellation: Promise<never>; cleanups: Set<() => void>; identities: ReadonlyMap<LspDocument, LspDocumentSnapshot> };
 
 type Project = ReadonlyMap<string, LspDocument>;
-export type LspDocumentOwner = ReturnType<typeof retainLspDocument>;
+type ResolveMethod = "completionItem/resolve" | "codeAction/resolve" | "documentLink/resolve";
+export type LspDocumentOwner = ReturnType<typeof retainLspDocument> & {
+    prepare?: ((method: LspFeature | ResolveMethod, scope: LspScopeAccess) => Promise<unknown> | undefined) | undefined;
+};
 
 /** Features in a mounted view borrow the same binding. Overlapping projects retain other bindings independently. */
 export function retainLspDocument(provider: LspWorkspace, id: DocumentId) {
@@ -123,18 +126,19 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
     };
     type Params = (capture: LspDocumentCapture) => Record<string, JsonValue>;
     async function receive(op: Request, { document, project, prepare }: LspProjectRequest, method: LspDocumentFeature,
-        params: Params, wireMethod?: "completionItem/resolve" | "codeAction/resolve" | "documentLink/resolve") {
+        params: Params, wireMethod?: ResolveMethod) {
         if (project && !sameDocument(project.find(snapshot => snapshot.id === document.id), document)) throw staleRequest();
         setDocuments(project ?? [document]);
         op.identities = new Map([...documents.values()].map(document => [document, document.getSnapshot()]));
         const target = documents.get(document.id);
         if (!target) throw new Error("LSP source is outside the captured project.");
         const connection = scope.getSnapshot();
-        if (connection.phase === "disconnected" && connection.epoch !== 0) throw closedConnection("LSP connection requires an explicit host connect or reconnect.");
+        if (shared ? connection.phase !== "ready" : connection.phase === "disconnected" && connection.epoch !== 0) throw closedConnection("LSP connection requires an explicit host connect or reconnect.");
         await scope.ensureConnected();
         validate(op);
         await op.wire.flush();
         validate(op);
+        if (shared?.prepare) { await shared.prepare(wireMethod ?? method, op.wire); validate(op); }
         if (prepare) await prepare(op.wire);
         validate(op);
         let capture: LspDocumentCapture | undefined, captures: ReadonlyMap<string, LspDocumentCapture> | undefined;
@@ -172,7 +176,7 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
                     throw error;
                 }
             },
-            follow: (feature: LspDocumentFeature, wireMethod: string, values: JsonValue, prepareFollow?: LspPrepare, onCancel?: LspConnectContext["onCancel"]) => {
+            follow: (feature: LspDocumentFeature, wireMethod: LspDocumentFeature | ResolveMethod, values: JsonValue, prepareFollow?: LspPrepare, onCancel?: LspConnectContext["onCancel"]) => {
                 let interrupted = false, unsubscribe: (() => void) | undefined;
                 const check = () => {
                     if (interrupted) throw cancelledRequest();
@@ -181,6 +185,7 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
                 };
                 const send = async () => {
                     check();
+                    if (shared?.prepare) { await shared.prepare(wireMethod, followWire); check(); }
                     if (prepareFollow) { await prepareFollow(followWire); check(); }
                     if (!scope.canRequest(feature, target)) throw new RpcError(rpcCodes.methodNotFound, "LSP feature unavailable.");
                     const body = { ...values as Record<string, JsonValue> };
@@ -210,7 +215,7 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
             } });
     }
     function request<T>(input: LspProjectRequest, method: LspDocumentFeature, params: Params,
-        read: (response: Awaited<ReturnType<typeof receive>>) => T | Promise<T>, wireMethod?: "completionItem/resolve" | "codeAction/resolve" | "documentLink/resolve"): LspCall<T> {
+        read: (response: Awaited<ReturnType<typeof receive>>) => T | Promise<T>, wireMethod?: ResolveMethod): LspCall<T> {
         if (disposed) throw new Error("LSP feature client is disposed.");
         invalidate(false);
         let reject!: (error: unknown) => void;

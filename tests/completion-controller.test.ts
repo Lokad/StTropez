@@ -1,3 +1,4 @@
+import { disabledLanguageFeatures } from "./helpers/language-options.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { attachEditorLanguage } from "../src/browser/index.ts";
@@ -10,7 +11,7 @@ test("moving inside a completion word retires queued acceptance and overlapping 
     const { editor, dispose } = controllerEditor(f.workspace, f.source.id);
     t.after(dispose);
     const { view, commands } = editor;
-    const { completion } = attachEditorLanguage(editor, f.provider, { completion: { automatic: false } });
+    const { completion } = attachEditorLanguage(editor, f.provider, { ...disabledLanguageFeatures, completion: { control: false, automatic: false } });
     const positions: number[] = [];
     const leftReply = latch<void>();
     const oldResolution = latch<void>();
@@ -80,9 +81,9 @@ test("completion distinguishes preparation failures from malformed replies and a
     const { editor, dispose } = controllerEditor(f.workspace, f.source.id);
     t.after(dispose);
     let preparationError: Error | undefined;
-    const { completion } = attachEditorLanguage(editor, f.provider, { completion: {
-        prepareCompletion: async () => { if (preparationError) throw preparationError; },
-    } });
+    const { completion } = attachEditorLanguage(editor, f.provider, { ...disabledLanguageFeatures, completion: { control: false },
+        prepare: async () => { if (preparationError) throw preparationError; },
+    });
     await f.provider.connect();
     f.peer.onRequest("textDocument/completion", () => [null]);
     for (preparationError of [new TypeError(), new RangeError(), undefined]) {

@@ -1,3 +1,4 @@
+import { disabledLanguageFeatures } from "./helpers/language-options.ts";
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import type { DocumentSnapshot } from "../src/index.ts";
@@ -45,7 +46,7 @@ test("a command acknowledges a batch with a newly resolved companion and undoes 
         assert.equal(reply.applied, true);
         return "Annotated companion.";
     });
-    const language = attachEditorLanguage(editor, provider, { codeActions: {}, reviewCommandEdit: () => true });
+    const language = attachEditorLanguage(editor, provider, { ...disabledLanguageFeatures, codeActions: { control: false }, reviewCommandEdit: () => true });
     try {
         await provider.connect();
         const list = await language.codeActions.request();
@@ -74,7 +75,7 @@ test("an advertised direct command leaves a pending action preview usable when i
     f.peer.onRequest("textDocument/codeAction", () => [{ title: "Insert", edit: {
         changes: { [uri]: [{ range: { start: at, end: at }, newText: "inserted " }] }
     } }]);
-    const language = attachEditorLanguage(f.editor, f.provider, { commands: {}, codeActions: {} });
+    const language = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, commands: {}, codeActions: { control: false } });
     try {
         await f.provider.connect();
         const list = await language.codeActions.request();
@@ -105,7 +106,7 @@ test("closing the editor refuses a server edit while host approval is still unan
         answered.resolve(reply.applied);
         return null;
     });
-    const language = attachEditorLanguage(f.editor, f.provider, { codeActions: {}, reviewCommandEdit: () => {
+    const language = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, codeActions: { control: false }, reviewCommandEdit: () => {
         asked.resolve();
         return approval.promise;
     } });
@@ -145,8 +146,8 @@ const interruptions = {
 for (const [cause, interrupt] of Object.entries(interruptions)) {
     test(`an expired command review preserves the initial undo after ${cause}`, { timeout: 5000 }, async t => {
         const f = fixture(t);
-        const { codeActions: actions, dispose } = attachEditorLanguage(f.editor, f.provider, {
-            codeActions: { documents: () => [f.document(), f.companion] },
+        const { codeActions: actions, dispose } = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures,
+            codeActions: { control: false }, documents: () => [f.document(), f.companion],
             reviewCommandEdit: f.host.reviewActionEdit,
         });
         const stop = f.host.observeActions(f.editor, actions);

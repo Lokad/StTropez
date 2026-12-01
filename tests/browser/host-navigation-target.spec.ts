@@ -66,6 +66,7 @@ test("links and definitions retry a failed presentation and keep the requesting 
         links.attach("source", editor);
         const removeLinks = mountDocumentLinksPanel(document.getElementById("links")!, links);
         const detach = host.attach("source", editor), removePanel = mountNavigationPanel(document.getElementById("panel")!, host);
+        await provider.connect();
         editor.focus();
         return async () => {
             const loaded = destination && ws.observeDocument(destination.view.documentId);

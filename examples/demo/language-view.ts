@@ -1,11 +1,17 @@
 import { completionFeedback } from "../shared/language/completion-feedback.ts";
 import { attachEditorLanguage, isEditorIdle } from "../../src/browser/index.ts";
-import type { TextEditor, CompletionController, CompletionSnippet, NavigationOrigin } from "../../src/browser/index.ts";
+import type {
+    TextEditor,
+    CompletionController,
+    CompletionSnippet,
+    NavigationController,
+    NavigationOrigin
+} from "../../src/browser/index.ts";
 import type { LspWorkspace } from "../../src/protocol/index.ts";
 import type { DemoFile, DemoProject } from "./project.ts";
 import type { DemoLanguage } from "./language.ts";
 import { canOpenDemoHelp } from "./diagnostics.ts";
-import { mountDemoSymbols } from "./symbols.ts";
+import { demoSymbolOptions } from "./symbols.ts";
 import type { DemoSymbolTarget } from "./symbols.ts";
 import { demoActionPolicy, mountDemoActions } from "./actions.ts";
 import { mountLanguageCommands } from "./language-commands.ts";
@@ -42,7 +48,7 @@ export function mountDemoLanguage(
         snippetHost.append(snippetPanel);
         let controller: CompletionController | undefined;
         let renderedSnippet: CompletionSnippet | undefined;
-        let symbols: ReturnType<typeof mountDemoSymbols> | undefined;
+        let navigation: NavigationController | undefined;
         let actions: ReturnType<typeof mountDemoActions> | undefined;
         const commands = mountLanguageCommands(
             scope,
@@ -61,13 +67,13 @@ export function mountDemoLanguage(
                         editor.commands.run("hover.inspect");
                         break;
                     case "rename":
-                        symbols?.rename();
+                        editor.commands.run("rename.start");
                         break;
                     case "definition":
-                        symbols?.definition();
+                        void navigation?.request("definition");
                         break;
                     case "references":
-                        symbols?.references();
+                        void navigation?.request("references");
                         break;
                     case "quickfix":
                         editor.commands.run("quickfix.show");
@@ -132,14 +138,13 @@ export function mountDemoLanguage(
             try {
                 const idle = () => valid() && isEditorIdle(editor);
                 const tools = attachEditorLanguage(editor, provider, {
+                    ...demoSymbolOptions(scope, project, editor, open, commands.notice),
                     ...demoActionPolicy(workspace, file, language, idle),
-                    occurrences: {},
                     linkPolicy: links,
-                    completion: { filterManualCompletions: true, canCapture: valid, list: true },
-                    signature: { popup: true, canCapture: valid },
+                    completion: { filterManualCompletions: true },
+                    diagnostics: false,
+                    onError: reportError,
                     hover: {
-                        canCapture: idle,
-                        popup: true,
                         diagnostics: {
                             subscribe: language.state.subscribe,
                             getSnapshot() {
@@ -166,7 +171,7 @@ export function mountDemoLanguage(
                         else if (state.status === "ready") commands.feedback("signature", "", true);
                     })
                 );
-                symbols = mountDemoSymbols(scope, project, editor, provider, valid, open, commands.notice);
+                navigation = tools.navigation;
                 actions = mountDemoActions(scope, editor, tools.codeActions, idle);
                 scope.defer(controller.subscribe(render));
                 const ready = () => {

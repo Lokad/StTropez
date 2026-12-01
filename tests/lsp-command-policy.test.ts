@@ -79,6 +79,7 @@ test("explicit server route retains captured applyEdit ownership and does not au
 
 test("an action command cannot borrow a sibling feature's edit targets on the same scope", async t => {
     const f = clientFixture(t, undefined, undefined, { maxScopes: 1 });
+    await f.provider.connect();
     const owner = retainLspDocument(f.provider, f.source.id);
     const other = f.workspace.document(f.other.id);
     const sibling = owner.replace(new Map(), [other]);

@@ -1,3 +1,4 @@
+import { disabledLanguageFeatures } from "../../helpers/language-options.ts";
 import { type PanelPaging } from "../../../examples/shared/panel-actions.ts";
 import { createReviewKey } from "./panel-actions.ts";
 import { editPageSize, editPaging, readEditPage } from "./edit-review.ts";
@@ -79,10 +80,9 @@ export class HostRenameTools {
     readonly bindName = this.nameField.bind;
     attach(id: string, editor: TextEditor): () => void {
         if (this.disposed) throw new Error("Rename panel is disposed.");
-        const { rename: controller, dispose } = attachEditorLanguage(editor, this.provider, { rename: {
+        const { rename: controller, dispose } = attachEditorLanguage(editor, this.provider, { ...disabledLanguageFeatures, rename: { control: false },
             documents: () => this.host.workspace.getSnapshot().documents.filter(doc => doc.language !== null),
-            canCapture: this.host.canCapture,
-        } });
+        });
         const session = { id, editor, controller };
         return attachPanelSession(this.sessions, session, (signal, register) => {
             controller.subscribe(() => { if (this.owner === session) {

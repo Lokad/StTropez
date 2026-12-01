@@ -1,3 +1,4 @@
+import type { LanguageServices } from "./editor-language.ts";
 import { hoverMethod } from "../protocol/lsp-methods.ts";
 import { onAbort } from "./listen.ts";
 import { done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
@@ -5,7 +6,7 @@ import { isOffset } from "../core/bounds.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { controllerObservable } from "./controller-observable.ts";
 import { Store } from "../core/observable.ts";
-import { canInspectView, captureViewRequest, observeViewSource, type CapturedViewRequest } from "./captured-view.ts";
+import { isEditorIdle, captureViewRequest, observeViewSource, type CapturedViewRequest } from "./captured-view.ts";
 import type { Observable } from "../core/observable.ts";
 import type { DocumentationContent } from "../core/documentation.ts";
 import type { FoldIndex } from "../core/folding.ts";
@@ -13,7 +14,7 @@ import type { SelectionSet } from "../core/selections.ts";
 import { hoverClient, type LspHoverResult } from "../protocol/lsp-hover.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
 import { isStaleRequest } from "../protocol/wire.ts";
-import type { LspDiagnostic, LspPrepare } from "../protocol/index.ts";
+import type { LspDiagnostic } from "../protocol/index.ts";
 import type { OverlayPosition } from "./anchored-overlay.ts";
 import { mountHoverPopup, type HoverPopupOptions } from "./hover-popup.ts";
 import type { TextEditor } from "./text-editor.ts";
@@ -24,8 +25,8 @@ type MatchedDiagnostic = Range & Pick<Diagnostic, "message">;
 /** Hosts with project-wide analysis can supply the diagnostics they actually paint. */
 export type HoverDiagnostics = Observable<Readonly<{ diagnosticRevision: number; diagnostics: readonly Diagnostic[]; diagnosticsPending?: boolean }>>;
 export type HoverControllerOptions = Readonly<{
-    diagnostics?: HoverDiagnostics; canCapture?: () => boolean; prepareRequest?: LspPrepare; onError?: (error: unknown) => void;
-    popup?: boolean | HoverPopupOptions;
+    diagnostics?: HoverDiagnostics;
+    control?: boolean | HoverPopupOptions;
 }>;
 export type HoverSnapshot = Readonly<{
     status: "idle" | "pending" | "ready" | "empty" | "failed" | "expired" | "disposed";
@@ -42,7 +43,7 @@ type Inspection = { revision: number; selection: SelectionSet; folds: FoldIndex;
     stops: (() => void)[]; timer?: number; capture?: CapturedViewRequest; symbol?: LspHoverResult; failure?: ReturnType<typeof failed> };
 
 /** A mounted view owns the range, provider reply and diagnostic messages displayed together. */
-export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options: HoverControllerOptions): HoverController {
+export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options: HoverControllerOptions & LanguageServices): HoverController {
     const { workspace, view } = editor, win = editor.element.ownerDocument.defaultView!;
     const notifications = workspace.createNotificationScope(options.onError), cell = new Store(idle, notifications);
     const client = hoverClient(owner);
@@ -72,7 +73,7 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
         client.cancel();
     }
     function available(): boolean {
-        return !disposed && canInspectView(editor, options.canCapture);
+        return !disposed && isEditorIdle(editor);
     }
     const valid = (current: Inspection) => available() && view.getSnapshot().revision === current.revision
         && view.getSnapshot().selectionSet === current.selection && current.folds.sameProjection(view.folding.getSnapshot().index)
@@ -126,7 +127,7 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
             status("failed", error instanceof Error ? error.message : String(error));
         } else {
             // An action-only card still belongs to this source selection.
-            if (!(typeof options.popup === "object" && options.popup.actions)) release();
+            if (!(typeof options.control === "object" && options.control.actions)) release();
             status("empty", "No information at this position.", revision);
         }
     }
@@ -134,7 +135,7 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
         let timedOut = false;
         let symbol: LspHoverResult | null = null;
         try {
-            const result = client.run({ document: capture.document, offset: current.offset, prepare: options.prepareRequest }).result;
+            const result = client.run({ document: capture.document, offset: current.offset }).result;
             current.timer = win.setTimeout(() => {
                 timedOut = true;
                 client.cancel();
@@ -219,9 +220,9 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
     }
     const controller = Object.freeze({ request, cancel, dispose,
         ...controllerObservable(cell, "Hover", () => disposed, notifications) });
-    if (!options.popup) return controller;
+    if (!options.control) return controller;
     try {
-        const popup = mountHoverPopup(editor, controller, options.popup === true ? {} : options.popup,
+        const popup = mountHoverPopup(editor, controller, options.control === true ? {} : options.control,
             () => !owner.refusal(hoverMethod));
         return Object.freeze({ ...controller, request: popup.request, cancel: popup.cancel, dispose: function disposePopup() {
             if (disposed || notifications.deferCleanup(disposePopup)) return;

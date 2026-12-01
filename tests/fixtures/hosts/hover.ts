@@ -26,24 +26,23 @@ export class HostHoverTools {
     inspectCaret(id: string): boolean {
         return this.sessions.get(id)?.editor.commands.run("hover.inspect") ?? false;
     }
-    controllerOptions(editor: TextEditor, settings: Settings): HoverControllerOptions {
-        const { beforeRequest, canCapture } = this.options;
+    controllerOptions(editor: TextEditor): HoverControllerOptions {
+        const { canCapture } = this.options;
         return {
-            canCapture: () => canCapture?.(editor.view.documentId) ?? true,
-            popup: { beforeInspect: kind => {
-                if (!this.allowInspect(kind)) return false;
+            control: { beforeInspect: kind => {
+                if (canCapture?.(editor.view.documentId) === false || !this.allowInspect(kind)) return false;
                 const session = [...this.sessions.values()].find(item => item.editor === editor);
                 if (!session) return false;
                 if (session !== this.current) this.dismiss();
                 this.current = session;
                 return true;
             } },
-            ...(beforeRequest && { prepareRequest: access => {
-                const config = { ...settings };
-                delete settings.fault;
-                return beforeRequest(access, config);
-            } }),
         };
+    }
+    prepare(access: LspScopeAccess, settings: Settings) {
+        const config = { ...settings };
+        delete settings.fault;
+        return this.options.beforeRequest?.(access, config);
     }
     bind(id: string, editor: TextEditor, controller: HoverController, settings: Settings): () => void {
         const session = { editor, controller, settings };

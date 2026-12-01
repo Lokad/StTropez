@@ -1,4 +1,5 @@
-import { isMountedEditor } from "./captured-view.ts";
+import type { LanguageServices } from "./editor-language.ts";
+import { isMountedEditor, isEditorIdle } from "./captured-view.ts";
 import { emptyList } from "../core/empty-list.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
 import { controllerObservable } from "./controller-observable.ts";
@@ -26,9 +27,7 @@ export type DiagnosticSnapshot = Readonly<{
     diagnostics: readonly EditorDiagnostic[]; diagnosticRevision: number; diagnosticsPending: boolean;
     unversionedDiagnostics: readonly string[];
 }>;
-export type DiagnosticControllerOptions = Readonly<{
-    canCapture?: () => boolean; onError?: (error: unknown) => void;
-}>;
+export type DiagnosticControllerOptions = Readonly<{ paint?: boolean }>;
 export type DiagnosticController = Observable<DiagnosticSnapshot> & Readonly<{
     request: () => void; cancel: () => void; dispose: () => void;
 }>;
@@ -38,17 +37,17 @@ const empty: DiagnosticSnapshot = Object.freeze({ diagnostics: emptyList, diagno
 
 /** Displays pushed diagnostics for one view, including positions mapped while analysis is pending. */
 export function mountDiagnostic(editor: TextEditor, { scope, binding }: LspDocumentOwner,
-    options: DiagnosticControllerOptions): DiagnosticController {
+    options: DiagnosticControllerOptions & LanguageServices): DiagnosticController {
     const { workspace } = editor;
     const source = scope.observeDiagnostics(binding);
-    const layer = editor.decorations.add({ order: 40 });
+    const layer = options.paint ? editor.decorations.add({ order: 40 }) : undefined;
     const notifications = workspace.createNotificationScope(options.onError);
     const cell = new Store<DiagnosticSnapshot>(empty, notifications);
     let displayed: LspDiagnostics | null = null, disposed = false, stop: (() => void) | undefined;
     const available = () => !disposed && isMountedEditor(editor);
     const clear = () => {
         displayed = null;
-        if (cell.get() !== empty) { layer.clear(); notifications.publish(cell, empty); }
+        if (cell.get() !== empty) { layer?.clear(); notifications.publish(cell, empty); }
     };
     const update = () => {
         const state = source.getSnapshot(), result = state.result;
@@ -64,7 +63,7 @@ export function mountDiagnostic(editor: TextEditor, { scope, binding }: LspDocum
                 notifications.assertWritable();
                 const now = source.getSnapshot();
                 if (!available() || displayed !== result || now.result !== result || !now.isPlacementCurrent()
-                    || cell.get().diagnostics !== diagnostics || options.canCapture?.() === false) return false;
+                    || cell.get().diagnostics !== diagnostics || !isEditorIdle(editor)) return false;
                 return editor.reveal({ from, to, revision: result.snapshotRevision }, { select: true, focus: true }).status === "done";
             };
             diagnostics.push(Object.freeze({
@@ -72,7 +71,7 @@ export function mountDiagnostic(editor: TextEditor, { scope, binding }: LspDocum
                 ...(code !== undefined && { code }), ...(tags && { tags })
             }));
         }
-        layer.set(result.snapshotRevision, diagnostics.map(diagnosticDecoration));
+        layer?.set(result.snapshotRevision, diagnostics.map(diagnosticDecoration));
         notifications.publish(cell, Object.freeze({ diagnostics: Object.freeze(diagnostics), diagnosticRevision: result.snapshotRevision,
             diagnosticsPending: state.status === "pending", unversionedDiagnostics: Object.freeze(messages) }));
     };
@@ -92,7 +91,7 @@ export function mountDiagnostic(editor: TextEditor, { scope, binding }: LspDocum
         disposed = true;
         cancel();
 
-        layer.dispose();
+        layer?.dispose();
         cell.clearSnapshotListeners();
     };
     try { request(); } catch (error) { dispose(); throw error; }

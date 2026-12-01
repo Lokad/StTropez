@@ -1,3 +1,4 @@
+import { disabledLanguageFeatures } from "./helpers/language-options.ts";
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { attachEditorLanguage, type TextEditor } from "../src/browser/index.ts";
@@ -66,7 +67,7 @@ const sourceChanges = {
 for (const [cause, interrupt] of Object.entries(sourceChanges)) {
     test(`a delayed code action cannot edit its former source after ${cause}`, { timeout: 5000 }, async t => {
         const f = await fixture(t);
-        const actions = attachEditorLanguage(f.editor, f.provider, { codeActions: {} }).codeActions;
+        const actions = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, codeActions: { control: false } }).codeActions;
         const scopes = f.provider.snapshot().scopes;
         const lazy = { title: "Replace word", data: { id: 1 } };
         const resolved = { ...lazy, edit: { changes: { "generic:source": [{ range, newText: "late" }] } } };
@@ -97,7 +98,7 @@ for (const [cause, interrupt] of Object.entries(sourceChanges)) {
     const review = cause === "typing";
     test(`a delayed rename ${review ? "preview" : "edit"} expires after ${cause}`, { timeout: 5000 }, async t => {
         const f = await fixture(t);
-        const rename = attachEditorLanguage(f.editor, f.provider, { rename: {} }).rename;
+        const rename = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, rename: { control: false } }).rename;
         const edit = { changes: { "generic:source": [{ range, newText: "replacement" }] } };
         const held = holdReply(f, "textDocument/rename", edit);
         const pending = rename.request("replacement", { review });
@@ -119,7 +120,7 @@ for (const [cause, interrupt] of Object.entries(sourceChanges)) {
 
 test("a direct selection supersedes a pending review and applies the single resolved edit", { timeout: 5000 }, async t => {
     const f = await fixture(t);
-    const { codeActions } = attachEditorLanguage(f.editor, f.provider, { codeActions: {} });
+    const { codeActions } = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, codeActions: { control: false } });
     const lazy = { title: "Change word", data: 1 };
     f.peer.onRequest("textDocument/codeAction", () => [lazy]);
     const replacement = { range: { ...range, end: { line: 0, character: 5 } }, newText: "gamma" };
@@ -140,10 +141,10 @@ test("a direct selection supersedes a pending review and applies the single reso
 
 test("code action discovery settles before a cancelled or superseded provider replies", { timeout: 5000 }, async t => {
     const f = await fixture(t);
-    let available = false;
-    const actions = attachEditorLanguage(f.editor, f.provider, { codeActions: { canCapture: () => available } }).codeActions;
+    const releaseInput = f.workspace.beginInput(f.editor.view);
+    const actions = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, codeActions: { control: false } }).codeActions;
     assert.deepEqual(await actions.request(), { status: "refused", reason: "unavailable-view" });
-    available = true;
+    releaseInput();
     const held = holdReply(f, "textDocument/codeAction", [{ title: "Retired" }]);
     const previous = actions.request();
     await held.received;
@@ -171,7 +172,7 @@ test("code action discovery settles before a cancelled or superseded provider re
 
 test("a rename request returns its preview, refusal or provider error", async t => {
     const f = await fixture(t);
-    const rename = attachEditorLanguage(f.editor, f.provider, { rename: {} }).rename;
+    const rename = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, rename: { control: false } }).rename;
     assert.deepEqual(await rename.request(""), { status: "refused", reason: "empty-name" });
     assert.equal(f.sent("textDocument/rename").length, 0);
     const before = f.document();
@@ -209,7 +210,7 @@ test("a rename preview expires when its attachment closes or the provider discon
     const f = await fixture(t);
     const source = f.document();
     f.peer.onRequest("textDocument/rename", () => ({ changes: { "generic:source": [{ range, newText: "next" }] } }));
-    const attach = () => attachEditorLanguage(f.editor, f.provider, { rename: {} });
+    const attach = () => attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, rename: { control: false } });
     const original = attach();
     const first = await original.rename.request("next", { review: true });
     assert.equal(first.status, "done");
@@ -232,7 +233,7 @@ test("a rename preview expires when its attachment closes or the provider discon
 test("direct rename applies its whole project in one undo step or refuses it", async t => {
     const f = await fixture(t);
     const other = () => f.workspace.document(f.other.id);
-    const { rename } = attachEditorLanguage(f.editor, f.provider, { rename: { documents: () => [other()] } });
+    const { rename } = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, rename: { control: false }, documents: () => [other()] });
     let previews = 0;
     rename.subscribe(() => { if (rename.getSnapshot().preview) previews++; });
     const before = [f.document(), other()];
@@ -269,11 +270,10 @@ for (const method of ["textDocument/codeAction", "textDocument/rename", "textDoc
             await finish.promise;
         };
         const before = f.workspace.diagnostics().leases;
-        const controller = method === "textDocument/codeAction" ? attachEditorLanguage(f.editor, f.provider, { codeActions: { prepareRequest: prepare } }).codeActions
-            : method === "textDocument/rename" ? attachEditorLanguage(f.editor, f.provider, { rename: { prepareRequest: () => prepare } }).rename
-            : attachEditorLanguage(f.editor, f.provider, { colors: {
-                prepareRequest: kind => (kind === "discovery") === (method === "textDocument/documentColor") ? prepare : undefined,
-            } }).colors;
+        const options = { ...disabledLanguageFeatures, prepare: (feature: string) => feature === method ? prepare() : undefined };
+        const controller = method === "textDocument/codeAction" ? attachEditorLanguage(f.editor, f.provider, { ...options, codeActions: { control: false } }).codeActions
+            : method === "textDocument/rename" ? attachEditorLanguage(f.editor, f.provider, { ...options, rename: { control: false } }).rename
+            : attachEditorLanguage(f.editor, f.provider, { ...options, colors: { control: false, paint: false } }).colors;
         const run = async () => {
             if (!("dismissPreview" in controller)) return controller.request("next");
             if (method === "textDocument/documentColor") return controller.request();
@@ -306,8 +306,8 @@ test("requests expire an obsolete project capture before contacting the provider
     const f = await fixture(t);
     const other = f.workspace.document(f.other.id);
     const project = { documents: () => [other] };
-    const { rename, links, codeActions } = attachEditorLanguage(f.editor, f.provider, {
-        rename: project, links: project, codeActions: project,
+    const { rename, links, codeActions } = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures,
+        ...project, rename: { control: false }, links: { paint: false }, codeActions: { control: false },
     });
     f.workspace.edit({ documentId: other.id, expectedRevision: other.revision,
         edits: [{ from: 0, to: 0, insert: "new " }], origin: "human" });
@@ -329,7 +329,7 @@ const colorChanges = {
 for (const [cause, interrupt] of Object.entries(colorChanges)) {
     test(`a delayed color presentation loses its edit target after ${cause}`, { timeout: 5000 }, async t => {
         const f = await fixture(t);
-        const { colors } = attachEditorLanguage(f.editor, f.provider, { colors: {} });
+        const { colors } = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, colors: { control: false, paint: false } });
         const red = { red: 1, green: 0, blue: 0, alpha: 1 };
         const presentation = [{ label: "red", textEdit: { range, newText: "#f00" } }];
         f.peer.onRequest("textDocument/documentColor", () => [{ range, color: red }]);
@@ -367,7 +367,7 @@ for (const [cause, interrupt] of Object.entries(colorChanges)) {
 
 test("color choices belong to the presentation request that returned them", { timeout: 5000 }, async t => {
     const f = await fixture(t);
-    const language = attachEditorLanguage(f.editor, f.provider, { colors: {}, hover: {} });
+    const language = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, colors: { control: false, paint: false }, hover: { control: false } });
     const { colors } = language;
     const attached = f.provider.snapshot();
     const red = { red: 1, green: 0, blue: 0, alpha: 1 };
@@ -420,8 +420,8 @@ test("a second pane takes over a shared color scan when the first pane closes", 
     const secondView = f.workspace.createDocumentView(f.source.id);
     const firstLayers = createDecorationLayers(f.document, () => {}, () => true);
     const secondLayers = createDecorationLayers(f.document, () => painted.resolve(), () => true);
-    const first = attachEditorLanguage({ ...f.editor, decorations: firstLayers.handle }, f.provider, { colors: { swatches: true } });
-    const second = attachEditorLanguage({ ...f.editor, view: secondView, decorations: secondLayers.handle }, f.provider, { colors: { swatches: true } });
+    const first = attachEditorLanguage({ ...f.editor, decorations: firstLayers.handle }, f.provider, { ...disabledLanguageFeatures, colors: { control: false, paint: true } });
+    const second = attachEditorLanguage({ ...f.editor, view: secondView, decorations: secondLayers.handle }, f.provider, { ...disabledLanguageFeatures, colors: { control: false, paint: true } });
     try {
         await old.received;
         f.select();
@@ -458,8 +458,8 @@ test("a painted link resolves on its clicked pane after the scanning pane closes
     const a = createDecorationLayers(f.document, () => {}, () => true);
     const b = createDecorationLayers(f.document, () => painted.resolve(), () => true);
     const initial = f.provider.snapshot().scopes;
-    const first = attachEditorLanguage({ ...f.editor, decorations: a.handle }, f.provider, { links: { paint: true } });
-    const second = attachEditorLanguage({ ...f.editor, view: sibling, decorations: b.handle }, f.provider, { links: { paint: true } });
+    const first = attachEditorLanguage({ ...f.editor, decorations: a.handle }, f.provider, { ...disabledLanguageFeatures, links: { paint: true } });
+    const second = attachEditorLanguage({ ...f.editor, view: sibling, decorations: b.handle }, f.provider, { ...disabledLanguageFeatures, links: { paint: true } });
     try {
         await scan.received;
         f.select();
@@ -507,9 +507,9 @@ const linkChanges = {
 for (const [cause, interrupt] of Object.entries(linkChanges)) {
     test(`a delayed link reply leaves no destination after ${cause}`, { timeout: 5000 }, async t => {
         const f = await fixture(t);
-        const { links } = attachEditorLanguage(f.editor, f.provider, { links: {
+        const { links } = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, links: { paint: false },
             documents: () => [f.workspace.document(f.other.id)],
-        } });
+        });
         const answer = [{ range, target: "generic:other" }];
         const held = holdReply(f, "textDocument/documentLink", answer);
         const pending = links.request();
@@ -526,7 +526,7 @@ for (const [cause, interrupt] of Object.entries(linkChanges)) {
 
 test("a captured link cannot open a replacement at the same range", { timeout: 5000 }, async t => {
     const f = await fixture(t);
-    const { links } = attachEditorLanguage(f.editor, f.provider, { links: {} });
+    const { links } = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, links: { paint: false } });
     const lazy = { range, data: 1 };
     f.peer.onRequest("textDocument/documentLink", () => [lazy]);
     const first = await links.request();
@@ -555,12 +555,12 @@ test("a captured link cannot open a replacement at the same range", { timeout: 5
 test("cancelling while collecting link targets releases the project and permits a fresh lookup", async t => {
     const f = await fixture(t);
     let cancel = true;
-    const { links } = attachEditorLanguage(f.editor, f.provider, { links: {
+    const { links } = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, links: { paint: false },
         documents() {
             if (cancel) links.cancel();
             return [f.workspace.document(f.other.id)];
         },
-    } });
+    });
     f.peer.onRequest("textDocument/documentLink", () => [{ range, target: "generic:other" }]);
     const leases = f.workspace.diagnostics().leases;
     assert.deepEqual(await links.request(), { status: "stale" });
@@ -586,7 +586,7 @@ test("a diagnostic tracks its text through an edit and a fresh push replaces the
         },
     };
     const before = f.provider.snapshot();
-    const language = attachEditorLanguage(editor, f.provider, { diagnostics: {}, hover: {} });
+    const language = attachEditorLanguage(editor, f.provider, { ...disabledLanguageFeatures, diagnostics: {}, hover: { control: false } });
     const controller = language.diagnostics;
     t.after(() => { language.dispose(); layers.dispose(); });
     const marks = () => {

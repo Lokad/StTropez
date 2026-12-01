@@ -1,3 +1,4 @@
+import type { LanguageServices } from "./editor-language.ts";
 import { onAbort } from "./listen.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { Store, type Observable, type NotificationScope } from "../core/observable.ts";
@@ -20,10 +21,6 @@ export function changedDocument(doc: DocumentSnapshot): ChangedDocument {
     return Object.freeze({ document: doc.id, title: doc.title });
 }
 
-export type LanguageCommandOptions = Readonly<{
-    documents?: () => readonly DocumentSnapshot[];
-    canCapture?: (id: DocumentId) => boolean;
-}>;
 export type CommandEditReviewer = (request: LspApplyEdit, context: LspRequestContext) => boolean | Promise<boolean>;
 export type LanguageCommands = Observable<readonly ChangedDocument[]> & Readonly<{
     run: (name: string, args?: readonly JsonValue[]) => Promise<Outcome<readonly ChangedDocument[]>>;
@@ -32,12 +29,9 @@ export type LanguageCommands = Observable<readonly ChangedDocument[]> & Readonly
 }>;
 
 /** Retain the requesting view and its exact edit targets until the caller releases the operation. */
-export function captureEditCommand(editor: TextEditor, options: LanguageCommandOptions, expire: () => void, selectionBound = true) {
-    const { view } = editor;
-    function available(id: DocumentId) {
-        return isEditorIdle(editor) && (options.canCapture?.(id) ?? true);
-    }
-    const capture = () => captureRequest(editor, { available: () => available(view.documentId) }, selectionBound);
+export function captureEditCommand(editor: TextEditor, options: LanguageServices, expire: () => void, selectionBound = true) {
+    const available = () => isEditorIdle(editor);
+    const capture = () => captureRequest(editor, { available }, selectionBound);
     const first = capture();
     if (!first) return;
     let source = first;
@@ -64,7 +58,7 @@ export function captureEditCommand(editor: TextEditor, options: LanguageCommandO
             project.capture(first.document, options.documents?.());
         },
         current() {
-            return valid && source.isCurrent() && project.allows(options);
+            return valid && source.isCurrent();
         },
         renew() {
             const previous = source;
@@ -119,15 +113,15 @@ export function commandTransaction(editor: TextEditor, captured: CapturedCommand
     return { write, changes, scope };
 }
 
-export function mountLanguageCommands(editor: TextEditor, owner: LspDocumentOwner, options: LanguageCommandOptions,
+export function mountLanguageCommands(editor: TextEditor, owner: LspDocumentOwner, options: LanguageServices,
     reviewEdit?: CommandEditReviewer): LanguageCommands {
     const events = new AbortController();
-    const scope = editor.workspace.createNotificationScope();
+    const scope = editor.workspace.createNotificationScope(options.onError);
     const changes = new Store<readonly ChangedDocument[]>(emptyList, scope);
     const publish = (next: readonly ChangedDocument[]) => scope.publish(changes, next);
     let active: CapturedCommand | undefined;
     let bindings: ReadonlyMap<string, LspDocument> = new Map();
-    const runner = commandRunner(owner.scope, undefined, snapshots => bindings = owner.replace(bindings, snapshots));
+    const runner = commandRunner(owner.scope, undefined, snapshots => bindings = owner.replace(bindings, snapshots), owner.prepare);
     function cancel() {
         const captured = active;
         if (!captured || scope.deferCancel(() => { if (active === captured) cancel(); })) return;

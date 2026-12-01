@@ -1,3 +1,4 @@
+import { disabledLanguageFeatures } from "./helpers/language-options.ts";
 import { editorState } from "./helpers/editor-state.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -23,7 +24,7 @@ test("occurrences coalesce refreshes and bound busy retries from the actual debo
             assert.equal(tasks.size, 1); const [id, task] = tasks.entries().next().value!;
             assert.equal(task.delay, delay); assert.ok(elapsed >= delay); tasks.delete(id); time += elapsed; task.run();
         };
-        const language = attachEditorLanguage(editor, f.provider, { occurrences: delay === undefined ? {} : { delayMs: delay } });
+        const language = attachEditorLanguage(editor, f.provider, { ...disabledLanguageFeatures, occurrences: delay === undefined ? {} : { delayMs: delay } });
         const controller = language.occurrences;
         let stopReady = () => {};
         try {

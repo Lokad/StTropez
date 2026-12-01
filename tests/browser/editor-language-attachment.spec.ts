@@ -1,10 +1,11 @@
+import { disabledLanguageFeatures } from "../helpers/language-options.ts";
 import { mountShadowEditor } from "./shadow-editor.ts";
 import { isolatedTest, expect } from "./fixtures.ts";
 import { presentationTest as test } from "./presentation-fixture.ts";
 import { paintedCharacter } from "../helpers/painted-character.ts";
 
 test("a saved color action cannot open or displace a picker after editing and Undo", async ({ page }) => {
-    const fixture = await page.evaluateHandle(async () => {
+    const fixture = await page.evaluateHandle(async disabled => {
         const path = "/presentation-fixture/";
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { BrowserLspWorkspace, attachEditorLanguage, mountTextEditor, openWebSocketTransport } =
@@ -18,7 +19,7 @@ test("a saved color action cannot open or displace a picker after editing and Un
         const provider = new BrowserLspWorkspace(workspace, {
             connect: signal => openWebSocketTransport("ws://" + location.host + "/lsp-fixture", { signal }),
         });
-        const { colors } = attachEditorLanguage(editor, provider, { colors: { picker: true } });
+        const { colors } = attachEditorLanguage(editor, provider, { ...disabled, colors: { control: true } });
         await provider.connect();
         async function discover() {
             const result = await colors.request();
@@ -32,7 +33,7 @@ test("a saved color action cannot open or displace a picker after editing and Un
             open: async () => colors.openPicker(await discover()),
             dispose() { editor.dispose(); provider.dispose(); },
         };
-    });
+    }, disabledLanguageFeatures);
     const source = page.getByRole("textbox", { name: "Colors", exact: true });
     await source.press("End");
     await source.press("x");
@@ -48,7 +49,7 @@ test("a saved color action cannot open or displace a picker after editing and Un
 });
 
 test("definition lookup uses its attached scope and recovers from a refused mount", async ({ page }) => {
-    const fixture = await page.evaluateHandle(async () => {
+    const fixture = await page.evaluateHandle(async disabled => {
         const path = "/presentation-fixture/";
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { BrowserLspWorkspace, attachEditorLanguage, mountTextEditor, openWebSocketTransport } =
@@ -68,26 +69,26 @@ test("definition lookup uses its attached scope and recovers from a refused moun
         const before = ownership();
         let refusal = "", retiredHits = 0, pointerHits = 0;
         try {
-            attachEditorLanguage(editor, provider, { navigation: { linkAt() { retiredHits++; return undefined; } } });
+            attachEditorLanguage(editor, provider, { ...disabled, navigation: { control: false, linkAt() { retiredHits++; return undefined; } } });
         } catch (error) { refusal = String(error); }
         const after = ownership();
         occupied.dispose();
         let cancelLookup = true;
         let prepared = 0;
-        const language = attachEditorLanguage(editor, provider, {
-            navigation: {
+        const language = attachEditorLanguage(editor, provider, { ...disabled,
+            navigation: { control: false,
                 linkAt() { pointerHits++; return undefined; },
-                documents() {
+            },
+            documents() {
                     if (cancelLookup) {
                         cancelLookup = false;
                         navigation.cancel();
                     }
                     return [workspace.document(source.id)];
                 },
-                prepareRequest() { prepared++; return undefined; },
-            },
+            prepare() { prepared++; return undefined; },
         });
-        const sibling = attachEditorLanguage(editor, provider, { rename: {} });
+        const sibling = attachEditorLanguage(editor, provider, { ...disabled, rename: { control: false } });
         sibling.dispose();
         sibling.dispose();
         const { navigation } = language;
@@ -100,7 +101,7 @@ test("definition lookup uses its attached scope and recovers from a refused moun
                 return result.status === "failed" && result.error instanceof Error ? result.error.message : result.status;
             },
             finish() { language.dispose(); provider.dispose(); editor.dispose(); } };
-    });
+    }, disabledLanguageFeatures);
     expect(await fixture.evaluate(f => f.refusal)).toContain("scope limit");
     expect(await fixture.evaluate(f => f.after)).toEqual(await fixture.evaluate(f => f.before));
     expect(await fixture.evaluate(f => f.lookup())).toBe("stale");
@@ -120,7 +121,7 @@ test("definition lookup uses its attached scope and recovers from a refused moun
 });
 
 test("signature help can release focus to a host field and recover from a refused mount", async ({ page }) => {
-    const fixture = await page.evaluateHandle(async () => {
+    const fixture = await page.evaluateHandle(async disabled => {
         const path = "/presentation-fixture/";
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { BrowserLspWorkspace, attachEditorLanguage, mountTextEditor, openWebSocketTransport } =
@@ -134,7 +135,7 @@ test("signature help can release focus to a host field and recover from a refuse
         const caret = text.indexOf(")"); editor.view.setSelection({ expectedRevision: 0, selection: { anchor: caret, head: caret } }); editor.focus();
         const connect = (signal: AbortSignal) => openWebSocketTransport("ws://" + location.host + "/lsp-fixture", { signal });
         const provider = new BrowserLspWorkspace(workspace, { connect, maxScopes: 1 });
-        const mount = () => attachEditorLanguage(editor, provider, { signature: {}, hover: {} });
+        const mount = () => attachEditorLanguage(editor, provider, { ...disabled, signature: { control: false }, hover: { control: false } });
         let tools = mount();
         const offline = [(await tools.signature.request()).status, (await tools.hover.request()).status,
             provider.getSnapshot().phase];
@@ -144,7 +145,7 @@ test("signature help can release focus to a host field and recover from a refuse
             tryRetired() {
                 tools.dispose();
                 const retired = new BrowserLspWorkspace(workspace, { connect }); retired.dispose();
-                try { attachEditorLanguage(editor, retired, { signature: {} }); } catch (error) { return String(error); }
+                try { attachEditorLanguage(editor, retired, { ...disabled, signature: { control: false } }); } catch (error) { return String(error); }
             },
             registered: () => editor.commands.list().filter(command => command.id.startsWith("signature.")).map(command => command.id),
             remount() { tools = mount(); editor.focus(); },
@@ -161,7 +162,7 @@ test("signature help can release focus to a host field and recover from a refuse
             binding() { const { scopes, documentParticipants } = provider.snapshot(); return [scopes, documentParticipants]; },
             finish() { editor.dispose(); provider.dispose(); },
             owners() { const { views, subscriptions, leases } = workspace.diagnostics(); return { views, subscriptions, leases }; } };
-    });
+    }, disabledLanguageFeatures);
     const source = page.getByRole("textbox", { name: "Source" }), field = page.getByRole("textbox", { name: "Host field" });
     expect(await fixture.evaluate(f => f.offline)).toEqual(["refused", "refused", "disconnected"]);
     await source.press("Control+Shift+Space");
@@ -190,7 +191,7 @@ test("signature help can release focus to a host field and recover from a refuse
 
 isolatedTest("a read-only pane can inspect links and refuses completion on the shared connection", async ({ page }) => {
     await mountShadowEditor(page, true);
-    const result = await page.evaluate(async () => {
+    const result = await page.evaluate(async disabled => {
         const path = "/shadow-focus/browser.js";
         const { mountTextEditor, attachEditorLanguage } = await import(path) as typeof import("../../src/browser/index.ts");
         const { workspace, source, editor, provider, dispose } = window.shadowFocus;
@@ -199,8 +200,8 @@ isolatedTest("a read-only pane can inspect links and refuses completion on the s
         const host = document.createElement("div"); document.body.append(host);
         const second = mountTextEditor(host, workspace, source.id, { readOnly: true });
         try {
-            const language = attachEditorLanguage(second, provider!, {
-                links: {}, completion: { list: true }, codeActions: { popup: true }, commands: {},
+            const language = attachEditorLanguage(second, provider!, { ...disabled,
+                links: { paint: false }, completion: { control: true }, codeActions: { control: true }, commands: {},
             });
             const { links, completion, codeActions, commands } = language;
             editor.dispose();
@@ -210,10 +211,10 @@ isolatedTest("a read-only pane can inspect links and refuses completion on the s
                 fixesOffered: second.commands.get("quickfix.show")?.enabled, fixes: await codeActions.request(),
                 command: await commands.run("edit") };
             language.dispose();
-            const inspection = attachEditorLanguage(second, provider!, { codeActions: { listWhenReadOnly: true } });
+            const inspection = attachEditorLanguage(second, provider!, { ...disabled, codeActions: { control: false, listWhenReadOnly: true } });
             return { ...result, listing: (await inspection.codeActions.request()).status };
         } finally { second.dispose(); host.remove(); await dispose(); }
-    });
+    }, disabledLanguageFeatures);
     expect(result).toEqual({ status: "ready", sameConnection: true, offered: false,
         completion: { status: "refused", reason: "not-writable" }, fixesOffered: false,
         fixes: { status: "refused", reason: "read-only" }, command: { status: "refused", reason: "read-only" }, listing: "done" });

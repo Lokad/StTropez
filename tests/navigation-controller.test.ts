@@ -1,3 +1,4 @@
+import { disabledLanguageFeatures } from "./helpers/language-options.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { attachEditorLanguage } from "../src/browser/index.ts";
@@ -9,7 +10,7 @@ test("definition and reference choices expire with their request, authority and 
     const f = clientFixture(t);
     const mount = () => {
         const { editor, dispose } = controllerEditor(f.workspace, f.source.id);
-        const { navigation } = attachEditorLanguage(editor, f.provider, { navigation: { resultLifetime: "view" } });
+        const { navigation } = attachEditorLanguage(editor, f.provider, { ...disabledLanguageFeatures, navigation: { control: false, resultLifetime: "view" } });
         return { editor, navigation, dispose };
     };
     const first = mount();

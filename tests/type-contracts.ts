@@ -1,6 +1,6 @@
 import type { DiscoveredFold, DocumentSnapshot, DocumentView, TextResourceOptions } from "../src/index.ts";
-import type { TextViewport } from "../src/browser/index.ts";
-import type { JsonValue, LspDocument, LspWorkspaceScope } from "../src/protocol/index.ts";
+import { attachEditorLanguage, type EditorLanguageOptions, type TextEditor, type TextViewport } from "../src/browser/index.ts";
+import type { JsonValue, LspWorkspace, LspDocument, LspWorkspaceScope } from "../src/protocol/index.ts";
 import type { JsonRpcConnection, LspSession } from "../src/kernels/index.ts";
 
 export function providerOptions(group: string | undefined, version: string | undefined) {
@@ -55,4 +55,16 @@ export function protocolScopeContract(scope: LspWorkspaceScope): void {
     scope.release();
     // @ts-expect-error Only the provider owner can shut down the shared session.
     scope.shutdown();
+}
+
+export function languageAttachment(editor: TextEditor, provider: LspWorkspace, options: EditorLanguageOptions): void {
+    attachEditorLanguage(editor, provider).hover.cancel();
+    const scoped = attachEditorLanguage(editor, provider, { completion: false });
+    scoped.hover.cancel();
+    // @ts-expect-error Disabled features have no controller.
+    scoped.completion.cancel();
+    // @ts-expect-error A runtime option may disable hover.
+    attachEditorLanguage(editor, provider, options).hover.cancel();
+    // @ts-expect-error Only named features can be attached.
+    attachEditorLanguage(editor, provider, { hover: {}, completions: {} });
 }

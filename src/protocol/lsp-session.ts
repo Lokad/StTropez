@@ -56,7 +56,9 @@ export type LspSessionOptions = Readonly<{ connect: (context: LspConnectContext)
     /** Opt in when the host presents the documented Markdown subset for hover/signature help. */
     markdownDocumentation?: boolean;
     /** Fixed request methods. When omitted, initialize advertises every supported request method. */
-    features?: readonly LspFeature[]; diagnostics?: boolean; workspaceEdits?: boolean; applyEdit?: boolean; pathForUri?: LspUriPath; maxDocuments?: number; maxDocumentUnits?: number; maxTotalUnits?: number;
+    features?: readonly LspFeature[]; diagnostics?: boolean;
+    /** Advertise transactional text workspace edits. Defaults to false unless applyEdit is enabled. */
+    workspaceEdits?: boolean; applyEdit?: boolean; pathForUri?: LspUriPath; maxDocuments?: number; maxDocumentUnits?: number; maxTotalUnits?: number;
     rpc?: Pick<RpcOptions, "timeoutMs" | "maxPending" | "maxMessageUnits" | "maxJsonNodes">; onError?: (error: Error) => void }>;
 type SelectorEntry = { snapshot: LspSelectorDocument; selectors?: { generation: number; values: Map<LspSelector, boolean> } };
 type ChangeHint = LspChangeHint & { ranges?: readonly Pick<TextEdit, "from" | "to">[] | undefined };

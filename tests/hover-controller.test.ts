@@ -1,3 +1,4 @@
+import { disabledLanguageFeatures } from "./helpers/language-options.ts";
 import { editorState } from "./helpers/editor-state.ts";
 import test from "node:test";
 import type { TestContext } from "node:test";
@@ -17,7 +18,7 @@ async function fixture(t: TestContext, text: string, diagnostics?: HoverDiagnost
     const editor = { workspace, view, signal: mount.signal,
         element: { ownerDocument: owner, isConnected: true }, ...editorState(),
         activity: () => ({ input: "idle", disposed: false }), focus: () => { throw new Error("Hover moved focus."); } } as unknown as TextEditor;
-    const language = attachEditorLanguage(editor, provider, { hover: diagnostics ? { diagnostics } : {} });
+    const language = attachEditorLanguage(editor, provider, { ...disabledLanguageFeatures, hover: { control: false, ...(diagnostics && { diagnostics }) } });
     await provider.connect();
     await settled();
     const hover = language.hover, leases = workspace.diagnostics().leases;

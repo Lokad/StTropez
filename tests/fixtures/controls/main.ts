@@ -32,22 +32,16 @@ const provider = new BrowserLspWorkspace(workspace, {
     connect: signal => openWebSocketTransport(new URL("/lsp-fixture", location.href.replace(/^http/, "ws")).href, { signal }),
 });
 const language = attachEditorLanguage(editor, provider, {
-    navigation: { chooser: {} },
-    rename: { popup: true },
-    colors: { picker: "apply-on-change" },
+    colors: { control: "apply-on-change" },
     reviewCommandEdit: () => false,
     codeActions: {
-        popup: true,
         commandPolicy: ({ command }) => command === "fixture.status" ? { kind: "server" } : null,
     },
-    completion: { list: true },
-    signature: { popup: true },
-    links: { paint: true },
     linkPolicy: {
         canOpenLink: uri => uri.startsWith("file:///"),
         openLink: uri => { editor.element.dataset.openedLink = uri; },
     },
-    hover: { popup: {
+    hover: { control: {
         actions: point => [{ label: "Inspect offset", run() { editor.element.dataset.inspectedOffset = String(point.offset); } }],
     } },
 });

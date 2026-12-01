@@ -348,9 +348,7 @@ Choose **Connect**, focus the first pane and press Ctrl+Space. Use the arrows an
 suggestion.
 
 ```js file=app.js
-const language = attachEditorLanguage(editor, provider, {
-    completion: { list: true }, diagnostics: {}
-});
+const language = attachEditorLanguage(editor, provider);
 const { completion, diagnostics } = language;
 const languageStatus = document.createElement("output");
 toolbar.append(languageStatus);

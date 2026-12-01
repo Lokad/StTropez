@@ -1,3 +1,4 @@
+import { disabledLanguageFeatures } from "../../helpers/language-options.ts";
 import { fixtureRequests, type FixturePolicy } from "../language/fixture-requests.ts";
 import { panelPaging, type PanelPaging } from "../../../examples/shared/panel-actions.ts";
 import { createReviewKey } from "./panel-actions.ts";
@@ -143,10 +144,11 @@ export class HostDocumentColors {
             this.publish();
         });
         const working = source.key.variant === "working";
-        const { colors: controller, dispose } = attachEditorLanguage(editor, this.options.provider, { colors: {
-            swatches: working && ((item: LspDocumentColor) => { this.active = s; this.start(false, item); }),
-            canCapture: () => this.host.canCapture(editor.view.documentId),
-            prepareRequest: kind => this.options.prepare(kind, this.fixture.take()),
+        const { colors: controller, dispose } = attachEditorLanguage(editor, this.options.provider, { ...disabledLanguageFeatures,
+            prepare: (method, scope) => this.options.prepare(
+                method === "textDocument/colorPresentation" ? "presentation" : "discovery", this.fixture.take())(scope),
+            colors: { control: false,
+            paint: working && ((item: LspDocumentColor) => { this.active = s; this.start(false, item); }),
         } });
         const s: Session = { id, editor, controller };
         return attachPanelSession(this.sessions, s, (signal, register) => {

@@ -184,8 +184,8 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`EditorDiagnostic`](../src/browser/diagnostic-controller.ts) | type |  |
 | [`EditorEditIntent`](../src/browser/text-editor.ts) | type |  |
 | [`EditorKeymap`](../src/browser/command-registry.ts) | type | Bind shortcuts for this mount and forward a shared shortcut from a host control. |
-| [`EditorLanguageAttachment`](../src/browser/editor-language.ts) | type | The selected controllers and one disposer for their shared attachment. |
-| [`EditorLanguageOptions`](../src/browser/editor-language.ts) | type | Select the language features to attach to this editor and configure their UI. |
+| [`EditorLanguageAttachment`](../src/browser/editor-language.ts) | type |  |
+| [`EditorLanguageOptions`](../src/browser/editor-language.ts) | type | Features and their controls are enabled unless the host disables them. |
 | [`EditorPasteHandler`](../src/browser/text-editor.ts) | type | Read custom formats during the paste event and return a converter for the captured insertion. |
 | [`EditorRevealOptions`](../src/browser/text-editor.ts) | type | Set scrolling, selection and focus behavior for a destination. |
 | [`EditorSettings`](../src/browser/text-editor.ts) | type |  |
@@ -217,7 +217,6 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`InlineDecoration`](../src/browser/viewport.ts) | type |  |
 | [`InputConflictDetail`](../src/browser/input-events.ts) | type | A recovery notification, not permission to apply an edit. |
 | [`isEditorIdle`](../src/browser/captured-view.ts) | function | A mounted, enabled editor with no composition, insertion or replacement in progress. |
-| [`LanguageCommandOptions`](../src/browser/language-command.ts) | type |  |
 | [`LanguageCommands`](../src/browser/language-command.ts) | type |  |
 | [`LanguageConfiguration`](../src/browser/text-editor.ts) | type | Editing rules, line coloring and fold discovery shared by the panes that display a language. |
 | [`LineClass`](../src/browser/viewport.ts) | type |  |

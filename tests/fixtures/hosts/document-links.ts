@@ -1,3 +1,4 @@
+import { disabledLanguageFeatures } from "../../helpers/language-options.ts";
 import { fixtureRequests, type FixturePolicy } from "../language/fixture-requests.ts";
 import { createPanelKeyBinding, focusResult, registerResultArrows } from "./panel-keys.ts";
 import { attachPanelSession } from "./editor-attachment.ts";
@@ -111,14 +112,14 @@ export class HostDocumentLinks {
             this.active = undefined;
             this.publish();
         });
-        const { links: controller, dispose } = attachEditorLanguage(editor, this.options.provider, { links: {
-            paint: !this.disconnected,
-            documents: () => [...(this.route?.documents.values() ?? [])], canCapture: this.host.canCapture,
-            prepareRequest: () => {
+        const { links: controller, dispose } = attachEditorLanguage(editor, this.options.provider, { ...disabledLanguageFeatures, links: { paint: !this.disconnected },
+            documents: () => [...(this.route?.documents.values() ?? [])],
+            prepare: (method, scope) => {
+                if (method !== "textDocument/documentLink") return;
                 const aliases = [...this.aliases].map(([module, id]) => ({ module, uri: this.host.workspace.document(id).language!.uri }));
-                return this.options.prepare(aliases, this.fixture.take());
+                return this.options.prepare(aliases, this.fixture.take())(scope);
             },
-        } });
+        });
         const session = { id, editor, controller };
         return attachPanelSession(this.sessions, session, (signal, register) => {
             const stop = controller.subscribe(() => {

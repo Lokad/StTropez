@@ -1,3 +1,4 @@
+import type { LanguageServices } from "./editor-language.ts";
 import { codeActionMethod } from "../protocol/lsp-methods.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { controllerObservable } from "./controller-observable.ts";
@@ -8,8 +9,8 @@ import type { DocumentId } from "../core/workspace.ts";
 import { actionClient, type LspActionResult } from "../protocol/lsp-actions.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
 import { isStaleRequest } from "../protocol/wire.ts";
-import type { LspCodeAction, LspCommandPolicy, LspPrepare, LspEditNotes } from "../protocol/index.ts";
-import { captureEditCommand, commandTransaction, type CapturedCommand, type ChangedDocument, type CommandEditReviewer, type LanguageCommandOptions } from "./language-command.ts";
+import type { LspCodeAction, LspCommandPolicy, LspEditNotes } from "../protocol/index.ts";
+import { captureEditCommand, commandTransaction, type CapturedCommand, type ChangedDocument, type CommandEditReviewer } from "./language-command.ts";
 import { writableEdit } from "./edit-project.ts";
 import type { TextEditor } from "./text-editor.ts";
 
@@ -27,13 +28,12 @@ export type CodeActionSnapshot = Readonly<{
     message: string; choices: readonly CodeActionChoice[]; choice: number | null;
     preview: CodeActionPreview | null; changes: readonly ChangedDocument[];
 }>;
-export type CodeActionControllerOptions = LanguageCommandOptions & Readonly<{
+export type CodeActionControllerOptions = Readonly<{
     /** Allow inspecting available fixes in a read-only pane. Applying a fix requires a writable pane. */
     listWhenReadOnly?: boolean;
-    popup?: boolean | CodeActionPopupOptions;
-    prepareRequest?: LspPrepare; prepareResolve?: LspPrepare; commandPolicy?: LspCommandPolicy;
+    control?: boolean | CodeActionPopupOptions;
+    commandPolicy?: LspCommandPolicy;
     canRunCommand?: () => boolean;
-    onError?: (error: unknown) => void;
 }>;
 
 type Job = {
@@ -62,7 +62,7 @@ export type CodeActionController = Observable<CodeActionSnapshot> & Readonly<{
 }>;
 
 /** Resolve and apply each choice against the editor that requested it. */
-export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, options: CodeActionControllerOptions,
+export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, options: CodeActionControllerOptions & LanguageServices,
     reviewEdit?: CommandEditReviewer): CodeActionController {
     const { workspace, view } = editor, win = editor.element.ownerDocument.defaultView!;
     const scope = workspace.createNotificationScope(options.onError), cell = new Store(empty, scope);
@@ -207,7 +207,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
             const choice = j.resolving = { index, finish };
             publish({ ...cell.get(), status: "resolving", choice: index, preview: null, message: "Resolving the selected action." });
             timeout(j);
-            void batch.resolve(action, options.prepareResolve).then(resolved => {
+            void batch.resolve(action).then(resolved => {
                 if (job !== j || j.resolving !== choice) return;
                 if (!current(j)) { expire(j); return; }
                 win.clearTimeout(j.timer);
@@ -246,8 +246,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
             timeout(j);
             publish({ ...empty, status: "pending", message: "Requesting code actions." });
             const batch = await client.run({ document, project: [...j.capture.project.documents.values()],
-                from: Math.min(range.anchor, range.head), to: Math.max(range.anchor, range.head),
-                prepare: options.prepareRequest }).result;
+                from: Math.min(range.anchor, range.head), to: Math.max(range.anchor, range.head) }).result;
             j.batch = batch;
             if (!current(j)) {
                 expire(j);
@@ -276,7 +275,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
     }
     const controller = Object.freeze({ request, cancel, dispose, ...controllerObservable(cell, "Code action", () => disposed, scope) });
     try {
-        if (options.popup) mountCodeActionPopup(editor, owner, controller, events.signal, options.popup === true ? {} : options.popup,
+        if (options.control) mountCodeActionPopup(editor, owner, controller, events.signal, options.control === true ? {} : options.control,
             () => canList() && !owner.refusal(codeActionMethod));
         return controller;
     } catch (error) { dispose(); throw error; }

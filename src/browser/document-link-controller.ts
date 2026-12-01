@@ -1,15 +1,15 @@
+import type { LanguageServices } from "./editor-language.ts";
 import { onAbort } from "./listen.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { documentLinkMethod } from "../protocol/lsp-methods.ts";
 import { languageReview } from "./language-review.ts";
 import type { Observable } from "../core/observable.ts";
 import { done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
-import type { DocumentId, DocumentSnapshot } from "../core/workspace.ts";
 import type { LspDocumentLink } from "../protocol/lsp-features.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
 import { documentRangeWatch } from "./document-range-watch.ts";
 import { linkClient, type LspLinkClient } from "../protocol/lsp-language.ts";
-import type { LspPrepare, LspWorkspace } from "../protocol/lsp-workspace.ts";
+import type { LspWorkspace } from "../protocol/lsp-workspace.ts";
 import { isStaleRequest } from "../protocol/wire.ts";
 import type { CapturedViewRequest } from "./captured-view.ts";
 import { retainDocuments } from "./retained-documents.ts";
@@ -25,8 +25,7 @@ export type DocumentLinkSnapshot = Readonly<{
 }>;
 export type DocumentLinkControllerOptions = Readonly<{
     paint?: boolean;
-    documents?: () => readonly DocumentSnapshot[]; canCapture?: (id: DocumentId) => boolean;
-    prepareRequest?: () => LspPrepare | undefined;
+
 }>;
 export type DocumentLinkController = Observable<DocumentLinkSnapshot> & Readonly<{
     request: () => Promise<Outcome<readonly DocumentLinkChoice[]>>; cancel: () => void; dispose: () => void;
@@ -46,19 +45,18 @@ const watchLinks = documentRangeWatch<LspDocumentLink>(documentLinkMethod, linkC
     ({ from, to }) => ({ from, to, className: "st-document-link" }), { order: 30 });
 
 /** Discover links for one editor. Only a current user action hands an opaque target to the host. */
-export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, options: DocumentLinkControllerOptions): DocumentLinkController {
+export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, options: DocumentLinkControllerOptions & LanguageServices): DocumentLinkController {
     const { provider } = owner;
     const { workspace, view } = editor, win = editor.element.ownerDocument.defaultView!;
     const { scope, state, signal, active, available, capture, release, expire, mount } =
-        languageReview<Job, DocumentLinkSnapshot>(editor, "Document link", idle, options.canCapture,
+        languageReview<Job, DocumentLinkSnapshot>(editor, "Document link", idle, options.onError,
             status => publish(status));
     function publish(status: DocumentLinkSnapshot["status"], links: readonly DocumentLinkChoice[] = emptyList, message = "") {
         scope.publish(state, Object.freeze({ status, links, message }));
     }
     function captureCurrent(j: Job) {
-        return active.job === j && !j.invalid && workspace.ownsDocumentView(view) && available(view.documentId)
-            && (!j.watched || j.watched.isCurrent()) && (!j.source || j.source.isCurrent())
-            && j.project.allows(options);
+        return active.job === j && !j.invalid && workspace.ownsDocumentView(view) && available()
+            && (!j.watched || j.watched.isCurrent()) && (!j.source || j.source.isCurrent());
     }
     function current(j: Job) { return captureCurrent(j) && (!j.reply || j.reply.isCurrent()); }
     function providerChanged(j: Job) {
@@ -178,7 +176,7 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
             if ("status" in j) return j;
             pending = j;
             publish("pending");
-            j.reply = await j.client.run({ document: j.source!.document, prepare: options.prepareRequest?.() }).result;
+            j.reply = await j.client.run({ document: j.source!.document }).result;
             if (!current(j)) { expire(j); return stale; }
             j.connection = provider.getSnapshot();
             finishCapture(j);

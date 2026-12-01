@@ -11,15 +11,13 @@ import type { DemoFile } from "./project.ts";
 import type { DemoLanguage } from "./language.ts";
 import type { CleanupScope } from "../shared/cleanup-scope.ts";
 
-export function demoActionPolicy(
-    workspace: Workspace,
-    file: DemoFile,
-    language: DemoLanguage,
-    valid: () => boolean
-): Required<Pick<EditorLanguageOptions, "codeActions" | "reviewCommandEdit">> {
+export function demoActionPolicy(workspace: Workspace, file: DemoFile, language: DemoLanguage, valid: () => boolean) {
     return {
+        documents: () => workspace.getSnapshot().documents.filter((doc) => doc.language !== null),
+        prepare: (method, session) =>
+            method === "textDocument/codeAction" ? language.prepareActions(session, file) : undefined,
         codeActions: {
-            popup: {
+            control: {
                 beforeOpen: valid,
                 quickApply(choice, preview) {
                     if (preview.command || (choice.kind !== "quickfix" && !choice.kind?.startsWith("quickfix.")))
@@ -34,10 +32,7 @@ export function demoActionPolicy(
                     );
                 }
             },
-            documents: () => workspace.getSnapshot().documents.filter((doc) => doc.language !== null),
-            canCapture: valid,
-            commandPolicy: demoCommandPolicy(file, () => workspace.document(file.resource.id).language?.uri, valid),
-            prepareRequest: (session) => language.prepareActions(session, file)
+            commandPolicy: demoCommandPolicy(file, () => workspace.document(file.resource.id).language?.uri, valid)
         },
         reviewCommandEdit: ({ edit }) => {
             const part = edit.documents[0];
@@ -50,7 +45,7 @@ export function demoActionPolicy(
                 note.from === part.target.document.buffer.length
             );
         }
-    };
+    } satisfies EditorLanguageOptions;
 }
 
 /** The Problems panel offers the actions already captured for its diagnostic. */

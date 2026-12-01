@@ -1,3 +1,4 @@
+import { disabledLanguageFeatures } from "../helpers/language-options.ts";
 import { fixtureModules } from "../helpers/fixture-modules.ts";
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
@@ -20,7 +21,7 @@ export async function mountShadowEditor(page: Page, language: boolean) {
     await serveModules(page, "/shadow-focus/");
     // Keep a real local response as the document origin for native WebSocket policy.
     await page.goto("/protocol/");
-    await page.evaluate(async ({ css, language }) => {
+    await page.evaluate(async ({ css, language, disabled }) => {
         const path = "/shadow-focus/", { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { BrowserLspWorkspace, mountTextEditor, attachEditorLanguage, openWebSocketTransport } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const { RpcError } = await import(path + "protocol.js") as typeof import("../../src/protocol/index.ts");
@@ -44,11 +45,12 @@ export async function mountShadowEditor(page: Page, language: boolean) {
             const endpoint = new URL("/lsp-fixture", location.href); endpoint.protocol = "ws:";
             f.provider = new BrowserLspWorkspace(workspace, {
                 connect: signal => openWebSocketTransport(endpoint.href, { signal }), onError: report });
-            const language = attachEditorLanguage(editor, f.provider, { completion: { onError: report }, occurrences: { delayMs: 0 } });
+            const language = attachEditorLanguage(editor, f.provider, { ...disabled, onError: report, completion: { control: false }, occurrences: { delayMs: 0 } });
             f.completion = language.completion;
             f.highlights = language.occurrences;
+            await f.provider.connect();
         }
-    }, { css, language });
+    }, { css, language, disabled: disabledLanguageFeatures });
     return page.evaluateHandle(() => window.shadowFocus.editor.element.querySelector("textarea")!);
 }
 export const shadowText = (page: Page) => page.evaluate(() => { const f = window.shadowFocus, buffer = f.workspace.document(f.source.id).buffer; return buffer.slice(0, buffer.length); });

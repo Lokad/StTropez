@@ -5,31 +5,17 @@ fixes. [Provider setup](language-server.md)
 
 ## Use
 
-Set the document URI and language ID, then choose controls.
-Connect the provider before requesting a feature. Requests return
-`disconnected` until it is ready. A feature outside the negotiated capabilities returns `unsupported`.
+Set the document URI and language ID. Call `attachEditorLanguage(editor, provider)` to mount the controllers
+and their built-in controls. The host connects the provider. Requests return `disconnected` until it is ready
+and `unsupported` when the server lacks the capability.
 
-```ts
-import { attachEditorLanguage, type EditorLanguageAttachment, type EditorLanguageOptions, type TextEditor } from "sttropez/browser";
-import type { LspWorkspace } from "sttropez/protocol";
+Set a feature to `false` to omit its controller. Set `control: false` to supply your own UI. Options declared
+with `satisfies EditorLanguageOptions` preserve the enabled controller types. With runtime settings,
+check that a controller exists before using it.
 
-const controls = {
-    completion: { list: true },
-    diagnostics: {},
-    hover: { popup: true },
-    signature: { popup: true },
-    rename: { popup: true },
-    codeActions: { popup: true },
-    colors: { picker: true },
-} satisfies EditorLanguageOptions;
-
-export function attachLanguage(editor: TextEditor, provider: LspWorkspace): EditorLanguageAttachment<typeof controls> {
-    return attachEditorLanguage(editor, provider, controls);
-}
-```
-
-Features share a source binding. Each pane owns its requests. Disposing the attachment or editor removes the
-controls.
+Each attachment shares one source binding. Supply `documents()` once for cross-file requests, `onError`
+for listener errors and `prepare(method, scope)` for custom requests after document synchronization.
+The method is the LSP method being sent, including resolve requests. The editor owns the attachment.
 
 ## Contract
 
@@ -73,7 +59,7 @@ export function showProblems(list: HTMLElement, snapshot: DiagnosticSnapshot) {
 
 ### Completion
 
-`completion: { list: true }` mounts the list. For custom rows use `{}`, `snapshot.anchor` and captured
+Completion mounts a list. For custom rows use `control: false`, `snapshot.anchor` and captured
 items.
 
 ```ts
@@ -108,7 +94,7 @@ occurrences. Multiline text adopts local indentation and endings unless `insertT
 
 ### Hover and documentation
 
-`hover: { popup: true }` opens on 300 ms dwell or Ctrl+K Ctrl+I (Cmd on Apple). Keyboard hover reveals the
+`hover: { control: true }` opens on 300 ms dwell or Ctrl+K Ctrl+I (Cmd on Apple). Keyboard hover reveals the
 caret and keeps focus. Escape dismisses. `hover.request()` takes the caret or `{ revision, offset }`.
 `"reuse"` shares an existing symbol lookup. Diagnostics can appear first. Mapped marks show “Awaiting
 recheck”.
@@ -117,7 +103,7 @@ Completion, hover and signatures default to plaintext. Hover and signatures acce
 
 ### Signature help
 
-`signature: { popup: true }` enables Ctrl/Cmd+Shift+Space in either pane. Triggers use the caret after
+`signature: { control: true }` enables Ctrl/Cmd+Shift+Space in either pane. Triggers use the caret after
 pairing. A comma clears the parameter highlight pending refresh. Up/Down cycles overloads unless completion
 owns the keys. Typing in the same argument list keeps the chosen overload while the server offers it
 and it accepts the active parameter. Escape closes the top popup. Leaving the call, blur or composition dismisses help. Custom
@@ -141,7 +127,7 @@ Ctrl/Cmd+hover underlines a symbol. In `onDefinition`, `navigation.request("defi
 lookup. `request("references", offset, false)` excludes declarations. Use the [location chooser](controls.md) or read `locationAt(index)` up to `count`.
 `choice.open(present)` validates the target. `resultLifetime: "view"` expires results on selection or fold changes.
 
-Use `navigation: { chooser: {} }` for jumps in the current editor. F12 and Shift+F12 place the caret at
+Use `navigation: { control: {} }` for jumps in the current editor. F12 and Shift+F12 place the caret at
 the start of a single result and offer a list for several. To open another file, supply a captured
 handler that opens its document and places the caret at `from`. Use `destination.document.documentId` as the workspace key. The provider's full span ends at `to`; selecting that span would replace the symbol on the next keystroke.
 
@@ -151,7 +137,7 @@ import type { LspWorkspace } from "sttropez/protocol";
 
 export function attachNavigation(editor: TextEditor, provider: LspWorkspace,
     open: (destination: NavigationDestination) => void) {
-    return attachEditorLanguage(editor, provider, { navigation: { chooser: { capture: () => open } } });
+    return attachEditorLanguage(editor, provider, { navigation: { control: { capture: () => open } } });
 }
 ```
 
@@ -173,8 +159,8 @@ Disposed views are skipped. Pass `undefined` for `current` if no editor is open 
 
 ### Rename and workspace edits
 
-`rename: { popup: true }` opens at the symbol with F2. Enter applies. Ctrl/Cmd+Enter previews. Set
-`popup.review` to preview on Enter. Enable custom Apply while `preview.canApply`. Use `rename.documents` to capture participating files up front. The provider can also resolve an eligible open resource or ask the host to authorize another target.
+`rename: { control: true }` opens at the symbol with F2. Enter applies. Ctrl/Cmd+Enter previews. Set
+`control.review` to preview on Enter. Enable custom Apply while `preview.canApply`. Use `documents` to capture participating files up front. The provider can also resolve an eligible open resource or ask the host to authorize another target.
 `rename.request(name)` applies directly.
 
 ```ts
@@ -202,7 +188,7 @@ changed file reverts all.
 A read-only pane refuses server commands and code-action requests. Set `codeActions.listWhenReadOnly`
 to show available fixes on that pane. Applying a fix requires a writable pane.
 
-`codeActions: { popup: true }` binds Ctrl/Cmd+. to selection fixes. Arrows choose, Enter previews or
+`codeActions: { control: true }` binds Ctrl/Cmd+. to selection fixes. Arrows choose, Enter previews or
 applies, Escape closes. `quickfix.show` reuses a diagnostic’s choices. A delayed fix edits its source while
 typing stays in the newly focused field.
 
@@ -222,7 +208,7 @@ export async function chooseFix(
 
 `choice.select()` approves an action. For review, `select({ review: true })`, page
 `preview.readEdits(first, end)` and bind Apply to `preview.apply()`. New choices supersede pending
-resolution. Clicking a choice applies it. Return false from `popup.quickApply` to require review.
+resolution. Clicking a choice applies it. Return false from `control.quickApply` to require review.
 Commands follow host policy.
 
 Supply `documents()` for cross-file edits. Edits commit in one Undo before the command runs. The attachment calls
@@ -255,9 +241,9 @@ lists survive caret movement. Edits, a new request, revoked authority or disposa
 
 ### Document colors
 
-`colors: { picker: true }` shows swatches, opacity, formats and edit review. Use `picker: "apply-on-change"`
+`colors: { control: true }` shows swatches, opacity, formats and edit review. Use `control: "apply-on-change"`
 to apply when the user commits a field or format. Both modes preserve the selection, group the edit into one
-Undo and return focus to the editor. Escape dismisses the picker. `swatches: true` paints only. Pass
+Undo and return focus to the editor. Escape dismisses the picker. `colors: { control: false }` keeps the swatches. Pass
 `colorAt(offset)` or a `colors.request()` choice to `openPicker`.
 
 Custom pickers call `choice.presentations(rgba)` with channels in `[0, 1]`. On a new value,

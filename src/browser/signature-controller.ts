@@ -1,3 +1,4 @@
+import type { LanguageServices } from "./editor-language.ts";
 import { transientSurface } from "./transient-surface.ts";
 import { builtinKeyPriority } from "./command-registry.ts";
 import { listenUntil, onAbort } from "./listen.ts";
@@ -13,18 +14,15 @@ import { signatureClient, type LspSignatureClient } from "../protocol/lsp-langua
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
 import type { LspSignatureContext } from "../protocol/lsp-language.ts";
 import type { LspSignature } from "../protocol/lsp-features.ts";
-import type { LspPrepare } from "../protocol/lsp-workspace.ts";
-import { canInspectView, captureViewRequest } from "./captured-view.ts";
+import { isEditorIdle, captureViewRequest } from "./captured-view.ts";
 import type { CapturedViewRequest } from "./captured-view.ts";
 import type { TextEditor } from "./text-editor.ts";
 import { revealSelectionHead } from "./input-caret.ts";
 import { acceptedTypedText, typedTextEvent } from "./input-events.ts";
 
 export type SignatureControllerOptions = Readonly<{
-    canCapture?: () => boolean;
     beforeRequest?: () => void;
-    prepareRequest?: LspPrepare;
-    popup?: boolean | SignaturePopupOptions;
+    control?: boolean | SignaturePopupOptions;
 }>;
 export type SignatureSnapshot = Readonly<{
     status: "idle" | "pending" | "ready" | "empty" | "expired" | "failed" | "disposed"; message: string;
@@ -42,12 +40,12 @@ const manual = Object.freeze({ triggerKind: 1, isRetrigger: false } as const);
 const changed = Object.freeze({ triggerKind: 3, isRetrigger: true } as const);
 
 /** Manual and advertised signature triggers on a single mounted editing surface. */
-export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, options: SignatureControllerOptions): SignatureController {
+export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, options: SignatureControllerOptions & LanguageServices): SignatureController {
     const { workspace, view, element } = editor;
     const win = element.ownerDocument.defaultView!;
     const { provider } = owner;
     const client = signatureClient(owner);
-    const events = new AbortController(), notifications = workspace.createNotificationScope(), cell = new Store(idle, notifications);
+    const events = new AbortController(), notifications = workspace.createNotificationScope(options.onError), cell = new Store(idle, notifications);
     const { signal } = events;
     const listen = listenUntil(signal);
     const onDispose = (release: () => void) => onAbort(signal, release);
@@ -60,7 +58,7 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
         notifications.publish(cell, Object.freeze(next));
         return next;
     }
-    const available = () => !signal.aborted && canInspectView(editor, options.canCapture);
+    const available = () => !signal.aborted && isEditorIdle(editor);
     function stopTimer() { win.clearTimeout(queued?.timer); queued = undefined; }
     function releaseRequest(previous: Request | undefined) {
         if (previous) { win.clearTimeout(previous.timer); previous.call?.cancel(); previous.capture.cancel(); }
@@ -68,7 +66,7 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
     function release() {
         const previous = job; job = undefined; releaseRequest(previous);
     }
-    const surface = options.popup ? transientSurface(editor, cancel, "signature") : undefined;
+    const surface = options.control ? transientSurface(editor, cancel, "signature") : undefined;
     function end(afterBlur = false) {
         surface?.release();
         const previous = job;
@@ -149,7 +147,7 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
             }
             const { capture } = current;
             const doc = capture.document, offset = capture.selectionSet.ranges[capture.selectionSet.primary]!.head;
-            const call = client.run({ document: doc, offset, context, prepare: options.prepareRequest });
+            const call = client.run({ document: doc, offset, context });
             current.call = call;
             current.timer = win.setTimeout(() => {
                 timedOut = true;
@@ -282,8 +280,8 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
         bind("signature.previous", "Previous signature", ["ArrowUp"], canCycle, () => cycle(-1));
         bind("signature.next", "Next signature", ["ArrowDown"], canCycle, () => cycle(1));
         bind("signature.dismiss", "Dismiss signature help", ["Escape"], () => armed, () => { const visible = !!cell.get().anchor; cancel(); return visible; });
-        if (options.popup) {
-            onDispose(mountSignaturePopup(editor, cell.observable, options.popup === true ? {} : options.popup));
+        if (options.control) {
+            onDispose(mountSignaturePopup(editor, cell.observable, options.control === true ? {} : options.control));
         }
     } catch (error) {
         events.abort();

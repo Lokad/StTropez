@@ -27,11 +27,7 @@ import type { LspWorkspace } from "sttropez/protocol";
 export function addControls(toolbar: HTMLElement, editor: TextEditor, provider: LspWorkspace) {
     const find = mountFindBar(toolbar);
     find.attach(editor);
-    const language = attachEditorLanguage(editor, provider, {
-        completion: { list: true },
-        hover: { popup: true },
-        codeActions: { popup: true }
-    });
+    const language = attachEditorLanguage(editor, provider);
     return () => {
         language.dispose();
         find.dispose();
@@ -46,16 +42,16 @@ popup dismisses both. Pointer hover waits until the editor has no active popup s
 one popup at a time. The Find bar has its own lifetime.
 
 A hover card offers Code actions on a diagnostic or a selection with known fixes. Edit color appears
-on swatches and Open link on links accepted by the attachment. `hover.popup.actions(point, state)` can
+on swatches and Open link on links accepted by the attachment. `hover.control.actions(point, state)` can
 return host buttons with a `label` and a `run` callback. Stale buttons expire with the card.
 
-`navigation.chooser.capture(kind, offset)` captures a destination callback or returns `undefined` to decline.
+`navigation.control.capture(kind, offset)` captures a destination callback or returns `undefined` to decline.
 One result opens directly. For several, the chooser shows file, line and excerpt. Use arrows or Page Up/Down,
 Enter to open and Escape to dismiss. `fileLabel(destination)` supplies the display name for a result, using its document ID or URI. Results expire on focus or selection changes.
 
-Use `codeActions.popup.beforeOpen` to decline a request by returning false. Rename calls
-`rename.popup.beforeOpen` before capturing the source. To display an empty rename result in your own status
-area, supply `rename.popup.onNotice(message)`. The hover popup calls `beforeInspect("pointer" | "keyboard")`
+Use `codeActions.control.beforeOpen` to decline a request by returning false. Rename calls
+`rename.control.beforeOpen` before capturing the source. To display an empty rename result in your own status
+area, supply `rename.control.onNotice(message)`. The hover popup calls `beforeInspect("pointer" | "keyboard")`
 before starting a lookup. Return false to suppress it.
 
 ## Labels and messages

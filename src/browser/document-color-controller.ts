@@ -1,3 +1,4 @@
+import type { LanguageServices } from "./editor-language.ts";
 import { onAbort } from "./listen.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { documentColorMethod, colorPresentationMethod } from "../protocol/lsp-methods.ts";
@@ -11,7 +12,6 @@ import type { LspColor, LspColorPresentation, LspDocumentColor } from "../protoc
 import { describeLspEdit, type LspWorkspaceEditNote } from "../protocol/lsp-workspace-edit.ts";
 import { colorClient, type LspColorClient } from "../protocol/lsp-language.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
-import type { LspPrepare } from "../protocol/lsp-workspace.ts";
 import { isStaleRequest } from "../protocol/wire.ts";
 import type { CapturedViewRequest } from "./captured-view.ts";
 import { retainDocuments } from "./retained-documents.ts";
@@ -36,9 +36,8 @@ export type DocumentColorSnapshot = Readonly<{
     message: string; changed: boolean;
 }>;
 export type DocumentColorControllerOptions = Readonly<{
-    picker?: boolean | "apply-on-change";
-    swatches?: boolean | ((item: LspDocumentColor) => void);
-    canCapture?: () => boolean; prepareRequest?: (kind: "discovery" | "presentation") => LspPrepare | undefined;
+    control?: boolean | "apply-on-change";
+    paint?: boolean | ((item: LspDocumentColor) => void);
 }>;
 export type DocumentColorController = Observable<DocumentColorSnapshot> & Readonly<{
     colorAt: (offset: number) => LspDocumentColor | undefined;
@@ -67,11 +66,11 @@ function colorChoice(label: string, index: number,
 }
 
 /** Review one provider color presentation and apply all its edits as one undo command. */
-export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner, options: DocumentColorControllerOptions): DocumentColorController {
+export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner, options: DocumentColorControllerOptions & LanguageServices): DocumentColorController {
     const { provider } = owner;
     const { workspace, view } = editor, win = editor.element.ownerDocument.defaultView!;
     const { scope, state, signal, active, available, capture, release, expire, mount } =
-        languageReview<Job, DocumentColorSnapshot>(editor, "Document color", idle, options.canCapture,
+        languageReview<Job, DocumentColorSnapshot>(editor, "Document color", idle, options.onError,
             status => publish(status), j => j.preview?.capture.cancel());
     let picker: ReturnType<typeof mountColorPicker> | undefined;
     let swatches: ReturnType<typeof mountSwatches> | undefined;
@@ -79,7 +78,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
         scope.assertWritable();
         if (signal.aborted || enabled === !!swatches) return;
         if (enabled) {
-            const activate = typeof options.swatches === "function" ? options.swatches : picker && controller.openPicker;
+            const activate = typeof options.paint === "function" ? options.paint : picker && controller.openPicker;
             swatches = mountSwatches(editor, owner, activate);
         } else {
             picker?.close();
@@ -99,7 +98,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
         return failed(error);
     }
     function current(j: Job) {
-        return active.job === j && !j.invalid && available(view.documentId) && workspace.ownsDocumentView(view) && (j.reply?.isCurrent() ?? j.source.isCurrent());
+        return active.job === j && !j.invalid && available() && workspace.ownsDocumentView(view) && (j.reply?.isCurrent() ?? j.source.isCurrent());
     }
     function startTimer(j: Job, call: TimedRequest) {
         win.clearTimeout(j.timer);
@@ -181,7 +180,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
             });
             startTimer(j, p);
             publish("previewing", { colors });
-            p.result = await j.reply.presentations(j.reply.items[index]!, proposed, options.prepareRequest?.("presentation"), cancel => {
+            p.result = await j.reply.presentations(j.reply.items[index]!, proposed, undefined, cancel => {
                 if (source.signal.aborted) cancel();
                 else onAbort(source.signal, cancel);
                 return () => source.signal.removeEventListener("abort", cancel);
@@ -232,7 +231,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
             onAbort(source.signal, () => { if (!j.reply) expire(j); });
             startTimer(j, j);
             publish("discovering");
-            const reply = await client.run({ document, prepare: options.prepareRequest?.("discovery") }).result;
+            const reply = await client.run({ document }).result;
             if (!current(j) || !reply.isCurrent()) {
                 expire(j);
                 return stale;
@@ -283,10 +282,10 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
         },
     });
     try {
-        if (options.picker && typeof options.swatches !== "function") {
-            picker = mountColorPicker(editor, controller, capture, signal, options.picker === "apply-on-change");
+        if (options.control && typeof options.paint !== "function") {
+            picker = mountColorPicker(editor, controller, capture, signal, options.control === "apply-on-change");
         }
-        setSwatches(!!(options.swatches ?? picker));
+        setSwatches(!!(options.paint ?? picker));
         return controller;
     } catch (error) { controls.dispose(); throw error; }
 }

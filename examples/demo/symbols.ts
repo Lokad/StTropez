@@ -1,30 +1,23 @@
 import type { DocumentId } from "../../src/index.ts";
-import { attachEditorLanguage } from "../../src/browser/index.ts";
-import type { NavigationOrigin, TextEditor } from "../../src/browser/index.ts";
-import type { LspWorkspace } from "../../src/protocol/index.ts";
+import type { EditorLanguageOptions, NavigationOrigin, TextEditor } from "../../src/browser/index.ts";
 import type { DemoProject } from "./project.ts";
 import type { CleanupScope } from "../shared/cleanup-scope.ts";
 export type DemoSymbolTarget = Readonly<{ documentId: DocumentId; revision: number; from: number; to: number }>;
 
 /** Host presentation around validated public results. Navigation may replace this editor view. */
-export function mountDemoSymbols(
+export function demoSymbolOptions(
     scope: CleanupScope,
     project: DemoProject,
     editor: TextEditor,
-    provider: LspWorkspace,
-    valid: () => boolean,
     open: (target: DemoSymbolTarget, origin: NavigationOrigin) => void,
     notice: (message: string, signal: AbortSignal) => void
 ) {
-    const { workspace } = project;
     const fileAt = (documentId: string) => project.files.find((file) => file.resource.id === documentId);
     const events = new AbortController();
     scope.defer(() => events.abort());
-    const language = attachEditorLanguage(editor, provider, {
+    return {
         navigation: {
-            canCapture: valid,
-            documents: () => project.files.map((file) => workspace.document(file.resource.id)),
-            chooser: {
+            control: {
                 capture(_kind, offset) {
                     const origin = project.navigation.capture(editor, offset);
                     if (!origin) return;
@@ -44,16 +37,6 @@ export function mountDemoSymbols(
                 }
             }
         },
-        rename: { canCapture: valid, popup: { onNotice: (message) => notice(message, events.signal) } }
-    });
-    scope.defer(language.dispose);
-    return {
-        definition: () => {
-            void language.navigation.request("definition");
-        },
-        references: () => {
-            void language.navigation.request("references");
-        },
-        rename: () => editor.commands.run("rename.start")
-    };
+        rename: { control: { onNotice: (message) => notice(message, events.signal) } }
+    } satisfies EditorLanguageOptions;
 }

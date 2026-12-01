@@ -1,3 +1,4 @@
+import type { LanguageServices } from "./editor-language.ts";
 import { renameMethod } from "../protocol/lsp-methods.ts";
 import { mountRenamePopup, type RenamePopupOptions } from "./rename-popup.ts";
 import { onAbort } from "./listen.ts";
@@ -6,14 +7,12 @@ import { languageReview } from "./language-review.ts";
 import { changedTextEdits, changesText } from "../core/changes.ts";
 import { done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
 import { changedDocument, type ChangedDocument } from "./language-command.ts";
-import type { DocumentId, DocumentSnapshot } from "../core/workspace.ts";
 import { renameClient, type LspRenameClient } from "../protocol/lsp-rename.ts";
 import { isStaleRequest } from "../protocol/wire.ts";
 import type { LspWorkspaceEdit } from "../protocol/lsp-features.ts";
 import { applyLspWorkspaceEdit } from "../protocol/lsp-workspace-edit.ts";
 import type { LspEditNotes } from "../protocol/lsp-workspace-edit.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
-import type { LspPrepare } from "../protocol/lsp-workspace.ts";
 import type { CapturedViewRequest } from "./captured-view.ts";
 import { retainEditProject, writableEdit } from "./edit-project.ts";
 import type { TextEditor } from "./text-editor.ts";
@@ -30,8 +29,7 @@ export type RenameSnapshot = Readonly<{
     message: string; preview: RenamePreview | null; changes: Changes;
 }>;
 export type RenameControllerOptions = Readonly<{
-    popup?: boolean | RenamePopupOptions;
-    documents?: () => readonly DocumentSnapshot[]; canCapture?: (id: DocumentId) => boolean; prepareRequest?: () => LspPrepare | undefined;
+    control?: boolean | RenamePopupOptions;
 }>;
 export type RenameController = ReturnType<typeof mountRename>;
 type Job = { source: CapturedViewRequest; project: ReturnType<typeof retainEditProject>;
@@ -39,15 +37,14 @@ type Job = { source: CapturedViewRequest; project: ReturnType<typeof retainEditP
 const idle: RenameSnapshot = Object.freeze({ status: "idle", message: "", preview: null, changes: emptyList });
 
 /** Apply or review a rename at the captured caret across its project. */
-export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options: RenameControllerOptions) {
+export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options: RenameControllerOptions & LanguageServices) {
     const { workspace, view } = editor, win = editor.element.ownerDocument.defaultView!;
     const { scope, state: cell, signal, active, available, capture, release, expire, mount } =
-        languageReview<Job, RenameSnapshot>(editor, "Rename", idle, options.canCapture,
+        languageReview<Job, RenameSnapshot>(editor, "Rename", idle, options.onError,
             status => publish({ status, ...(status === "expired" && { message: "The captured source or target changed." }) }));
     const publish = (patch: Partial<RenameSnapshot>) => scope.publish(cell, Object.freeze({ ...idle, ...patch }));
     function current(j: Job) {
-        return active.job === j && !j.invalid && j.source.isCurrent() && (!j.edit || j.edit.isCurrent())
-            && j.project.allows(options);
+        return active.job === j && !j.invalid && j.source.isCurrent() && (!j.edit || j.edit.isCurrent());
     }
     function reportFailure(error: unknown) {
         release();
@@ -132,7 +129,7 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
             const offset = source.selectionSet.ranges[source.selectionSet.primary]!.head;
             publish({ status: "pending", message: "Requesting rename…" });
             const edit = await client.run({ document: source.document, project: [...j.project.documents.values()],
-                offset, newName: name, prepare: options.prepareRequest?.() }).result;
+                offset, newName: name }).result;
             j.edit = edit;
             if (!current(j)) {
                 expire(j);
@@ -177,10 +174,10 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
     const stop = owner.provider.subscribe(() => { const j = active.job; if (j?.edit && !j.edit.isCurrent()) expire(j); });
     const controls = mount(stop);
     try {
-        if (options.popup) {
+        if (options.control) {
             hidePopup = mountRenamePopup(editor, owner, {
                 ...controls, submit: async (name, review) => (await prepare(name, review)).status === "done",
-            }, capture, signal, options.popup === true ? {} : options.popup);
+            }, capture, signal, options.control === true ? {} : options.control);
         }
         return Object.freeze({ ...controls, request, cancel: function cancel() {
             const captured = active.job;

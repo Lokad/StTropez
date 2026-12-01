@@ -31,7 +31,7 @@ export type { HoverController, HoverControllerOptions, HoverDiagnostics, HoverSn
 export type { CodeActionPopupOptions } from "./code-action-popup.ts";
 export type { CodeActionController, CodeActionControllerOptions, CodeActionSnapshot, CodeActionChoice, CodeActionPreview } from "./code-action-controller.ts";
 export type { DiagnosticController, DiagnosticControllerOptions, DiagnosticSnapshot, EditorDiagnostic } from "./diagnostic-controller.ts";
-export type { ChangedDocument, LanguageCommands, LanguageCommandOptions } from "./language-command.ts";
+export type { ChangedDocument, LanguageCommands } from "./language-command.ts";
 export { attachEditorLanguage, type EditorLanguageOptions, type EditorLanguageAttachment } from "./editor-language.ts";
 export type { DocumentationOptions, DocumentationView } from "./documentation.ts";
 export type { DocumentationContent, DocumentationPart } from "../core/documentation.ts";

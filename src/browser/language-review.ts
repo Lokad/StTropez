@@ -1,5 +1,4 @@
 import { Store } from "../core/observable.ts";
-import type { DocumentId } from "../core/workspace.ts";
 import { captureViewRequest, isEditorIdle, requireLanguageView } from "./captured-view.ts";
 import type { CapturedViewRequest } from "./captured-view.ts";
 import { controllerObservable } from "./controller-observable.ts";
@@ -15,16 +14,14 @@ type Job = {
 
 /** One captured review per controller. Drop the old job before releasing its observable resources. */
 export function languageReview<J extends Job, S>(editor: TextEditor, name: string, idle: S,
-    canCapture: ((id: DocumentId) => boolean) | undefined,
-    reset: (status: "idle" | "expired" | "disposed") => void, releaseExtra?: (job: J) => void) {
+    onError: ((error: unknown) => void) | undefined, reset: (status: "idle" | "expired" | "disposed") => void, releaseExtra?: (job: J) => void) {
     requireLanguageView(editor);
-    const { workspace, view } = editor;
-    const scope = workspace.createNotificationScope();
+    const { workspace } = editor;
+    const scope = workspace.createNotificationScope(onError);
     const state = new Store(idle, scope);
     const events = new AbortController();
     const active: { job: J | undefined } = { job: undefined };
-    const available = (id: DocumentId) =>
-        !events.signal.aborted && isEditorIdle(editor) && (canCapture?.(id) ?? true);
+    const available = () => !events.signal.aborted && isEditorIdle(editor);
     function release() {
         const j = active.job;
         active.job = undefined;
@@ -68,5 +65,5 @@ export function languageReview<J extends Job, S>(editor: TextEditor, name: strin
         return { ...controllerObservable(state, name, () => events.signal.aborted), cancel, dispose };
     }
     return { scope, state, signal: events.signal, active, available, release, expire, mount,
-        capture: () => captureViewRequest(editor, { available: () => available(view.documentId) }) };
+        capture: () => captureViewRequest(editor, { available }) };
 }

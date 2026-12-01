@@ -44,16 +44,10 @@ export function retainDocuments(workspace: Workspace, available: (id: DocumentId
         include(source);
         for (const doc of others) include(doc);
     }
-    function allows(options: { canCapture?: (id: DocumentId) => boolean }) {
-        if (options.canCapture) {
-            for (const id of documents.keys()) if (!options.canCapture(id)) return false;
-        }
-        return !disposed;
-    }
     function dispose() {
         disposed = true;
         for (const stop of stops.splice(0)) stop();
         documents.clear();
     }
-    return { documents, include, capture, allows, dispose };
+    return { documents, include, capture, dispose };
 }

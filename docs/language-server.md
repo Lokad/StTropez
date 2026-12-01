@@ -47,7 +47,7 @@ export function attachLanguage(
     provider: LspWorkspace,
     onError: (error: unknown) => void
 ) {
-    const language = attachEditorLanguage(editor, provider, { completion: { onError } });
+    const language = attachEditorLanguage(editor, provider, { onError });
     void provider.connect().catch(onError);
     return language;
 }

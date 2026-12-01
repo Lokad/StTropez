@@ -1,3 +1,4 @@
+import { disabledLanguageFeatures } from "./helpers/language-options.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { attachEditorLanguage, type TextEditor } from "../src/browser/index.ts";
@@ -26,7 +27,7 @@ test("typing keeps a chosen overload across provider reordering until the call n
             root.addEventListener("beforeinput", () => listen("beforeinput"), { signal });
         },
     } as unknown as TextEditor;
-    const attachment = attachEditorLanguage(editor, provider, { signature: {} });
+    const attachment = attachEditorLanguage(editor, provider, { ...disabledLanguageFeatures, signature: { control: false } });
     t.after(() => { lifetime.abort(); registry.dispose(); view.dispose(); });
     const { signature } = attachment;
     const first = { label: "call(key, fallback)", parameters: [{ label: "key" }, { label: "fallback" }] };

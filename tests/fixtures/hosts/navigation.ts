@@ -1,3 +1,4 @@
+import { disabledLanguageFeatures } from "../../helpers/language-options.ts";
 import type { FixturePolicy } from "../language/fixture-requests.ts";
 import { isMountedEditor } from "../../../examples/shared/language-host.ts";
 import { captureDestinationPanes, presentDocument, type NavigationHost } from "./language-host.ts";
@@ -90,13 +91,12 @@ export class HostNavigationTools {
         if (this.disposed) throw new Error("Navigation panel is disposed.");
         const { workspace } = this.host;
         const session: Session = { id, editor, controller: undefined };
-        const attachment = workspace.document(editor.view.documentId).language && attachEditorLanguage(editor, this.options.provider, {
+        const attachment = workspace.document(editor.view.documentId).language && attachEditorLanguage(editor, this.options.provider, { ...disabledLanguageFeatures,
+            documents: () => workspace.getSnapshot().documents.filter(doc => doc.language !== null),
+            prepare: (method, scope) => this.options.prepare(method === "textDocument/references" ? "references" : "definition", { delay: 0 })(scope),
             navigation: {
-                documents: () => workspace.getSnapshot().documents.filter(doc => doc.language !== null),
-                canCapture: () => this.host.canCapture(editor.view.documentId),
-                prepareRequest: kind => this.options.prepare(kind, { delay: 0 }),
                 linkAt: offset => this.options.linkAt?.(editor, offset),
-                chooser: {
+                control: {
                     capture: (kind, offset) => this.capture(session, kind, offset),
                     fileLabel: at => workspace.observeDocument(at.document.documentId as DocumentId).getSnapshot()?.title ?? at.document.uri,
                 },

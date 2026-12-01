@@ -1,3 +1,4 @@
+import type { LspDocumentOwner } from "./lsp-client.ts";
 import { executeCommandMethod } from "./lsp-methods.ts";
 import { cancelledRequest, staleRequest, jsonSnapshot } from "./wire.ts";
 import type { DocumentSnapshot } from "../core/workspace.ts";
@@ -6,7 +7,7 @@ import { decodeLspApplyEdit, lspApplyEditUris } from "./lsp-features.ts";
 import { createLspTargets } from "./lsp-targets.ts";
 import type { LspApplyEdit, LspApplyEditResult } from "./lsp-features.ts";
 import type { LspCommandCall, LspDocument, LspRequestContext } from "./lsp-session.ts";
-import type { LspPrepare, LspWorkspaceScope } from "./lsp-workspace.ts";
+import { beginReadRequest, type LspPrepare, type LspWorkspaceScope } from "./lsp-workspace.ts";
 import { commandArguments, type LspCommand } from "./lsp-command-value.ts";
 
 export type LspCommandScope = Readonly<{ snapshots: () => readonly DocumentSnapshot[]; isCurrent: () => boolean;
@@ -32,7 +33,7 @@ export type LspCommandRunner = Readonly<{
 export const createLspCommandRunner: (session: LspWorkspaceScope, notify?: () => void) => LspCommandRunner = commandRunner;
 
 export function commandRunner(session: LspWorkspaceScope, notify: () => void = () => {},
-    bind = session.setDocuments): LspCommandRunner {
+    bind = session.setDocuments, prepare?: LspDocumentOwner["prepare"]): LspCommandRunner {
     type Active = { scope: LspCommandScope; documents: readonly LspDocument[]; route: LspCommandRoute; allowEdits: boolean; epoch: number; generation: number; call?: LspCommandCall<JsonValue>; decision?: LspApplyEditResult };
     const invalidations = new Set<() => void>(); let disposed = false, incoming = false, active: Active | undefined, received = 0, refused = 0;
     const current = (op: Active) => {
@@ -109,6 +110,16 @@ export function commandRunner(session: LspWorkspaceScope, notify: () => void = (
             if (!capturedProject(op) || !reservation.isCurrent()) throw staleRequest();
             let value: JsonValue;
             if (route.kind === "server") {
+                if (prepare) {
+                    const context = requestContext("prepare-command", op.epoch, () => capturedProject(op) && reservation.isCurrent());
+                    let cancel!: () => void;
+                    const retired = new Promise<never>((_, reject) => { cancel = () => reject(cancelledRequest()); });
+                    const wire = session[beginReadRequest](cancel, () => op.documents);
+                    stopCancel = context.onCancel(cancel);
+                    try { await Promise.race([prepare(executeCommandMethod, wire), retired]); }
+                    finally { wire.dispose(); stopCancel(); }
+                    if (!context.isCurrent()) throw staleRequest();
+                }
                 op.call = reservation.requestCommand(captured.command, captured.arguments, 120000, { command: captured.command, arguments: captured.arguments,
                     isCurrent: route.isCurrent ?? (() => true) });
                 value = await op.call.result;

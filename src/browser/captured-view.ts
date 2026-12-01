@@ -23,10 +23,6 @@ export function isEditorIdle(editor: TextEditor): boolean {
         && !editor.workspace.viewInputPending(editor.view);
 }
 
-export function canInspectView(editor: TextEditor, canCapture?: () => boolean): boolean {
-    return isEditorIdle(editor) && (canCapture?.() ?? true);
-}
-
 /** Changes to the text, selections or fold projection can retire a view request. */
 export function observeViewSource(workspace: Workspace, view: DocumentView, changed: () => void) {
     const stops = [workspace.observeDocument(view.documentId).subscribe(changed), view.subscribe(changed),

@@ -1,7 +1,7 @@
 import { onSourceFocus } from "./source-focus.ts";
 import { scopedCommands } from "./editor-attachment.ts";
 import { mountFindBar, type TextEditor } from "../../../src/browser/index.ts";
-import type { ComparisonBaseline, DocumentId, FoldRange, FoldRegion, FoldingSnapshot, DocumentView, Workspace } from "../../../src/index.ts";
+import type { ComparisonBaseline, FoldRange, FoldRegion, FoldingSnapshot, DocumentView, Workspace } from "../../../src/index.ts";
 import type { LspProviderController, LspProviderFactory } from "../language/lsp-provider-controller.ts";
 import { EditingPresentation } from "../language/presentation.ts";
 import { HostCell } from "../../../examples/shared/observable.ts";
@@ -15,7 +15,6 @@ type LanguageSnapshot = Readonly<{ readOnlyReference: boolean; view: string | nu
 export class HostLanguageTools {
     private readonly workspace: Workspace;
     private readonly providerFactory: LspProviderFactory;
-    private readonly canCapture: (documentId: DocumentId) => boolean;
     private readonly sessions = new Map<string, Session>();
     private active: Session | undefined;
     private detachedOwner: DetachedOwner | undefined;
@@ -31,8 +30,8 @@ export class HostLanguageTools {
     readonly state = this.cell.observable;
     private toolsElement: HTMLElement | null = null;
     readonly toolsRef = (element: HTMLElement | null): void => { this.toolsElement = element; };
-    constructor(workspace: Workspace, options: Readonly<{ providerFactory: LspProviderFactory; canCapture?: (documentId: DocumentId) => boolean }>) {
-        this.workspace = workspace; this.providerFactory = options.providerFactory; this.canCapture = options.canCapture ?? (() => true);
+    constructor(workspace: Workspace, options: Readonly<{ providerFactory: LspProviderFactory }>) {
+        this.workspace = workspace; this.providerFactory = options.providerFactory;
     }
     private publish(): void {
         const previous = this.cell.get(), folds = this.active?.editor.view.folding.getSnapshot() ?? null;
@@ -73,7 +72,7 @@ export class HostLanguageTools {
     private attachProvider(session: Session): void {
         const { editor } = session;
         let provider: LspProviderController;
-        try { provider = this.providerFactory(editor, { connectOnOpen: false, canCapture: () => this.canCapture(editor.view.documentId) }); }
+        try { provider = this.providerFactory(editor, { connectOnOpen: false }); }
         catch (error) {
             // Provider construction owns its partial cleanup. Local editing and Find keep their view.
             session.providerError = error instanceof Error ? error.message : String(error);
