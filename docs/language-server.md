@@ -35,12 +35,11 @@ export function createLanguageProvider(
 }
 ```
 
-Attach features per pane and connect the provider when the host is ready. Dispose pane attachments first so they release their requests and leases before the shared provider shuts down.
+Attach features per pane and connect the provider when the host is ready. The host disposes the shared provider when its workspace closes.
 [Feature controls](language-features.md)
 
 ```ts
-import { attachEditorLanguage, type TextEditor } from "sttropez/browser";
-import type { LspWorkspace } from "sttropez/protocol";
+import { attachEditorLanguage, type LspWorkspace, type TextEditor } from "sttropez/browser";
 
 export function attachLanguage(
     editor: TextEditor,
@@ -53,7 +52,7 @@ export function attachLanguage(
 }
 ```
 
-### Scripting a provider in a host test
+### Run a local provider
 
 Create one transport pair per connection attempt. Pass the client endpoint to the workspace and register
 the responses your test needs on the server. Use `queueMicrotask` for ordered delivery, or supply a queue
@@ -63,13 +62,15 @@ your test advances explicitly. The scheduler takes `(delayMs, callback)` and ret
 import { createRpcTransportPair, type RpcScheduler } from "sttropez/protocol";
 import { JsonRpcConnection } from "sttropez/kernels";
 
-export function hoverFixture(schedule: RpcScheduler) {
+export function localProvider(schedule: RpcScheduler) {
     const { client, server } = createRpcTransportPair(queueMicrotask);
     const peer = new JsonRpcConnection(server, { schedule });
     peer.onRequest("initialize", () => ({ capabilities: {
-        textDocumentSync: { openClose: true, change: 2 }, hoverProvider: true, positionEncoding: "utf-16"
+        textDocumentSync: { openClose: true, change: 2 }, hoverProvider: true,
+        completionProvider: {}, positionEncoding: "utf-16"
     } }));
-    peer.onRequest("textDocument/hover", () => ({ contents: "Fixture documentation" }));
+    peer.onRequest("textDocument/hover", () => ({ contents: "Inserts an unchecked task." }));
+    peer.onRequest("textDocument/completion", () => [{ label: "New task", insertText: "- [ ] " }]);
     return { transport: client, dispose: () => peer.dispose() };
 }
 ```

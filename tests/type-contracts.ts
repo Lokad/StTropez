@@ -1,5 +1,5 @@
-import type { DiscoveredFold, DocumentSnapshot, DocumentView, TextResourceOptions } from "../src/index.ts";
-import { attachEditorLanguage, type EditorLanguageOptions, type TextEditor, type TextViewport } from "../src/browser/index.ts";
+import type { DiscoveredFold, DocumentSnapshot, DocumentView, TextResourceOptions, Workspace, ComparisonBaseline } from "../src/index.ts";
+import { attachEditorLanguage, mountTextComparison, type EditorLanguageOptions, type TextEditor, type TextViewport } from "../src/browser/index.ts";
 import type { JsonValue, LspWorkspace, LspDocument, LspWorkspaceScope } from "../src/protocol/index.ts";
 import type { JsonRpcConnection, LspSession } from "../src/kernels/index.ts";
 
@@ -68,4 +68,16 @@ export function languageAttachment(editor: TextEditor, provider: LspWorkspace, o
     attachEditorLanguage(editor, provider, options).hover.cancel();
     // @ts-expect-error Only named features can be attached.
     attachEditorLanguage(editor, provider, { hover: {}, completions: {} });
+}
+
+export function guardedEditorCalls(host: HTMLElement, workspace: Workspace, editor: TextEditor, saved: ComparisonBaseline): void {
+    const { documentId, revision } = editor.document();
+    mountTextComparison(host, workspace, { working: documentId, baseline: saved });
+    // @ts-expect-error Only the baseline side accepts an immutable comparison buffer.
+    mountTextComparison(host, workspace, { working: saved, baseline: documentId });
+    editor.reveal({ from: 0, to: 0, revision });
+    // @ts-expect-error Offset targets must name the revision at which they were captured.
+    editor.reveal({ from: 0, to: 0 });
+    // @ts-expect-error Replacing a working document requires a captured revision or an explicit latest policy.
+    workspace.adoptSaved(documentId, { text: "", serverVersion: null, history: "reset" });
 }

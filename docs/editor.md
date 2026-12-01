@@ -41,7 +41,7 @@ On detach, store `captureView()` by document and view. Dispose the view when its
 ### Mounting and presentation
 
 Mount by document ID. The editor owns the view it creates. Dispose the editor when its pane closes or
-switches documents. Disposal expires pending input. `ariaLabel` defaults to the document title.
+switches documents. Disposing an editor expires pending input and releases everything attached to that editor. `ariaLabel` defaults to the document title.
 
 Set `readOnly: true` at mount for navigation, copy and Find. This protects one pane, including a review baseline. Revoke the resource’s edit capability to protect every pane and host edit. Remount to change the pane option. Use `configure()`
 and `settings()` for display and editing options.

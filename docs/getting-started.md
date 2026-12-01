@@ -188,44 +188,37 @@ button("Undo", () => {
 
 #### Plug in a standalone tokenizer
 
-Save this tokenizer as `site/checklist.js`. Its ranges use UTF-16 offsets within the line.
+Save the line tokenizer as `site/checklist.js`. It colors the first five UTF-16 units of a checklist row.
+The spans start at the line’s document offset. Each row can be tokenized independently.
 
 ```js file=checklist.js
-/** @param {string} prefix */
-export function tokens(prefix) {
-    if (prefix === "- [ ]") return [{ from: 0, to: 5, kind: "open" }];
-    if (prefix.toLowerCase() === "- [x]") return [{ from: 0, to: 5, kind: "done" }];
-    return [];
-}
+/** @type {import("sttropez/browser").LineTokenizer<null>} */
+export const checklist = {
+    initialState: () => null,
+    tokenize(line) {
+        const prefix = line.text.slice(0, 5).toLowerCase();
+        const className = prefix === "- [ ]" ? "open-task" : prefix === "- [x]" ? "done-task" : undefined;
+        return { endState: null, decorations: className ? [{ from: line.from, to: line.from + 5, className }] : [] };
+    }
+};
 ```
 
-In `app.js`, color the split pane’s checkboxes using document offsets.
+Use the same language settings in both panes.
 
 ```js file=app.js
-import { tokens } from "./checklist.js";
+import { checklist } from "./checklist.js";
 
+const settings = { language: {
+    tokenizer: checklist, tabSize: 2, insertSpaces: true, blockComment: { open: "<!--", close: "-->" }
+} };
+editor.configure(settings);
 const second = document.createElement("section");
 second.id = "split";
 document.getElementById("panes")?.after(second);
 const split = mountTextEditor(second, workspace, file.documentId, {
-    ariaLabel: "Checklist split", settings: { minimap: true,
-        language: { tabSize: 2, insertSpaces: true, blockComment: { open: "<!--", close: "-->" } } }
-});
-const checklist = split.decorations.addProvider({
-    order: 0,
-    provide(line) {
-        if (line.from >= line.lineStart + 5) return [];
-        const buffer = workspace.document(line.documentId).buffer;
-        const prefix = buffer.slice(line.lineStart, Math.min(line.lineStart + 5, buffer.length));
-        return tokens(prefix).map(t => ({ from: line.lineStart + t.from, to: line.lineStart + t.to,
-            className: t.kind + "-task" }));
-    }
+    ariaLabel: "Checklist split", settings: { ...settings, minimap: true }
 });
 ```
-
-For async tokens, cache spans by document and revision, then call
-`checklist.invalidate(firstLine, endLine)`.
-[Decoration layers](viewport.md#decoration-layers)
 
 #### Paste a list
 
@@ -253,8 +246,8 @@ const stopDirty = file.metadata.subscribe(showDirty);
 showDirty();
 ```
 
-Use the text stored in this tab as its version. On conflict, **Compare saved** shows the competing text. For
-asynchronous writes, share a [save queue](workspace.md#save-and-conflicts).
+Use the text stored in this tab as its version. On conflict, **Compare saved** shows the competing text. The workspace runs writes for each document in capture order.
+[Save and conflicts](workspace.md#save-and-conflicts)
 
 ```js file=app.js
 import { TextBuffer } from "sttropez";
@@ -366,8 +359,8 @@ Edits and Undo advance the revision. Undo to the saved text marks the file clean
 
 ## Host responsibilities
 
-Read each document’s pending-input flag before close. Confirm draft discard and dispose attachments before
-releasing their owners.
+Before closing, check both documents for pending input and confirm whether to discard unsaved text.
+Close the separately mounted review and editors, then release the documents.
 
 ```js file=app.js
 button("Close", () => {
@@ -378,13 +371,11 @@ button("Close", () => {
     stopDirty();
     stopLanguage();
     stopDiagnostics();
-    language.dispose();
-    provider.dispose();
     review?.dispose();
-    checklist.dispose();
     split.dispose();
     notesTab?.editor.dispose();
     editor.dispose();
+    provider.dispose();
     workspace.release(file.documentId, { discard: dirty });
     workspace.release(notes.documentId, { discard: dirty });
     toolbar.replaceChildren();
