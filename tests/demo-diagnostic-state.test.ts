@@ -73,8 +73,8 @@ test("syntax reuse follows document identity and revision, including empty resul
     const changed = workspace.document(first); state.update([changed, b]);
     assert.equal(state.syntax(changed), undefined); assert.equal(state.syntax(b), reused);
     state.acceptSyntax(a, []); assert.equal(state.syntax(changed), undefined, "late syntax is not reusable");
-    const foreign = new Workspace(), foreignId = foreign.createDocument(a.key, "same IDs", "one");
-    const replacement = foreign.document(foreignId); assert.equal(replacement.id, a.id);
+    const foreign = new Workspace(), foreignId = foreign.createDocument(a.key, "same resource key", "one");
+    const replacement = foreign.document(foreignId); assert.notEqual(replacement.id, a.id);
     state.update([replacement, b]); assert.equal(state.syntax(replacement), undefined);
     const linked = problem(b, 0, 3, [{ name: "first", message: "related", line: 0, character: 0,
         target: { documentId: first, revision: replacement.revision, from: 0, to: 1 } }]);

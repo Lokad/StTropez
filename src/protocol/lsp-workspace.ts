@@ -112,6 +112,9 @@ export class LspWorkspace {
     readonly getSnapshot: Observable<LspWorkspaceSnapshot>["getSnapshot"];
     readonly subscribe: Observable<LspWorkspaceSnapshot>["subscribe"];
 
+    /** @internal Browser attachments must bind documents from the provider's workspace. */
+    ownsWorkspace(workspace: Workspace): boolean { return this.#workspace === workspace; }
+
     constructor(workspace: Workspace, options: LspWorkspaceOptions) {
         this.#workspace = workspace; this.#options = options;
         if (!isPositiveInteger(options.maxScopes ?? wireLimits.scopes)) invalidRange("provider scope limit");

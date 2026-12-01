@@ -6,6 +6,8 @@ supports keyboard selection and copying across virtualized rows.
 ## Use
 
 Size the container and load the [editor stylesheet](getting-started.md#open-the-first-editor).
+Give each editor or comparison its own container. Dispose the mount before reusing its container
+or passing its retained view to another mount. Detached editors resume painting when reattached.
 
 ```ts
 import type { DocumentId, Workspace } from "sttropez";

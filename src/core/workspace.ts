@@ -160,7 +160,7 @@ function replaceDocumentBuffer(before: TextBuffer, text: string | TextBuffer) {
     return { buffer: changedUnits ? text : before, mapping: replacementMap(before.length, span), changedUnits };
 }
 
-type ViewRecord = { handle: DocumentView; state: Store<DocumentViewSnapshot>; folds: Store<FoldingSnapshot>;
+type ViewRecord = { handle: DocumentView; state: Store<DocumentViewSnapshot>; folds: Store<FoldingSnapshot>; mounted?: boolean;
     deleted?: WeakMap<PositionMapping, readonly FoldRegion[]> };
 type PreparedView = Readonly<{ view: ViewRecord; state: DocumentViewSnapshot; folds: FoldingSnapshot }>;
 type PreparedText = Readonly<{ record: ResourceRecord; buffer: TextBuffer; mapping: PositionMapping; parts?: HistoryChange["parts"];
@@ -208,9 +208,14 @@ function viewSnapshot(documentId: DocumentId, revision: number, selectionSet: Se
     return Object.freeze({ documentId, revision, selection: selectionSet.ranges[selectionSet.primary]!, selectionSet });
 }
 
+// Independent module instances can coexist in one host. Each workspace then allocates its own local ids.
+const moduleId = Math.random().toString(36).slice(2);
+let nextWorkspace = 0;
+
 /** Framework-free resource ownership and versioned transactions. All I/O is supplied by a host. */
 export class Workspace {
     readonly #lifetime = Symbol("workspace");
+    readonly #idPrefix = moduleId + "-" + ++nextWorkspace;
     #nextId = 0;
     #nextAttachmentId = 0;
     #nextTransaction = 0;
@@ -271,7 +276,7 @@ export class Workspace {
             invalidType("document text");
         }
         const buffer = typeof value === "string" ? TextBuffer.from(value) : value ?? null;
-        const id = `resource-${++this.#nextId}` as DocumentId;
+        const id = `${this.#idPrefix}-resource-${++this.#nextId}` as DocumentId;
         const metadata = Object.freeze({ id, key, title, visibility, dirty: false, failure: null,
             state: buffer ? "ready" as const : "loading" as const, serverVersion: options.serverVersion ?? null,
             capabilities: capabilities(options.capabilities ?? defaultCapabilities), saveStatus: "idle" as const });
@@ -350,13 +355,21 @@ export class Workspace {
     ownsDocumentView(view: DocumentView): boolean {
         return this.#records.get(view.documentId)?.views.get(view.id)?.handle === view;
     }
+    /** @internal A retained view can have one mounted selection and scroll owner. */
+    claimView(view: DocumentView): () => void {
+        const record = this.#requireDocument(view.documentId).views.get(view.id);
+        if (!record || record.handle !== view) throw new Error("Mount a live view from this workspace.");
+        if (record.mounted) throw new Error("This view is already mounted. Dispose its editor or create another view.");
+        record.mounted = true;
+        return () => { record.mounted = false; };
+    }
     createDocumentView(id: DocumentId, initial: Selection | SelectionSet = { anchor: 0, head: 0 }): DocumentView {
         // View registration, like subscribing, may occur during host view attachment in a delivery.
         const document = this.document(id), record = this.#records.get(id)!;
         const selections = "ranges" in initial ? createSelectionSet(document.buffer.length, initial.ranges, initial.primary) : createSelectionSet(document.buffer.length, [initial]);
         const state = new Store<DocumentViewSnapshot>(viewSnapshot(id, document.revision, selections), this.#scope);
         const folds = new Store<FoldingSnapshot>(foldingSnapshot(document.buffer, document.revision, 0), this.#scope);
-        const viewId = `view-${++this.#nextId}` as ViewId;
+        const viewId = `${this.#idPrefix}-view-${++this.#nextId}` as ViewId;
         const foldTarget = (expected: FoldVersion) => record.views.has(viewId) && record.state.get().state === "ready" && expected !== null && typeof expected === "object"
             && record.state.get().revision === expected.revision && folds.get().generation === expected.generation;
         const setFoldRegions = (regions: FoldingSnapshot["regions"], moveHiddenCarets = false): boolean => {

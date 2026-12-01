@@ -1,6 +1,6 @@
 import { resolveControlStrings, type ControlStrings } from "./control-strings.ts";
 import { onAbort } from "./listen.ts";
-import { editorElement } from "./editor-element.ts";
+import { editorElement, requireEmptyMount } from "./editor-element.ts";
 import { Store } from "../core/observable.ts";
 import { validateWorkBudget } from "../core/kernel-cursor.ts";
 import { partitionPoint } from "../core/bound-search.ts";
@@ -91,6 +91,7 @@ export function mountTextComparison(host: HTMLElement, workspace: Workspace, doc
     options: TextComparisonOptions = {}): TextComparison {
     const requestedBudget = options.workBudget ?? 4096;
     validateWorkBudget(requestedBudget, "Comparison");
+    requireEmptyMount(host);
     const budget = Math.min(requestedBudget, 4096);
     const strings = resolveControlStrings(options.strings);
     const owner = host.ownerDocument, win = owner.defaultView;
@@ -110,6 +111,7 @@ export function mountTextComparison(host: HTMLElement, workspace: Workspace, doc
         return { section, content };
     };
     const referencePane = pane(), workingPane = pane();
+    host.setAttribute("data-st-mounted", "");
     root.append(panes); host.append(root);
     const comparisonState = controller.getSnapshot;
     let state = comparisonState();
@@ -158,7 +160,7 @@ export function mountTextComparison(host: HTMLElement, workspace: Workspace, doc
             view: controller.view, ...paneOptions, ariaLabel: strings.text("Comparison working source"),
         }, presentation("working"));
     }
-    catch (error) { root.remove(); controller.dispose(); throw error; }
+    catch (error) { root.remove(); host.removeAttribute("data-st-mounted"); controller.dispose(); throw error; }
     const commandScopes = [workingMount.commandScope];
     const working = workingMount.editor, pair = createComparisonPanes(workingMount, changed), referenceEditor = () => pair.reference()?.editor, referenceViewport = () => referenceEditor()?.viewport;
     const differences = (editor: TextEditor, side: "working" | "baseline") => editor.decorations.addProvider({
@@ -347,6 +349,7 @@ export function mountTextComparison(host: HTMLElement, workspace: Workspace, doc
         } finally {
             try { controller.dispose(); } finally {
                 state = comparisonState(); publishState(); stateStore.close("Comparison"); stopControls?.(); root.remove();
+                host.removeAttribute("data-st-mounted");
             }
         }
     }

@@ -215,12 +215,17 @@ test("follow-up writes run after listeners in order and expire with their subscr
     first(); last(); assert.equal(workspace.diagnostics().subscriptions, 0);
 });
 
-test("guards cannot target a different workspace with identical local IDs", () => {
+test("foreign document and view ids cannot address local text", () => {
     const first = fixture();
     const second = fixture();
     const local = first.workspace.createDocumentView(first.documentId), foreign = second.workspace.createDocumentView(second.documentId);
 
-    assert.equal(local.id, foreign.id);
+    assert.notEqual(local.id, foreign.id);
+    const before = first.workspace.document(local.documentId);
+    assert.deepEqual(first.workspace.edit({ documentId: foreign.documentId, expectedRevision: before.revision,
+        origin: "human", edits: [{ from: 0, to: 0, insert: "wrong workspace" }] }),
+        { status: "refused", reason: "missing-document" });
+    assert.equal(first.workspace.document(local.documentId), before);
     assert.equal(first.workspace.ownsDocumentView(local), true);
     assert.equal(first.workspace.ownsDocumentView(foreign), false);
     assert.equal(second.workspace.ownsDocumentView(foreign), true);

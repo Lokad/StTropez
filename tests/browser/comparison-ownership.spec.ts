@@ -32,7 +32,17 @@ test("independent comparison modules share workspace identity and release retain
                 && state.documents.length === 1 && state.documents[0]!.id === source.id;
         });
         const one = first.mountTextComparison(host, workspace, source.id, baseline, { view, workBudget: 256 });
-        const two = second.mountTextComparison(host, workspace, source.id, baseline, { view, controls: false });
+        const secondHost = document.createElement("section");
+        document.body.append(secondHost);
+        for (const [occupied, reason] of [[host, "host"], [secondHost, "view"]] as const) {
+            try {
+                second.mountTextComparison(occupied, workspace, source.id, baseline, { view });
+                throw new Error("Duplicate mount succeeded");
+            } catch (error) {
+                if (!(error instanceof Error && error.message.includes(reason) && error.message.includes("Dispose"))) throw error;
+            }
+        }
+        const two = second.mountTextComparison(secondHost, workspace, source.id, baseline, { controls: false });
         const { createFindController } = await import(path + "find.js") as typeof import("../../src/browser/find.ts");
         const { createFoldingController } = await import(path + "tools.js") as typeof import("../../src/browser/index.ts");
         const editor = one.panes.reference, old = workspace.resource(editor.view.documentId), oldLease = workspace.acquire(old.id);
@@ -69,7 +79,7 @@ test("independent comparison modules share workspace identity and release retain
             retained: [old.getSnapshot().state, current.getSnapshot().state] };
         oldLease.release(); currentLease.release(); await Promise.resolve();
         const afterRelease = { documents: workspace.diagnostics().documents, retained: [old.getSnapshot().state, current.getSnapshot().state] };
-        view.dispose(); workspace.releaseResource(source.id); host.remove();
+        view.dispose(); workspace.releaseResource(source.id); host.remove(); secondHost.remove();
         return { distinct, internal, hiddenThroughout, afterRefresh, afterDestroy, afterRelease, leases: workspace.diagnostics().leases };
     });
     expect(result).toEqual({ distinct: true, internal: true, hiddenThroughout: true, afterRefresh: { stable: true, oldText: "head\n  needle\nend", text: "head\n  needle\nend\nneedle", retiredRejected: true, rulers: [72], query: "needle", folded: true, collapsed: 1, defaultWorking: true, activeReference: true },
@@ -152,18 +162,20 @@ test("a document reference follows edits in its source editor and stays read-onl
         const resource = (name: string) => workspace.createDocument({ scope: "review", resource: name, variant: "source" }, name, "a");
         const working = resource("working"), baseline = resource("baseline");
         const host = document.createElement("section"); host.id = "follow-document"; document.body.append(host);
-        const source = mountTextEditor(host, workspace, baseline, { ariaLabel: "Reference source editor" });
-        const review = mountTextComparison(host, workspace, working, baseline);
+        const pane = () => host.appendChild(document.createElement("div"));
+        const source = mountTextEditor(pane(), workspace, baseline, { ariaLabel: "Reference source editor" });
+        const review = mountTextComparison(pane(), workspace, working, baseline);
         review.setRowsAligned(true);
         review.setScrollLinked(false);
         for (const pane of Object.values(review.panes)) {
             pane.view.setSelection(pane.view.getSnapshot().revision, { anchor: 1, head: 1 });
         }
         const captured = review.captureView();
-        const other = mountTextComparison(host, workspace, baseline, baseline);
+        const temporary = pane();
+        const other = mountTextComparison(temporary, workspace, baseline, baseline);
         const restoredToOther = other.restoreView(captured);
         other.dispose();
-        const differentBaseline = mountTextComparison(host, workspace, working, working);
+        const differentBaseline = mountTextComparison(temporary, workspace, working, working);
         const restored = differentBaseline.restoreView(captured);
         const state = differentBaseline.getSnapshot();
         const partial = { restored, aligned: state.alignment.enabled, linked: state.scrollLinked,

@@ -35,7 +35,7 @@ test("provisional syntax survives UTF-16 line deletion and exact undo/redo witho
     assert.deepEqual(colors.decorate(presented(workspace.document(other))), []);
     assert.deepEqual(colors.decorate(presented(redone)), []);
     const foreign = new Workspace(), reused = foreign.createDocument(initial.key, "same local IDs", text), current = foreign.document(reused);
-    assert.equal(current.id, initial.id); assert.equal(current.revision, initial.revision); assert.notEqual(current.key, initial.key);
+    assert.notEqual(current.id, initial.id); assert.equal(current.revision, initial.revision); assert.notEqual(current.key, initial.key);
     colors.accept(initial, spans); colors.update(current);
     assert.deepEqual(colors.decorate(presented(current)), [], "equal workspace-local IDs must not reuse another workspace's colors");
 });

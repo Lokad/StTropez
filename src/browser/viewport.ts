@@ -1,5 +1,5 @@
 import { listenUntil } from "./listen.ts";
-import { editorElement } from "./editor-element.ts";
+import { editorElement, requireEmptyMount } from "./editor-element.ts";
 import { invalidType, invalidRange, isIndex, isNonNegativeInteger, isOffset, isPositiveInteger } from "../core/bounds.ts";
 import { clientBox, cssZoom, minimapWidth, watchViewportStyle } from "./dom-coordinates.ts";
 import { isFocused } from "./dom-focus.ts";
@@ -32,6 +32,7 @@ import { mountColumnRulers, resolveColumnRulers } from "./column-rulers.ts";
 import { mountMinimap } from "./minimap.ts";
 type RowIndex = FoldIndex | ComparisonRowIndex;
 const emptyIndex = new FoldIndex(1);
+const warnedStylesheets = new WeakSet<Document>();
 const overscanLines = 4, overscanUnits = 32;
 /** Shared by view-only scroll coordination; this is independent of source coordinates. */
 export const viewportPadding = 12;
@@ -231,6 +232,7 @@ export type MountedViewport = Readonly<{
 
 export function mountViewport(host: HTMLElement, workspace: Workspace, documentId: DocumentId,
     options: TextViewportOptions = {}, comparison?: ComparisonPresentation): MountedViewport {
+    requireEmptyMount(host);
     let settings = viewportSettings(defaultSettings, options.settings);
     const resource = workspace.resource(documentId);
     if (options.view && (options.view.documentId !== documentId || !workspace.ownsDocumentView(options.view))) throw new Error("View belongs to a different document or workspace.");
@@ -265,6 +267,8 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
     gutter.append(numbers, foldLayer);
     surface.append(layer, gutter);
     root.append(surface, spacer, probeHost);
+    const releaseMount = workspace.claimView(view);
+    host.setAttribute("data-st-mounted", "");
     host.append(root);
     const listeners = new AbortController(), padding = viewportPadding;
     const listen = listenUntil(listeners.signal);
@@ -606,7 +610,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         if (widest + padding * 2 > x.extent + .01) schedule();
     }
     function render(scheduled: boolean): void {
-        frame = undefined; if (disposed) return;
+        frame = undefined; if (disposed || !root.isConnected) return;
         const started = win.performance.now();
         // Read container metrics before writing rows; bounded shaping reads follow the writes.
         const clientWidth = root.clientWidth, mapWidth = minimap ? minimapWidth(clientWidth) : 0;
@@ -615,7 +619,12 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         // At multi-million-pixel scroll offsets a client rectangle loses fractional width.
         // Use the probe's layout width in CSS pixels before scaling logical columns.
         columnWidth = parseFloat(win.getComputedStyle(probe).width) / 64 || 8.4;
-        const style = win.getComputedStyle(root); naturalLineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.6; lineHeight = naturalLineHeight;
+        const style = win.getComputedStyle(root);
+        if (!previous && !warnedStylesheets.has(owner) && !style.getPropertyValue("--_st-viewport")) {
+            warnedStylesheets.add(owner);
+            console.warn("Load StTropez editor.css in the document or shadow root that contains the editor.");
+        }
+        naturalLineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.6; lineHeight = naturalLineHeight;
         const font = fontKey(style);
         if (font !== measuredFont) {
             measuredWidth = 0;
@@ -1199,6 +1208,8 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             commandRow.replaceChildren();
             root.replaceChildren();
             root.remove();
+            releaseMount();
+            host.removeAttribute("data-st-mounted");
             publishGeometry(emptyViewport);
             for (const stop of observationStops) stop();
             if (!options.view) view.dispose();

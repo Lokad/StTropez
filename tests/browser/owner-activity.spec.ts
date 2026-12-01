@@ -58,7 +58,11 @@ test("owner activity retains immutable captures without collecting metrics and f
             editor.view.setSelection(0, { anchor: 6, head: 6 }); state("selection queued");
             const selectionStale = viewport.activity().selectionSet !== editor.view.getSnapshot().selectionSet;
             await settle(); state("selection painted");
+            host.remove();
             workspace.edit({ documentId: source.id, expectedRevision: 0, edits: [{ from: 0, to: 0, insert: "//" }], origin: "host" }); state("revision queued");
+            await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+            if (viewport.activity().revision !== 0) throw new Error("Detached viewport painted a revision.");
+            document.body.append(host);
             await settle(); state("revision painted");
             const buffer = workspace.document(source.id).buffer;
             editor.view.folding.setRanges(editor.view.folding.getSnapshot(), [{ id: "fold", from: buffer.offsetAt(3), to: buffer.offsetAt(8), collapsed: true }]); state("fold queued");

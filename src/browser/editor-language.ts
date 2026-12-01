@@ -117,6 +117,7 @@ const bindings = new WeakMap<TextEditor, Map<LspWorkspace, Binding>>();
 export function attachEditorLanguage<O extends EditorLanguageOptions>(editor: TextEditor, provider: LspWorkspace,
     options: O): EditorLanguageAttachment<O> {
     requireLanguageView(editor);
+    if (!provider.ownsWorkspace(editor.workspace)) throw new Error("Attach a language provider from the editor's workspace.");
     const scope = editor.workspace.createNotificationScope();
     scope.assertWritable();
     const providers = bindings.get(editor) ?? new Map<LspWorkspace, Binding>();
