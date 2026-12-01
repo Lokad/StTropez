@@ -168,7 +168,7 @@ test("location jumps stay in the issuing split and recheck a delayed cross-file 
         });
         const history = createNavigationHistory(workspace);
         let release: (() => void) | undefined, calls = 0;
-        type Open = "pending" | "replace" | "unavailable" | "wrong" | "present" | "retire";
+        type Open = "pending" | "replace" | "unavailable" | "wrong" | "detached" | "present" | "retire";
         let mode: Open = "pending", replacement: typeof source | undefined;
         const attachment = attachEditorLanguage(source, provider, {
             ...disabled, documents: () => [workspace.document(local.documentId), workspace.document(other.documentId)],
@@ -179,6 +179,10 @@ test("location jumps stay in the issuing split and recheck a delayed cross-file 
                     return "presented";
                 }
                 if (mode === "wrong") return sibling;
+                if (mode === "detached") {
+                    destination.element.parentElement!.remove();
+                    return destination;
+                }
                 if (mode === "unavailable") return undefined;
                 if (mode === "replace") {
                     replacement = pane(workspace.createTextResource({
@@ -200,7 +204,7 @@ test("location jumps stay in the issuing split and recheck a delayed cross-file 
             cancel: attachment.navigation.cancel,
             back() {
                 let mounted: typeof source | undefined;
-                const outcome = history.back(destination, view => mounted = pane(view));
+                const outcome = history.back(undefined, view => mounted = pane(view));
                 const offset = mounted?.caret().offset;
                 mounted?.dispose();
                 return { outcome, offset };
@@ -230,6 +234,8 @@ test("location jumps stay in the issuing split and recheck a delayed cross-file 
         expect.soft(await notice.allTextContents()).toEqual([]);
         await expect(page.locator(".st-navigation:visible")).toHaveCount(0);
         expect.soft(await fixture.evaluate(f => f.status().back)).toBe(4);
+        await fixture.evaluate(f => f.jump("detached"));
+        expect.soft(await notice.allTextContents()).toEqual(["The destination pane is unavailable."]);
         await fixture.evaluate(f => f.jump("wrong"));
         await expect.soft(notice).toHaveText("The destination pane is unavailable.", { timeout: 800 });
         await fixture.evaluate(f => f.jump("unavailable"));

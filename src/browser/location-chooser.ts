@@ -5,6 +5,7 @@ import { mountAnchoredOverlay } from "./anchored-overlay.ts";
 import { builtinKeyPriority } from "./command-registry.ts";
 import { choiceRows, moveChoice } from "./choice-rows.ts";
 import { editorElement } from "./editor-element.ts";
+import { isMountedEditor } from "./captured-view.ts";
 import { viewUnavailable, failed, refused, stale } from "../core/outcome.ts";
 import type { NavigationController, NavigationControllerOptions, NavigationKind, NavigationDestination, NavigationPresentation, NavigationResult } from "./navigation-controller.ts";
 import type { NavigationOrigin } from "./navigation-history.ts";
@@ -49,10 +50,11 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
             const visit = (open: () => boolean) => search.origin ? search.origin.visit(open) : open();
             const place = (pane: NavigationPresentation) => {
                 if (pane === "presented") return true;
-                if (pane && !pane.signal.aborted && pane.workspace === editor.workspace) {
+                if (pane && isMountedEditor(pane, editor.workspace) && !pane.getSnapshot().disabled
+                    && pane.document().language?.uri === target.document.uri) {
                     const point = pane.view.documentId === target.document.documentId ? { ...target, to: target.from }
-                        : pane.document().language?.uri === target.document.uri ? target.document.buffer.positionAt(target.from) : undefined;
-                    if (point && pane.reveal(point, { select: true, focus: true, align: "center-if-outside" }).status === "done") return true;
+                        : target.document.buffer.positionAt(target.from);
+                    if (pane.reveal(point, { select: true, focus: true, align: "center-if-outside" }).status === "done") return true;
                 }
                 const reporter = editor.signal.aborted && pane?.workspace === editor.workspace ? pane : editor;
                 showControlNotice(reporter, strings.text("The destination pane is unavailable."));
