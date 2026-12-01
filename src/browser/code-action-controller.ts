@@ -1,3 +1,4 @@
+import { codeActionMethod } from "../protocol/lsp-methods.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { controllerObservable } from "./controller-observable.ts";
 import { Store } from "../core/observable.ts";
@@ -226,7 +227,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
         if (disposed) return stale;
         scope.assertWritable();
         if (!canList()) return refused("read-only");
-        const refusal = owner.refusal("textDocument/codeAction");
+        const refusal = owner.refusal(codeActionMethod);
         if (refusal) return refusal;
         cancel();
         let pending: Job | undefined;
@@ -276,7 +277,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
     const controller = Object.freeze({ request, cancel, dispose, ...controllerObservable(cell, "Code action", () => disposed, scope) });
     try {
         if (options.popup) mountCodeActionPopup(editor, owner, controller, events.signal, options.popup === true ? {} : options.popup,
-            () => canList() && !owner.refusal("textDocument/codeAction"));
+            () => canList() && !owner.refusal(codeActionMethod));
         return controller;
     } catch (error) { dispose(); throw error; }
 }

@@ -1,6 +1,6 @@
 import { emptyList } from "../core/empty-list.ts";
 import { invalidType, invalidRange, isPositiveInteger } from "../core/bounds.ts";
-import { applyEditMethod, didChangeMethod, executeCommandMethod } from "./lsp-methods.ts";
+import { publishDiagnosticsMethod, applyEditMethod, didChangeMethod, executeCommandMethod } from "./lsp-methods.ts";
 import { asError, wireLimits, isLspUri, isLspIdentityPart, ProtocolDecodeError, rpcCodes, cancelledRequest, staleRequest, closedConnection, RpcError } from "./wire.ts";
 import type { DocumentId, DocumentLanguage, DocumentSnapshot, ResourceLease, Workspace } from "../core/workspace.ts";
 import { NotificationScope, Store } from "../core/observable.ts";
@@ -151,7 +151,7 @@ export class LspWorkspace {
             // Bind/close operations finish their ownership changes before observers can react.
             this.#queueDelivery();
         });
-        this.#stopDiagnostics = options.diagnostics !== false ? this.#session.onNotification("textDocument/publishDiagnostics", value => {
+        this.#stopDiagnostics = options.diagnostics !== false ? this.#session.onNotification(publishDiagnosticsMethod, value => {
             const uri = value && typeof value === "object" && "uri" in value ? value.uri : undefined;
             const entry = typeof uri === "string" ? this.#uris.get(uri) : undefined;
             if (!entry) return;
@@ -351,11 +351,12 @@ export class LspWorkspace {
     commandNames(): readonly string[] {
         return this.#session.commandNames();
     }
-    connect(): Promise<void> { this.#writable(); for (const entry of [...this.#documents.values()]) this.#synchronize(entry); return this.#session.connect(); }
-    flush(): Promise<void> { this.#writable(); this.#followDocuments?.(); for (const entry of [...this.#documents.values()]) this.#synchronize(entry); return this.#session.flush(); }
+    #synchronizeAll(): void { for (const entry of [...this.#documents.values()]) this.#synchronize(entry); }
+    connect(): Promise<void> { this.#writable(); this.#synchronizeAll(); return this.#session.connect(); }
+    flush(): Promise<void> { this.#writable(); this.#followDocuments?.(); this.#synchronizeAll(); return this.#session.flush(); }
     disconnect(): void { this.#writable(); this.#session.disconnect(); }
     async reconnect(): Promise<void> { this.disconnect(); await this.connect(); }
-    shutdown(): Promise<void> { this.#writable(); for (const entry of [...this.#documents.values()]) this.#synchronize(entry); return this.#session.shutdown(); }
+    shutdown(): Promise<void> { this.#writable(); this.#synchronizeAll(); return this.#session.shutdown(); }
 
     async #loadTarget(uri: string, context: LspTargetContext, scopeCurrent: () => boolean): Promise<LspResolvedTarget | undefined> {
         const session = this.#session.getSnapshot();
@@ -441,7 +442,11 @@ export class LspWorkspace {
             const generation = scope.generation; let wasCancelled = false;
             const tracked = Object.freeze({ ...call, cancel: () => { wasCancelled = true; call.cancel(); }, result: call.result.then(result => {
                 if (!current(generation) || wasCancelled) throw cancelledRequest(); return result;
-            }) }); pending.add(tracked); void tracked.result.then(() => pending.delete(tracked), () => pending.delete(tracked)); return tracked as C;
+            }) });
+            pending.add(tracked);
+            const remove = () => pending.delete(tracked);
+            void tracked.result.then(remove, remove);
+            return tracked as C;
         };
         const unwrap = (document: LspDocument) => { const entry = handles.get(document); if (!scope.active || !entry?.active) throw staleRequest(); return entry.binding; };
         const scopedCapture = (document: LspDocument, entry: DocumentEntry, value: LspDocumentCapture, generation: number): LspDocumentCapture =>

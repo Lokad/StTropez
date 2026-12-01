@@ -92,12 +92,12 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`ResourceSnapshot`](../src/core/workspace.ts) | type |  |
 | [`ResourceTarget`](../src/core/workspace.ts) | type | Identifies a document in its originating workspace across a delayed operation. |
 | [`ResourceVisibility`](../src/core/workspace.ts) | type |  |
-| [`runSaveBatch`](../src/core/workspace.ts) | function | Submit a fixed set of captured saves in one storage call. |
-| [`SaveReceipt`](../src/core/workspace.ts) | type | The acknowledged baseline for a write and its relation to the current working copy. |
+| [`runSaveBatch`](../src/core/workspace.ts) | function | Write a group from captureSaves after earlier reservations on every participating document have settled. |
+| [`SaveReceipt`](../src/core/workspace.ts) | type |  |
 | [`SaveResponse`](../src/core/workspace.ts) | type |  |
-| [`SaveReview`](../src/core/workspace.ts) | type | Host-confirmed remote version for saving the explicitly reviewed local revision. |
+| [`SaveReview`](../src/core/workspace.ts) | type | Remote version and local revision explicitly reviewed before retrying a conflict. |
 | [`SaveSubmission`](../src/core/workspace.ts) | type | Captured text, revision and expected storage version supplied to a host write. |
-| [`SaveTicket`](../src/core/workspace.ts) | type | Holds text and revision for a save. |
+| [`SaveTicket`](../src/core/workspace.ts) | type | One captured write. |
 | [`SearchMatch`](../src/core/search.ts) | type |  |
 | [`SearchStep`](../src/core/search.ts) | type |  |
 | [`Selection`](../src/core/selections.ts) | type |  |

@@ -87,6 +87,7 @@ retains its text and the result includes a reason.
 | `missing-document` | The target has no live text document. |
 | `not-ready` | Loading or failure prevents editing, or a pending save or protected load prevents adopting saved text. |
 | `read-only` | The resource denies the requested edit origin. |
+| `input-pending` | A pane has captured human input. Retry host or agent edits after it settles. |
 | `stale-revision` | The document has changed since the request was prepared. |
 | `history-empty` | There is no entry in the requested Undo or Redo direction. |
 | `history-blocked` | A participating document has a different history entry or buffer. |
@@ -217,27 +218,23 @@ revision again when the user confirms. [Selection-bound request](architecture.md
 
 ### Save and conflicts
 
-Share one saver per resource. Capture text on each press. Start the write after its predecessor finishes so
-it uses the latest acknowledged version. A store with compare-and-swap can atomically reject a stale version.
+Capture on each press. The workspace writes each document in capture order, using the last acknowledged
+storage version. A store with compare-and-swap can atomically reject a stale version.
 
 ```ts
-import type { SaveResponse, SaveReview, SaveSubmission, TextResourceHandle, Workspace } from "sttropez";
+import type { DocumentId, SaveResponse, SaveReview, SaveSubmission, Workspace } from "sttropez";
 
-export function createFileSaver(
-    workspace: Workspace, source: TextResourceHandle,
-    write: (submission: SaveSubmission) => Promise<SaveResponse>
-) {
-    let previous: Promise<unknown> = Promise.resolve();
-    return async function save(review?: SaveReview) {
-        const ticket = workspace.captureSave(source, review);
-        const result = previous.then(() => ticket.run(write));
-        previous = result.catch(() => {});
-        return result;
-    };
+export async function save(workspace: Workspace, id: DocumentId,
+    write: (submission: SaveSubmission) => Promise<SaveResponse>, review?: SaveReview) {
+    const capture = workspace.captureSave(id, review);
+    if (capture.status !== "done") return capture;
+    return capture.value.run(write);
 }
 ```
 
-Capture and submission require save permission. Each press gets its own result.
+Capture returns `not-ready`, `save-denied` or `input-pending` when the document cannot be saved.
+For pending input, retry after `metadata.inputPending` clears. This flag covers all panes on the document.
+Submission rechecks save permission. Each press gets its own result.
 If the store normalizes text, compare the stored text with the canonical form of the submission before reporting a lost write as a conflict. If the write reply is lost, read the stored copy and return `{ kind: "unknown", serverVersion, storedValue }`.
 Matching text acknowledges the submission and leaves later edits dirty. Different text at a new version opens
 conflict review. Different text at the old version leaves the save unconfirmed. If the read fails, propagate the error.
@@ -247,11 +244,14 @@ Another writer can intervene between the read and the write. Use an atomic versi
 a concurrent save would be unacceptable.
 Failure or conflict leaves both draft and baseline intact. `ticket.run` releases the ticket on every outcome and rethrows storage errors.
 
-For a fixed set of files, `runSaveBatch(tickets, write)` starts all captures before calling storage once.
-Read `submission.target.id` for the workspace document ID. Return a map keyed by the supplied `SaveSubmission` objects, with one `SaveResponse` per submission.
-Results follow ticket order. Check each result for `saved`, `conflict` or `failed`. A saved reply with
-`canonical` and `applyCanonical: false` updates the baseline and storage version while preserving working text and Undo.
-An empty batch skips the write.
+For a fixed set of files, call `captureSaves(ids)`. It reserves all files together or returns a refusal.
+Pass those tickets to `runSaveBatch(tickets, write)`. It waits for their predecessors and calls storage once,
+including for an empty batch. Each submission carries its `documentId`. Return a map keyed by the supplied
+submission objects. Results follow ticket order and report `saved`, `conflict` or `failed` per file.
+
+A host that sequences its own storage writes can call `ticket.settle(response)`. Await the result because an
+earlier capture may be pending. Use `{ kind: "failed", error }` for a failed write or `{ kind: "abandoned" }`
+for an unused capture. The first call to `settle` or `run` consumes the ticket.
 
 ```ts
 import { runSaveBatch, type SaveSubmission, type SaveTicket } from "sttropez";
@@ -266,25 +266,14 @@ export function saveProject(tickets: readonly SaveTicket[], put: (files: readonl
 
 #### Retry after review
 
-Show the competing and working copies. On approval, pass `save(review)` the captured resource, revision and
-remote version. Capture all three while showing the review.
+Show the competing and working copies. Keep the document ID, current revision and remote version from
+that review. Pass `{ revision, serverVersion }` to `captureSave(id, review)` on approval. A changed revision
+or an outstanding capture returns `stale`. Another conflict requires a fresh review.
 
-```ts
-import type { SaveReview, TextResourceHandle, Workspace } from "sttropez";
-
-export function reviewVersion(workspace: Workspace, file: TextResourceHandle, remoteVersion: string): SaveReview {
-    return { target: workspace.captureResource(file.id), expectedRevision: file.getSnapshot().revision,
-        expectedServerVersion: remoteVersion };
-}
-```
-
-A stale capture or outstanding save blocks retry. Another storage conflict requires a fresh
-review.
-
-Success advances the baseline. The receipt records submission, saved value, version and canonical-text
-adoption. Canonical text applies as one Undo step at the captured revision when the host can edit.
-Pass `{ applyCanonical: false }` to `ticket.accept` to preserve working text. Later edits stay dirty until they
-match the saved value.
+Success advances the baseline. The receipt records the submission, saved value, version and canonical-text
+adoption. Canonical text applies as one Undo step at the captured revision when the host can edit and input
+has settled. Set `applyCanonical: false` on a saved response to preserve working text. Later edits stay dirty
+until they match the saved value.
 
 #### Install an existing saved version
 

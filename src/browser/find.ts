@@ -7,7 +7,6 @@ import { LiteralSearch } from "../core/search.ts";
 import type { TextEditor, TextEditorActivity } from "./text-editor.ts";
 import type { DocumentSnapshot, DocumentView, EditResult, Workspace } from "../core/workspace.ts";
 import { unchangedPositionEdges } from "../core/positions.ts";
-import { trackReplacement } from "./captured-view.ts";
 import { FindIndex } from "../core/find-index.ts";
 import { LiteralFindRepair } from "./find-index.ts";
 import { createFindReplacementPlan } from "../core/find.ts";
@@ -138,10 +137,14 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
     const sameOwner = (a: DocumentSnapshot, b: DocumentSnapshot) => a.id === b.id && a.key === b.key;
     const valid = () => !disposed && lease.active() && workspace.ownsDocumentView(editor.view)
         && documentChanges.getSnapshot() !== undefined && !editor.activity().disposed;
+    let releaseReplacement: (() => void) | undefined;
     const publish = (patch: FindPatch) => {
         const previous = store.get(), next = Object.freeze({ ...previous, ...patch });
-        if ((previous.status === "replacing") !== (next.status === "replacing"))
-            trackReplacement(editor.view, next.status === "replacing");
+        if (next.status === "replacing" && previous.status !== "replacing") releaseReplacement = workspace.beginInput(editor.view);
+        if (next.status !== "replacing" && releaseReplacement) {
+            releaseReplacement();
+            releaseReplacement = undefined;
+        }
         scope.publish(store, next);
         if (next.matchesVersion !== previous.matchesVersion || next.revision !== previous.revision) layer?.invalidate();
         else if (layer && next.current !== previous.current && valid()) {

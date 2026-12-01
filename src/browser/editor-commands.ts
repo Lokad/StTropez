@@ -73,6 +73,8 @@ const captions: Partial<Record<TextEditorCommand, string>> = {
 };
 
 const labels = new Map<TextEditorCommand, string>();
+const directions = new Map<TextEditorCommand, Movement>();
+export const movementDirections: ReadonlyMap<TextEditorCommand, Movement> = directions;
 const common: Shortcut[] = [];
 const apple: Shortcut[] = [["Alt+Shift+Code:KeyA", "block-comment"]];
 for (const id of Object.keys(definitions) as (keyof typeof definitions)[]) {
@@ -83,6 +85,8 @@ for (const direction of Object.keys(movements) as Movement[]) {
     const [label, keys, appleKeys] = movements[direction];
     const move = `move-${direction}` as const;
     const select = `select-${direction}` as const;
+    directions.set(move, direction);
+    directions.set(select, direction);
     labels.set(move, "Move " + label);
     labels.set(select, "Select " + label);
     const bind = (rows: Shortcut[], key: string) => {

@@ -451,7 +451,7 @@ test("pasting at mixed line endings respects each caret and the host's literal o
     }
 });
 
-test("synthetic composition commits once and preserves pending text after an edit or permission change", async ({ page }) => {
+test("synthetic composition holds host writes and preserves pending text after another user edit or permission change", async ({ page }) => {
     const events = await recordTypedText(page);
     await page.evaluate(() => { window.editingFixture.setText("alpha omega"); window.editingFixture.select("primary", { anchor: 6, head: 11 }); window.editingFixture.focus("primary"); }); await ready(page);
     const input = page.getByRole("textbox", { name: "Primary source" });
@@ -463,6 +463,17 @@ test("synthetic composition commits once and preserves pending text after an edi
     const end = (data = "ê") => input.evaluate((node, data) => node.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data })), data);
     const before = (await state(page)).document!.revision;
     await start();
+    const guarded = await page.evaluate(() => {
+        const f = window.editingFixture, sibling = f.editors.secondary;
+        const metadata = sibling.workspace.resource(sibling.view.documentId).metadata;
+        const paste = sibling.captureInsertion();
+        const hostWrite = f.edit([{ from: 0, to: 0, insert: "host " }]);
+        paste?.cancel();
+        const save = sibling.workspace.captureSave(sibling.view.documentId);
+        return { captured: !!paste, hostWrite, save, stillPending: metadata.getSnapshot().inputPending };
+    });
+    const pending = { status: "refused", reason: "input-pending" };
+    expect(guarded).toEqual({ captured: true, hostWrite: pending, save: pending, stillPending: true });
     expect((await state(page)).document!.revision).toBe(before);
     expect(await events.jsonValue()).toHaveLength(0);
     await expect(page.locator("#primary .st-input-caret")).toHaveText("ê");
@@ -472,7 +483,11 @@ test("synthetic composition commits once and preserves pending text after an edi
     for (const reason of ["stale-revision", "read-only"]) {
         await start();
         await page.evaluate(reason => {
-            if (reason === "stale-revision") window.editingFixture.edit([{ from: 0, to: 0, insert: "host " }]);
+            if (reason === "stale-revision") {
+                const { view, workspace } = window.editingFixture.editors.secondary;
+                workspace.edit({ documentId: view.documentId, expectedRevision: view.getSnapshot().revision,
+                    origin: "human", edits: [{ from: 0, to: 0, insert: "peer " }] });
+            }
             if (reason === "read-only") window.editingFixture.readOnly(true);
         }, reason);
         const revision = (await state(page)).document!.revision;

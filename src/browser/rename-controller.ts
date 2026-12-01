@@ -1,3 +1,4 @@
+import { renameMethod } from "../protocol/lsp-methods.ts";
 import { mountRenamePopup, type RenamePopupOptions } from "./rename-popup.ts";
 import { onAbort } from "./listen.ts";
 import { emptyList } from "../core/empty-list.ts";
@@ -103,7 +104,7 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
     }
     async function prepare(name: string, review: boolean): Promise<Outcome<RenamePreview | Changes>> {
         if (signal.aborted) return stale;
-        const refusal = owner.refusal("textDocument/rename");
+        const refusal = owner.refusal(renameMethod);
         if (refusal) return refusal;
         release();
         if (!name.length) {

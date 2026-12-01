@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runSaveBatch, TextBuffer, Workspace } from "../src/index.ts";
-import { HostSaveQueue } from "./fixtures/save-queue.ts";
+import { SaveHost, requireCapture } from "./fixtures/save-host.ts";
 import type { SaveResponse, SaveSubmission } from "../src/index.ts";
 
 function deferred<T>() {
@@ -247,48 +247,55 @@ test("capabilities reject all edit origins and prevent stale refresh from erasin
     const { workspace, source, edit } = fixture();
     workspace.setCapabilities(source.id, { edit: [], save: false });
     for (const origin of ["human", "agent", "host"] as const) assert.deepEqual(edit("blocked", origin), { status: "refused", reason: "read-only" });
-    assert.throws(() => workspace.captureSave(source));
+    assert.deepEqual(workspace.captureSave(source.id), { status: "refused", reason: "save-denied" });
     workspace.setCapabilities(source.id, { edit: ["human"], save: true });
     edit("new work");
     assert.throws(() => workspace.beginLoad(source));
     assert.equal(workspace.document(source.id).text(), "new work");
 });
 
-test("failing an unstarted save leaves the submitted write in control of its status", () => {
+test("later writes and manual acknowledgements wait for earlier captures, even when submitted first", async () => {
     const { workspace, source, edit } = fixture();
-    edit("unsaved");
-    const writing = workspace.captureSave(source);
-    const queued = workspace.captureSave(source);
-    writing.start();
-    assert.throws(() => queued.start());
-    queued.fail();
-    assert.equal(source.metadata.getSnapshot().saveStatus, "saving");
-    writing.conflict();
-    writing.finish();
-    assert.throws(() => queued.start());
-    queued.finish();
-    assert.equal(source.metadata.getSnapshot().saveStatus, "conflict");
-    assert.equal(source.metadata.getSnapshot().serverVersion, "v0");
-    assert.equal(workspace.document(source.id).text(), "unsaved");
+    edit("first");
+    const first = requireCapture(workspace.captureSave(source.id));
+    edit("second");
+    const second = requireCapture(workspace.captureSave(source.id));
+    const third = requireCapture(workspace.captureSave(source.id));
+    const ack = third.settle({ kind: "saved", serverVersion: "v3", canonical: "server", applyCanonical: false });
+    let calls = 0;
+    const write = second.run(submission => {
+        calls++;
+        assert.equal(submission.expectedServerVersion, "v1");
+        return { kind: "saved", serverVersion: "v2" };
+    });
+    await Promise.resolve();
+    assert.equal(calls, 0);
+    await first.settle({ kind: "saved", serverVersion: "v1" });
+    await Promise.all([write, ack]);
+    assert.equal(calls, 1);
+    assert.equal(source.metadata.getSnapshot().serverVersion, "v3");
+    assert.equal(source.metadata.getSnapshot().dirty, true);
+    assert.equal(workspace.document(source.id).text(), "second");
+    assert.equal(workspace.ownership(source.id).leases, 0);
 });
 
 test("two queued saves capture exact contents; canonical replies preserve later typing", async () => {
     const { workspace, source, edit } = fixture();
-    const commands = new HostSaveQueue(workspace), responses = [deferred<SaveResponse>(), deferred<SaveResponse>()];
+    const commands = new SaveHost(), responses = [deferred<SaveResponse>(), deferred<SaveResponse>()];
     const calls: SaveSubmission[] = [];
     const port = { save: (submission: SaveSubmission) => { calls.push(submission); return responses[calls.length - 1]!.promise; } };
-    edit("first"); const first = commands.save(workspace.captureSave(source), port);
-    edit("second"); const second = commands.save(workspace.captureSave(source), port);
+    edit("first"); const first = commands.save(workspace.captureSave(source.id), port);
+    edit("second"); const second = commands.save(workspace.captureSave(source.id), port);
     edit("human correction");
     assert.throws(() => workspace.releaseResource(source.id, true));
     assert.throws(() => workspace.beginLoad(source));
-    await Promise.resolve(); assert.equal(calls.length, 1); assert.equal(calls[0]!.value, "first");
+    await Promise.resolve(); assert.equal(calls.length, 1); assert.equal(calls[0]!.text, "first");
     responses[0]!.resolve({ kind: "saved", serverVersion: "v1", canonical: "FIRST" });
     const receipt = await first;
     assert.equal(receipt.kind, "saved");
     if (receipt.kind === "saved") { assert.equal(receipt.receipt.submission.revision, 1); assert.equal(receipt.receipt.canonicalApplied, false); }
     await Promise.resolve();
-    assert.equal(calls.length, 2); assert.equal(calls[1]!.value, "second"); assert.equal(calls[1]!.expectedServerVersion, "v1");
+    assert.equal(calls.length, 2); assert.equal(calls[1]!.text, "second"); assert.equal(calls[1]!.expectedServerVersion, "v1");
 
     responses[1]!.resolve({ kind: "saved", serverVersion: "v2" }); await second;
     assert.equal(workspace.document(source.id).text(), "human correction");
@@ -300,17 +307,17 @@ test("two queued saves capture exact contents; canonical replies preserve later 
 test("a lost receipt preserves the queued draft and a second runner cannot release the active ticket", async () => {
     const { workspace, source, edit } = fixture();
     edit("first");
-    const first = workspace.captureSave(source);
+    const first = requireCapture(workspace.captureSave(source.id));
     const reply = deferred<SaveResponse>();
     let stored = "abc";
     const writing = first.run(submission => {
-        stored = submission.value;
+        stored = submission.text;
         return reply.promise;
     });
     await assert.rejects(first.run(() => assert.fail("second write ran")));
     assert.equal(source.metadata.getSnapshot().saveStatus, "saving");
     edit("second");
-    const second = workspace.captureSave(source);
+    const second = requireCapture(workspace.captureSave(source.id));
     reply.resolve({ kind: "unknown", serverVersion: "v1", storedValue: stored });
     const recovered = await writing;
     assert.equal(recovered.kind, "saved");
@@ -318,7 +325,7 @@ test("a lost receipt preserves the queued draft and a second runner cannot relea
     assert.equal(source.metadata.getSnapshot().serverVersion, "v1");
     assert.equal(source.metadata.getSnapshot().dirty, true);
     const result = await second.run(submission => {
-        assert.equal(submission.value, "second");
+        assert.equal(submission.text, "second");
         assert.equal(submission.expectedServerVersion, "v1");
         return { kind: "unknown", serverVersion: "v2", storedValue: "peer" };
     });
@@ -330,11 +337,11 @@ test("a lost receipt preserves the queued draft and a second runner cannot relea
 test("a batch starts every ticket before writing and matches replies to their captured submissions", async () => {
     const { workspace, source, edit } = fixture();
     const peer = workspace.createTextResource(workspace.createResourceKey("test", "peer"), "Peer", { value: "base" });
-    const capture = () => [workspace.captureSave(source), workspace.captureSave(peer)];
+    const capture = () => requireCapture(workspace.captureSaves([source.id, peer.id]));
     edit("submitted");
     const result = await runSaveBatch(capture(), ([first, second]) => {
         assert.ok(first && second);
-        assert.equal(first.value, "submitted");
+        assert.equal(first.text, "submitted");
         edit("later");
         return new Map<SaveSubmission, SaveResponse>([
             [second, { kind: "conflict", serverVersion: "peer" }],
@@ -360,11 +367,21 @@ test("a batch starts every ticket before writing and matches replies to their ca
     const partial = await runSaveBatch(capture(), ([first]) => new Map([[first!, { kind: "saved", serverVersion: "v3" }]]));
     assert.deepEqual(partial.map(r => r.kind), ["saved", "failed"]);
     assert.equal(partial[1]?.kind === "failed" && (partial[1].error as { code: string }).code, "invalid-save-batch-reply");
+    const predecessor = requireCapture(workspace.captureSave(peer.id));
     const tickets = capture();
-    workspace.setCapabilities(peer.id, { edit: [], save: false });
     let writes = 0;
-    assert.deepEqual((await runSaveBatch(tickets, () => { writes++; return new Map(); })).map(r => r.kind), ["failed", "failed"]);
+    const pending = runSaveBatch(tickets, () => { writes++; return new Map(); });
+    workspace.setCapabilities(source.id, { edit: ["host", "human"], save: false });
+    await predecessor.settle({ kind: "abandoned" });
+    assert.deepEqual((await pending).map(r => r.kind), ["failed", "failed"]);
     assert.equal(writes, 0);
+    const empty = await runSaveBatch([], submissions => {
+        writes++;
+        assert.deepEqual(submissions, []);
+        return new Map();
+    });
+    assert.equal(writes, 1);
+    assert.deepEqual(empty, []);
     assert.equal(workspace.ownership(source.id).leases, 0);
     assert.equal(workspace.ownership(peer.id).leases, 0);
     assert.equal(workspace.document(source.id).text(), "later");
@@ -374,17 +391,17 @@ test("a batch starts every ticket before writing and matches replies to their ca
 
 test("canonical saves apply only without later edits or a revoked edit capability; failures/conflicts preserve the baseline", async () => {
     const { workspace, source, edit } = fixture();
-    const errors: unknown[] = [], commands = new HostSaveQueue(workspace, error => errors.push(error));
+    const errors: unknown[] = [], commands = new SaveHost(error => errors.push(error));
     edit("local");
-    const saved = await commands.save(workspace.captureSave(source), { save: async () => ({ kind: "saved", serverVersion: "v1", canonical: "LOCAL" }) });
+    const saved = await commands.save(workspace.captureSave(source.id), { save: async () => ({ kind: "saved", serverVersion: "v1", canonical: "LOCAL" }) });
     assert.equal(saved.kind, "saved"); assert.equal(workspace.document(source.id).text(), "LOCAL"); assert.equal(source.metadata.getSnapshot().dirty, false);
     edit("retry");
-    const conflict = await commands.save(workspace.captureSave(source), { save: async () => ({ kind: "conflict", serverVersion: "remote" }) });
+    const conflict = await commands.save(workspace.captureSave(source.id), { save: async () => ({ kind: "conflict", serverVersion: "remote" }) });
     assert.equal(conflict.kind, "conflict"); assert.equal(source.metadata.getSnapshot().saveStatus, "conflict"); assert.equal(source.metadata.getSnapshot().serverVersion, "v1");
-    const failed = await commands.save(workspace.captureSave(source), { save: async () => { throw new Error("Synthetic transport failure"); } });
+    const failed = await commands.save(workspace.captureSave(source.id), { save: async () => { throw new Error("Synthetic transport failure"); } });
     assert.equal(failed.kind, "failed"); assert.equal(errors.length, 1); assert.equal(workspace.ownership(source.id).leases, 0);
     const response = deferred<SaveResponse>();
-    const pending = commands.save(workspace.captureSave(source), { save: () => response.promise }); await Promise.resolve();
+    const pending = commands.save(workspace.captureSave(source.id), { save: () => response.promise }); await Promise.resolve();
     workspace.setCapabilities(source.id, { edit: [], save: true });
     response.resolve({ kind: "saved", serverVersion: "v2", canonical: "RETRY" }); await pending;
     assert.equal(workspace.document(source.id).text(), "retry"); assert.equal(source.metadata.getSnapshot().dirty, true);
@@ -393,15 +410,15 @@ test("canonical saves apply only without later edits or a revoked edit capabilit
 test("save permission is rechecked before queued submission, and host error recovery retains the document", async () => {
     const { workspace, source, edit } = fixture();
     let calls = 0, errors = 0;
-    const commands = new HostSaveQueue(workspace, () => { errors++; edit("host recovery"); throw new Error("Reporter failure"); });
+    const commands = new SaveHost(() => { errors++; edit("host recovery"); throw new Error("Reporter failure"); });
     edit("unsaved");
-    const pending = commands.save(workspace.captureSave(source), { save: async () => { calls++; return { kind: "saved", serverVersion: "unexpected" }; } });
+    const pending = commands.save(workspace.captureSave(source.id), { save: async () => { calls++; return { kind: "saved", serverVersion: "unexpected" }; } });
     workspace.setCapabilities(source.id, { edit: ["human", "host"], save: false });
     assert.equal((await pending).kind, "failed"); assert.equal(calls, 0); assert.equal(errors, 1);
     assert.equal(workspace.document(source.id).text(), "host recovery");
     assert.equal(source.metadata.getSnapshot().serverVersion, "v0"); assert.equal(workspace.ownership(source.id).leases, 0);
     workspace.setCapabilities(source.id, { edit: ["human", "host"], save: true });
-    const retry = await commands.save(workspace.captureSave(source), { save: async () => ({ kind: "saved", serverVersion: "v1" }) });
+    const retry = await commands.save(workspace.captureSave(source.id), { save: async () => ({ kind: "saved", serverVersion: "v1" }) });
     assert.equal(retry.kind, "saved"); assert.equal(source.metadata.getSnapshot().dirty, false);
 });
 

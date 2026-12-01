@@ -25,7 +25,7 @@ export function referenceStorage(initial: string) {
         return { version: copy.version, text: copy.text };
     }
     async function write(submission: SaveSubmission, mode: StorageMode): Promise<SaveResponse> {
-        const text = submission.value;
+        const text = submission.text;
         function commit(): SaveResponse {
             const latest = read();
             if (latest.text === text) return { kind: "saved", serverVersion: latest.version, canonical: text };

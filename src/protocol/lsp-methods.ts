@@ -17,3 +17,5 @@ export const renameMethod = "textDocument/rename";
 export const signatureHelpMethod = "textDocument/signatureHelp";
 export const applyEditMethod = "workspace/applyEdit";
 export const executeCommandMethod = "workspace/executeCommand";
+export const prepareRenameMethod = "textDocument/prepareRename";
+export const publishDiagnosticsMethod = "textDocument/publishDiagnostics";

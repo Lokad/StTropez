@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Workspace, anchoredRange } from "../src/index.ts";
 import { applyTextEdits } from "../src/core/changes.ts";
-import { HostSaveQueue } from "./fixtures/save-queue.ts";
+import { SaveHost, requireCapture } from "./fixtures/save-host.ts";
 import type { DocumentId, EditKind, HistoryOptions, Selection } from "../src/index.ts";
 import { corpus, editLog } from "./fixtures/workloads.ts";
 import { TextHistory } from "../src/core/history.ts";
@@ -142,8 +142,8 @@ test("explicit consecutive groups, origins, standalone intents and saved boundar
     const { workspace, source, document, state, replace, undo, redo } = fixture();
     replace("abcd", "typing", "typing-one"); replace("abcde", "typing", "typing-one");
     assert.equal(state.getSnapshot().undoDepth, 1);
-    const commands = new HostSaveQueue(workspace);
-    const saved = await commands.save(workspace.captureSave(source), { save: async () => ({ kind: "saved", serverVersion: "v1" }) }); assert.equal(saved.kind, "saved");
+    const commands = new SaveHost();
+    const saved = await commands.save(workspace.captureSave(source.id), { save: async () => ({ kind: "saved", serverVersion: "v1" }) }); assert.equal(saved.kind, "saved");
     replace("abcdef", "typing", "typing-one"); assert.equal(state.getSnapshot().undoDepth, 2);
     const beforeUndo = document().revision; assert.equal(undo().status, "done");
     assert.equal(document().text(), "abcde"); assert.equal(source.metadata.getSnapshot().dirty, false); assert.ok(document().revision > beforeUndo);
@@ -211,12 +211,12 @@ test("undo restores selections inside a host replacement only to the views that 
 test("typing grouping is local to its document while unrelated live traffic and saves continue", async () => {
     const { workspace, source, document, replace, state, undo } = fixture();
     const other = workspace.createTextResource({ scope: "history", resource: "background", variant: "working" }, "Background", { value: "0" });
-    const commands = new HostSaveQueue(workspace);
+    const commands = new SaveHost();
     for (let index = 1; index <= 3; index++) {
         replace(`abc${"x".repeat(index)}`, "typing", "continuous");
         workspace.edit({ documentId: other.id, expectedRevision: workspace.document(other.id).revision,
             origin: "host", history: { kind: "live" }, edits: [{ from: 0, to: 1, insert: String(index) }] });
-        await commands.save(workspace.captureSave(other), { save: async () => ({ kind: "saved", serverVersion: `v${index}` }) });
+        await commands.save(workspace.captureSave(other.id), { save: async () => ({ kind: "saved", serverVersion: `v${index}` }) });
     }
     assert.equal(state.getSnapshot().undoDepth, 1); assert.equal(workspace.observeHistory(other.id).getSnapshot().undoDepth, 3);
     undo(); assert.equal(document().text(), "abc"); assert.equal(source.metadata.getSnapshot().dirty, false);
@@ -355,8 +355,8 @@ test("workspace history snapshots follow changed stack depths rather than all op
         capture("redo", () => { assert.equal(workspace.redo({ documentId: id, expectedRevision: workspace.document(id).revision }).status, "done"); }, [id]);
         capture("no-op", () => { workspace.edit({ documentId: id, expectedRevision: workspace.document(id).revision, origin: "human", edits: [] }); }, []);
         for (const canonical of [undefined, "canonical"]) capture(canonical ? "canonical save" : "ordinary save", () => {
-            const ticket = workspace.captureSave(workspace.resource(id)); ticket.start();
-            ticket.accept({ serverVersion: "saved", ...(canonical === undefined ? {} : { canonical }) }); ticket.finish();
+            const ticket = requireCapture(workspace.captureSave(id));
+            ticket.settle({ kind: "saved", serverVersion: "saved", ...(canonical === undefined ? {} : { canonical }) });
         }, canonical ? [id] : []);
         capture("shared edit", () => { assert.equal(workspace.editDocuments([id, peer].map(documentId => ({ documentId,
             expectedRevision: workspace.document(documentId).revision, origin: "host" as const, edits: [{ from: 0, to: 0, insert: "!" }] }))).status, "done"); }, [id, peer]);
@@ -414,12 +414,12 @@ test("no-op/malformed/stale edits publish no history or text and reject foreign 
 
 test("canonical saves and deferred receipts remain exact through undo and redo, with reload as a history boundary", async () => {
     const { workspace, source, document, replace, undo, redo, state } = fixture();
-    replace("local"); const commands = new HostSaveQueue(workspace);
-    const saved = await commands.save(workspace.captureSave(source), { save: async () => ({ kind: "saved", serverVersion: "v1", canonical: "LOCAL" }) });
+    replace("local"); const commands = new SaveHost();
+    const saved = await commands.save(workspace.captureSave(source.id), { save: async () => ({ kind: "saved", serverVersion: "v1", canonical: "LOCAL" }) });
     assert.ok(saved.kind === "saved" && saved.receipt.canonicalApplied); undo(); assert.equal(document().text(), "local"); assert.equal(source.metadata.getSnapshot().dirty, true);
     redo(); assert.equal(document().text(), "LOCAL"); assert.equal(source.metadata.getSnapshot().dirty, false);
-    replace("next"); const ticket = workspace.captureSave(source); ticket.start(); undo();
-    ticket.accept({ serverVersion: "v2" }); ticket.finish(); assert.equal(document().text(), "LOCAL"); assert.equal(source.metadata.getSnapshot().dirty, true);
+    replace("next"); const ticket = requireCapture(workspace.captureSave(source.id)); undo();
+    ticket.settle({ kind: "saved", serverVersion: "v2" }); assert.equal(document().text(), "LOCAL"); assert.equal(source.metadata.getSnapshot().dirty, true);
     redo(); assert.equal(document().text(), "next"); assert.equal(source.metadata.getSnapshot().dirty, false);
     const view = workspace.createDocumentView(source.id, { anchor: 4, head: 4 });
     const loadedRevision = document().revision;

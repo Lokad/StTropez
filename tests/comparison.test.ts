@@ -1,3 +1,4 @@
+import { requireCapture } from "./fixtures/save-host.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { compareText } from "../src/core/comparison.ts";
@@ -87,7 +88,7 @@ test("delayed whole-review reversion rejects newer typing, selection, reference 
         if (change === "refresh-intent") f.comparison.beginRefresh().cancel();
         if (change === "accept-intent") f.comparison.beginAcceptance().cancel();
         if (change === "reference") f.comparison.beginRefresh().complete({ buffer: TextBuffer.from("other"), version: "other" });
-        if (change === "save") { const save = f.workspace.captureSave(f.resource); save.start(); save.accept({ serverVersion: "saved-2" }); save.finish(); }
+        if (change === "save") { const save = requireCapture(f.workspace.captureSave(f.resource.id)); save.settle({ kind: "saved", serverVersion: "saved-2" }); }
         if (change === "new-reversion") f.comparison.beginReversion().cancel();
         if (change === "view") f.comparison.view.dispose();
         if (change === "dispose") f.comparison.dispose();
@@ -262,8 +263,8 @@ test("disposal cancels unfinished tickets and repeated long-line work without re
 
 test("saving a captured revision changes the saved version independently of reference acceptance", () => {
     const { workspace, resource, comparison, edit } = fixture(); edit("captured\n");
-    const acceptance = comparison.beginAcceptance(), save = workspace.captureSave(resource); save.start(); edit("later\n");
-    save.accept({ serverVersion: "saved-2" }); save.finish();
+    const acceptance = comparison.beginAcceptance(), save = requireCapture(workspace.captureSave(resource.id)); edit("later\n");
+    save.settle({ kind: "saved", serverVersion: "saved-2" });
     assert.equal(comparison.getSnapshot().baseline!.version, "reference-1");
     assert.equal(acceptance.capture.serverVersion, "saved-1");
     assert.equal(acceptance.complete({ buffer: acceptance.capture.working.buffer, version: "reference-2" }), true);

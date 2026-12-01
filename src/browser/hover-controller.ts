@@ -1,3 +1,4 @@
+import { hoverMethod } from "../protocol/lsp-methods.ts";
 import { onAbort } from "./listen.ts";
 import { done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
 import { isOffset } from "../core/bounds.ts";
@@ -155,7 +156,7 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
     }
     async function request(anchor?: OverlayPosition, mode: "refresh" | "reuse" = "refresh"): Promise<Outcome<HoverSnapshot>> {
         notifications.assertWritable();
-        const refusal = owner.refusal("textDocument/hover");
+        const refusal = owner.refusal(hoverMethod);
         if (refusal) return refusal;
         let owned = inspection;
         try {
@@ -221,7 +222,7 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
     if (!options.popup) return controller;
     try {
         const popup = mountHoverPopup(editor, controller, options.popup === true ? {} : options.popup,
-            () => !owner.refusal("textDocument/hover"));
+            () => !owner.refusal(hoverMethod));
         return Object.freeze({ ...controller, request: popup.request, cancel: popup.cancel, dispose: function disposePopup() {
             if (disposed || notifications.deferCleanup(disposePopup)) return;
             popup.dispose();

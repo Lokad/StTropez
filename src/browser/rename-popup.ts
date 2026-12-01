@@ -7,7 +7,7 @@ import { reviewPanel } from "./review-controls.ts";
 import { isFocused } from "./dom-focus.ts";
 import { lspRangeOffsets } from "../protocol/lsp-features.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
-import { renameMethod } from "../protocol/lsp-methods.ts";
+import { prepareRenameMethod, renameMethod } from "../protocol/lsp-methods.ts";
 import type { CapturedViewRequest } from "./captured-view.ts";
 import { listenUntil, onAbort } from "./listen.ts";
 import type { RenamePreview, RenameSnapshot } from "./rename-controller.ts";
@@ -29,7 +29,7 @@ const nameLimit = 256;
 
 async function preparedName(owner: LspDocumentOwner, source: Source, offset: number, fallback: string) {
     const { scope, binding } = owner;
-    const call = scope.requestDocument("textDocument/prepareRename", binding, index => ({ position: index.at(offset) }));
+    const call = scope.requestDocument(prepareRenameMethod, binding, index => ({ position: index.at(offset) }));
     onAbort(source.signal, call.cancel);
     try {
         const reply = await call.result;
@@ -197,7 +197,7 @@ export function mountRenamePopup(editor: TextEditor, owner: LspDocumentOwner, re
         onAbort(signal, commands.register({ id, label, owner: "editor", category: "Rename", enabled, run },
             { keys: [key], priority, shared: true, repeat: false }).dispose);
     }
-    bind("rename.start", "Rename symbol", "F2", () => editor.getSnapshot().readOnlyReason === null && !owner.refusal("textDocument/rename"), open, builtinKeyPriority.open);
+    bind("rename.start", "Rename symbol", "F2", () => editor.getSnapshot().readOnlyReason === null && !owner.refusal(renameMethod), open, builtinKeyPriority.open);
     bind("rename.dismiss", "Dismiss rename", "Escape", () => !!source, arg => close(arg !== false), builtinKeyPriority.renameDismiss);
     bind("rename.submit", "Rename symbol", "Enter", () => isFocused(name), () => {
         if (shown) accept(shown);

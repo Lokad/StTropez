@@ -32,8 +32,8 @@ export class HostFixtureServices {
             pending.resolve({ kind: "conflict", serverVersion: this.version }); return;
         }
         this.version = `v${++this.serial}`; this.count("writes");
-        this.buffer = TextBuffer.from(pending.submission.value.trimEnd());
-        pending.resolve({ kind: "saved", serverVersion: this.version, canonical: pending.submission.value.trimEnd() });
+        this.buffer = TextBuffer.from(pending.submission.text.trimEnd());
+        pending.resolve({ kind: "saved", serverVersion: this.version, canonical: pending.submission.text.trimEnd() });
     };
     readonly failSave = (): void => { this.saves.shift()?.reject(new SourceSaveFailure("Synthetic save transport failure")); };
     externalWrite(text: string): void {
@@ -54,7 +54,7 @@ export class HostFixtureServices {
     }
     debug() {
         return { server: { version: this.version, length: this.buffer.length },
-            pendingSaves: this.saves.map(({ submission }) => ({ revision: submission.revision, length: submission.value.length, expectedServerVersion: submission.expectedServerVersion })),
+            pendingSaves: this.saves.map(({ submission }) => ({ revision: submission.revision, length: submission.text.length, expectedServerVersion: submission.expectedServerVersion })),
             pendingRuns: this.runs.map(({ submission }) => ({ sourceId: submission.source.id, sourceRevision: submission.source.revision,
                 sourceLength: submission.source.value.length, sourceVersion: submission.source.serverVersion, configurationId: submission.configuration.id,
                 configurationRevision: submission.configuration.revision, configurationVersion: submission.configuration.serverVersion, mode: submission.settings.mode })) };

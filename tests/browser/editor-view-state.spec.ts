@@ -188,10 +188,9 @@ test("Back restores the origin selections across edits at a same-file destinatio
             viewport.flush();
             for (const insert of ["xx", "y"]) workspace.edit({ documentId, expectedRevision: workspace.document(documentId).revision,
                 edits: [{ from: 1, to: 1, insert }], origin: "human" });
-            const save = workspace.captureSave(resource);
-            save.start();
-            save.accept({ serverVersion: "formatted", canonical: workspace.document(documentId).text().toUpperCase() });
-            save.finish();
+            const save = workspace.captureSave(resource.id);
+            if (save.status !== "done") throw new Error("Save capture failed");
+            await save.value.settle({ kind: "saved", serverVersion: "formatted", canonical: workspace.document(documentId).text().toUpperCase() });
             workspace.undo({ documentId, expectedRevision: workspace.document(documentId).revision });
             workspace.redo({ documentId, expectedRevision: workspace.document(documentId).revision });
             const restored = history.back(editor, () => editor);

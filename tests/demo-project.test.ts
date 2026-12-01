@@ -1,3 +1,4 @@
+import { requireCapture } from "./fixtures/save-host.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Workspace } from "../src/index.ts";
@@ -18,7 +19,7 @@ test("shipped sample files and benchmark corpora fit in 512 KB of UTF-8", () => 
     for (const id of corpusIds) assert.ok(Buffer.byteLength(corpus(id), "utf8") <= 512_000, id);
 });
 
-test("source notes follow every edit in a workspace batch", () => {
+test("source notes follow every edit in a workspace batch", async () => {
     const workspace = new Workspace();
     const resource = workspace.createTextResource({ scope: "notes", resource: "rules", variant: "working" },
         "Rules", { value: "one two three" });
@@ -33,10 +34,8 @@ test("source notes follow every edit in a workspace batch", () => {
     const state = notes.state.getSnapshot();
     assert.equal(state.revision, 2);
     assert.deepEqual(state.notes.map(({ text, range }) => [text, range.from, range.to]), [["keep", 5, 8]]);
-    const save = workspace.captureSave(resource);
-    save.start();
-    save.accept({ serverVersion: "saved" });
-    save.finish();
+    const save = requireCapture(workspace.captureSave(resource.id));
+    await save.settle({ kind: "saved", serverVersion: "saved" });
     const reload = workspace.beginLoad(resource);
     reload.accept({ value: "different text", serverVersion: "external" });
     assert.deepEqual(notes.state.getSnapshot(), { revision: workspace.document(documentId).revision, notes: [] });
@@ -382,8 +381,8 @@ test("demo construction rolls back acquired owners without retrying or replacing
     });
 });
 
-test("demo save releases partial capture and started tickets before retry or project disposal", async t => {
-    for (const failure of ["capture", "start"] as const) await t.test(failure, async () => {
+test("demo save releases the group when permission changes before capture or submission", async t => {
+    for (const failure of ["capture", "submission"] as const) await t.test(failure, async () => {
         const store = new MemoryStore(), recovery = new MemoryStore();
         const project = await DemoProject.open("pricing", () => true,
             async () => { throw new Error("This save fixture never starts a language provider."); },
@@ -395,16 +394,14 @@ test("demo save releases partial capture and started tickets before retry or pro
             const doc = workspace.document(first.resource.id);
             workspace.edit({ documentId: doc.id, expectedRevision: doc.revision, origin: "human", edits: [{ from: 0, to: 0, insert: "// keep\n" }] });
             const owners = project.files.map(file => workspace.ownership(file.resource.id));
-            // Capture fails after the first acquisition, or start fails after the first writer starts.
-            const other = failure === "start" ? workspace.captureSave(second.resource) : undefined;
-            other?.start();
             if (failure === "capture") workspace.setCapabilities(second.resource.id, { ...permissions, save: false });
             let renders = 0;
-            await project.save(() => { renders++; });
+            const saving = project.save(() => { renders++; });
+            if (failure === "submission") workspace.setCapabilities(second.resource.id, { ...permissions, save: false });
+            await saving;
             assert.equal(project.saving, false); assert.equal(store.writes, 0); assert.equal(renders, 1);
             assert.match(project.message, /Could not save/);
             assert.equal(workspace.document(first.resource.id).text(), "// keep\n" + doc.text());
-            other?.fail(); other?.finish();
             workspace.setCapabilities(second.resource.id, permissions);
             assert.deepEqual(project.files.map(file => workspace.ownership(file.resource.id)), owners);
             await project.save(() => { renders++; });

@@ -187,6 +187,11 @@ test("partial async regex plans respect selection, revision, composition, author
         try {
             f.find.setFlags({ regularExpression: true }); f.find.setQuery("cat"); await f.drain(); f.view.setSelections(0, [{ anchor: 0, head: 0 }, { anchor: 7, head: 7 }]);
             f.hold(); const beforeFocus = f.focused(); f.find.replaceAll("dog"); await f.tick(); await f.tick(); assert.equal(f.find.getSnapshot().status, "replacing"); assert.equal(f.text(), "cat cat");
+            if (change === "focus") {
+                assert.equal(f.source.metadata.getSnapshot().inputPending, true);
+                assert.deepEqual(f.workspace.edit({ documentId: f.source.id, expectedRevision: 0, origin: "agent",
+                    edits: [{ from: 0, to: 1, insert: "x" }] }), { status: "refused", reason: "input-pending" });
+            }
             if (change === "selection") f.view.setSelections(0, [{ anchor: 0, head: 0 }, { anchor: 6, head: 6 }]);
             if (change === "revision") f.workspace.edit({ documentId: f.source.id, expectedRevision: 0, origin: "human", edits: [{ from: 7, to: 7, insert: " human" }] });
             if (change === "composition") f.compose();
@@ -195,6 +200,7 @@ test("partial async regex plans respect selection, revision, composition, author
             if (change === "view") f.view.dispose();
             if (change === "focus") f.owner.dispatchEvent(new Event("focusin"));
             f.release(); await Promise.resolve(); await f.drain();
+            assert.equal(f.source.metadata.getSnapshot().inputPending, false, change);
             assert.equal(f.text(), change === "revision" ? "cat cat human" : change === "focus" ? "dog dog" : "cat cat", change);
             assert.equal(f.workspace.observeHistory(f.source.id).getSnapshot().undoDepth, change === "revision" || change === "focus" ? 1 : 0, change);
             assert.equal(f.focused(), beforeFocus, change); assert.equal(f.plans[0]!.disposed, true, change);

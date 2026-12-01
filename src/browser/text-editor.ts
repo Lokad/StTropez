@@ -1,6 +1,6 @@
 import { done, refused, stale, type Outcome } from "../core/outcome.ts";
 import { resolveControlStrings, type ControlStrings } from "./control-strings.ts";
-import { listenUntil } from "./listen.ts";
+import { listenUntil, onAbort } from "./listen.ts";
 import { invalidType, invalidRange, isNonNegativeInteger, isPositiveInteger } from "../core/bounds.ts";
 import { mountInputCaret } from "./input-caret.ts";
 import { autoClosedPairs } from "./auto-closed-pairs.ts";
@@ -48,7 +48,7 @@ import type { CharacterWarningConfiguration, CharacterWarningOptions } from "../
 import { mountCharacterWarnings } from "./character-warnings.ts";
 import type { CharacterWarningHighlights } from "./character-warnings.ts";
 import { builtinKeyPriority, createCommandRegistry, isModifierKey, type EditorCommand, type EditorCommands, type EditorKeymap } from "./command-registry.ts";
-import { defaultEditorShortcuts, editCommand, editorCommandLabels, editorKeyCommand } from "./editor-commands.ts";
+import { defaultEditorShortcuts, editCommand, editorCommandLabels, editorKeyCommand, movementDirections } from "./editor-commands.ts";
 import { classifyEditingKey, isDeletionCommand, nativeDeletion } from "./editing-keys.ts";
 import type { DeletionCommand, KeyBinding, ViewCommand } from "./editing-keys.ts";
 import { createEdgeAutoscroll, edgeVelocity } from "./edge-autoscroll.ts";
@@ -225,6 +225,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
     type InputCapture = Readonly<{ revision: number; selectionSet: SelectionSet; context: InputContext; target?: NativeInsertionTarget; wholeLines?: boolean }>;
     let pendingDeletion: Readonly<{ revision: number; selectionSet: SelectionSet; command: DeletionCommand }> | undefined;
     let insertion: InputCapture | undefined, composition: InputCapture | undefined;
+    let releaseComposition: (() => void) | undefined;
     let projectedSet = currentSelections();
     const apple = /Mac|iPhone|iPad|iPod/.test(win.navigator.platform);
     const registry = createCommandRegistry(apple,
@@ -801,30 +802,23 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
     }
     function runCommand(command: TextEditorCommand): boolean {
         if (disposed || composing || input.disabled || !live()) return false;
+        const direction = movementDirections.get(command);
+        if (direction) {
+            const extend = command.startsWith("select-");
+            switch (direction) {
+                case "left": case "right": return horizontal(direction === "left" ? "ArrowLeft" : "ArrowRight", extend);
+                case "up": case "down": case "page-up": case "page-down":
+                    return vertical(direction.endsWith("up") ? -1 : 1, direction.startsWith("page-"), extend);
+                case "word-backward": case "word-forward": return word(direction === "word-backward" ? -1 : 1, false, extend);
+                default: return moveToBoundary(direction.endsWith("start") ? "Home" : "End", extend, direction.startsWith("to-document-"));
+            }
+        }
         switch (command) {
             case "undo": case "redo": return history(command);
-            case "move-left": case "select-left": return horizontal("ArrowLeft", command === "select-left");
-            case "move-right": case "select-right": return horizontal("ArrowRight", command === "select-right");
-            case "move-up": case "select-up": return vertical(-1, false, command === "select-up");
-            case "move-down": case "select-down": return vertical(1, false, command === "select-down");
-            case "move-page-up": case "select-page-up": return vertical(-1, true, command === "select-page-up");
-            case "move-page-down": case "select-page-down": return vertical(1, true, command === "select-page-down");
             case "delete-backward": return deleteGrapheme(-1);
             case "delete-forward": return deleteGrapheme(1);
-            case "move-word-backward": return word(-1, false);
-            case "move-word-forward": return word(1, false);
-            case "select-word-backward": return word(-1, false, true);
-            case "select-word-forward": return word(1, false, true);
             case "delete-word-backward": return word(-1, true);
             case "delete-word-forward": return word(1, true);
-            case "move-to-line-start": return moveToBoundary("Home", false);
-            case "move-to-line-end": return moveToBoundary("End", false);
-            case "select-to-line-start": return moveToBoundary("Home", true);
-            case "select-to-line-end": return moveToBoundary("End", true);
-            case "move-to-document-start": return moveToBoundary("Home", false, true);
-            case "move-to-document-end": return moveToBoundary("End", false, true);
-            case "select-to-document-start": return moveToBoundary("Home", true, true);
-            case "select-to-document-end": return moveToBoundary("End", true, true);
             case "select-all":
                 hostInsertion?.cancel(); group = undefined; preferred = undefined;
                 view.folding.revealSelection(currentFolding());
@@ -900,7 +894,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
                 viewport.scrollTo({ top: state.scrollTop + (command.endsWith("-up") ? -distance : distance) });
                 return true;
             }
-            default: return languageCommand(command);
+            default: return editCommand(command) && languageCommand(command);
         }
     }
     const pairKey = (key: string) => key.length === 1 && language.pairs.some(pair => pair.open === key || pair.close === key);
@@ -983,6 +977,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         view.folding.revealSelection(currentFolding());
         composition = captureInput("insertCompositionText", null);
         composing = true;
+        releaseComposition ??= workspace.beginInput(view);
         group = undefined;
         inputBinding.setComposing(true);
         publishState();
@@ -997,8 +992,13 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         publishState();
         // Cancellation can restore the native text or leave just the selected range erased.
         const target = captured?.target;
-        if (event.data === "" && target && (input.value === target.before || resolveNativeInsertion(target, input, target.type)?.insert === "")) refresh();
-        else commit("insertCompositionText", captured);
+        try {
+            if (event.data === "" && target && (input.value === target.before || resolveNativeInsertion(target, input, target.type)?.insert === "")) refresh();
+            else commit("insertCompositionText", captured);
+        } finally {
+            releaseComposition?.();
+            releaseComposition = undefined;
+        }
     }
     listen(input, "compositionstart", startComposition);
     listen(input, "compositionupdate", event => { if (composing) caretLayer.showComposingText(event.data); });
@@ -1427,7 +1427,9 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             captured = captureInsertion(editor, canCaptureInsertion, (plan, expected) => apply(plan.edits, plan.selectionSet, kind, { expectedRevision: expected }),
                 () => { if (hostInsertion === captured) hostInsertion = undefined;
                     if (pasteOwner && pasteOwner.pending === captured) delete pasteOwner.pending; });
-            hostInsertion = captured; return captured;
+            hostInsertion = captured;
+            if (captured) onAbort(captured.signal, workspace.beginInput(view));
+            return captured;
         },
         onEditIntent(listener, signal) {
             if (disposed) throw new Error("Editor is disposed.");
@@ -1501,6 +1503,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             graphemeCache = undefined; preferred = undefined; contextBuffer = undefined;
             if (composing && input.value !== context.text) conflict("composition-detached");
             composing = false;
+            releaseComposition?.();
             publishState();
             editorState.close("Editor");
             stopDrag();

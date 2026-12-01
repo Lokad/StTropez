@@ -1,3 +1,4 @@
+import { requireCapture } from "./fixtures/save-host.ts";
 import test from "node:test";
 import { nextSeed } from "./fixtures/workloads.ts";
 import assert from "node:assert/strict";
@@ -262,14 +263,14 @@ test("fold anchors map through interior edits, shared undo/redo and no-op select
     } finally { f.finish(); }
 });
 
-for (const origin of ["edit", "proposal", "canonical"] as const) test(`${origin} and replay publish mapped views, folds and history together`, () => {
+for (const origin of ["edit", "proposal", "canonical"] as const) test(`${origin} and replay publish mapped views, folds and history together`, async () => {
     const errors: unknown[] = [], model = new Workspace({ onListenerError: error => errors.push(error) });
     const original = "head\none\ntwo\nend", updated = "head\none\nnew\ntwo\nend";
     const source = model.createTextResource({ scope: "fold", resource: origin, variant: "working" }, "Source", { value: original });
     const view = model.createDocumentView(source.id), peer = model.createDocumentView(source.id);
     view.setSelection(0, { anchor: 9, head: 9 }); peer.setSelection(0, { anchor: original.length, head: original.length });
     for (const target of [view, peer]) target.folding.setRanges(target.folding.getSnapshot(), [{ id: "block", from: 0, to: 13, collapsed: true }]);
-    const ticket = origin === "canonical" ? model.captureSave(source) : undefined; ticket?.start();
+    const ticket = origin === "canonical" ? requireCapture(model.captureSave(source.id)) : undefined;
     let notifications = 0, expectedRevision = 1;
     const inspect = () => {
         notifications++;
@@ -289,14 +290,17 @@ for (const origin of ["edit", "proposal", "canonical"] as const) test(`${origin}
         .map(observable => observable.subscribe(inspect));
     try {
         const edits = [{ from: 9, to: 9, insert: "new\n" }];
-        if (ticket) assert.equal(ticket.accept({ serverVersion: "saved", canonical: updated }).canonicalApplied, true);
+        if (ticket) {
+            const result = await ticket.settle({ kind: "saved", serverVersion: "saved", canonical: updated });
+            assert.ok(result.kind === "saved" && result.receipt.canonicalApplied);
+        }
         else if (origin === "proposal") assert.equal(model.edit({ documentId: source.id, expectedRevision: source.getSnapshot().revision, origin: "agent", history: { kind: "proposal" }, edits }).status, "done");
         else assert.equal(model.edit({ documentId: source.id, expectedRevision: 0, origin: "host", edits }).status, "done");
         expectedRevision = 2; assert.equal(model.undo({ documentId: source.id, expectedRevision: 1 }).status, "done");
         expectedRevision = 3; assert.equal(model.redo({ documentId: source.id, expectedRevision: 2 }).status, "done");
         assert.equal(notifications, 3); assert.deepEqual(errors, []);
     } finally {
-        subscriptions.forEach(unsubscribe => unsubscribe()); ticket?.finish(); view.dispose(); peer.dispose();
+        subscriptions.forEach(unsubscribe => unsubscribe()); view.dispose(); peer.dispose();
         model.releaseResource(source.id, true);
         assert.equal(model.diagnostics().views, 0); assert.equal(model.diagnostics().leases, 0);
     }

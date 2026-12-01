@@ -1,5 +1,5 @@
-import { done, refused } from "./outcome.ts";
-import { invalidType, invalidRange, invalidState, isNonNegativeInteger } from "./bounds.ts";
+import { done, refused, stale } from "./outcome.ts";
+import { invalidType, invalidRange, isNonNegativeInteger } from "./bounds.ts";
 import type { TextEdit } from "./changes.ts";
 import { compactDocumentEdit, replacementSpan, textDifference } from "./changes.ts";
 import { documentChange } from "./document-change.ts";
@@ -39,7 +39,7 @@ export type ResourceMetadata = Readonly<{
     id: DocumentId; key: ResourceKey; title: string;
     visibility: ResourceVisibility;
     state: "loading" | "ready" | "failed" | "released";
-    dirty: boolean; serverVersion: string | null; capabilities: Capabilities;
+    dirty: boolean; inputPending: boolean; serverVersion: string | null; capabilities: Capabilities;
     saveStatus: "idle" | "saving" | "failed" | "conflict"; failure: string | null;
 }>;
 export type ResourceSnapshot = Readonly<{ revision: number; metadata: ResourceMetadata }> & Readonly<
@@ -76,49 +76,67 @@ export type ResourceLoad = Readonly<{
     accept: (loaded: LoadedResource) => boolean; fail: (message: string) => boolean; dispose: () => void;
 }>;
 /** Captured text, revision and expected storage version supplied to a host write. */
-export type SaveSubmission = Readonly<{ id: string; target: ResourceTarget; key: ResourceKey;
-    revision: number; value: string; expectedServerVersion: string | null }>;
-/** Host-confirmed remote version for saving the explicitly reviewed local revision. No baseline adoption. */
-export type SaveReview = Readonly<{ target: ResourceTarget; expectedRevision: number; expectedServerVersion: string }>;
-/** The acknowledged baseline for a write and its relation to the current working copy. */
+export type SaveSubmission = Readonly<{ id: string; documentId: DocumentId; key: ResourceKey;
+    revision: number; text: string; expectedServerVersion: string | null }>;
+/** Remote version and local revision explicitly reviewed before retrying a conflict. */
+export type SaveReview = Readonly<{ revision: number; serverVersion: string | null }>;
 export type SaveReceipt = Readonly<{ submission: SaveSubmission; savedValue: string; serverVersion: string;
     canonicalApplied: boolean }>;
-/** Holds text and revision for a save. The host calls run when its write queue reaches this ticket. */
-export type SaveTicket = Readonly<{ target: ResourceTarget; revision: number; value: string;
-    start: () => SaveSubmission; accept: (response: Readonly<{ serverVersion: string; canonical?: string }>, options?: Readonly<{ applyCanonical?: boolean }>) => SaveReceipt;
-    conflict: () => void; fail: () => void; finish: () => void;
-    /** Submit this captured write once. Storage errors propagate after releasing the reservation. */
-    run: (write: (submission: SaveSubmission) => SaveResponse | Promise<SaveResponse>) =>
-        Promise<Readonly<{ kind: "saved"; receipt: SaveReceipt } | { kind: "conflict"; serverVersion: string }>>;
-}>;
 export type SaveResponse = Readonly<{ kind: "saved"; serverVersion: string; canonical?: string; applyCanonical?: boolean }
     | { kind: "conflict"; serverVersion: string }
     | { kind: "unknown"; serverVersion: string; storedValue: string }>;
+type SaveFailure = Readonly<{ kind: "failed"; error: unknown }>;
+type Abandoned = Readonly<{ kind: "abandoned" }>;
+type WriteResult = Readonly<{ kind: "saved"; receipt: SaveReceipt } | { kind: "conflict"; serverVersion: string }>;
+type SaveWrite = (submission: SaveSubmission) => SaveResponse | Promise<SaveResponse>;
+type Settlement = SaveResponse | SaveFailure | Abandoned;
+type SaveRefusal = "not-ready" | "save-denied" | "input-pending";
+type Capture<T> = ReturnType<typeof done<T>> | ReturnType<typeof refused<SaveRefusal>> | typeof stale;
+/** One captured write. Call run for storage I/O or settle with the outcome of an externally sequenced write. */
+export type SaveTicket = Readonly<{ documentId: DocumentId; revision: number; text: string;
+    run: (write: SaveWrite) => Promise<WriteResult>;
+    settle: (response: Settlement) => Promise<WriteResult | SaveFailure | Abandoned>;
+}>;
 
-/** Submit a fixed set of captured saves in one storage call. Replies identify the original submissions. */
+const saveGroup = Symbol.for("sttropez.saveGroup");
+type GroupTicket = SaveTicket & { readonly [saveGroup]: (id: DocumentId) => void };
+function requireSavePermission(metadata: ResourceMetadata): void {
+    if (!metadata.capabilities.save) throw new Error("Save permission has changed.");
+}
+/** Write a group from captureSaves after earlier reservations on every participating document have settled. */
 export async function runSaveBatch(tickets: readonly SaveTicket[],
     write: (submissions: readonly SaveSubmission[]) => ReadonlyMap<SaveSubmission, SaveResponse>
         | Promise<ReadonlyMap<SaveSubmission, SaveResponse>>) {
-    const batch = [...tickets];
+    const group = [...tickets] as GroupTicket[];
+    if (new Set(group).size !== group.length
+        || group.some(ticket => ticket[saveGroup] !== group[0]![saveGroup]))
+        throw new Error("Pass distinct tickets from the same captureSaves call.");
     const submissions: SaveSubmission[] = [];
     async function submit() {
-        if (submissions.length !== batch.length) invalidState("save batch");
+        for (const ticket of group) ticket[saveGroup](ticket.documentId);
         const replies = new Map(await write(Object.freeze(submissions)));
-        const sent = new Set(submissions);
-        for (const key of replies.keys()) if (!sent.has(key)) invalidType("save batch reply");
+        const expected = new Set(submissions);
+        for (const key of replies.keys()) if (!expected.has(key)) invalidType("save batch reply");
         return replies;
     }
-    let writing: ReturnType<typeof submit> | undefined;
-    const results = await Promise.allSettled(batch.map(ticket => ticket.run(sent => {
-        submissions.push(sent);
-        // Every ticket starts synchronously. Wait for the last reservation before sending any writes.
-        writing ??= Promise.resolve().then(submit);
-        return writing.then(replies => replies.get(sent) ?? invalidType("save batch reply"));
-    })));
-    return Object.freeze(results.map(result => {
-        if (result.status === "rejected") return Object.freeze({ kind: "failed" as const, error: result.reason as unknown });
-        return result.value;
-    }));
+    if (!group.length) {
+        await submit();
+        return Object.freeze([]);
+    }
+    let resolve!: (value: ReturnType<typeof submit>) => void;
+    let reject!: (error: unknown) => void;
+    const replies = new Promise<ReadonlyMap<SaveSubmission, SaveResponse>>((yes, no) => { resolve = yes; reject = no; });
+    // Permission may expire before any ticket reaches storage.
+    void replies.catch(() => {});
+    let ready = 0;
+    return Object.freeze(await Promise.all(group.map((ticket, index) => ticket.run(async submission => {
+        submissions[index] = submission;
+        if (++ready === group.length) resolve(submit());
+        return (await replies).get(submission) ?? invalidType("save batch reply");
+    }).catch((error: unknown) => {
+        reject(error);
+        return Object.freeze({ kind: "failed" as const, error });
+    }))));
 }
 export type EditRequest = Readonly<{
     documentId: DocumentId; expectedRevision: number; edits: readonly TextEdit[]; origin: EditOrigin; source?: string;
@@ -131,7 +149,7 @@ export type TextTransactionOptions = Readonly<{
     history: "record" | "reset"; kind?: EditKind;
 }>;
 const staleRevision = Object.freeze({ status: "stale", reason: "stale-revision" } as const);
-type EditReason = "missing-document" | "not-ready" | "read-only" | "history-empty" | "history-blocked";
+type EditReason = "missing-document" | "not-ready" | "read-only" | "input-pending" | "history-empty" | "history-blocked";
 type EditRefusal = typeof staleRevision | ReturnType<typeof refused<EditReason>>;
 type EditOutcome<T> = ReturnType<typeof done<T>> | EditRefusal;
 /** Success carries the current revision and whether the text changed. */
@@ -160,7 +178,7 @@ function replaceDocumentBuffer(before: TextBuffer, text: string | TextBuffer) {
     return { buffer: changedUnits ? text : before, mapping: replacementMap(before.length, span), changedUnits };
 }
 
-type ViewRecord = { handle: DocumentView; state: Store<DocumentViewSnapshot>; folds: Store<FoldingSnapshot>; mounted?: boolean;
+type ViewRecord = { handle: DocumentView; state: Store<DocumentViewSnapshot>; folds: Store<FoldingSnapshot>; mounted?: boolean; inputs: number;
     deleted?: WeakMap<PositionMapping, readonly FoldRegion[]> };
 type PreparedView = Readonly<{ view: ViewRecord; state: DocumentViewSnapshot; folds: FoldingSnapshot }>;
 type PreparedText = Readonly<{ record: ResourceRecord; buffer: TextBuffer; mapping: PositionMapping; parts?: HistoryChange["parts"];
@@ -179,7 +197,7 @@ type ResourceRecord = {
     buffer: TextBuffer | null; savedBuffer: TextBuffer | null; change: DocumentChange | null; history: Store<HistorySnapshot>;
     views: Map<ViewId, ViewRecord>; loading?: ResourceLease; beforeLoad?: ResourceSnapshot;
     leases: Set<symbol>;
-    saveReservations: number; reloadReservations: number; saving: string | null;
+    saveReservations: number; reloadReservations: number; saveTail?: Promise<void>;
 };
 const defaultCapabilities: Capabilities = { edit: ["human", "agent", "host"], save: true };
 function capabilities(value: Capabilities): Capabilities {
@@ -277,7 +295,7 @@ export class Workspace {
         }
         const buffer = typeof value === "string" ? TextBuffer.from(value) : value ?? null;
         const id = `${this.#idPrefix}-resource-${++this.#nextId}` as DocumentId;
-        const metadata = Object.freeze({ id, key, title, visibility, dirty: false, failure: null,
+        const metadata = Object.freeze({ id, key, title, visibility, dirty: false, inputPending: false, failure: null,
             state: buffer ? "ready" as const : "loading" as const, serverVersion: options.serverVersion ?? null,
             capabilities: capabilities(options.capabilities ?? defaultCapabilities), saveStatus: "idle" as const });
         const state = new Store<ResourceSnapshot>(buffer ? readySnapshot(metadata, 0, buffer)
@@ -287,7 +305,7 @@ export class Workspace {
         const record: ResourceRecord = { handle, state, metadata: meta, language: documentLanguage(options.language),
             document: new Store<DocumentSnapshot | undefined>(undefined, this.#scope),
             buffer, savedBuffer: buffer, change: null, history: new Store<HistorySnapshot>(this.#history.snapshot(id), this.#scope),
-            views: new Map(), leases: new Set(), saveReservations: 0, reloadReservations: 0, saving: null };
+            views: new Map(), leases: new Set(), saveReservations: 0, reloadReservations: 0 };
         this.#records.set(id, record);
         this.#resourceKeys.add(identity);
         this.#handles.set(handle, record);
@@ -354,6 +372,32 @@ export class Workspace {
     observeHistory(id: DocumentId): Observable<HistorySnapshot> { return this.#requireDocument(id).history.observable; }
     ownsDocumentView(view: DocumentView): boolean {
         return this.#records.get(view.documentId)?.views.get(view.id)?.handle === view;
+    }
+    /** @internal Input captures belong to their issuing pane, including a comparison's working pane. */
+    viewInputPending(view: DocumentView): boolean {
+        return !!this.#records.get(view.documentId)?.views.get(view.id)?.inputs;
+    }
+    /** @internal Hold external writes until the captured human input commits or is cancelled. */
+    beginInput(view: DocumentView): () => void {
+        this.#scope.assertWritable();
+        const record = this.#requireDocument(view.documentId), pane = record.views.get(view.id);
+        if (pane?.handle !== view) throw new Error("View is disposed.");
+        pane.inputs++;
+        this.#publishInput(record);
+        let held = true;
+        const release = () => {
+            if (!held || this.#scope.deferCleanup(release)) return;
+            held = false;
+            pane.inputs--;
+            if (record.views.has(view.id)) this.#publishInput(record);
+        };
+        return release;
+    }
+    #publishInput(record: ResourceRecord): void {
+        const state = record.state.get();
+        const inputPending = [...record.views.values()].some(pane => pane.inputs > 0);
+        if (inputPending !== state.metadata.inputPending)
+            this.#updateMetadata(record, { inputPending });
     }
     /** @internal Validate a retained view before acquiring a lease or mounting a pane. */
     requireView(id: DocumentId, view: DocumentView): void {
@@ -433,11 +477,12 @@ export class Workspace {
             setSelection: (expectedRevision: number, value: Selection) => setSelections(expectedRevision, [value]), setSelections,
             dispose: () => {
                 if (this.#scope.deferCleanup(handle.dispose) || !record.views.delete(viewId)) return;
+                if (record.metadata.get().inputPending) this.#publishInput(record);
                 state.close("View");
                 folds.close("View");
                 this.#scheduleRelease(id);
             } });
-        record.views.set(viewId, { handle, state, folds });
+        record.views.set(viewId, { handle, state, folds, inputs: 0 });
         return handle;
     }
     captureResource(id: DocumentId): ResourceTarget {
@@ -608,6 +653,7 @@ export class Workspace {
         const state = record.state.get();
         if (state.state !== "ready") return refused("not-ready");
         if (!state.metadata.capabilities.edit.includes(origin)) return refused("read-only");
+        if (origin !== "human" && state.metadata.inputPending) return refused("input-pending");
         if (state.revision !== revision) return staleRevision;
         return undefined;
     }
@@ -626,7 +672,7 @@ export class Workspace {
         const next = capabilities(permissions), current = state.metadata.capabilities;
         if (next.save === current.save && next.edit.length === current.edit.length
             && next.edit.every(origin => current.edit.includes(origin))) return;
-        this.#commitRecord(record, withMetadata(state, { ...state.metadata, capabilities: next }));
+        this.#updateMetadata(record, { capabilities: next });
     }
 
     /** Retain ownership; preventReload also protects captured work from replacement by a load. */
@@ -650,7 +696,8 @@ export class Workspace {
         this.#scope.assertWritable();
         const record = this.#handles.get(handle);
         if (!record || record.state.get().state === "released") throw new Error("Unknown resource.");
-        if (record.metadata.get().dirty || record.saveReservations || record.reloadReservations) throw new Error("Cannot refresh local or pending work.");
+        if (record.metadata.get().dirty || record.metadata.get().inputPending || record.saveReservations || record.reloadReservations)
+            throw new Error("Cannot refresh local or pending work.");
         const lease = this.acquire(handle.id);
         record.loading?.release();
         record.loading = lease;
@@ -725,6 +772,7 @@ export class Workspace {
             documents.add(record.handle.id);
             const state = record.state.get();
             if (!record.buffer || state.state !== "ready" || record.saveReservations || record.reloadReservations) return refused("not-ready");
+            if (state.metadata.inputPending) return refused("input-pending");
             if (version.expectedRevision !== undefined && version.expectedRevision !== state.revision) return staleRevision;
             if (state.metadata.dirty && !state.metadata.capabilities.edit.includes("host")) return refused("read-only");
             if (version.serverVersion !== null && typeof version.serverVersion !== "string") invalidType("saved text version");
@@ -751,58 +799,64 @@ export class Workspace {
         return done(Object.freeze(revisions));
     }
 
-    /** Captures content now, retains ownership while queued, and enforces one writer per resource. */
-    captureSave(handle: TextResourceHandle, review?: SaveReview): SaveTicket {
+    #saveRefusal(id: DocumentId): SaveRefusal | undefined {
+        const metadata = this.#records.get(id)?.metadata.get();
+        if (metadata?.state !== "ready") return "not-ready";
+        if (!metadata.capabilities.save) return "save-denied";
+        if (metadata.inputPending) return "input-pending";
+        return undefined;
+    }
+    captureSave(id: DocumentId, review?: SaveReview): Capture<SaveTicket> {
         this.#scope.assertWritable();
-        const record = this.#handles.get(handle), initial = record?.state.get();
-        if (!record || initial?.state !== "ready" || !initial.metadata.capabilities.save) throw new Error("Resource is not ready or cannot be saved.");
-        const reviewedVersion = review?.expectedServerVersion;
-        if (review !== undefined) {
-            if (!isNonNegativeInteger(review.expectedRevision)) invalidType("reviewed save version");
-            if (!review.target || this.resolveResource(review.target) !== handle) throw new Error("Reviewed save belongs to another resource or workspace.");
-            if (initial.revision !== review.expectedRevision || record.saveReservations !== 0) throw new Error("Reviewed save has changed or another save is pending.");
+        const reason = this.#saveRefusal(id);
+        if (reason) return refused(reason);
+        const record = this.#records.get(id)!;
+        if (review) {
+            if (!isNonNegativeInteger(review.revision) || (review.serverVersion !== null && typeof review.serverVersion !== "string"))
+                invalidType("reviewed save version");
+            if (review.revision !== record.state.get().revision || record.saveReservations) return stale;
         }
-        const lease = this.acquire(handle.id), target = this.captureResource(handle.id);
-        this.#history.seal(record.handle.id);
-        const value = initial.value(), revision = initial.revision, id = `save-${++this.#nextId}`;
-        const capturedBuffer = record.buffer!;
-        let finished = false, settled = false, submission: SaveSubmission | undefined;
+        return done(this.#reserveSave(record, () => requireSavePermission(record.metadata.get()), review?.serverVersion));
+    }
+    captureSaves(ids: readonly DocumentId[]): Capture<readonly SaveTicket[]> {
+        this.#scope.assertWritable();
+        const group = [...ids];
+        if (new Set(group).size !== group.length) throw new Error("Capture each document once per save.");
+        for (const id of group) {
+            const reason = this.#saveRefusal(id);
+            if (reason) return refused(reason);
+        }
+        const check = (id: DocumentId) => requireSavePermission(this.#records.get(id)!.metadata.get());
+        return done(Object.freeze(group.map(id => this.#reserveSave(this.#records.get(id)!, check))));
+    }
+    #reserveSave(record: ResourceRecord, group: GroupTicket[typeof saveGroup], reviewedVersion?: string | null): GroupTicket {
+        const documentId = record.handle.id, initial = record.state.get();
+        const capturedBuffer = record.buffer!, value = record.document.get()!.text(), revision = initial.revision;
+        const lease = this.acquire(documentId), id = `save-${++this.#nextId}`;
+        this.#history.seal(documentId);
+        const previous = record.saveTail;
+        let release!: () => void;
+        const turn = record.saveTail = new Promise<void>(resolve => { release = resolve; });
         record.saveReservations++;
-        const requireStarted = () => {
-            this.#scope.assertWritable();
-            if (settled || record.saving !== id || !submission) invalidState("save ticket");
-            return submission;
-        };
+        let used = false;
         const status = (saveStatus: ResourceMetadata["saveStatus"]) => {
-            const current = record.state.get();
-            this.#commitRecord(record, withMetadata(current, { ...current.metadata, saveStatus }));
+            if (record.metadata.get().saveStatus !== saveStatus) this.#updateMetadata(record, { saveStatus });
         };
-        const ticket: SaveTicket = { target, revision, value, start: () => {
-            this.#scope.assertWritable();
-            const current = record.state.get();
-            if (finished || settled || record.saving !== null) invalidState("save reservation");
-            if (current.state !== "ready" || !current.metadata.capabilities.save) throw new Error("Save permission has changed.");
-            if (reviewedVersion !== undefined && current.metadata.serverVersion !== initial.metadata.serverVersion) throw new Error("Saved baseline changed after review capture.");
-            record.saving = id;
-            submission = Object.freeze({ id, target, key: initial.metadata.key, revision, value,
-                expectedServerVersion: reviewedVersion ?? current.metadata.serverVersion });
-            status("saving"); return submission;
-        }, accept: (response: Readonly<{ serverVersion: string; canonical?: string }>, options: Readonly<{ applyCanonical?: boolean }> = {}) => {
-            const submitted = requireStarted();
+        const accept = (submission: SaveSubmission, response: Extract<SaveResponse, { kind: "saved" }>): SaveReceipt => {
             const savedValue = response.canonical === undefined ? value : response.canonical;
             if (typeof savedValue !== "string") invalidType("canonical text");
-            const current = record.state.get();
-            if (current.state !== "ready") throw new Error("Saved resource is no longer ready.");
+            // The save reservation keeps this document ready until settlement.
+            const current = record.document.get()!, metadata = record.metadata.get();
             const savedBuffer = savedValue === value ? capturedBuffer : TextBuffer.from(savedValue);
-            const canonicalApplied = current.revision === revision && current.metadata.capabilities.edit.includes("host")
-                && options.applyCanonical !== false
+            const canonicalApplied = current.revision === revision && metadata.capabilities.edit.includes("host")
+                && !metadata.inputPending
+                && response.applyCanonical !== false
                 && !record.buffer!.equals(savedBuffer);
-            const canonical = canonicalApplied ? record.buffer!.apply([textDifference(current.value(), savedValue)!]) : undefined;
+            const canonical = canonicalApplied ? record.buffer!.apply([textDifference(current.text(), savedValue)!]) : undefined;
             const text = canonical ? this.#prepareText(record, canonical.buffer, canonical.mapping, { wholeText: true }) : undefined;
             if (canonical && text) this.#history.record([historyChange(text, canonical.changedUnits)], "host", "canonical");
             record.savedBuffer = savedBuffer;
-            settled = true;
-            const receipt = Object.freeze({ submission: submitted, savedValue, serverVersion: response.serverVersion, canonicalApplied });
+            const receipt = Object.freeze({ submission, savedValue, serverVersion: response.serverVersion, canonicalApplied });
             const changed = new Set<Store<unknown>>();
             const saved = { serverVersion: response.serverVersion, saveStatus: record.saveReservations > 1 ? "saving" : "idle" } as const;
             if (text) this.#commitText(text, "host", "canonical", ++this.#nextTransaction, changed);
@@ -811,41 +865,50 @@ export class Workspace {
             this.#history.seal(record.handle.id);
             this.#syncHistory(changed);
             this.#publish(changed); return receipt;
-        }, conflict: () => { requireStarted(); settled = true; status("conflict"); },
-        fail: () => {
-            this.#scope.assertWritable();
-            if (finished || settled) return;
-            settled = true;
-            if (submission) status("failed");
-        },
-        finish: () => {
-            this.#scope.assertWritable();
-            if (finished) return;
-            finished = true;
-            record.saveReservations--;
-            if (record.saving === id) record.saving = null;
-            lease.release();
-            if (!record.saveReservations && record.metadata.get().saveStatus === "saving") status("idle");
-        }, run: async write => {
-            if (submission) invalidState("save ticket");
+        };
+        async function execute(operation: SaveWrite): Promise<WriteResult>;
+        async function execute(operation: Settlement): Promise<WriteResult | SaveFailure | Abandoned>;
+        async function execute(operation: SaveWrite | Settlement): Promise<WriteResult | SaveFailure | Abandoned> {
+            writable();
+            if (used) throw new Error("This save ticket was already used. Capture a new save.");
+            used = true;
             try {
-                const sent = ticket.start();
-                const reply = await write(sent);
-                if (reply.kind === "saved") return { kind: "saved", receipt: ticket.accept(reply, reply) };
-                if (reply.kind === "unknown") {
-                    if (reply.storedValue === sent.value) return { kind: "saved", receipt: ticket.accept(reply) };
-                    if (reply.serverVersion === sent.expectedServerVersion) throw new Error("Save could not be confirmed.");
+                if (previous) await previous;
+                if (typeof operation !== "function" && operation.kind === "abandoned") return operation;
+                const current = record.metadata.get();
+                const submission = Object.freeze({ id, documentId, key: initial.metadata.key, revision, text: value,
+                    expectedServerVersion: reviewedVersion === undefined ? current.serverVersion : reviewedVersion });
+                let response: Settlement;
+                if (typeof operation === "function") {
+                    requireSavePermission(current);
+                    status("saving");
+                    response = await operation(submission);
+                } else response = operation;
+                if (response.kind === "failed") {
+                    status("failed");
+                    return response;
                 }
-                ticket.conflict();
-                return { kind: "conflict", serverVersion: reply.serverVersion };
+                if (response.kind === "saved") return Object.freeze({ kind: "saved", receipt: accept(submission, response) });
+                if (response.kind === "unknown") {
+                    if (response.storedValue === value)
+                        return Object.freeze({ kind: "saved", receipt: accept(submission, { ...response, kind: "saved" }) });
+                    if (response.serverVersion === submission.expectedServerVersion) throw new Error("Save could not be confirmed.");
+                }
+                status("conflict");
+                return Object.freeze({ kind: "conflict", serverVersion: response.serverVersion });
             } catch (error) {
-                ticket.fail();
+                status("failed");
                 throw error;
             } finally {
-                ticket.finish();
+                record.saveReservations--;
+                if (record.saveTail === turn) delete record.saveTail;
+                lease.release();
+                if (!record.saveReservations && record.metadata.get().saveStatus === "saving") status("idle");
+                release();
             }
-        } };
-        return Object.freeze(ticket);
+        }
+        const writable = () => this.#scope.assertWritable();
+        return Object.freeze({ documentId, revision, text: value, run: execute, settle: execute, [saveGroup]: group });
     }
 
     /** Release now, or after the last view or lease is released. Unsaved changes cancel a non-discarding release. */
@@ -899,6 +962,10 @@ export class Workspace {
         record.metadata.set(metadata, changed);
         record.state.set(withMetadata(next, metadata), changed);
         this.#projectDocument(record, changed);
+    }
+    #updateMetadata(record: ResourceRecord, patch: Partial<ResourceMetadata>): void {
+        const state = record.state.get();
+        this.#commitRecord(record, withMetadata(state, { ...state.metadata, ...patch }));
     }
     #commitRecord(record: ResourceRecord, next: ResourceSnapshot): void {
         const changed = new Set<Store<unknown>>(); this.#setRecord(record, next, changed); this.#publish(changed);

@@ -1,7 +1,6 @@
 import type { HostPane } from "./layout.ts";
 import { TextBuffer } from "../../../src/index.ts";
-import type { ComparisonBaseline, Observable, ObservableListener, SaveReview, SaveSubmission, TextResourceHandle, Workspace } from "../../../src/index.ts";
-import type { SavePort, HostSaveQueue } from "../save-queue.ts";
+import type { ComparisonBaseline, Observable, ObservableListener, SaveReview, SaveResponse, SaveSubmission, TextResourceHandle, Workspace } from "../../../src/index.ts";
 import { HostCell } from "../../../examples/shared/observable.ts";
 import { ReviewVariants } from "./variants.ts";
 
@@ -10,13 +9,12 @@ export type SaveConflict = Readonly<{ id: number; submittedRevision: number; exp
 export type SaveConflictPresentation = Readonly<{ conflict: SaveConflict | null; canSaveReviewed: boolean; disposed: boolean }>;
 type Reference = Readonly<{ generation: number; baseline: ComparisonBaseline }>;
 type ReviewPorts = Readonly<{ inputReady: () => boolean; presentation: Observable<HostPane>; present: () => void;
-    server: () => Readonly<{ buffer: TextBuffer; version: string }>; save: SavePort["save"];
+    server: () => Readonly<{ buffer: TextBuffer; version: string }>; save: (submission: SaveSubmission) => Promise<SaveResponse>;
     track: (task: Promise<unknown>) => void; saved: (revision: number) => void; reportError: (error: unknown) => void }>;
 
 /** One source-save/reference owner, including the ordering shared by conflict and version reads. */
 export class HostSourceReview {
     private readonly workspace: Workspace;
-    private readonly saves: HostSaveQueue;
     private readonly source: TextResourceHandle;
     private readonly ports: ReviewPorts;
     private savedReference: ComparisonBaseline;
@@ -34,8 +32,8 @@ export class HostSourceReview {
         reference: Reference; currentRequest: () => boolean }[] = [];
     readonly variants: ReviewVariants;
     private disposed = false;
-    constructor(workspace: Workspace, saves: HostSaveQueue, source: TextResourceHandle, ports: ReviewPorts) {
-        this.workspace = workspace; this.saves = saves; this.source = source; this.ports = ports;
+    constructor(workspace: Workspace, source: TextResourceHandle, ports: ReviewPorts) {
+        this.workspace = workspace; this.source = source; this.ports = ports;
         this.savedReference = Object.freeze({ buffer: workspace.document(source.id).buffer, version: "reference:saved-v0" });
         this.referenceCell = new HostCell<Reference>({ generation: 0, baseline: this.savedReference }); this.comparisonReference = this.referenceCell.observable;
         this.saveConflictPresentation = Object.freeze({ getSnapshot: () => this.presentationSnapshot(), subscribe: (listener: ObservableListener) => {
@@ -78,7 +76,9 @@ export class HostSourceReview {
         if (!this.ports.inputReady()) return;
         const conflictId = this.conflictCell.get()?.id;
         let captured: SaveSubmission | undefined;
-        this.ports.track(this.saves.save(this.workspace.captureSave(this.source, review), { save: submission => { captured = submission; return this.ports.save(submission); } })
+        const capture = this.workspace.captureSave(this.source.id, review);
+        if (capture.status !== "done") return;
+        this.ports.track(capture.value.run(submission => { captured = submission; return this.ports.save(submission); })
             .then(result => {
                 if (!this.disposed && result.kind === "saved") {
                     this.variants.remember(this.savedReference);
@@ -139,7 +139,7 @@ export class HostSourceReview {
         if (!this.canSaveReviewedSource()) {
             this.conflictCell.set({ ...conflict, review: "expired", message: "The remote review is no longer current. Review again before saving." }); return;
         }
-        this.saveSource({ target: this.workspace.captureResource(this.source.id), expectedRevision: this.workspace.document(this.source.id).revision, expectedServerVersion: conflict.reviewVersion! });
+        this.saveSource({ revision: this.workspace.document(this.source.id).revision, serverVersion: conflict.reviewVersion! });
     };
     subscriptions(): number { return this.referenceCell.count() + this.conflictCell.count(); }
     debug() {

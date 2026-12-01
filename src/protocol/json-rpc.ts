@@ -107,14 +107,17 @@ export class JsonRpcConnection {
         try { this.#transport.send(text); return true; }
         catch (error) { this.dispose(asError(error, "RPC transport failed.")); return false; }
     }
+    #outgoing(method: string, params: unknown, id?: number): string {
+        if (params !== undefined && !isRecord(params) && !Array.isArray(params)) invalidType("RPC parameters");
+        return this.#encode({ jsonrpc: "2.0", ...(id === undefined ? {} : { id }),
+            method, ...(params === undefined ? {} : { params }) });
+    }
     request(method: string, params?: unknown, timeoutMs = this.#timeoutMs): RpcCall<JsonValue> {
         methodName(method);
         if (this.#disposed) throw closedConnection();
         if (this.#pending.size >= this.#maxPending) throw new RpcError(rpcCodes.pendingLimit, "Too many pending RPC requests.");
         if (!isPositiveInteger(timeoutMs)) invalidRange("RPC deadline");
-        const id = ++this.#serial, message = { jsonrpc: "2.0", id, method, ...(params === undefined ? {} : { params }) };
-        if (params !== undefined && !isRecord(params) && !Array.isArray(params)) invalidType("RPC parameters");
-        const encoded = this.#encode(message);
+        const id = ++this.#serial, encoded = this.#outgoing(method, params, id);
         let resolve!: (value: JsonValue) => void, reject!: (error: Error) => void;
         const result = new Promise<JsonValue>((yes, no) => { resolve = yes; reject = no; });
         const entry: Pending = { resolve, reject, stop: () => {} }; this.#pending.set(id, entry);
@@ -132,9 +135,7 @@ export class JsonRpcConnection {
     }
     notify(method: string, params?: unknown): void {
         methodName(method); if (this.#disposed) throw closedConnection();
-        if (params !== undefined && !isRecord(params) && !Array.isArray(params)) invalidType("RPC parameters");
-        const message = { jsonrpc: "2.0", method, ...(params === undefined ? {} : { params }) };
-        if (!this.#send(this.#encode(message))) throw closedConnection("RPC transport is closed.");
+        if (!this.#send(this.#outgoing(method, params))) throw closedConnection("RPC transport is closed.");
     }
     onRequest(method: string, handler: RequestHandler): () => void {
         methodName(method); if (this.#disposed || this.#requests.has(method)) throw new Error("RPC request handler is unavailable.");

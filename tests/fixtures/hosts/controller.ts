@@ -1,7 +1,6 @@
 import { createWorkingSource } from "./working-source.ts";
 import { HostCell } from "../../../examples/shared/observable.ts";
 import { TextBuffer, Workspace } from "../../../src/index.ts";
-import { HostSaveQueue } from "../save-queue.ts";
 import type { ComparisonBaseline, DocumentId, TextEdit } from "../../../src/index.ts";
 import { HostSourceReview, type SaveConflict } from "./source-review.ts";
 import { HostLayout } from "./layout.ts";
@@ -26,7 +25,6 @@ export class HostController {
     private readonly canRun: (resource: string) => boolean;
     constructor(canRun: (resource: string) => boolean = () => true) { this.canRun = canRun; }
     readonly workspace = new Workspace({ onListenerError: error => this.reportError(error) });
-    readonly saves = new HostSaveQueue(this.workspace, error => this.reportError(error));
     readonly source = createWorkingSource(this.workspace, "source", "Primary source", { value: "start", serverVersion: "v0" });
     readonly configurationSave = new ConfigurationSave(error => this.reportError(error));
     readonly connection = this.configurationSave.values;
@@ -42,7 +40,7 @@ export class HostController {
     private readonly services = new HostFixtureServices(this.workspace.document(this.source.id).buffer, activity => this.updateActivity(activity));
     private readonly recoveryCell = new HostCell<Readonly<{ visible: boolean; items: readonly RecoveredInput[] }>>({ visible: false, items: [] });
     readonly recovery = this.recoveryCell.observable;
-    private readonly sourceReview = new HostSourceReview(this.workspace, this.saves, this.source, {
+    private readonly sourceReview = new HostSourceReview(this.workspace, this.source, {
         inputReady: () => this.sourceInputReady(), presentation: this.panes.primary, present: () => this.openReview(),
         server: () => this.services.server,
         save: submission => {

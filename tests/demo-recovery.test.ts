@@ -1,3 +1,4 @@
+import { requireCapture } from "./fixtures/save-host.ts";
 import assert from "node:assert/strict";
 import { bufferReads } from "./buffer-reads.ts";
 import test from "node:test";
@@ -262,7 +263,7 @@ test("automatic recovery settles after Undo, reuses a protected draft and clears
     await f.recovery.refresh(); await setImmediate();
     t.mock.timers.runAll(); await setImmediate();
     assert.equal(store.writes, 1);
-    const tickets = f.files.map(file => f.workspace.captureSave(file.resource));
+    const tickets = requireCapture(f.workspace.captureSaves(f.files.map(file => file.resource.id)));
     await runSaveBatch(tickets, submissions => new Map(submissions.map(sent => [sent, { kind: "saved", serverVersion: "saved" }])));
     // A peer notice can start a read before the scheduled cleanup. Reading must not cancel it.
     await f.recovery.refresh();
@@ -280,7 +281,7 @@ test("save completion awaits exact-token cleanup of an older owned draft and pre
         });
         t.mock.timers.runAll(); await protectedDraft;
         const owned = store.row; f.edit(); // Saved text differs from the owned draft, before its next checkpoint.
-        const tickets = f.files.map(file => f.workspace.captureSave(file.resource));
+        const tickets = requireCapture(f.workspace.captureSaves(f.files.map(file => file.resource.id)));
         await runSaveBatch(tickets, submissions => new Map(submissions.map(sent => [sent, { kind: "saved", serverVersion: "saved" }])));
         let release!: () => void, began!: () => void, settled = false;
         const removing = new Promise<void>(resolve => { began = resolve; });

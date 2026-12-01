@@ -16,7 +16,7 @@ so a later save can detect a competing write. A backend can supply a version or 
 
 ```js file=app.js
 import { Workspace } from "sttropez";
-import { isEditorIdle, mountTextEditor } from "sttropez/browser";
+import { mountTextEditor } from "sttropez/browser";
 
 const workspace = new Workspace();
 const name = "tasks.md";
@@ -67,8 +67,7 @@ From `site/`, run `python -m http.server 8000` and open `http://localhost:8000/`
 
 ### Add features to a browser IDE
 
-Append the following blocks to `app.js` in order, except for the tokenizer marked `checklist.js`. Check
-every editable checklist pane before acting on its text.
+Append the following blocks to `app.js` in order, except for the tokenizer marked `checklist.js`. The resource reports pending input across all its panes.
 
 ```js file=app.js
 const controls = new AbortController();
@@ -84,18 +83,13 @@ const button = (label, command) => {
     toolbar.append(item);
 };
 
-/** @param {(import("sttropez/browser").TextEditor | undefined)[]} panes */
-const editsReady = panes => {
-    for (const pane of panes) {
-        if (pane && !isEditorIdle(pane)) {
-            output.textContent = "An edit is pending. Try again when it finishes.";
-            return false;
-        }
-    }
-    return true;
+/** @param {import("sttropez").TextResourceHandle} resource */
+const editsReady = resource => {
+    if (!resource.metadata.getSnapshot().inputPending) return true;
+    output.textContent = "An edit is pending. Try again when it finishes.";
+    return false;
 };
-const checklistPanes = [editor];
-const checklistReady = () => editsReady(checklistPanes);
+const checklistReady = () => editsReady(file);
 ```
 
 #### Switch and move tabs
@@ -149,7 +143,7 @@ button("Review close", () => {
     output.textContent = state.metadata.dirty ? "Close notes and keep the draft?" : "Close notes?";
 });
 button("Close notes", () => {
-    if (!closing || !editsReady([notesTab?.editor])) return;
+    if (!closing || !editsReady(notes)) return;
     const current = closing.tab === notesTab && closing.revision === notes.getSnapshot().revision;
     closing = undefined;
     if (!current) { output.textContent = "Notes changed. Review close again."; return; }
@@ -214,7 +208,6 @@ const split = mountTextEditor(second, workspace, file.id, {
     ariaLabel: "Checklist split", settings: { minimap: true,
         language: { tabSize: 2, insertSpaces: true, blockComment: { open: "<!--", close: "-->" } } }
 });
-checklistPanes.push(split);
 const checklist = split.decorations.addProvider({
     order: 0,
     provide(line) {
@@ -273,16 +266,20 @@ function showSaved(next) {
     review?.controller.replaceBaseline(next);
 }
 button("Save", async () => {
-    if (!checklistReady()) return;
+    const capture = workspace.captureSave(file.id);
+    if (capture.status !== "done") {
+        output.textContent = capture.status === "refused" ? capture.reason : "Review the current version.";
+        return;
+    }
     const buffer = workspace.document(file.id).buffer;
     try {
-        const result = await workspace.captureSave(file).run(submission => {
+        const result = await capture.value.run(submission => {
             const stored = readSaved();
-            if (stored !== submission.expectedServerVersion && stored !== submission.value) {
+            if (stored !== submission.expectedServerVersion && stored !== submission.text) {
                 return { kind: "conflict", serverVersion: stored };
             }
-            sessionStorage.setItem(name, submission.value);
-            return { kind: "saved", serverVersion: submission.value };
+            sessionStorage.setItem(name, submission.text);
+            return { kind: "saved", serverVersion: submission.text };
         });
         if (result.kind === "conflict") {
             showSaved({ buffer: TextBuffer.from(result.serverVersion), version: "saved in this tab" });
@@ -325,7 +322,6 @@ button("Compare saved", () => {
     if (!checklistReady()) return;
     if (!review) {
         review = mountTextComparison(reviewHost, workspace, file.id, baseline);
-        checklistPanes.push(review.panes.working);
     }
     review.activePane().focus();
 });
@@ -378,7 +374,7 @@ releasing their owners.
 
 ```js file=app.js
 button("Close", () => {
-    if (!checklistReady() || !editsReady([notesTab?.editor])) return;
+    if (!checklistReady() || !editsReady(notes)) return;
     const dirty = file.metadata.getSnapshot().dirty || notes.metadata.getSnapshot().dirty;
     if (dirty && !window.confirm("Discard unsaved changes and close the workspace?")) return;
     controls.abort();

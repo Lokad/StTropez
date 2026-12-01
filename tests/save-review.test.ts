@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { TextBuffer, Workspace } from "../src/index.ts";
-import { HostSaveQueue } from "./fixtures/save-queue.ts";
+import { SaveHost, requireCapture } from "./fixtures/save-host.ts";
 import type { SaveResponse, SaveSubmission, TextTransaction } from "../src/index.ts";
 
 test("a failed write in a multi-file save leaves only the unacknowledged file dirty", async () => {
@@ -9,7 +9,7 @@ test("a failed write in a multi-file save leaves only the unacknowledged file di
     const files = ["first", "second"].map(name => workspace.createTextResource(
         { scope: "project", resource: name, variant: "working" }, name, { value: "", serverVersion: "v0" }));
     for (const file of files) workspace.replaceText(file.id, "edit", { origin: "human", history: "record" });
-    const results = await Promise.allSettled(files.map((file, index) => workspace.captureSave(file).run(() => {
+    const results = await Promise.allSettled(files.map((file, index) => requireCapture(workspace.captureSave(file.id)).run(() => {
         if (index === 1) throw new Error("write failed");
         return { kind: "saved", serverVersion: "v1" };
     })));
@@ -24,7 +24,7 @@ function fixture() {
     const workspace = new Workspace(), source = workspace.createTextResource({ scope: "review", resource: "source", variant: "working" }, "Source", { value: "base", serverVersion: "v0" });
     const edit = (text: string) => { const current = workspace.document(source.id); return workspace.edit({ documentId: current.id, expectedRevision: current.revision,
         origin: "human", edits: [{ from: 0, to: current.buffer.length, insert: text }] }); };
-    return { workspace, source, edit, commands: new HostSaveQueue(workspace) };
+    return { workspace, source, edit, commands: new SaveHost() };
 }
 
 test("successive edits publish one revision, map other views and undo together", () => {
@@ -196,12 +196,12 @@ test("a reviewed batch can mark local text saved while changing another document
     assert.deepEqual(changes, []); stop();
 });
 
-test("saved text respects outstanding saves, reload reservations and dirty read-only work", () => {
+test("saved text respects outstanding saves, reload reservations and dirty read-only work", async () => {
     const { workspace, source, edit } = fixture();
     const next = { text: "replacement", serverVersion: "v2", history: "reset" as const };
     edit("local");
-    const state = source.getSnapshot(), ticket = workspace.captureSave(source);
-    assert.notEqual(workspace.adoptSaved(source.id, next).status, "done"); ticket.finish();
+    const state = source.getSnapshot(), ticket = requireCapture(workspace.captureSave(source.id));
+    assert.notEqual(workspace.adoptSaved(source.id, next).status, "done"); await ticket.settle({ kind: "abandoned" });
     const lease = workspace.acquire(source.id, { preventReload: true });
     assert.notEqual(workspace.adoptSaved(source.id, next).status, "done"); lease.release();
     assert.equal(source.getSnapshot().revision, state.revision);
@@ -212,12 +212,12 @@ test("saved text respects outstanding saves, reload reservations and dirty read-
 
 test("reviewed retry preserves the old baseline until a receipt, then keeps later typing and canonical dirty semantics", async () => {
     const { workspace, source, edit, commands } = fixture(); edit("merged  ");
-    const failed = await commands.save(workspace.captureSave(source), { save: async submission => { assert.equal(submission.expectedServerVersion, "v0"); return { kind: "conflict", serverVersion: "v1" }; } });
+    const failed = await commands.save(workspace.captureSave(source.id), { save: async submission => { assert.equal(submission.expectedServerVersion, "v0"); return { kind: "conflict", serverVersion: "v1" }; } });
     assert.equal(failed.kind, "conflict"); assert.equal(source.metadata.getSnapshot().serverVersion, "v0");
     const revision = source.getSnapshot().revision;
     let resolve!: (value: SaveResponse) => void, submission: SaveSubmission | undefined;
-    const saving = commands.save(workspace.captureSave(source, { target: workspace.captureResource(source.id), expectedRevision: revision, expectedServerVersion: "v1" }), { save: value => { submission = value; return new Promise(done => { resolve = done; }); } });
-    await Promise.resolve(); assert.equal(submission!.expectedServerVersion, "v1"); assert.equal(submission!.value, "merged  ");
+    const saving = commands.save(workspace.captureSave(source.id, { revision, serverVersion: "v1" }), { save: value => { submission = value; return new Promise(done => { resolve = done; }); } });
+    await Promise.resolve(); assert.equal(submission!.expectedServerVersion, "v1"); assert.equal(submission!.text, "merged  ");
     assert.equal(source.metadata.getSnapshot().serverVersion, "v0");
     edit("merged   later"); resolve({ kind: "saved", serverVersion: "v2", canonical: "merged" });
     const result = await saving; assert.equal(result.kind, "saved");
@@ -231,43 +231,29 @@ test("reviewed retry preserves the old baseline until a receipt, then keeps late
 
 test("another remote change rejects a reviewed retry without adopting either remote version", async () => {
     const { workspace, source, edit, commands } = fixture(); edit("local");
-    const reviewed = { target: workspace.captureResource(source.id), expectedRevision: source.getSnapshot().revision, expectedServerVersion: "v1" };
-    const result = await commands.save(workspace.captureSave(source, reviewed), { save: async submission => { assert.equal(submission.expectedServerVersion, "v1"); return { kind: "conflict", serverVersion: "v2" }; } });
+    const reviewed = { revision: source.getSnapshot().revision, serverVersion: "v1" };
+    const result = await commands.save(workspace.captureSave(source.id, reviewed), { save: async submission => { assert.equal(submission.expectedServerVersion, "v1"); return { kind: "conflict", serverVersion: "v2" }; } });
     assert.deepEqual(result, { kind: "conflict", serverVersion: "v2" }); assert.equal(source.metadata.getSnapshot().serverVersion, "v0");
     assert.equal(workspace.document(source.id).text(), "local");
     edit("base"); assert.equal(source.metadata.getSnapshot().dirty, false); assert.equal(workspace.ownership(source.id).leases, 0);
 });
 
-test("stale or malformed review and reserved saves reject before acquiring ownership or changing snapshots", () => {
-    const { workspace, source, edit } = fixture(); edit("local"); const revision = source.getSnapshot().revision;
-    const before = source.getSnapshot(), history = workspace.observeHistory(source.id).getSnapshot();
-    for (const review of [{ target: workspace.captureResource(source.id), expectedRevision: revision - 1, expectedServerVersion: "v1" }, { target: workspace.captureResource(source.id), expectedRevision: -1, expectedServerVersion: "v1" } ]) {
-        assert.throws(() => workspace.captureSave(source, review));
-        assert.equal(source.getSnapshot(), before); assert.equal(workspace.observeHistory(source.id).getSnapshot(), history);
-        assert.equal(workspace.ownership(source.id).leases, 0);
-    }
-    const pending = workspace.captureSave(source);
-    assert.throws(() => workspace.captureSave(source, { target: workspace.captureResource(source.id), expectedRevision: revision, expectedServerVersion: "v1" }));
-    assert.equal(workspace.ownership(source.id).leases, 1); pending.finish(); assert.equal(workspace.ownership(source.id).leases, 0);
-});
-
-test("a review version is copied at capture and an intervening local receipt expires that review", () => {
-    const { workspace, source, edit } = fixture(); edit("local");
-    const review = { target: workspace.captureResource(source.id), expectedRevision: source.getSnapshot().revision, expectedServerVersion: "reviewed-v1" };
-    const ticket = workspace.captureSave(source, review); review.expectedServerVersion = "mutated";
-    assert.equal(ticket.start().expectedServerVersion, "reviewed-v1"); ticket.conflict(); ticket.finish();
-    const stale = workspace.captureSave(source, { target: workspace.captureResource(source.id), expectedRevision: source.getSnapshot().revision, expectedServerVersion: "reviewed-v1" });
-    const other = workspace.captureSave(source); other.start(); other.accept({ serverVersion: "other-receipt" }); other.finish();
-    assert.throws(() => stale.start(), /baseline changed/); stale.finish();
-    assert.equal(source.metadata.getSnapshot().serverVersion, "other-receipt"); assert.equal(workspace.ownership(source.id).leases, 0);
-});
-
-
-test("reviewed preconditions cannot transfer to an equal-revision resource in this or another workspace", () => {
-    const { workspace, source } = fixture(), other = workspace.createTextResource({ scope: "review", resource: "other", variant: "working" }, "Other", { value: "other", serverVersion: "v0" });
-    const foreign = fixture();
-    for (const target of [workspace.captureResource(other.id), foreign.workspace.captureResource(foreign.source.id)]) {
-        assert.throws(() => workspace.captureSave(source, { target, expectedRevision: 0, expectedServerVersion: "v1" }), /another resource or workspace/);
-        assert.equal(workspace.ownership(source.id).leases, 0); assert.equal(source.getSnapshot().revision, 0);
-    }
+test("save capture validates the whole group before taking ownership", async () => {
+    const { workspace, source, edit } = fixture();
+    edit("local");
+    const revision = source.getSnapshot().revision, foreign = fixture();
+    assert.deepEqual(workspace.captureSave(source.id, { revision: revision - 1, serverVersion: "v1" }), { status: "stale" });
+    assert.throws(() => workspace.captureSave(source.id, { revision: -1, serverVersion: "v1" }), /reviewed save/);
+    assert.deepEqual(workspace.captureSaves([source.id, foreign.source.id]), { status: "refused", reason: "not-ready" });
+    assert.throws(() => workspace.captureSaves([source.id, source.id]), /once/);
+    assert.equal(workspace.ownership(source.id).leases, 0);
+    const review = { revision, serverVersion: "v1" };
+    const pending = requireCapture(workspace.captureSave(source.id, review));
+    assert.deepEqual(workspace.captureSave(source.id, review), { status: "stale" });
+    review.serverVersion = "later";
+    await pending.run(submission => {
+        assert.equal(submission.expectedServerVersion, "v1");
+        return { kind: "conflict", serverVersion: "v2" };
+    });
+    assert.equal(workspace.ownership(source.id).leases, 0);
 });

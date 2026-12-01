@@ -1,6 +1,6 @@
 import { emptyList } from "../core/empty-list.ts";
 import { invalidType, invalidRange, isNonNegativeInteger, isPositiveInteger } from "../core/bounds.ts";
-import { applyEditMethod, codeActionMethod, colorPresentationMethod, completionMethod,
+import { prepareRenameMethod, publishDiagnosticsMethod, applyEditMethod, codeActionMethod, colorPresentationMethod, completionMethod,
     definitionMethod, didChangeMethod, didCloseMethod, didOpenMethod, documentColorMethod,
     documentHighlightMethod, documentLinkMethod, executeCommandMethod, foldingRangeMethod,
     hoverMethod, referencesMethod, registerCapabilityMethod, renameMethod, signatureHelpMethod,
@@ -161,7 +161,7 @@ export class LspSession {
         const options = this.#options;
         this.#features = new Set(options.features ?? Object.keys(providers) as LspFeature[]);
         const diagnostics = options.diagnostics !== false;
-        this.#clientFeatures = Object.freeze(diagnostics ? [...this.#features, "textDocument/publishDiagnostics"] : [...this.#features]);
+        this.#clientFeatures = Object.freeze(diagnostics ? [...this.#features, publishDiagnosticsMethod] : [...this.#features]);
         const textDocument: Record<string, JsonValue> = { synchronization: { dynamicRegistration: true, didSave: false, willSave: false, willSaveWaitUntil: false } };
         const documentationFormat = options.markdownDocumentation ? ["markdown", "plaintext"] : ["plaintext"];
         const details: Partial<Record<LspFeature, Record<string, JsonValue>>> = {
@@ -589,11 +589,11 @@ export class LspSession {
     }
     requestDocument(method: LspDocumentFeature | "textDocument/prepareRename", document: LspDocument, params: (index: LspLineIndex, snapshot: LspDocumentSnapshot, capture: LspDocumentCapture) => Readonly<Record<string, JsonValue>>): LspCall<JsonValue> {
         this.#writable(); this.#ready(); if (this.#documentCalls.size >= (this.#options.rpc?.maxPending ?? wireLimits.pendingRequests)) throw new RpcError(rpcCodes.pendingLimit, "Too many pending document requests.");
-        const feature = method === "textDocument/prepareRename" ? renameMethod : method;
+        const feature = method === prepareRenameMethod ? renameMethod : method;
         const entry = this.#entry(document), snapshot = entry.snapshot, epoch = this.#epoch, generation = this.#registrationVersion(feature), waiting = this.#waitForSync([entry]); let cancelled = false, call: RpcCall<JsonValue> | undefined;
         const guard = () => { if (cancelled) throw cancelledRequest(); this.#ready(epoch); if (this.#documents.get(snapshot.uri) !== entry || entry.snapshot !== snapshot || generation !== this.#registrationVersion(feature)) throw staleRequest(); };
         const result = (async () => { await waiting.result; guard(); const failure = this.#failed(entry); if (failure) throw failure;
-            const supported = method === "textDocument/prepareRename"
+            const supported = method === prepareRenameMethod
                 ? this.featureOptions(renameMethod, document).some(options => options.prepareProvider === true)
                 : this.canRequest(method, document);
             if (!supported) throw new RpcError(rpcCodes.methodNotFound, "LSP feature unavailable for this document.");
@@ -601,7 +601,9 @@ export class LspSession {
             const value = params(capture.index, snapshot, capture); guard(); call = this.#ready(epoch).request(method, { ...value, textDocument: { uri: snapshot.uri } }); const response = await call.result; guard(); return response;
         })();
         const handle = Object.freeze({ result, cancel: () => { cancelled = true; waiting.cancel(); call?.cancel(); } }); this.#documentCalls.add(handle);
-        void result.then(() => { this.#documentCalls.delete(handle); }, () => { this.#documentCalls.delete(handle); }); return handle;
+        const remove = () => this.#documentCalls.delete(handle);
+        void result.then(remove, remove);
+        return handle;
     }
     #customConnection(method: string) {
         this.#writable();

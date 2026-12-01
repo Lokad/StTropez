@@ -1,6 +1,6 @@
 import { onAbort } from "./listen.ts";
 import { emptyList } from "../core/empty-list.ts";
-import { colorPresentationMethod } from "../protocol/lsp-methods.ts";
+import { documentColorMethod, colorPresentationMethod } from "../protocol/lsp-methods.ts";
 import { languageReview } from "./language-review.ts";
 import { changedDocument, type ChangedDocument } from "./language-command.ts";
 import type { Observable } from "../core/observable.ts";
@@ -212,7 +212,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
     async function request(): Promise<Outcome<readonly DocumentColorChoice[]>> {
         scope.assertWritable();
         if (signal.aborted) return stale;
-        const refusal = owner.refusal("textDocument/documentColor");
+        const refusal = owner.refusal(documentColorMethod);
         if (refusal) return refusal;
         release();
         let source: Capture | undefined;
