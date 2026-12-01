@@ -317,7 +317,7 @@ test("undo and redo map a later view through a long group of separated edits", (
 test("history bounds count groups, changes and changed units without flattening, including grouped rollover and oversized edits", () => {
     const { workspace, document, state, replace, undo, redo } = fixture("", { maxGroups: 3, maxChanges: 3, maxChangedUnits: 30 });
     for (let index = 1; index <= 10; index++) {
-        replace("x".repeat(index), "typing", "same"); const stats = workspace.diagnostics().history;
+        replace("x".repeat(index), "typing", "same"); const stats = workspace.metrics().history;
         assert.ok(stats.groups <= 3 && stats.changes <= 3 && stats.changedUnits <= 30);
     }
     assert.ok(state.getSnapshot().undoDepth <= 3); assert.ok(state.getSnapshot().undoDepth > 0);

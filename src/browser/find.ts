@@ -79,7 +79,7 @@ const replaced = done("replaced" as const);
 const queued = done("queued" as const);
 /** Find and replace within one captured editor view and observe progress as matches arrive. */
 export type FindController = Observable<FindSnapshot> & Readonly<{
-    getDiagnostics: () => FindDiagnostics;
+    metrics: () => FindDiagnostics;
     matchesIn: (from: number, to: number, capture?: FindSnapshot) => readonly SearchMatch[];
     setQuery: (query: string, options?: Readonly<{ preview?: boolean }>) => void;
     setFlags: (flags: FindFlags) => void;
@@ -661,7 +661,7 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
     };
     onAbort(editor.signal, dispose);
     return Object.freeze({ ...controllerObservable(store, "Find", () => disposed),
-        getDiagnostics: () => Object.freeze({ maxScanStepMs: scanMaximum, replaceTransactionMs }), matchesIn,
+        metrics: () => Object.freeze({ maxScanStepMs: scanMaximum, replaceTransactionMs }), matchesIn,
         setQuery: (query, queryOptions) => {
             scope.assertWritable(); if (disposed) return;
             const previous = store.get().query;

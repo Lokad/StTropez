@@ -212,7 +212,7 @@ test("follow-up writes run after listeners in order and expire with their subscr
     await Promise.resolve();
     assert.deepEqual(order, ["first start", "last start", "first next", "last next", "last follow-up"]);
     assert.equal(workspace.document(documentId).revision, 2);
-    first(); last(); assert.equal(workspace.diagnostics().subscriptions, 0);
+    first(); last(); assert.equal(workspace.metrics().subscriptions, 0);
 });
 
 test("foreign document and view ids cannot address local text", () => {

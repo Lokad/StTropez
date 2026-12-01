@@ -32,15 +32,15 @@ test("viewport skips unchanged row work while consuming scheduled notifications 
         const settle = () => { for (let i = 0; i < 8; i++) { viewport.flush(); if (!viewport.activity().pending) return; } throw new Error("Viewport did not settle."); };
         const work = (name: string, change: () => void = () => {}, count = 1) => {
             change(); observer.takeRecords();
-            const before = viewport.getDiagnostics(), buffer = documentState().buffer, read = reads.read(buffer).sliceUnits, decorated = calls, notified = notices;
+            const before = viewport.metrics(), buffer = documentState().buffer, read = reads.read(buffer).sliceUnits, decorated = calls, notified = notices;
             for (let i = 0; i < count; i++) viewport.flush();
-            return { name, renders: viewport.getDiagnostics().renders - before.renders, read: reads.read(buffer).sliceUnits - read,
+            return { name, renders: viewport.metrics().renders - before.renders, read: reads.read(buffer).sliceUnits - read,
                 decorated: calls - decorated, mutations: observer.takeRecords().length, notices: notices - notified, pending: viewport.activity().pending };
         };
         const reads = observeBufferReads();
         try {
             viewport.revealOffset(documentState().buffer.offsetAt(500)); settle();
-            const middle = viewport.getDiagnostics(), row = host.querySelector<HTMLElement>('.st-viewport-row[data-line="500"]')!, child = row.firstChild;
+            const middle = viewport.metrics(), row = host.querySelector<HTMLElement>('.st-viewport-row[data-line="500"]')!, child = row.firstChild;
             const geometry = lastGeometry, middleChanges = geometryChanges;
             const topEdge = viewport.element.getBoundingClientRect().top + viewport.element.clientTop;
             const onScreen = [...host.querySelectorAll<HTMLElement>(".st-viewport-row[data-line]")].filter(node => {
@@ -62,7 +62,7 @@ test("viewport skips unchanged row work while consuming scheduled notifications 
             const decorated = row.querySelector(".paint-b") !== null;
             changes.push(work("folds", () => { const buffer = documentState().buffer;
                 viewport.view.folding.setRanges(viewport.view.folding.getSnapshot(), [{ id: "fold", from: buffer.offsetAt(500), to: buffer.offsetAt(504), collapsed: true }]); }));
-            const folded = viewport.getDiagnostics().collapsedFolds, folds = viewport.view.folding.getSnapshot(), buffer = documentState().buffer;
+            const folded = viewport.metrics().collapsedFolds, folds = viewport.view.folding.getSnapshot(), buffer = documentState().buffer;
             const cursor = new ComparisonRowsCursor(buffer, buffer, Object.freeze([]), folds.index, folds.index); let aligned = cursor.next(4096);
             while (!aligned.result) aligned = cursor.next(4096); cursor.dispose();
             changes.push(work("comparison rows", () => { setComparisonRows({ documentId: source.id, revision: 1, foldGeneration: folds.generation,
@@ -83,8 +83,8 @@ test("viewport skips unchanged row work while consuming scheduled notifications 
             changes.push(work("scroll", () => viewport.scrollTo({ top: viewport.getSnapshot().scrollTop + 100 })));
             workspace.edit({ documentId: source.id, expectedRevision: 1, edits: [{ from: 0, to: buffer.length, insert: "\t".repeat(100) }], origin: "host" });
             viewport.scrollTo({ top: 0, left: 0 }); viewport.flush();
-            const correcting = viewport.activity().pending, beforeCorrection = viewport.getDiagnostics().renders;
-            settle(); const corrected = viewport.getDiagnostics(), measured = host.querySelector<HTMLElement>(".st-viewport-row")!.getBoundingClientRect().width / 1.25;
+            const correcting = viewport.activity().pending, beforeCorrection = viewport.metrics().renders;
+            settle(); const corrected = viewport.metrics(), measured = host.querySelector<HTMLElement>(".st-viewport-row")!.getBoundingClientRect().width / 1.25;
             const idleAfterCorrection = work("idle after width correction");
             workspace.edit({ documentId: source.id, expectedRevision: 2, edits: [{ from: 0, to: 100, insert: "\t".repeat(4096) }], origin: "host" });
             viewport.revealOffset(2048); settle(); const capture = viewport.captureView(), point = viewport.coordsAt(2048)!;

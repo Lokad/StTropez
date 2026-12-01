@@ -15,12 +15,12 @@ export type LspPositionRequest = LspDocumentRequest & Readonly<{ offset: number 
 export type LspProjectRequest = LspDocumentRequest & Readonly<{ project?: readonly DocumentSnapshot[] }>;
 
 export type LspClientDiagnostics = Readonly<{ connected: boolean; disposed: boolean;
-    protocol: ReturnType<LspWorkspaceScope["snapshotOwnership"]> }>;
+    protocol: ReturnType<LspWorkspaceScope["metrics"]> }>;
 
 type FeatureOptions = readonly Readonly<Record<string, JsonValue>>[];
 type FeatureControls<Method extends LspDocumentFeature, Diagnostics extends LspClientDiagnostics = LspClientDiagnostics> =
     Observable<LspWorkspaceSnapshot> & Readonly<{
-        snapshot: () => Diagnostics; isBusy: () => boolean; cancel: () => void; dispose: () => void;
+        metrics: () => Diagnostics; isBusy: () => boolean; cancel: () => void; dispose: () => void;
         options: (document: DocumentSnapshot, method?: Method) => FeatureOptions;
     }>;
 export type LspFeatureClient<Method extends LspDocumentFeature, Request, Result, Diagnostics extends LspClientDiagnostics = LspClientDiagnostics> =
@@ -258,7 +258,7 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
             return provider.queryFeatureOptions(method, document);
         },
         isBusy: () => (latest?.pending ?? 0) > 0,
-        snapshot: () => Object.freeze({ connected: scope.getSnapshot().phase === "ready", disposed, protocol: scope.snapshotOwnership() }),
+        metrics: () => Object.freeze({ connected: scope.getSnapshot().phase === "ready", disposed, protocol: scope.metrics() }),
         cancel: () => { if (!disposed) { invalidate(false); notify(); } },
         dispose: () => {
             if (disposed) return;
@@ -274,7 +274,7 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
 export function lspFeatureHandle<Method extends LspDocumentFeature>(client: Omit<FeatureControls<Method>, "options"> & Readonly<{
     methods: readonly [Method, ...Method[]]; options: (document: DocumentSnapshot, method: Method) => FeatureOptions;
 }>, controls: Partial<Pick<FeatureControls<Method>, "isBusy" | "cancel" | "dispose">> = {}): FeatureControls<Method> {
-    return Object.freeze({ getSnapshot: client.getSnapshot, subscribe: client.subscribe, snapshot: client.snapshot,
+    return Object.freeze({ getSnapshot: client.getSnapshot, subscribe: client.subscribe, metrics: client.metrics,
         isBusy: controls.isBusy ?? client.isBusy, cancel: controls.cancel ?? client.cancel, dispose: controls.dispose ?? client.dispose,
         options: (document: DocumentSnapshot, method: Method = client.methods[0]) => {
             if (!client.methods.includes(method)) throw new TypeError("Method is outside this LSP feature client.");

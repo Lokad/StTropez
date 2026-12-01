@@ -52,7 +52,7 @@ test("nested shadow focus supports occurrences, automatic completion, deferred a
         expect(reported.length).toBeLessThanOrEqual(cancellations);
         await info.attach("cancelled-requests", { body: JSON.stringify({ requests: cancellations, reported }), contentType: "application/json" });
     } finally { await input.dispose(); await page.evaluate(() => window.shadowFocus.dispose()); }
-    expect(await page.evaluate(() => window.shadowFocus.workspace.diagnostics())).toMatchObject({ views: 0, leases: 0, subscriptions: 0 });
+    expect(await page.evaluate(() => window.shadowFocus.workspace.metrics())).toMatchObject({ views: 0, leases: 0, subscriptions: 0 });
 });
 
 test("removing a focused fold disclosure inside a shadow root returns typing to its source", async ({ page }) => {
@@ -65,14 +65,15 @@ test("removing a focused fold disclosure inside a shadow root returns typing to 
         expect(await input.evaluate(node => (node.getRootNode() as ShadowRoot).activeElement === node)).toBe(true);
         await page.keyboard.press("x"); expect(await text(page)).toBe("xsample sample\ns");
     } finally { await input.dispose(); await page.evaluate(() => window.shadowFocus.dispose()); }
-    expect(await page.evaluate(() => window.shadowFocus.workspace.diagnostics())).toMatchObject({ views: 0, leases: 0, subscriptions: 0 });
+    expect(await page.evaluate(() => window.shadowFocus.workspace.metrics())).toMatchObject({ views: 0, leases: 0, subscriptions: 0 });
 });
 
 test("public input recovery reaches retained listeners inside a closed root before disposal", async ({ page }) => {
     const input = await mount(page, false);
     try {
         const result = await page.evaluate(async () => {
-            const inputConflictEvent = "sttropez-conflict";
+            const entry = "/shadow-focus/browser.js";
+            const { inputConflictEvent } = await import(entry) as typeof import("../../src/browser/index.ts");
             const f = window.shadowFocus, host = f.editor.element.parentElement!, listeners = new AbortController();
             const received: { detail: InputConflictDetail; frozen: boolean; bubbles: boolean; composed: boolean }[] = [];
             const states: { focused: boolean; composing: boolean; disabled: boolean }[] = [];
@@ -104,5 +105,5 @@ test("public input recovery reaches retained listeners inside a closed root befo
             documentId: result.documentId, expectedRevision: 0, reason: "composition-detached", attemptedText: "é", contextFrom: 0,
         } }]);
     } finally { await input.dispose(); await page.evaluate(() => window.shadowFocus.dispose()); }
-    expect(await page.evaluate(() => window.shadowFocus.workspace.diagnostics())).toMatchObject({ views: 0, leases: 0, subscriptions: 0 });
+    expect(await page.evaluate(() => window.shadowFocus.workspace.metrics())).toMatchObject({ views: 0, leases: 0, subscriptions: 0 });
 });

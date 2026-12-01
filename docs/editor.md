@@ -71,7 +71,7 @@ Select and focus are opt-in, including in read-only panes. `align` accepts `"nea
 Keyboard moves and column selections finish before the next input. A following paste has its own Undo step.
 Save capture checks every pane sharing the document. For other host writes, retry when
 `file.metadata.getSnapshot().inputPending` clears. Use `isEditorIdle(editor)` for a command on one pane.
-Listen for `sttropez-conflict` to recover text rejected by an edit or host transform.
+Listen for `inputConflictEvent` to recover text rejected by an edit or host transform.
 [Host example](getting-started.md#add-features-to-a-browser-ide)
 
 ### Selections and history
@@ -237,7 +237,7 @@ listener or abort its signal.
 The editor reports refused edits and input conflicts on `editor.element`. Keep the listener through disposal to capture unfinished input. Both events bubble within the DOM root.
 
 ```ts
-import type { TextEditor } from "sttropez/browser";
+import { inputConflictEvent, type TextEditor } from "sttropez/browser";
 import type { DocumentId } from "sttropez";
 
 export function ownInputRecovery(
@@ -246,7 +246,7 @@ export function ownInputRecovery(
 ): () => void {
     const documentId = editor.view.documentId;
     const listeners = new AbortController();
-    editor.element.addEventListener("sttropez-conflict", event => {
+    editor.element.addEventListener(inputConflictEvent, event => {
         validateAndRetain(documentId, (event as CustomEvent<unknown>).detail);
     }, { signal: listeners.signal });
     return () => {
@@ -257,7 +257,7 @@ export function ownInputRecovery(
 ```
 
 `editRefusedEvent` gives the `documentId` and refusal reason (`read-only`).
-`sttropez-conflict` carries the document ID, reason, `expectedRevision` and `attemptedText`.
+`inputConflictEvent` carries the document ID, reason, `expectedRevision` and `attemptedText`.
 Prefer `attemptedEdit` for the UTF-16 span. `contextFrom` alone can be zero for a pending insertion.
 Validate event data before storage, omit unsuitable `cause` values and recheck the resource and revision
 on recovery.

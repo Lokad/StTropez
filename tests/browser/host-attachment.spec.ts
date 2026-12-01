@@ -23,7 +23,7 @@ test("failed host attachments unwind acquired owners and can mount and edit agai
         const controller = new HostController(), bindings = new ViewBindings(controller), host = document.querySelector<HTMLDivElement>("#host")!;
         const messages = (error: unknown): string[] => error instanceof AggregateError ? error.errors.flatMap(messages) : [String(error instanceof Error ? error.message : error)];
         const ownership = () => {
-            const { documents, views, leases, subscriptions } = controller.workspace.diagnostics();
+            const { documents, views, leases, subscriptions } = controller.workspace.metrics();
             return { documents, views, leases, subscriptions, hostSubscriptions: controller.debug().hostSubscriptions };
         };
         const result = [];

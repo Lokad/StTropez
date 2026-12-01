@@ -24,7 +24,7 @@ test("owner activity retains immutable captures without collecting metrics and f
         host.style.cssText = "height:220px;width:800px;position:fixed;top:0;left:0"; document.body.append(host);
         const { editor, input, setComparisonRows } = mountEditor(host, workspace, source.id), viewport = editor.viewport;
         const forbidden = () => { throw new Error("Readiness collected metrics"); };
-        const readyViewport = { ...viewport, getDiagnostics: forbidden }, readyEditor = { ...editor, viewport: readyViewport, getDiagnostics: forbidden };
+        const readyViewport = { ...viewport, metrics: forbidden }, readyEditor = { ...editor, viewport: readyViewport, metrics: forbidden };
         const ready = () => editorSettled(readyEditor), frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
         const settle = async () => { for (let i = 0; i < 60; i++) { await frame(); if (ready()) return; } throw new Error("Editor did not settle"); };
         const states: Record<string, unknown> = {};
@@ -43,7 +43,7 @@ test("owner activity retains immutable captures without collecting metrics and f
             const metricCaptures = new Set<object>(), activityCaptures = new Set<object>();
             let metricValueReads = 0;
             try {
-                for (let i = 0; i < 1000; i++) { metricCaptures.add(editor.getDiagnostics()); metricCaptures.add(viewport.getDiagnostics()); }
+                for (let i = 0; i < 1000; i++) { metricCaptures.add(editor.metrics()); metricCaptures.add(viewport.metrics()); }
                 metricValueReads = valueReads; valueReads = 0; layoutReads = 0;
                 for (let i = 0; i < 1000; i++) {
                     activityCaptures.add(editor.activity()); activityCaptures.add(viewport.activity());

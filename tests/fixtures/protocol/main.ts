@@ -25,7 +25,7 @@ async function exercise() {
         const before = await rpc.request("fixture/state").result; hold.cancel(); const cancelled = await held, after = await rpc.request("fixture/state").result;
         const pending = rpc.request("fixture/hold", {}), stopped = pending.result.then(() => false, () => true);
         await rpc.request("fixture/state").result; rpc.notify("fixture/disconnect"); const disconnected = await stopped;
-        const released = rpc.snapshot();
+        const released = rpc.metrics();
         const fresh = await connect(); let reconnect: JsonValue;
         try { reconnect = await fresh.request("fixture/echo", { fresh: true }).result; } finally { fresh.dispose(); }
         return { initialization, payload, echoed, roundtrip, notice, rejection, before, after, cancelled, disconnected, released, reconnect, timers: timers.size };
@@ -34,7 +34,7 @@ async function exercise() {
 async function binaryRejection() {
     const rpc = await connect(); let reason = "";
     try { const call = rpc.request("fixture/hold", {}); const failed = call.result.then(() => "unexpected result", error => (error as Error).message);
-        await rpc.request("fixture/state").result; rpc.notify("fixture/binary"); reason = await failed; return { reason, snapshot: rpc.snapshot(), timers: timers.size };
+        await rpc.request("fixture/state").result; rpc.notify("fixture/binary"); reason = await failed; return { reason, snapshot: rpc.metrics(), timers: timers.size };
     } finally { rpc.dispose(); }
 }
 function openingSession(endpoint: string) {
@@ -48,7 +48,7 @@ function openingSession(endpoint: string) {
     session.bindDocument({ uri: "fixture:opening", languageId: "fixture", documentId: "working", revision: 0, buffer: TextBuffer.from("local text") });
     session.subscribe(() => {});
     const cancelled = session.connect().then(() => false, error => error instanceof RpcError && error.code === -32097);
-    const snapshot = () => ({ phase: session.getSnapshot().phase, ownership: session.snapshotOwnership(), timers: timers.size });
+    const snapshot = () => ({ phase: session.getSnapshot().phase, ownership: session.metrics(), timers: timers.size });
     return { snapshot, async dispose() {
         session.dispose();
         return { cancelled: await cancelled, transportCancelled: await transportCancelled, ...snapshot() };
@@ -64,7 +64,7 @@ async function preProtocolJourney() {
         await session.connect(); const first = await session.request("fixture/state").result;
         session.disconnect(); await session.connect(); const second = await session.request("fixture/state").result;
         await session.shutdown(); session.dispose();
-        return { attempts, first, second, ownership: session.snapshotOwnership(), timers: timers.size };
+        return { attempts, first, second, ownership: session.metrics(), timers: timers.size };
     } finally { session.dispose(); }
 }
 async function sessionJourney(large: boolean) {
@@ -104,7 +104,7 @@ async function sessionJourney(large: boolean) {
         await session.shutdown(); session.dispose();
         return { uri, length: next.length, expectedSample: next.slice(Math.max(0, from - 8), Math.min(next.length, from + 14)), remote, sent, tail,
             expectedTail: large ? next.slice(far + 3, far + 20) : null, available, hover, withdrawn, custom, fresh, reopened,
-            expectedReopened: offline.slice(0, 20), ownership: session.snapshotOwnership(), timers: timers.size,
+            expectedReopened: offline.slice(0, 20), ownership: session.metrics(), timers: timers.size,
             diagnostic: { openMs, enqueueMs, syncMs, scope: "single document-session action; enqueue is not an input handler or display latency" } };
     } finally { session.dispose(); }
 }

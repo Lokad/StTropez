@@ -24,10 +24,10 @@ async function fixture(page: Page, shadow = false) {
         const container = document.createElement("div"); document.body.append(container);
         const root = shadow ? container.attachShadow({ mode: "open" }) : container, style = document.createElement("style"), host = document.createElement("section");
         style.textContent = css + ".fixture-color { color: rgb(160, 30, 120) }"; host.style.cssText = "height:240px;width:600px"; root.append(style, host);
-        const before = workspace.diagnostics();
+        const before = workspace.metrics();
         try { mountTextEditor(host, workspace, resource.id, { settings: { bracketMatching: { maxWorkUnits: 0 } } }); throw new Error("Invalid matching limits accepted."); }
         catch (error) { if (!(error instanceof RangeError)) throw error; }
-        if (workspace.diagnostics().views !== before.views || host.childNodes.length) throw new Error("Invalid mount leaked a view or DOM.");
+        if (workspace.metrics().views !== before.views || host.childNodes.length) throw new Error("Invalid mount leaked a view or DOM.");
         const editor = mountTextEditor(host, workspace, resource.id, { ariaLabel: "Bracket source" });
         editor.decorations.addProvider({ order: 0, provide: line => [{ from: line.from, to: line.to, className: "fixture-color" }] });
         const f: Fixture = { workspace, editor, resource: resource.id, host, calls: 0, allowed: false, states: [],
@@ -109,7 +109,7 @@ test("bracket jumps update the selection before the following edit, including wi
 
 test("bracket budgets, syntax refresh and reentrant cancellation never publish stale matches or leak owners", async ({ page }) => {
     await fixture(page); await input(page).focus();
-    const disabledSubscriptions = await page.evaluate(() => window.bracketFixture.workspace.diagnostics().subscriptions);
+    const disabledSubscriptions = await page.evaluate(() => window.bracketFixture.workspace.metrics().subscriptions);
     await page.evaluate(() => { const f = window.bracketFixture; f.set("(" + "x\n".repeat(100000) + ")", 0); f.editor.configure({ bracketMatching: { maxWorkUnits: 1024 } }); });
     await settled(page); expect((await state(page)).result).toMatchObject({ kind: "limited", limit: "work" }); await expect(marks(page)).toHaveCount(0);
     await page.evaluate(() => { const f = window.bracketFixture; f.editor.configure({ bracketMatching: true }); f.set("(a) [b]", 0);
@@ -124,13 +124,13 @@ test("bracket budgets, syntax refresh and reentrant cancellation never publish s
     await settled(page); await expect(marks(page)).toHaveText(["[", "]"]); expect((await state(page)).result?.match).toBe(4);
     const end = await page.evaluate(async () => {
         const f = window.bracketFixture; f.editor.configure({ bracketMatching: false });
-        const disabled = f.workspace.diagnostics().subscriptions;
+        const disabled = f.workspace.metrics().subscriptions;
         f.editor.configure({ bracketMatching: true }); f.set("(" + "x\n".repeat(100000) + ")", 0);
         const pending = f.editor.bracketMatching.getSnapshot().status;
         f.editor.dispose(); f.stop?.(); const state = f.editor.bracketMatching.getSnapshot();
         f.workspace.release(f.resource, { discard: true });
         await new Promise(resolve => setTimeout(resolve, 30));
-        return { disabled, pending, status: state.status, result: state.result, views: f.workspace.diagnostics().views, subscriptions: f.workspace.diagnostics().subscriptions,
+        return { disabled, pending, status: state.status, result: state.result, views: f.workspace.metrics().views, subscriptions: f.workspace.metrics().subscriptions,
             markers: f.host.querySelectorAll(".st-matching-bracket").length, states: f.states };
     });
     expect(end.disabled).toBe(disabledSubscriptions);

@@ -33,7 +33,7 @@ test("definition and reference choices expire with their request, authority and 
 
     const reply = latch<void>();
     f.peer.onRequest("textDocument/references", async () => { await reply.promise; return [location]; });
-    const pending = first.navigation.request("references");
+    const pending = first.navigation.request({ kind: "references" });
     await settled();
     assert.equal(f.sent("textDocument/references").length, 1);
     first.editor.view.setSelection({ expectedRevision: f.document().revision, selection: { anchor: 2, head: 2 } });
@@ -43,7 +43,7 @@ test("definition and reference choices expire with their request, authority and 
     const replacement = mount();
     t.after(replacement.dispose);
     f.peer.onRequest("textDocument/references", () => [location]);
-    assert.equal((await replacement.navigation.request("references")).status, "done");
+    assert.equal((await replacement.navigation.request({ kind: "references" })).status, "done");
     const current = replacement.navigation.getSnapshot();
     reply.resolve();
     await settled();

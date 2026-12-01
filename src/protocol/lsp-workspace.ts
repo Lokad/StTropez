@@ -26,7 +26,7 @@ export type LspScopeAccess = Pick<LspSession, "commandNames"> & Readonly<{
 export type LspReadRequest = LspScopeAccess & Pick<LspSession, "requestDocument"> & Readonly<{ [rawRequest]: WireRequest; dispose: () => void }>;
 export const beginReadRequest = Symbol("LSP read request");
 export const bindProject = Symbol("bind captured documents");
-type ScopeAccess = Pick<LspSession, "flush" | "bindDocument" | "synchronized" | "requestDocument" | "canRequest" | "featureOptions" | "commandNames" | "requestCommand" | "notify" | "onRequest" | "onNotification" | "snapshotOwnership"> & Pick<LspScopeAccess, "request"> & Readonly<{
+type ScopeAccess = Pick<LspSession, "flush" | "bindDocument" | "synchronized" | "requestDocument" | "canRequest" | "featureOptions" | "commandNames" | "requestCommand" | "notify" | "onRequest" | "onNotification" | "metrics"> & Pick<LspScopeAccess, "request"> & Readonly<{
     /** Start or join the owner's shared connection; cancellation expires only this scope's wait. */
     ensureConnected: () => Promise<void>;
     /** Cancel this scope's intents, retaining its bindings, handlers and shared connection. */
@@ -633,14 +633,14 @@ export class LspWorkspace {
             },
             onNotification: (method, handler) => { writable(); return listen(this.#session.onNotification(method, (value, epoch) => { if (scope.active) return handler(value, epoch); })); },
             requestCommand: (...args: Parameters<LspSession["requestCommand"]>) => sendCommand(reserve(), ...args),
-            snapshotOwnership: () => this.#session.snapshotOwnership(),
+            metrics: () => this.#session.metrics(),
         });
         return api;
     }
-    snapshot() {
+    metrics() {
         return Object.freeze({ disposed: this.#disposed, scopes: this.#scopes.size, documents: this.#documents.size,
             documentParticipants: [...this.#documents.values()].reduce((sum, entry) => sum + entry.users.size, 0),
-            commandPending: !!this.#command, commandQuarantined: this.getSnapshot().commandRequiresReconnect, protocol: this.#session.snapshotOwnership() });
+            commandPending: !!this.#command, commandQuarantined: this.getSnapshot().commandRequiresReconnect, protocol: this.#session.metrics() });
     }
     dispose(): void {
         if (this.#disposed || this.#notifications.deferCleanup(() => this.dispose())) return;

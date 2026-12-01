@@ -65,7 +65,7 @@ test("a command acknowledges a batch with a newly resolved companion and undoes 
         dispose();
     }
     await settled();
-    assert.equal(workspace.diagnostics().leases, 0);
+    assert.equal(workspace.metrics().leases, 0);
 });
 
 test("an advertised direct command leaves a pending action preview usable when it makes no edits", async t => {

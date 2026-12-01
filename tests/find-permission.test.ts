@@ -15,7 +15,7 @@ for (const change of ["permission", "read-only"] as const) test(`literal replace
     const find = findForView(workspace, editor), drain = () => { while (tasks.size) { const [id, work] = tasks.entries().next().value!; tasks.delete(id); work(); } };
     try {
         find.setQuery("cat"); drain(); view.setSelections({ expectedRevision: 0, ranges: [{ anchor: 0, head: 3 }, { anchor: 7, head: 7 }] });
-        const before = workspace.document(source.id), selected = view.getSnapshot().selectionSet, history = workspace.observeHistory(source.id).getSnapshot(), idleSubscriptions = workspace.diagnostics().subscriptions;
+        const before = workspace.document(source.id), selected = view.getSnapshot().selectionSet, history = workspace.observeHistory(source.id).getSnapshot(), idleSubscriptions = workspace.metrics().subscriptions;
         if (change === "permission") {
             const original = source.metadata.getSnapshot().capabilities;
             workspace.setCapabilities(source.id, { ...original, edit: ["host"] });
@@ -28,7 +28,7 @@ for (const change of ["permission", "read-only"] as const) test(`literal replace
         drain(); const after = workspace.document(source.id);
         assert.equal(after.buffer.slice(0, after.buffer.length), "cat cat"); assert.strictEqual(after.buffer, before.buffer); assert.equal(after.revision, before.revision);
         assert.deepEqual(view.getSnapshot().selectionSet, selected); assert.deepEqual(workspace.observeHistory(source.id).getSnapshot(), history);
-        assert.equal(workspace.diagnostics().subscriptions, idleSubscriptions);
+        assert.equal(workspace.metrics().subscriptions, idleSubscriptions);
         assert.equal(find.getSnapshot().reason, "read-only");
         editor.setReadOnly(false);
         find.replaceAll("dog");
@@ -37,13 +37,13 @@ for (const change of ["permission", "read-only"] as const) test(`literal replace
         assert.equal(find.getSnapshot().reason, "replaced");
         assert.equal(find.getSnapshot().replacedCount, 2);
         assert.equal(find.getSnapshot().count, 0);
-        assert.equal(workspace.observeHistory(source.id).getSnapshot().undoDepth, history.undoDepth + 1); assert.equal(workspace.diagnostics().subscriptions, idleSubscriptions);
+        assert.equal(workspace.observeHistory(source.id).getSnapshot().undoDepth, history.undoDepth + 1); assert.equal(workspace.metrics().subscriptions, idleSubscriptions);
         find.setQuery("dog");
         assert.equal(find.getSnapshot().replacedCount, 0);
         drain();
         find.replaceAll("dog");
         drain();
         assert.equal(find.getSnapshot().replacedCount, 2);
-        assert.equal(workspace.diagnostics().subscriptions, idleSubscriptions); assert.equal(workspace.observeHistory(source.id).getSnapshot().undoDepth, history.undoDepth + 1);
-    } finally { find.dispose(); view.dispose(); assert.equal(tasks.size, 0); assert.equal(workspace.diagnostics().subscriptions, 0); assert.equal(workspace.diagnostics().leases, 0); }
+        assert.equal(workspace.metrics().subscriptions, idleSubscriptions); assert.equal(workspace.observeHistory(source.id).getSnapshot().undoDepth, history.undoDepth + 1);
+    } finally { find.dispose(); view.dispose(); assert.equal(tasks.size, 0); assert.equal(workspace.metrics().subscriptions, 0); assert.equal(workspace.metrics().leases, 0); }
 });

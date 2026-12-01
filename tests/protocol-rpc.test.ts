@@ -57,7 +57,7 @@ test("suppressed cancellation notifications still reject locally and release dea
         assert.equal(wire.sent.length, 3); assert.equal(errors[0]!.message, "policy failure"); assert.equal(timer.count(), 0);
         mode = "allow"; const last = rpc.request("custom/normal"), ending = assert.rejects(last.result, RpcError); last.cancel(); await ending;
         assert.deepEqual(wire.sent.at(-1), { jsonrpc: "2.0", method: "$/cancelRequest", params: { id: last.id } });
-        assert.equal(rpc.snapshot().pendingRequests, 0); assert.equal(timer.count(), 0);
+        assert.equal(rpc.metrics().pendingRequests, 0); assert.equal(timer.count(), 0);
     } finally { rpc.dispose(); }
 });
 
@@ -69,7 +69,7 @@ test("RPC JSON node limits follow the message budget and accept large bounded re
     const call = rpc.request("items");
     let received: unknown; void call.result.then(value => { received = value; }, error => { received = error; });
     wire.receive({ jsonrpc: "2.0", id: call.id, result: items }); await flush();
-    assert.equal(rpc.snapshot().pendingRequests, 0); assert.equal(timer.count(), 0);
+    assert.equal(rpc.metrics().pendingRequests, 0); assert.equal(timer.count(), 0);
     assert.deepEqual(received, items); assert.equal(Object.isFrozen(received), true); assert.equal(Object.isFrozen((received as object[])[0]), true);
     rpc.notify("items", items); assert.deepEqual(wire.sent.at(-1), { jsonrpc: "2.0", method: "items", params: items });
 });
@@ -85,9 +85,9 @@ test("over-budget response envelopes reject their known calls immediately withou
         calls.forEach(call => { void call.result.catch(error => { rejected.push(error); }); });
         const replies = calls.map(call => ({ jsonrpc: "2.0", id: call.id, result: Array(100).fill(0) })), sent = wire.sent.length;
         wire.receive(batch ? replies : replies[0]); await flush();
-        assert.equal(rpc.snapshot().pendingRequests, 1); assert.equal(timer.count(), 1); assert.equal(rejected.length, calls.length);
+        assert.equal(rpc.metrics().pendingRequests, 1); assert.equal(timer.count(), 1); assert.equal(rejected.length, calls.length);
         assert.ok(rejected.every(error => error instanceof RpcError && /JSON.*limit/.test(error.message)));
-        assert.equal(wire.sent.length, sent); assert.equal(rpc.snapshot().disposed, false);
+        assert.equal(wire.sent.length, sent); assert.equal(rpc.metrics().disposed, false);
     }
     assert.throws(() => rpc.notify("large", Array(100).fill(0)), { code: "invalid-rpc-json-value" });
     wire.receive({ jsonrpc: "2.0", id: unrelated.id, result: "still usable" }); assert.equal(await unrelated.result, "still usable");
@@ -95,7 +95,7 @@ test("over-budget response envelopes reject their known calls immediately withou
     const deep = rpc.request("deep"); let depthError: unknown; void deep.result.catch(error => { depthError = error; });
     let nested: unknown = null; for (let i = 0; i < 70; i++) nested = [nested];
     wire.receive({ jsonrpc: "2.0", id: deep.id, result: nested }); await flush();
-    assert.ok(depthError instanceof RpcError); assert.equal(timer.count(), 0); assert.equal(rpc.snapshot().disposed, false);
+    assert.ok(depthError instanceof RpcError); assert.equal(timer.count(), 0); assert.equal(rpc.metrics().disposed, false);
     const overflow = rpc.request("numeric-result");
     const rejected = assert.rejects(overflow.result, error => error instanceof RpcError && error.code === rpcCodes.invalidRequest);
     wire.text(`{"jsonrpc":"2.0","id":${overflow.id},"result":1e400}`);
@@ -112,7 +112,7 @@ test("over-budget response envelopes reject their known calls immediately withou
     }
     const excessBatch = rpc.request("batch"), closed = assert.rejects(excessBatch.result, /batch exceeds/);
     wire.receive(Array(129).fill({ jsonrpc: "2.0", id: excessBatch.id, result: null })); await closed;
-    assert.equal(timer.count(), 0); assert.equal(rpc.snapshot().disposed, true);
+    assert.equal(timer.count(), 0); assert.equal(rpc.metrics().disposed, true);
 });
 
 test("uncorrelated RPC errors are reported while successful late responses remain harmless", async t => {
@@ -123,7 +123,7 @@ test("uncorrelated RPC errors are reported while successful late responses remai
     for (const id of [null, "unknown", call.id + 1]) wire.receive({ jsonrpc: "2.0", id, error: { code: -32700, message: "Peer failure", data: { id } } });
     wire.receive({ jsonrpc: "2.0", id: call.id + 1, result: "late" }); await flush();
     assert.equal(failures.length, 3); assert.ok(failures.every(error => error instanceof RpcError && error.code === -32700 && error.message === "Peer failure"));
-    assert.equal(wire.sent.length, sent); assert.equal(rpc.snapshot().pendingRequests, 1);
+    assert.equal(wire.sent.length, sent); assert.equal(rpc.metrics().pendingRequests, 1);
     wire.receive({ jsonrpc: "2.0", id: call.id, result: "current" }); assert.equal(await call.result, "current"); rpc.dispose();
 });
 
@@ -142,7 +142,7 @@ test("reference3.17.5 peer interoperates bidirectionally with standard LSP envel
     await peer.sendRequest(RegistrationRequest.type, { registrations: [{ id: "hover", method: "textDocument/hover", registerOptions: { documentSelector: [{ scheme: "host+fixture" }] } }] });
     let release!: (value: JsonValue) => void; peer.onRequest("fixture/slow", () => new Promise<JsonValue>(resolve => { release = resolve; })); peer.onRequest("fixture/fast", () => "second");
     const slow = rpc.request("fixture/slow"), fast = rpc.request("fixture/fast"); assert.equal(await fast.result, "second"); release("first"); assert.equal(await slow.result, "first");
-    assert.equal(timer.count(), 0); assert.equal(rpc.snapshot().pendingRequests, 0); rpc.dispose(); peer.dispose(); assert.equal(wire.listeners(), 0);
+    assert.equal(timer.count(), 0); assert.equal(rpc.metrics().pendingRequests, 0); rpc.dispose(); peer.dispose(); assert.equal(wire.listeners(), 0);
 });
 
 test("outbound cancellation interoperates with the reference peer and late responses cannot retarget another request", async t => {
@@ -151,7 +151,7 @@ test("outbound cancellation interoperates with the reference peer and late respo
     peer.onRequest("fixture/hold", (_params: unknown, token) => new Promise((_resolve, reject) => { token.onCancellationRequested(() => { cancelled = true; reject(new ResponseError(-32800, "Cancelled")); }); })); peer.listen();
     const call = rpc.request("fixture/hold", {}), rejection = assert.rejects(call.result, (e: unknown) => e instanceof RpcError && e.code === -32800);
     await flush(); call.cancel(); await rejection; await flush(); assert.equal(cancelled, true); assert.equal(timer.count(), 0);
-    peer.onRequest("fixture/next", () => "new"); assert.equal(await rpc.request("fixture/next").result, "new"); assert.equal(rpc.snapshot().pendingRequests, 0);
+    peer.onRequest("fixture/next", () => "new"); assert.equal(await rpc.request("fixture/next").result, "new"); assert.equal(rpc.metrics().pendingRequests, 0);
 });
 
 test("reference-initiated cancellation reaches host handlers and returns a cancellation response", async t => {
@@ -159,7 +159,7 @@ test("reference-initiated cancellation reaches host handlers and returns a cance
     t.after(() => { rpc.dispose(); peer.dispose(); }); let cancelled = false;
     rpc.onRequest("host/hold", (_params, context) => new Promise((_resolve, reject) => { context.onCancel(() => { cancelled = true; reject(new Error("Stopped")); }); })); peer.listen();
     const token = new CancellationTokenSource(), pending = peer.sendRequest("host/hold", {}, token.token), rejection = assert.rejects(pending, (e: unknown) => e instanceof ResponseError && e.code === -32800);
-    await flush(); token.cancel(); await rejection; token.dispose(); assert.equal(cancelled, true); assert.equal(rpc.snapshot().incomingRequests, 0);
+    await flush(); token.cancel(); await rejection; token.dispose(); assert.equal(cancelled, true); assert.equal(rpc.metrics().incomingRequests, 0);
 });
 
 test("JSON-RPC batches preserve ids, notifications have no responses and malformed input has protocol errors", async () => {
@@ -180,16 +180,16 @@ test("deadlines, capacity and teardown bound outstanding work, including throwin
     const second = rpc.request("hold"), secondDone = assert.rejects(second.result, (e: unknown) => e instanceof RpcError && e.code === -32098); assert.throws(() => rpc.request("hold"), /Too many/);
     timer.fire(); await Promise.all([firstDone, secondDone]); assert.equal(timer.count(), 0); assert.equal(failures.length, 2);
     const third = rpc.request("hold"), thirdDone = assert.rejects(third.result, /closed/); rpc.dispose(); await thirdDone;
-    assert.deepEqual(rpc.snapshot(), { disposed: true, pendingRequests: 0, incomingRequests: 0, requestHandlers: 0, notificationHandlers: 0 }); assert.equal(wire.disposed(), 1); assert.equal(timer.count(), 0);
+    assert.deepEqual(rpc.metrics(), { disposed: true, pendingRequests: 0, incomingRequests: 0, requestHandlers: 0, notificationHandlers: 0 }); assert.equal(wire.disposed(), 1); assert.equal(timer.count(), 0);
 });
 
 test("cancelled ids and malformed responses cannot resolve fresh requests or leave pending ownership", async () => {
     const wire = raw(), timer = clock(), rpc = new JsonRpcConnection(wire.port, { schedule: timer.schedule });
     const old = rpc.request("old"), oldDone = assert.rejects(old.result, /cancelled/); old.cancel(); await oldDone;
-    const next = rpc.request("next"); wire.receive({ jsonrpc: "2.0", id: old.id, result: "late" }); await flush(); assert.equal(rpc.snapshot().pendingRequests, 1);
+    const next = rpc.request("next"); wire.receive({ jsonrpc: "2.0", id: old.id, result: "late" }); await flush(); assert.equal(rpc.metrics().pendingRequests, 1);
     wire.receive({ jsonrpc: "2.0", id: next.id, result: "current" }); assert.equal(await next.result, "current");
     const bad = rpc.request("bad"), badDone = assert.rejects(bad.result, /Invalid RPC response/); wire.receive({ jsonrpc: "2.0", id: bad.id, result: null, error: { code: -1, message: "contradiction" } }); await badDone;
-    assert.equal(rpc.snapshot().disposed, true); assert.equal(timer.count(), 0); assert.equal(wire.disposed(), 1);
+    assert.equal(rpc.metrics().disposed, true); assert.equal(timer.count(), 0); assert.equal(wire.disposed(), 1);
 });
 
 test("queued incoming work cannot run after cancellation or connection disposal", async () => {
@@ -199,8 +199,8 @@ test("queued incoming work cannot run after cancellation or connection disposal"
     wire.receive({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id: "cancelled-edit" } }); await flush();
     assert.equal(commits, 0); assert.deepEqual(wire.sent, [{ jsonrpc: "2.0", id: "cancelled-edit", error: { code: -32800, message: "Request cancelled." } }]);
     wire.receive({ jsonrpc: "2.0", id: "closed-edit", method: "host/edit" }); rpc.dispose(); await flush();
-    assert.equal(commits, 0); assert.equal(wire.sent.length, 1); assert.equal(rpc.snapshot().incomingRequests, 0); assert.equal(timer.count(), 0);
+    assert.equal(commits, 0); assert.equal(wire.sent.length, 1); assert.equal(rpc.metrics().incomingRequests, 0); assert.equal(timer.count(), 0);
     const fresh = raw(), next = new JsonRpcConnection(fresh.port, { schedule: timer.schedule });
     next.onNotification("stop", () => next.dispose()); next.onNotification("stop", () => { commits++; });
-    fresh.receive({ jsonrpc: "2.0", method: "stop" }); assert.equal(commits, 0); assert.equal(next.snapshot().notificationHandlers, 0);
+    fresh.receive({ jsonrpc: "2.0", method: "stop" }); assert.equal(commits, 0); assert.equal(next.metrics().notificationHandlers, 0);
 });

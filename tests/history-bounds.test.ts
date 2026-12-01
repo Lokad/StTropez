@@ -24,7 +24,7 @@ class Ledger {
             .sort((a, b) => b.stamp - a.stamp)[0];
     }
     available(row: Row, direction: "undo" | "redo") { return row.changes.every(change => this.peek(change.documentId, direction) === row); }
-    diagnostics() { return { groups: this.rows.length, changes: this.rows.reduce((sum, row) => sum + row.steps, 0),
+    metrics() { return { groups: this.rows.length, changes: this.rows.reduce((sum, row) => sum + row.steps, 0),
         changedUnits: this.rows.reduce((sum, row) => sum + row.units, 0) }; }
     snapshot(id: string) { return { undoDepth: this.rows.filter(row => row.direction === "undo" && row.changes.some(change => change.documentId === id)).length,
         redoDepth: this.rows.filter(row => row.direction === "redo" && row.changes.some(change => change.documentId === id)).length }; }
@@ -129,14 +129,14 @@ test("bounded history matches a recomputing ledger through grouping, linked move
                 }
             } else if (action === 18) { actual.forget(id); expected.clear([id], false); }
             else { actual.seal(id); expected.last.delete(id); }
-            assert.deepEqual(actual.diagnostics(), expected.diagnostics(), `totals at step ${step}, ${JSON.stringify(options)}`);
+            assert.deepEqual(actual.metrics(), expected.metrics(), `totals at step ${step}, ${JSON.stringify(options)}`);
             for (const id of ids) {
                 assert.deepEqual(actual.snapshot(id), expected.snapshot(id));
                 for (const direction of ["undo", "redo"] as const) assert.deepEqual(summary(actual.peek(id, direction)), summary(expected.peek(id, direction)));
             }
             actual.takeChangedDocuments();
         }
-        ids.forEach(id => actual.forget(id)); assert.deepEqual(actual.diagnostics(), { groups: 0, changes: 0, changedUnits: 0 });
+        ids.forEach(id => actual.forget(id)); assert.deepEqual(actual.metrics(), { groups: 0, changes: 0, changedUnits: 0 });
         for (const key of Object.keys(coverage) as (keyof typeof coverage)[]) coverage[key] += expected.coverage[key];
     }
     t.diagnostic(JSON.stringify(coverage)); for (const count of Object.values(coverage)) assert.ok(count > 0);
@@ -151,7 +151,7 @@ test("history admission, eviction and diagnostics do not recount unrelated retai
     const change = { documentId: "new", before, after: result.buffer, mapping: result.mapping, units: 1, initiatingView: null, selections: [] };
     selectionReads = 0; history.record([change], "human", "replace"); const admission = selectionReads;
     selectionReads = 0; history.record([change], "human", "replace"); const eviction = selectionReads;
-    selectionReads = 0; const totals = history.diagnostics(), diagnostics = selectionReads;
+    selectionReads = 0; const totals = history.metrics(), diagnostics = selectionReads;
     t.diagnostic(JSON.stringify({ admission, eviction, diagnostics }));
     assert.deepEqual({ admission, eviction, diagnostics }, { admission: 0, eviction: 0, diagnostics: 0 });
     assert.deepEqual(totals, { groups: 1001, changes: 1001, changedUnits: 1001 });

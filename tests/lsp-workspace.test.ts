@@ -42,19 +42,19 @@ test("a pending hover and its result survive unrelated capability changes", asyn
 test("binding captures read local revisions across request cancellation and expire with provider authority", async t => {
     const f = fixture(t), scope = f.provider.createScope(), handle = scope.attachDocument(f.source.id);
     t.after(scope.dispose); await scope.ensureConnected(); await scope.flush([handle]);
-    const exact = scope.synchronized(handle)!, binding = scope.captureBinding(handle)!, owner = f.provider.snapshot();
+    const exact = scope.synchronized(handle)!, binding = scope.captureBinding(handle)!, owner = f.provider.metrics();
     assert.equal(binding.getSnapshot(), f.workspace.document(f.source.id)); scope.cancel();
     assert.equal(exact.isCurrent(), false); assert.equal(binding.getSnapshot(), f.workspace.document(f.source.id));
     const before = handle.getSnapshot(), stop = f.workspace.observeDocument(f.source.id).subscribe(() => {
         assert.equal(binding.getSnapshot(), f.workspace.document(f.source.id)); assert.equal(handle.getSnapshot(), before);
-    }); t.after(stop); f.edit(); stop(); assert.deepEqual(f.provider.snapshot(), owner);
+    }); t.after(stop); f.edit(); stop(); assert.deepEqual(f.provider.metrics(), owner);
     await scope.flush([handle]); await f.peers[0]!.rpc.sendRequest("client/registerCapability", {
         registrations: [{ id: "hover", method: "textDocument/hover", registerOptions: { documentSelector: null } }] });
     assert.equal(binding.getSnapshot(), undefined);
     const registered = scope.captureBinding(handle)!; assert.ok(registered.getSnapshot());
     await f.provider.reconnect(); await scope.flush([handle]); assert.equal(registered.getSnapshot(), undefined);
     const reconnected = scope.captureBinding(handle)!; assert.ok(reconnected.getSnapshot());
-    scope.dispose(); assert.equal(reconnected.getSnapshot(), undefined); await settled(); assert.equal(f.workspace.diagnostics().leases, 0);
+    scope.dispose(); assert.equal(reconnected.getSnapshot(), undefined); await settled(); assert.equal(f.workspace.metrics().leases, 0);
 });
 
 test("feature options for other documents preserve pending and completed captures without acquiring participation", async t => {
@@ -64,7 +64,7 @@ test("feature options for other documents preserve pending and completed capture
         f.workspace.setDocumentLanguage(resource.id, { uri: `custom:/${title}`, languageId: title });
     }
     const source = f.workspace.document(f.source.id), other = f.workspace.document(f.companion.id);
-    const beforeConnect = f.provider.snapshot(); assert.deepEqual(client.options(other), []); assert.deepEqual(f.provider.snapshot(), beforeConnect);
+    const beforeConnect = f.provider.metrics(); assert.deepEqual(client.options(other), []); assert.deepEqual(f.provider.metrics(), beforeConnect);
     await f.provider.connect(); const peer = f.peers[0]!;
     let observed: readonly Readonly<Record<string, unknown>>[] = [];
     const stop = f.provider.subscribe(() => { observed = client.options(f.workspace.document(other.id)); }); t.after(stop);
@@ -72,16 +72,16 @@ test("feature options for other documents preserve pending and completed capture
         { id: "source-signature", method: "textDocument/signatureHelp", registerOptions: { documentSelector: [{ language: "Source" }], triggerCharacters: ["("] } },
         { id: "other-signature", method: "textDocument/signatureHelp", registerOptions: { documentSelector: [{ language: "Companion" }], triggerCharacters: ["["] } }
     ] });
-    assert.deepEqual(observed[0]!.triggerCharacters, ["["]); assert.equal(f.provider.snapshot().documents, 0); assert.equal(f.workspace.diagnostics().leases, 0);
+    assert.deepEqual(observed[0]!.triggerCharacters, ["["]); assert.equal(f.provider.metrics().documents, 0); assert.equal(f.workspace.metrics().leases, 0);
     const entered = latch<void>(), answer = latch<unknown>(); let requests = 0;
     t.after(() => answer.resolve(null)); peer.rpc.onRequest("textDocument/signatureHelp", () => { requests++; entered.resolve(); return answer.promise; });
     const pending = client.run({ document: source, offset: 1 }).result; void pending.catch(() => {}); await entered.promise;
-    const owner = f.provider.snapshot(), workspace = f.workspace.diagnostics(), events = [...peer.events];
+    const owner = f.provider.metrics(), workspace = f.workspace.metrics(), events = [...peer.events];
     for (const document of [other, source, other]) assert.deepEqual(client.options(document)[0]!.triggerCharacters, [document === source ? "(" : "["]);
-    await settled(); assert.equal(requests, 1); assert.deepEqual(f.provider.snapshot(), owner); assert.deepEqual(f.workspace.diagnostics(), workspace); assert.deepEqual(peer.events, events);
+    await settled(); assert.equal(requests, 1); assert.deepEqual(f.provider.metrics(), owner); assert.deepEqual(f.workspace.metrics(), workspace); assert.deepEqual(peer.events, events);
     answer.resolve({ signatures: [{ label: "call(value)" }] }); const result = await pending; assert.ok(result); assert.ok(result.isCurrent());
-    const completed = f.provider.snapshot(); assert.deepEqual(client.options(other)[0]!.triggerCharacters, ["["]);
-    assert.ok(result.isCurrent()); assert.deepEqual(f.provider.snapshot(), completed); assert.deepEqual(peer.events, events);
+    const completed = f.provider.metrics(); assert.deepEqual(client.options(other)[0]!.triggerCharacters, ["["]);
+    assert.ok(result.isCurrent()); assert.deepEqual(f.provider.metrics(), completed); assert.deepEqual(peer.events, events);
     f.workspace.setDocumentLanguage(other.id, null); assert.deepEqual(client.options(f.workspace.document(other.id)), []);
     assert.throws(() => client.options(other), error => error instanceof RpcError && error.code === -32801);
     f.workspace.setDocumentLanguage(other.id, other.language);
@@ -90,8 +90,8 @@ test("feature options for other documents preserve pending and completed capture
     await peer.rpc.sendRequest("client/unregisterCapability", { unregisterations: [{ id: "other-signature", method: "textDocument/signatureHelp" }] });
     assert.deepEqual(observed, []); assert.deepEqual(client.options(f.workspace.document(other.id)), []);
     assert.equal(result.isCurrent(), false, "Registration changes still retire captured feature authority.");
-    await f.provider.reconnect(); const reconnected = f.provider.snapshot(), reconnectedEvents = [...f.peers[1]!.events];
-    assert.deepEqual(client.options(source), []); assert.deepEqual(f.provider.snapshot(), reconnected); assert.deepEqual(f.peers[1]!.events, reconnectedEvents); assert.deepEqual(f.errors, []);
+    await f.provider.reconnect(); const reconnected = f.provider.metrics(), reconnectedEvents = [...f.peers[1]!.events];
+    assert.deepEqual(client.options(source), []); assert.deepEqual(f.provider.metrics(), reconnected); assert.deepEqual(f.peers[1]!.events, reconnectedEvents); assert.deepEqual(f.errors, []);
 });
 
 test("signature retriggers preserve the last resolved context through a cancelled reply without crossing document or provider authority", async t => {
@@ -171,10 +171,10 @@ test("selected language clients share one binding and decode their independent r
     assert.equal((await linkBatch.resolve(linkBatch.items[0]!)).target, "host+opaque:%2F unknown");
     const choices = await colorBatch.presentations(colorBatch.items[0]!, rgba), after = doc.buffer.apply(choices[0]!.edits).buffer;
     assert.equal(after.slice(0, after.length), "#f00😀\r\nsource!");
-    assert.equal(f.provider.snapshot().documents, 1); assert.equal(f.provider.snapshot().documentParticipants, 3);
+    assert.equal(f.provider.metrics().documents, 1); assert.equal(f.provider.metrics().documentParticipants, 3);
     assert.equal(f.peers[0]!.events.filter(event => event.method === "open").length, 1);
     signature.dispose(); links.dispose(); colors.dispose(); await settled();
-    assert.equal(f.provider.snapshot().scopes, 0); assert.equal(f.provider.snapshot().documents, 0); assert.equal(f.workspace.diagnostics().leases, 0);
+    assert.equal(f.provider.metrics().scopes, 0); assert.equal(f.provider.metrics().documents, 0); assert.equal(f.workspace.metrics().leases, 0);
 });
 
 test("cancelling a lazy color presentation leaves independent language results current", async t => {
@@ -370,7 +370,7 @@ test("feature scopes wait for their captured project without flushing unrelated 
 test("provider scopes share one initialize, binding and incremental stream while retaining independent participation", async t => {
     const f = fixture(t), a = f.provider.createScope(), b = f.provider.createScope(), c = f.provider.createScope();
     assert.equal(f.peers.length, 0); const left = a.attachDocument(f.source.id), right = b.attachDocument(f.source.id), other = c.attachDocument(f.companion.id);
-    assert.equal(f.workspace.diagnostics().leases, 2); await Promise.all([a.ensureConnected(), b.ensureConnected(), c.ensureConnected()]); await requireDone(a.request("test/barrier"));
+    assert.equal(f.workspace.metrics().leases, 2); await Promise.all([a.ensureConnected(), b.ensureConnected(), c.ensureConnected()]); await requireDone(a.request("test/barrier"));
     assert.equal(f.peers.length, 1); const peer = f.peers[0]!, uri = left.getSnapshot().uri;
     assert.equal(peer.events.filter(e => e.method === "initialize").length, 1); assert.equal(peer.events.filter(e => e.method === "open").length, 2);
     assert.equal(left.getSnapshot(), right.getSnapshot()); const old = b.synchronized(right)!, identity = right.getSnapshot();
@@ -385,10 +385,10 @@ test("provider scopes share one initialize, binding and incremental stream while
     right.dispose(); await b.flush(); await requireDone(c.request("test/barrier")); assert.equal(peer.events.filter(e => e.method === "close" && e.uri === uri).length, 1);
     assert.equal(old.isBindingCurrent!(), false);
     assert.equal(b.isDocumentCurrent(right, identity), false);
-    assert.equal(f.provider.snapshot().documents, 1); f.provider.dispose(); await settled();
-    assert.equal(f.workspace.diagnostics().leases, 0); assert.equal(f.workspace.diagnostics().subscriptions, 0); assert.equal(f.provider.snapshot().scopes, 0);
+    assert.equal(f.provider.metrics().documents, 1); f.provider.dispose(); await settled();
+    assert.equal(f.workspace.metrics().leases, 0); assert.equal(f.workspace.metrics().subscriptions, 0); assert.equal(f.provider.metrics().scopes, 0);
     assert.throws(() => peer.transport.send("{}"), /Closed transport/);
-    assert.equal(f.provider.snapshot().protocol.pendingRequests, 0); assert.deepEqual(f.errors, []);
+    assert.equal(f.provider.metrics().protocol.pendingRequests, 0); assert.deepEqual(f.errors, []);
 });
 
 test("closing one feature cancels only its pending request and leaves the other view/provider usable", async t => {
@@ -399,22 +399,22 @@ test("closing one feature cancels only its pending request and leaves the other 
     await entered.promise; hover.dispose(); await rejected;
     assert.deepEqual(await navigation.requestDocument("textDocument/definition", b, index => ({ position: index.at(1) })).result, []);
     answer.resolve({ contents: "late" }); await settled();
-    assert.equal(f.provider.getSnapshot().phase, "ready"); assert.equal(f.provider.snapshot().documents, 1); assert.deepEqual(f.errors, []);
+    assert.equal(f.provider.getSnapshot().phase, "ready"); assert.equal(f.provider.metrics().documents, 1); assert.deepEqual(f.errors, []);
 });
 
 test("scope cancellation retains handlers and participation while expiring only its requests", async t => {
     const f = fixture(t), a = f.provider.createScope(), b = f.provider.createScope(), entered = latch<void>(), answer = latch<unknown>();
     t.after(() => answer.resolve(null)); const doc = a.attachDocument(f.source.id); b.attachDocument(f.source.id);
     a.onRequest("host/retained", () => "still registered"); await a.ensureConnected();
-    const exact = a.synchronized(doc)!, peer = f.peers[0]!, before = f.provider.snapshot();
+    const exact = a.synchronized(doc)!, peer = f.peers[0]!, before = f.provider.metrics();
     peer.rpc.onRequest("test/held", () => { entered.resolve(); return answer.promise; });
     const call = a.request("test/held");
     await entered.promise; a.cancel(); assert.deepEqual(await call, { status: "stale" });
     assert.equal(exact.isCurrent(), false); assert.equal(f.provider.getSnapshot().phase, "ready");
-    assert.equal(f.provider.snapshot().documentParticipants, before.documentParticipants); assert.equal(f.workspace.diagnostics().leases, 1);
+    assert.equal(f.provider.metrics().documentParticipants, before.documentParticipants); assert.equal(f.workspace.metrics().leases, 1);
     assert.equal(await peer.rpc.sendRequest("host/retained"), "still registered");
     await requireDone(b.request("test/barrier")); await requireDone(a.request("test/barrier"));
-    a.dispose(); a.dispose(); a.cancel(); assert.equal(f.provider.snapshot().documentParticipants, 1);
+    a.dispose(); a.dispose(); a.cancel(); assert.equal(f.provider.metrics().documentParticipants, 1);
     assert.throws(() => a.attachDocument(f.source.id), RpcError); await requireDone(b.request("test/barrier"));
 });
 
@@ -433,20 +433,20 @@ test("owner shutdown flushes latest text, retains participation and silences can
     f.edit(f.source.id, "offline"); a.cancel(); await rejected; b.dispose(); await settled();
     assert.deepEqual(peer.sent.slice(peer.sent.indexOf("shutdown") + 1), []);
     finish.resolve(null); await closing; await settled(); assert.deepEqual(peer.sent.slice(-2), ["shutdown", "exit"]);
-    assert.equal(f.provider.getSnapshot().phase, "disconnected"); assert.equal(f.provider.snapshot().scopes, 1);
-    assert.equal(f.provider.snapshot().documents, 1); assert.equal(f.workspace.diagnostics().leases, 1); assert.equal(f.provider.snapshot().commandQuarantined, false);
+    assert.equal(f.provider.getSnapshot().phase, "disconnected"); assert.equal(f.provider.metrics().scopes, 1);
+    assert.equal(f.provider.metrics().documents, 1); assert.equal(f.workspace.metrics().leases, 1); assert.equal(f.provider.metrics().commandQuarantined, false);
     await a.ensureConnected(); const next = f.peers[1]!; await requireDone(a.request("test/barrier"));
     assert.equal(next.documents.get(doc.getSnapshot().uri)!.getText(), "a😀\r\nsource!offline"); assert.ok(a.synchronized(doc)!.isCurrent());
     assert.equal(next.events.filter(event => event.method === "open").length, 1); assert.equal(next.sent.includes("workspace/executeCommand"), false);
     commandAnswer.resolve("late"); await settled(); await requireDone(a.request("test/barrier"));
-    a.dispose(); await settled(); assert.equal(f.workspace.diagnostics().leases, 0);
+    a.dispose(); await settled(); assert.equal(f.workspace.metrics().leases, 0);
 });
 
 test("owner shutdown failure and disposal cannot close a replacement connection", async t => {
     const f = fixture(t), scope = f.provider.createScope(); scope.attachDocument(f.source.id); await scope.ensureConnected();
     f.peers[0]!.rpc.onRequest("shutdown", () => "invalid");
     await assert.rejects(f.provider.shutdown(), /Invalid LSP shutdown result/); assert.equal(f.provider.getSnapshot().phase, "disconnected");
-    assert.equal(f.peers[0]!.sent.includes("exit"), false); assert.equal(f.workspace.diagnostics().leases, 1);
+    assert.equal(f.peers[0]!.sent.includes("exit"), false); assert.equal(f.workspace.metrics().leases, 1);
     await scope.ensureConnected(); const entered = latch<void>(), late = latch<null>(); t.after(() => late.resolve(null));
     f.peers[1]!.rpc.onRequest("shutdown", () => { entered.resolve(); return late.promise; });
     const shutdown = f.provider.shutdown(), rejected = assert.rejects(shutdown, RpcError); await entered.promise;
@@ -456,7 +456,7 @@ test("owner shutdown failure and disposal cannot close a replacement connection"
     assert.equal(f.peers[2]!.sent.includes("exit"), false); await requireDone(scope.request("test/barrier"));
     const disposing = latch<void>(); f.peers[2]!.rpc.onRequest("shutdown", () => { disposing.resolve(); return new Promise(() => {}); });
     const pending = f.provider.shutdown(), cancelled = assert.rejects(pending, RpcError); await disposing.promise; f.provider.dispose(); await cancelled; await settled();
-    assert.equal(f.provider.getSnapshot().phase, "disposed"); assert.equal(f.provider.snapshot().scopes, 0); assert.equal(f.workspace.diagnostics().leases, 0);
+    assert.equal(f.provider.getSnapshot().phase, "disposed"); assert.equal(f.provider.metrics().scopes, 0); assert.equal(f.workspace.metrics().leases, 0);
 });
 
 test("one reconnect reopens latest shared snapshots once and invalidates old captures without replay", async t => {
@@ -502,7 +502,7 @@ test("command review is exclusive and cancellation quarantines uncorrelated edit
     assert.ok(context!.isCurrent()); assert.throws(() => b.requestCommand("test.edit"), RpcError);
     assert.deepEqual(await b.requestDocument("textDocument/definition", b.attachDocument(f.source.id), index => ({ position: index.at(0) })).result, []);
     call.cancel(); await rejected; await cancelled.promise; assert.equal(context!.isCurrent(), false); decision.resolve({ applied: false }); await settled();
-    assert.equal(f.provider.snapshot().commandQuarantined, true); assert.equal(f.provider.getSnapshot().commandRequiresReconnect, true); assert.equal(f.provider.getSnapshot().commandAvailable, false); assert.throws(() => b.requestCommand("test.edit"), RpcError);
+    assert.equal(f.provider.metrics().commandQuarantined, true); assert.equal(f.provider.getSnapshot().commandRequiresReconnect, true); assert.equal(f.provider.getSnapshot().commandAvailable, false); assert.throws(() => b.requestCommand("test.edit"), RpcError);
     assert.deepEqual(await peer.rpc.sendRequest("workspace/applyEdit", { edit: { changes: {} } }), { applied: false, failureReason: "No available captured command review intent." });
     assert.equal(f.provider.getSnapshot().phase, "ready");
     assert.ok(b.synchronized(b.attachDocument(f.source.id))!.isCurrent()); assert.equal(doc.getSnapshot().buffer.length, "a😀\r\nsource".length);
@@ -513,7 +513,7 @@ test("command review is exclusive and cancellation quarantines uncorrelated edit
     await available.promise;
     stop();
     assert.equal(f.provider.getSnapshot().epoch, epoch);
-    assert.equal(f.provider.snapshot().commandQuarantined, false);
+    assert.equal(f.provider.metrics().commandQuarantined, false);
     const next = b.requestCommand("test.edit");
     assert.equal(await next.result, "done");
     assert.equal(next.isCurrent(), true);
@@ -522,13 +522,13 @@ test("command review is exclusive and cancellation quarantines uncorrelated edit
 test("a rejected oversized update expires associations but preserves unrelated documents and local text", async t => {
     const f = fixture(t, { maxDocumentUnits: 16 }), a = f.provider.createScope(), b = f.provider.createScope(), doc = a.attachDocument(f.source.id); b.attachDocument(f.companion.id); await a.ensureConnected();
     const captured = a.synchronized(doc)!; f.edit(f.source.id, "x".repeat(32)); assert.equal(captured.isCurrent(), false); await settled();
-    assert.equal(a.synchronized(doc), undefined); assert.equal(f.provider.snapshot().documents, 1); assert.equal(f.provider.getSnapshot().phase, "ready");
+    assert.equal(a.synchronized(doc), undefined); assert.equal(f.provider.metrics().documents, 1); assert.equal(f.provider.getSnapshot().phase, "ready");
     assert.equal(f.workspace.document(f.source.id).buffer.length, "a😀\r\nsource".length + 32); assert.equal(f.errors.length, 1);
     assert.deepEqual(await b.requestDocument("textDocument/definition", b.attachDocument(f.companion.id), index => ({ position: index.at(0) })).result, []);
     const resource = f.source.id;
-    const ownership = f.workspace.diagnostics();
+    const ownership = f.workspace.metrics();
     assert.throws(() => a.attachDocument(resource), /document size limit/);
-    assert.equal(f.workspace.diagnostics().leases, ownership.leases);
+    assert.equal(f.workspace.metrics().leases, ownership.leases);
     assert.ok(f.workspace.undo({ documentId: resource, expectedRevision: f.workspace.document(resource).revision }).status === "done");
     const retry = a.attachDocument(resource);
     await a.flush([retry]);
@@ -718,5 +718,5 @@ test("disposing a custom-request scope expires its context and settles a hanging
     await entered.promise; assert.equal(context!.isCurrent(), true); a.dispose(); await rejected; await notice.promise;
     assert.equal(context!.isCurrent(), false); assert.equal(context!.cancelled, true); answer.resolve("late"); await settled();
     assert.deepEqual(await b.requestDocument("textDocument/definition", document, index => ({ position: index.at(0) })).result, []);
-    assert.equal(f.provider.snapshot().protocol.incomingRequests, 0); assert.deepEqual(f.errors, []);
+    assert.equal(f.provider.metrics().protocol.incomingRequests, 0); assert.deepEqual(f.errors, []);
 });

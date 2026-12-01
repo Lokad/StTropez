@@ -179,7 +179,7 @@ geometry for visible edits.
 
 `subscribe()` reports geometry changes. `onRender()` includes paints with unchanged geometry. Subscribe
 before the first frame to observe it. Both return an unsubscribe function. `flush()` paints pending work. An
-idle flush sends no notification. `getDiagnostics()` reports rows, buffer reads and render duration.
+idle flush sends no notification. `metrics()` reports rows, buffer reads and render duration.
 [Clocks](testing.md#measuring-an-interaction)
 
 ### Rendering limits

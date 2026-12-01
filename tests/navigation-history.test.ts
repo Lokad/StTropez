@@ -56,7 +56,7 @@ test("Back and Forward restore the departure selection and scroll through interv
     assert.deepEqual(history.getSnapshot(), { back: 2, forward: 0 });
     history.dispose();
     for (const pane of [first, middle, last]) pane.view.dispose();
-    assert.equal(workspace.diagnostics().subscriptions, 0);
+    assert.equal(workspace.metrics().subscriptions, 0);
 });
 
 test("unavailable panes and failed jumps preserve Forward until a successful new visit", () => {
@@ -82,5 +82,5 @@ test("unavailable panes and failed jumps preserve Forward until a successful new
     assert.equal(history.back(second.editor, () => assert.fail("expired view was presented")), "empty");
     history.dispose();
     second.view.dispose();
-    assert.equal(workspace.diagnostics().subscriptions, 0);
+    assert.equal(workspace.metrics().subscriptions, 0);
 });

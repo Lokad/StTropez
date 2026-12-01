@@ -54,8 +54,8 @@ test("features sharing a mounted scope cancel independently and capture only the
     customReply.resolve(null);
     const single = await runHover().result;
     assert.deepEqual([...single.captures.keys()], ["generic:source"]);
-    assert.equal(f.provider.snapshot().scopes, 1);
-    assert.equal(f.provider.snapshot().documentParticipants, 2);
+    assert.equal(f.provider.metrics().scopes, 1);
+    assert.equal(f.provider.metrics().documentParticipants, 2);
     answer.resolve(null);
     const both = await pending.result;
     assert.deepEqual([...both.captures.keys()], ["generic:source", "generic:other"]);
@@ -72,8 +72,8 @@ test("features sharing a mounted scope cancel independently and capture only the
     owner.dispose();
     await closed;
     last.resolve(null);
-    assert.equal(f.provider.snapshot().scopes, 0);
-    assert.equal(f.provider.snapshot().documentParticipants, 0);
+    assert.equal(f.provider.metrics().scopes, 0);
+    assert.equal(f.provider.metrics().documentParticipants, 0);
     assert.equal(f.sent("test/late").length, 0);
 });
 
@@ -95,17 +95,17 @@ test("public feature handles share read-only options, busy state and disposal", 
         t.after(() => { answer.resolve(null); client.dispose(); });
         assert.ok(Object.isFrozen(client)); assert.equal(client.isBusy(), false); assert.deepEqual(client.options(f.document()), []);
         let notifications = 0; const stop = client.subscribe(() => { notifications++; }); t.after(stop);
-        await f.provider.connect(); const before = f.provider.snapshot();
+        await f.provider.connect(); const before = f.provider.metrics();
         const options = client.options(f.document()); assert.equal(options.length, 1); assert.ok(Object.isFrozen(options));
-        assert.deepEqual(f.provider.snapshot(), before); assert.equal(f.workspace.diagnostics().leases, 0);
+        assert.deepEqual(f.provider.metrics(), before); assert.equal(f.workspace.metrics().leases, 0);
         f.peer.onRequest(`textDocument/${name}`, () => { entered.resolve(); return answer.promise; });
         const pending = run(); void pending.catch(() => {}); assert.equal(client.isBusy(), true); await entered.promise;
-        const busy = f.provider.snapshot(); assert.equal(client.options(f.workspace.document(f.other.id)).length, 1);
-        assert.equal(client.isBusy(), true); assert.deepEqual(f.provider.snapshot(), busy);
+        const busy = f.provider.metrics(); assert.equal(client.options(f.workspace.document(f.other.id)).length, 1);
+        assert.equal(client.isBusy(), true); assert.deepEqual(f.provider.metrics(), busy);
         answer.resolve(name === "documentColor" ? [] : null); await pending; assert.equal(client.isBusy(), false); assert.ok(notifications > 0);
-        client.cancel(); client.dispose(); client.dispose(); assert.equal(client.isBusy(), false); assert.equal(client.snapshot().disposed, true);
+        client.cancel(); client.dispose(); client.dispose(); assert.equal(client.isBusy(), false); assert.equal(client.metrics().disposed, true);
         assert.throws(() => client.options(f.document()), /disposed/); assert.throws(() => client.subscribe(() => {}), /disposed/);
-        await settled(); assert.equal(f.provider.snapshot().documents, 0); assert.equal(f.workspace.diagnostics().leases, 0);
+        await settled(); assert.equal(f.provider.metrics().documents, 0); assert.equal(f.workspace.metrics().leases, 0);
     });
 });
 
@@ -116,7 +116,7 @@ test("multi-method handles query their declared methods and reject another clien
     assert.equal(color.options(f.document(), "textDocument/colorPresentation").length, 1);
     // @ts-expect-error Navigation does not expose another client's options.
     assert.throws(() => navigation.options(f.document(), "textDocument/rename"), TypeError);
-    assert.equal(f.provider.snapshot().documents, 0);
+    assert.equal(f.provider.metrics().documents, 0);
 });
 
 test("subscribers observe busy request and follow-up work on unchanged documents", async t => {
@@ -148,7 +148,7 @@ test("queued busy delivery permits cancellation and suppresses disposed work wit
     assert.equal(f.sent("textDocument/hover").length, 1, "The cancelled capture never dispatches another request.");
     cancel = false; observed.length = 0;
     const disposed = client.run({ document: f.document(), offset: 6 }); client.dispose(); await assert.rejects(disposed.result, cancelled); await settled();
-    assert.deepEqual(observed, []); assert.equal(f.provider.snapshot().documents, 0);
+    assert.deepEqual(observed, []); assert.equal(f.provider.metrics().documents, 0);
 });
 
 test("a held project reply cannot rebind a source whose URI changed", async t => {
@@ -172,7 +172,7 @@ test("a held project reply cannot rebind a source whose URI changed", async t =>
     const replacement = f.provider.createScope(); t.after(replacement.dispose);
     const binding = replacement.attachDocument(f.source.id); await replacement.flush([binding]); reply.resolve([]); await rejected;
     assert.equal(result.isCurrent(), false); assert.equal(binding.getSnapshot().uri, "generic:renamed");
-    assert.equal(f.provider.snapshot().documents, 1, "Validation must not reattach the expired captured project.");
+    assert.equal(f.provider.metrics().documents, 1, "Validation must not reattach the expired captured project.");
 });
 
 test("actions forward immutable diagnostic metadata only for matching current versions and placed overlapping ranges", async t => {
@@ -220,7 +220,7 @@ test("hover supersession cancels obsolete wire work promptly and old cancellatio
     assert.equal(client.isBusy(), true);
     const next = await client.run({ document: f.document(), offset: 6 }).result; await rejected; first.cancel(); await settled();
     assert.equal(client.isBusy(), false);
-    assert.equal(f.sent("$/cancelRequest").length, 1); assert.equal(f.provider.snapshot().protocol.pendingRequests, 0); assert.equal(next!.isCurrent(), true);
+    assert.equal(f.sent("$/cancelRequest").length, 1); assert.equal(f.provider.metrics().protocol.pendingRequests, 0); assert.equal(next!.isCurrent(), true);
     answer.resolve({ contents: "late" }); await settled(); assert.equal(next!.text, "replacement");
 });
 test("cancelling delayed connection settles the feature without disconnecting another scope", async t => {
@@ -229,8 +229,8 @@ test("cancelling delayed connection settles the feature without disconnecting an
     const control = f.provider.createScope(); control.attachDocument(f.source.id); t.after(control.dispose);
     const call = client.run({ document: f.document(), offset: 6 }); let result: unknown;
     const observed = call.result.catch(error => { result = error; });
-    call.cancel(); await settled(); assert.ok(cancelled(result)); assert.equal(f.provider.snapshot().documentParticipants, 2);
-    client.dispose(); assert.equal(f.provider.snapshot().documentParticipants, 1);
+    call.cancel(); await settled(); assert.ok(cancelled(result)); assert.equal(f.provider.metrics().documentParticipants, 2);
+    client.dispose(); assert.equal(f.provider.metrics().documentParticipants, 1);
     opening.resolve(); await control.ensureConnected(); await observed;
     assert.equal(control.synchronized(control.attachDocument(f.source.id))!.isCurrent(), true);
 });
@@ -243,7 +243,7 @@ test("superseding delayed preparation and switching documents leaves only the ne
     const f = clientFixture(t), client = hoverClient(f.provider), entered = latch<void>(), prepared = latch<void>(); t.after(() => { prepared.resolve(); client.dispose(); });
     const call = client.run({ document: f.document(), offset: 6, prepare: async () => { entered.resolve(); await prepared.promise; } }), rejected = assert.rejects(call.result, cancelled); await entered.promise;
     const next = await client.run({ document: f.workspace.document(f.other.id), offset: 0 }).result; await rejected;
-    assert.equal(next!.isCurrent(), true); assert.equal(f.provider.snapshot().documents, 1); assert.equal(f.sent("textDocument/hover").length, 1);
+    assert.equal(next!.isCurrent(), true); assert.equal(f.provider.metrics().documents, 1); assert.equal(f.sent("textDocument/hover").length, 1);
     prepared.resolve(); await settled(); assert.equal(f.sent("textDocument/hover").length, 1);
 });
 for (const feature of ["hover", "navigation", "rename", "actions"] as const) test(`${feature} rejects preparation edits before interpreting captured positions against newer text`, async t => {
@@ -257,7 +257,7 @@ for (const feature of ["hover", "navigation", "rename", "actions"] as const) tes
         : (client as ReturnType<typeof actionClient>).run({ document: snapshot, from: 6, to: 10, prepare: hook }).result;
     await assert.rejects(run(doc, prepare), stale); await settled();
     const method = feature === "navigation" ? "textDocument/definition" : feature === "actions" ? "textDocument/codeAction" : `textDocument/${feature}`;
-    assert.equal(f.sent(method).length, 0); assert.equal(f.provider.snapshot().protocol.pendingRequests, 0); assert.equal(f.workspace.diagnostics().leases, 0);
+    assert.equal(f.sent(method).length, 0); assert.equal(f.provider.metrics().protocol.pendingRequests, 0); assert.equal(f.workspace.metrics().leases, 0);
     assert.equal((await run(f.document(), undefined))?.isCurrent(), true);
 });
 test("a changed project target is rejected even when the origin and its position are unchanged", async t => {
@@ -278,7 +278,7 @@ test("action resolution rejects a changed project before sending captured lazy d
     const doc = f.document(), result = await client.run({ document: doc, from: 6, to: 10 }).result;
     assert.ok((await result.resolve(result.actions[0]!)).edit);
     await assert.rejects(result.resolve(result.actions[0]!, async () => { f.edit(); }), stale);
-    assert.equal(f.sent("codeAction/resolve").length, 1); assert.equal(result.isCurrent(), false); await settled(); assert.equal(f.workspace.diagnostics().leases, 0);
+    assert.equal(f.sent("codeAction/resolve").length, 1); assert.equal(result.isCurrent(), false); await settled(); assert.equal(f.workspace.metrics().leases, 0);
 });
 test("confirmed action preparation may deliberately edit and synchronize through its separate host policy", async t => {
     const f = clientFixture(t), client = actionClient(f.provider); t.after(client.dispose);
@@ -293,7 +293,7 @@ test("disposal settles hanging preparation, releases participation and leaves an
     t.after(() => { prepared.resolve(); client.dispose(); other.dispose(); });
     const call = client.run({ document: f.document(), offset: 0, prepare: async () => { entered.resolve(); await prepared.promise; } }); let error: unknown;
     const observed = call.result.catch(value => { error = value; }); await entered.promise; client.dispose(); client.dispose(); await settled();
-    assert.ok(cancelled(error)); assert.equal(f.provider.snapshot().documents, 0);
+    assert.ok(cancelled(error)); assert.equal(f.provider.metrics().documents, 0);
     const valid = await other.run({ document: f.document(), offset: 6 }).result; assert.equal(valid!.isCurrent(), true); prepared.resolve(); await observed;
-    other.dispose(); await settled(); assert.equal(f.workspace.diagnostics().leases, 0); assert.equal(f.provider.snapshot().protocol.pendingRequests, 0);
+    other.dispose(); await settled(); assert.equal(f.workspace.metrics().leases, 0); assert.equal(f.provider.metrics().protocol.pendingRequests, 0);
 });

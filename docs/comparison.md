@@ -147,7 +147,7 @@ skip it, Page keys follow the grid and clicks select an adjacent source boundary
 
 Linking maps through the diff and folds. Edits preserving visible line structure retain the grid during
 recompute. Alignment waits for input and gestures to settle. A ready diff can precede settled panes.
-`getDiagnostics()` reports pending scroll and alignment.
+`metrics()` reports pending scroll and alignment.
 
 ## Host responsibilities
 

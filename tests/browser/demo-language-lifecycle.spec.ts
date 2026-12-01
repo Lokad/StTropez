@@ -68,7 +68,7 @@ test("language mounting releases partial owners, preserves failures and rejects 
         const file = project.files[0]!, editor = mountTextEditor(document.querySelector<HTMLDivElement>("#mount")!, project.workspace, file.view);
         const frames = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
         const ownership = () => {
-            const { documents, views, leases, subscriptions } = project.workspace.diagnostics();
+            const { documents, views, leases, subscriptions } = project.workspace.metrics();
             return { documents, views, leases, subscriptions };
         };
         const panels = [".st-completion", ".st-signature", ".demo-snippet", ".st-hover", ".st-navigation", ".st-rename", ".st-code-actions"];

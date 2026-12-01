@@ -16,7 +16,7 @@ export const outline: LanguageConfiguration = {
 };
 ```
 
-`editor.folding?.setCollapsed(true, "regions")` collapses a group, preserving focus and selection.
+`editor.folding?.collapse("regions")` collapses a group, preserving focus and selection.
 Omit the group for all folds. Bind controls to the controller’s `getSnapshot()` and `subscribe()`.
 Call `refresh()` when external discovery data changes.
 

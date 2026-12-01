@@ -9,7 +9,7 @@ function fixture(t: TestContext) {
     const view = workspace.createDocumentView(source.id);
     t.after(async () => {
         await Promise.resolve(); view.dispose(); workspace.release(source.id, { discard: true });
-        assert.deepEqual({ leases: workspace.diagnostics().leases, subscriptions: workspace.diagnostics().subscriptions }, { leases: 0, subscriptions: 0 });
+        assert.deepEqual({ leases: workspace.metrics().leases, subscriptions: workspace.metrics().subscriptions }, { leases: 0, subscriptions: 0 });
     });
     const mount = new AbortController();
     return { workspace, source, view, mount, editor: { workspace, view, signal: mount.signal } };
@@ -37,31 +37,31 @@ test("read captures survive expanded fold metadata and defer abort handlers beyo
 });
 
 test("a capture commits once, retains its source during the operation and cleans up thrown operations", t => {
-    const f = fixture(t), before = f.workspace.diagnostics();
+    const f = fixture(t), before = f.workspace.metrics();
     const captured = captureViewRequest(f.editor, { editOrigin: "human" }); assert.ok(captured);
     assert.equal(captured.commit(() => {
         assert.equal(captured.isCurrent(), false); assert.equal(captured.signal.aborted, false);
-        assert.equal(f.workspace.diagnostics().subscriptions, before.subscriptions);
-        assert.equal(f.workspace.diagnostics().leases, before.leases + 1);
+        assert.equal(f.workspace.metrics().subscriptions, before.subscriptions);
+        assert.equal(f.workspace.metrics().leases, before.leases + 1);
         assert.equal(captured.commit(() => { throw new Error("Reentered operation"); }), false);
         return f.workspace.edit({ documentId: f.source.id, expectedRevision: captured.document.revision, origin: "human", edits: [{ from: 0, to: 5, insert: "changed" }] }).status === "done";
     }), true);
-    assert.equal(captured.signal.aborted, true); assert.equal(f.workspace.diagnostics().leases, before.leases);
+    assert.equal(captured.signal.aborted, true); assert.equal(f.workspace.metrics().leases, before.leases);
     assert.equal(captured.commit(() => { throw new Error("Repeated operation"); }), false);
     const failure = captureViewRequest(f.editor); assert.ok(failure);
     assert.throws(() => failure.commit(() => { throw new Error("Host operation failed"); }), /Host operation failed/);
     assert.equal(failure.signal.aborted, true); assert.equal(failure.isCurrent(), false);
-    assert.equal(f.workspace.diagnostics().leases, before.leases); assert.equal(f.workspace.diagnostics().subscriptions, before.subscriptions);
+    assert.equal(f.workspace.metrics().leases, before.leases); assert.equal(f.workspace.metrics().subscriptions, before.subscriptions);
 });
 
 test("disposing a mount expires its request when the next editor reuses the same view", async t => {
     const f = fixture(t), other = fixture(t);
-    const before = f.workspace.diagnostics().leases;
+    const before = f.workspace.metrics().leases;
     assert.equal(captureViewRequest({ ...f.editor, view: other.view }), undefined);
     const first = captureViewRequest(f.editor)!;
     f.mount.abort();
     assert.equal(first.signal.aborted, true);
-    assert.equal(f.workspace.diagnostics().leases, before);
+    assert.equal(f.workspace.metrics().leases, before);
     const replacement = { ...f.editor, signal: new AbortController().signal };
     let available = true;
     const current = captureViewRequest(replacement, { available: () => available })!;

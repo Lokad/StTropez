@@ -14,7 +14,7 @@ const cancelled = (error: unknown) => error instanceof RpcError && error.code ==
 type Packet = { id?: number; method?: string; params?: { id?: number; command?: string; arguments?: JsonValue[]; _fixture?: unknown } };
 function fixture({ url, defer }: ProtocolFixture, limits: { maxScopes?: number } = {}) {
     const workspace = new Workspace(), sent: Packet[] = [], transitions: string[] = [];
-    defer(() => assert.equal(workspace.diagnostics().leases, 0));
+    defer(() => assert.equal(workspace.metrics().leases, 0));
     let intercept: ((deliver: () => void) => void) | undefined;
     const owner = new FixtureLspWorkspace(workspace, {
         ...limits,

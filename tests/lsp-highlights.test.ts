@@ -45,7 +45,7 @@ test("occurrence cancellation preserves one synchronization binding until docume
     f.peer.onRequest("textDocument/documentHighlight", () => { entered.resolve(); return answer.promise; });
     const call = client.run({ document: f.document(), offset: 1 }), rejected = assert.rejects(call.result, error => error instanceof RpcError && error.code === -32800);
     await entered.promise; call.cancel(); await rejected; await settled(); assert.equal(f.sent("$/cancelRequest").length, 1);
-    assert.equal(f.provider.snapshot().documentParticipants, 1); assert.equal(f.sent("textDocument/didClose").length, 0);
+    assert.equal(f.provider.metrics().documentParticipants, 1); assert.equal(f.sent("textDocument/didClose").length, 0);
     answer.resolve([]); await settled(); f.peer.onRequest("textDocument/documentHighlight", () => [{ range: range(0, 0, 5) }]);
     const result = await client.run({ document: f.document(), offset: 1 }).result; assert.equal(result.isCurrent(), true); f.edit(); assert.equal(result.isCurrent(), false);
     for (let i = 0; i < 5; i++) {
@@ -54,9 +54,9 @@ test("occurrence cancellation preserves one synchronization binding until docume
         client.cancel(); assert.equal(latest.isCurrent(), false);
     }
     assert.equal(f.sent("textDocument/didOpen").length, 1); assert.equal(f.sent("textDocument/didClose").length, 0);
-    assert.equal(f.provider.snapshot().documentParticipants, 1);
+    assert.equal(f.provider.metrics().documentParticipants, 1);
     await client.run({ document: f.workspace.document(f.other.id), offset: 1 }).result; await f.provider.flush();
     assert.equal(f.sent("textDocument/didOpen").length, 2); assert.equal(f.sent("textDocument/didClose").length, 1);
-    client.dispose(); await settled(); assert.equal(f.provider.snapshot().documentParticipants, 0); assert.equal(f.workspace.diagnostics().leases, 0);
+    client.dispose(); await settled(); assert.equal(f.provider.metrics().documentParticipants, 0); assert.equal(f.workspace.metrics().leases, 0);
     await f.provider.flush(); assert.equal(f.sent("textDocument/didClose").length, 2);
 });

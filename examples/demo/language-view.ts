@@ -68,10 +68,10 @@ export function mountDemoLanguage(
                         editor.commands.run("rename.start");
                         break;
                     case "definition":
-                        void navigation?.request("definition");
+                        void navigation?.request({ kind: "definition" });
                         break;
                     case "references":
-                        void navigation?.request("references");
+                        void navigation?.request({ kind: "references" });
                         break;
                     case "quickfix":
                         editor.commands.run("code-actions.show");

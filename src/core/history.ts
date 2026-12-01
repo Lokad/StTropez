@@ -71,7 +71,7 @@ export class TextHistory {
         this.#changed.clear();
         return ids;
     }
-    diagnostics(): Readonly<{ groups: number; changes: number; changedUnits: number }> {
+    metrics(): Readonly<{ groups: number; changes: number; changedUnits: number }> {
         return Object.freeze({ groups: this.#retained.size, changes: this.#steps, changedUnits: this.#units });
     }
     peek(id: string, direction: "undo" | "redo"): HistoryEntry | undefined {

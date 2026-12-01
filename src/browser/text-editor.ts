@@ -132,7 +132,7 @@ export type TextEditor = Observable<TextEditorSnapshot> & Readonly<{ element: HT
     focus: () => void; captureView: () => ViewState; restoreView: TextViewport["restoreView"];
     /** Immutable activity capture, reused while its fields are unchanged. Does not collect metrics. */
     activity: () => TextEditorActivity;
-    getDiagnostics: () => TextEditorDiagnostics;
+    metrics: () => TextEditorDiagnostics;
     dispose: () => void }>;
 export type MountedTextEditor = Readonly<{ editor: TextEditor; input: HTMLTextAreaElement; setComparisonRows: MountedViewport["setComparisonRows"] }>;
 
@@ -1551,7 +1551,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         },
         captureView: () => { syncSelection(); return viewport.captureView(); },
         restoreView: (state, options) => { const result = viewport.restoreView(state, options); if (result) refresh(); return result; },
-        getDiagnostics: () => Object.freeze({ ...activity(), inputUnits: input.value.length, inputEvents, lastInputMs, beforeInputEvents, lastBeforeInputMs, keydownEvents, lastKeydownMs,
+        metrics: () => Object.freeze({ ...activity(), inputUnits: input.value.length, inputEvents, lastInputMs, beforeInputEvents, lastBeforeInputMs, keydownEvents, lastKeydownMs,
             conflicts }),
         dispose: () => {
             if (disposed || notifications.deferCleanup(editor.dispose)) return;

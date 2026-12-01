@@ -38,7 +38,7 @@ function fixture() {
     const model = new Workspace(), source = model.createTextResource({ title: "Source", key: { scope: "fold", resource: "source", variant: "working" }, text: "header\r\nbody one\r\nbody two\r\nend" });
     const view = model.createDocumentView(source.id), peer = model.createDocumentView(source.id);
     const text = () => { const b = model.document(source.id).buffer; return b.slice(0, b.length); };
-    return { model, source, view, peer, text, finish: () => { view.dispose(); peer.dispose(); model.release(source.id, { discard: true }); assert.equal(model.diagnostics().views, 0); assert.equal(model.diagnostics().leases, 0); assert.equal(model.diagnostics().subscriptions, 0); } };
+    return { model, source, view, peer, text, finish: () => { view.dispose(); peer.dispose(); model.release(source.id, { discard: true }); assert.equal(model.metrics().views, 0); assert.equal(model.metrics().leases, 0); assert.equal(model.metrics().subscriptions, 0); } };
 }
 
 test("composed host edits replay folded moves in order and preserve later fold choices", () => {
@@ -306,7 +306,7 @@ for (const origin of ["edit", "proposal", "canonical"] as const) test(`${origin}
     } finally {
         subscriptions.forEach(unsubscribe => unsubscribe()); view.dispose(); peer.dispose();
         model.release(source.id, { discard: true });
-        assert.equal(model.diagnostics().views, 0); assert.equal(model.diagnostics().leases, 0);
+        assert.equal(model.metrics().views, 0); assert.equal(model.metrics().leases, 0);
     }
 });
 

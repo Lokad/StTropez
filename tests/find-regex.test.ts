@@ -31,25 +31,25 @@ test(`unchanged regex transfer steps preserve snapshot identity and accumulated 
         find.setQuery("cat"); const initial = find.getSnapshot(); assert.equal(initial.reason, null);
         assert.equal("maxScanStepMs" in initial || "replaceTransactionMs" in initial, false);
         for (let i = 0; i < 50; i++) await tick();
-        assert.equal(find.getDiagnostics().maxScanStepMs, 50);
+        assert.equal(find.metrics().maxScanStepMs, 50);
         assert.equal(calls, 50); assert.equal(states.length, 1); assert.equal(find.getSnapshot(), initial);
         await tick();
         if (terminal === "ready") {
-            const progress = find.getSnapshot(); assert.equal(progress.count, 1); assert.equal(progress.scanned, 3); assert.equal(find.getDiagnostics().maxScanStepMs, 51);
+            const progress = find.getSnapshot(); assert.equal(progress.count, 1); assert.equal(progress.scanned, 3); assert.equal(find.metrics().maxScanStepMs, 51);
             await tick(); assert.equal(find.getSnapshot(), progress); assert.equal(states.length, 2);
-            await tick(); assert.equal(find.getDiagnostics().maxScanStepMs, 80); assert.equal(states.length, 3);
+            await tick(); assert.equal(find.metrics().maxScanStepMs, 80); assert.equal(states.length, 3);
         } else if (terminal === "cancelled") {
-            find.cancel(); const cancelled = find.getSnapshot(); assert.equal(find.getDiagnostics().maxScanStepMs, 50);
+            find.cancel(); const cancelled = find.getSnapshot(); assert.equal(find.metrics().maxScanStepMs, 50);
             late!({ done: true, scanned: 6, readUnits: 0, matches: [{ from: 0, to: 3 }] }); await tick(); assert.equal(find.getSnapshot(), cancelled);
             assert.equal(states.length, 2);
-        } else { assert.equal(find.getSnapshot().message, "Regular-expression search is unavailable in this host."); assert.equal(find.getDiagnostics().maxScanStepMs, 50); assert.equal(states.length, 2); }
+        } else { assert.equal(find.getSnapshot().message, "Regular-expression search is unavailable in this host."); assert.equal(find.metrics().maxScanStepMs, 50); assert.equal(states.length, 2); }
         assert.equal(find.getSnapshot().status, terminal); assert.equal(tasks.size, 0);
         assert.equal(find.getSnapshot().reason, terminal === "ready" ? null : terminal === "failed" ? "search-failed" : "cancelled");
-        t.diagnostic(JSON.stringify({ terminal, transferSteps: 50, publishedSnapshots: states.length, maxScanStepMs: find.getDiagnostics().maxScanStepMs }));
+        t.diagnostic(JSON.stringify({ terminal, transferSteps: 50, publishedSnapshots: states.length, maxScanStepMs: find.metrics().maxScanStepMs }));
     } finally {
         stop(); find.dispose(); assert.equal(find.getSnapshot().reason, null); assert.equal(find.getSnapshot().message, "");
         view.dispose(); assert.equal(disposed, true); assert.equal(tasks.size, 0);
-        assert.equal(workspace.diagnostics().subscriptions, 0); assert.equal(workspace.diagnostics().leases, 0);
+        assert.equal(workspace.metrics().subscriptions, 0); assert.equal(workspace.metrics().leases, 0);
     }
 });
 
@@ -93,7 +93,7 @@ function fixture(text: string, supplied = true) {
         release: () => { held.splice(0).forEach(resolve => resolve()); },
         finish: () => { find.dispose(); held.splice(0).forEach(resolve => resolve()); view.dispose(); peer.dispose();
             assert.equal(backendDisposed, supplied);
-            assert.equal(tasks.size, 0); assert.equal(workspace.diagnostics().subscriptions, 0); assert.equal(workspace.diagnostics().leases, 0); } };
+            assert.equal(tasks.size, 0); assert.equal(workspace.metrics().subscriptions, 0); assert.equal(workspace.metrics().leases, 0); } };
 }
 
 test("regex navigation waits for its search and drops the command if the selection changes", async () => {

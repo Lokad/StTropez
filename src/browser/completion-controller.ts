@@ -57,7 +57,7 @@ export type CompletionControllerOptions = Readonly<{ automatic?: boolean;
     }>;
 export type CompletionController = Observable<CompletionSnapshot> & Readonly<{ request: () => Promise<Outcome<CompletionSnapshot, LanguageRefusal | "unsupported-selection" | "read-only">>; cancel: () => void;
     dispose: () => void;
-    getDiagnostics: () => Readonly<{ lastCompletionBeforeInputMs: number; lastCompletionCommandMs: number }> }>;
+    metrics: () => Readonly<{ lastCompletionBeforeInputMs: number; lastCompletionCommandMs: number }> }>;
 function connectionStatus(phase: LspWorkspaceSnapshot["phase"]): CompletionSnapshot["status"] {
     if (phase === "ready") return "idle";
     if (phase === "connecting" || phase === "initializing") return "connecting";
@@ -644,6 +644,6 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
             })) return;
             cancel();
         },
-        getDiagnostics: () => Object.freeze({ lastCompletionBeforeInputMs, lastCompletionCommandMs }),
+        metrics: () => Object.freeze({ lastCompletionBeforeInputMs, lastCompletionCommandMs }),
         dispose });
 }

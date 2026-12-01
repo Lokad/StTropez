@@ -103,7 +103,7 @@ export class HostNavigationTools {
         const session = this.active;
         if (!session || !this.available(session)) return;
         session.editor.focus();
-        void session.controller.request(kind);
+        void session.controller.request({ kind });
     }
     readonly findDefinition = () => this.request("definition");
     readonly findReferences = () => this.request("references");

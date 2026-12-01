@@ -19,7 +19,7 @@ export function mountSearch(toolbar: HTMLElement, pane: TextEditor, workerUrl: U
 }
 ```
 
-Use `bar.setTarget(editor)` when opening Find from a menu. `bar.open()` focuses Find and `bar.open(true)` opens Replace.
+Use `bar.setTarget(editor)` when opening Find from a menu. `bar.open()` focuses Find and `bar.open({ replace: true })` opens Replace.
 `bar.close()` returns focus to the target. `bar.element` is the toolbar root. Focusing an attached editor also selects it. Ctrl+Alt+Enter replaces all and keeps Replace focused.
 Find starts with a single-line selection or the word at the caret. A multiline selection keeps the last query.
 Paste multiline text or use Ctrl/Cmd+Enter to insert a line break. In Replace, Tab moves from the query to
@@ -33,7 +33,7 @@ Customize `strings.findStatus`, `strings.text` and `targetLabel`. For a floating
 
 The bar starts in case-insensitive literal mode. Typing previews a match while preserving the selection. Next and Previous select the match and reveal any folded text. A pending regex search remembers the latest direction.
 
-Read `bar.getSnapshot()` or subscribe for the count, zero-based `current` match and wrap direction. While a search is attached, `bar.getDiagnostics()` reports its scan and replacement timings.
+Read `bar.getSnapshot()` or subscribe for the count, zero-based `current` match and wrap direction. While a search is attached, `bar.metrics()` reports its scan and replacement timings.
 
 Use `reason` for decisions, `message` for display and `status` for progress.
 `replacedCount` includes accepted no-ops. `count` counts current matches. Refusals distinguish permissions,

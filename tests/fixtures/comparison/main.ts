@@ -57,8 +57,8 @@ function snapshot() {
     const state = comparison.controller.getSnapshot(), current = workspace.document(resource.id);
     return { status: state.status, generation: state.generation, selection: comparison.controller.view.getSnapshot().selection, baseline: state.baseline && { epoch: state.baseline.epoch, version: state.baseline.version, length: state.baseline.buffer.length },
         working: { id: current.id, revision: current.revision, length: current.buffer.length, metadata: resource.metadata.getSnapshot() },
-        hunks: state.hunks, history: workspace.observeHistory(current.id).getSnapshot(), viewId: comparison.panes.working.view.id, editor: { ...comparison.panes.working.getDiagnostics(), viewport: comparison.panes.working.viewport.getDiagnostics() }, reference: comparison.panes.reference.viewport.getDiagnostics(),
-        pending: { refreshes: refreshes.length, acceptances: acceptances.length }, comparison: comparison.getDiagnostics(), diagnostics: workspace.diagnostics(), result, disposed };
+        hunks: state.hunks, history: workspace.observeHistory(current.id).getSnapshot(), viewId: comparison.panes.working.view.id, editor: { ...comparison.panes.working.metrics(), viewport: comparison.panes.working.viewport.metrics() }, reference: comparison.panes.reference.viewport.metrics(),
+        pending: { refreshes: refreshes.length, acceptances: acceptances.length }, comparison: comparison.metrics(), diagnostics: workspace.metrics(), result, disposed };
 }
 const fixture = Object.freeze({ snapshot, setText, begin, finish, dispose, review: comparison, focus: () => comparison.panes.working.focus(),
     get settled() { return !disposed && comparisonSettled(comparison); },

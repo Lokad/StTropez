@@ -27,14 +27,14 @@ test("minimap gestures preserve focus and multiple selections as the document pr
     await page.addStyleTag({ content: "[data-palette=alternate] .sample-ink { color: #27ac78 }" });
     const extraRenders = await page.evaluate(async () => {
         const { host, editor } = window.presentationFixture;
-        const first = editor.viewport.getDiagnostics().renders;
+        const first = editor.viewport.metrics().renders;
         for (let i = 0; i < 6; i++) {
             host.classList.toggle("unrelated");
             host.style.setProperty("--host-progress", String(i));
             await new Promise(requestAnimationFrame);
         }
         await new Promise(requestAnimationFrame);
-        return editor.viewport.getDiagnostics().renders - first;
+        return editor.viewport.metrics().renders - first;
     });
     expect(extraRenders).toBe(0);
     await page.evaluate(() => window.presentationFixture.host.dataset.palette = "alternate");
@@ -46,7 +46,7 @@ test("minimap gestures preserve focus and multiple selections as the document pr
     await page.evaluate(() => window.presentationFixture.host.style.removeProperty("--st-foreground"));
     await expect.poll(bitmap).toBe(original);
     expect(await page.evaluate(({ x, y }) => window.presentationFixture.editor.viewport.hitTest(x + 5, y + 5), trackBox)).toBeUndefined();
-    const snapshot = () => page.evaluate(() => window.presentationFixture.editor.viewport.getDiagnostics());
+    const snapshot = () => page.evaluate(() => window.presentationFixture.editor.viewport.metrics());
     await page.mouse.click(trackBox.x + 8, trackBox.y + trackBox.height / 2);
     await expect.poll(async () => (await snapshot()).firstLine).toBeGreaterThan(80);
     expect((await snapshot()).lastLine).toBeLessThan(120);
@@ -137,7 +137,7 @@ test("minimap projects comparison gaps and follows linked and independent scroll
     });
     const box = (await saved.boundingBox())!;
     await page.mouse.click(box.x + 5, box.y + box.height * .8);
-    await page.waitForFunction(() => { const c = window.presentationFixture.comparison!, ref = c.panes.reference.viewport.getDiagnostics(), work = c.panes.working.viewport.getDiagnostics();
+    await page.waitForFunction(() => { const c = window.presentationFixture.comparison!, ref = c.panes.reference.viewport.metrics(), work = c.panes.working.viewport.metrics();
         return ref.firstLine > 140 && Math.abs(ref.scrollTop - work.scrollTop) < 2; });
     const independent = await page.evaluate(() => {
         const c = window.presentationFixture.comparison!; c.setRowsAligned(false); c.setScrollLinked(false);
@@ -150,7 +150,7 @@ test("minimap projects comparison gaps and follows linked and independent scroll
     await saved.click({ position: { x: 5, y: 1 } });
     await page.waitForFunction(() => window.presentationFixture.comparison!.panes.reference.viewport.getSnapshot().scrollTop === 0);
     const result = await page.evaluate(() => { const c = window.presentationFixture.comparison!;
-        return { work: c.panes.working.viewport.getDiagnostics(), ref: c.panes.reference.viewport.getDiagnostics(), selection: c.panes.reference.view.getSnapshot().selectionSet }; });
+        return { work: c.panes.working.viewport.metrics(), ref: c.panes.reference.viewport.metrics(), selection: c.panes.reference.view.getSnapshot().selectionSet }; });
     expect(result.work.scrollTop).toBeCloseTo(independent.workingTop, 0); expect(result.work.visibleLines).toBe(160);
     expect(result.ref.visibleLines).toBe(202); expect(result.selection).toEqual(independent.selection);
 });

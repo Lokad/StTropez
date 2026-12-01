@@ -89,7 +89,7 @@ export type TextViewport = Observable<ViewportSnapshot> & Readonly<{ element: HT
     activity: () => ViewportActivity;
     revealOffset: (offset: number, options?: RevealOptions) => void;
     revealRange: (from: number, to: number, align?: RevealAlignment) => void;
-    getDiagnostics: () => ViewportDiagnostics; dispose: () => void }>;
+    metrics: () => ViewportDiagnostics; dispose: () => void }>;
 type Row = Readonly<{ line: number; start: number; end: number; breakEnd: number; from: number; to: number; text: string; left: number; complete: boolean; endsLine: boolean }>;
 /** CRLF has two raw positions at one painted line edge. Keep the requested model offset. */
 function rowCaretOffset(buffer: TextBuffer, end: number, offset: number): number | undefined {
@@ -1185,7 +1185,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
                 horizontal: "nearest", vertical: "nearest", affinity: "after" };
             schedule();
         },
-        getDiagnostics: () => Object.freeze({ ...activity(), selection: renderedSelection, renders, firstLine, lastLine, rows: rows.size, partialRows, textUnits, readUnits,
+        metrics: () => Object.freeze({ ...activity(), selection: renderedSelection, renders, firstLine, lastLine, rows: rows.size, partialRows, textUnits, readUnits,
             visibleLines: previous ? currentFolds().index.visibleLineCount : 0, collapsedFolds: previous ? renderedIndex.collapsedCount : 0,
             visualRows: previous ? renderedIndex.visibleLineCount : 0, paddingRows: paddingRows.size, naturalLineHeight, lastRenderMs,
             scrollTop: top, scrollLeft: left, width, height, gutterWidth, lineHeight, columnWidth, verticalExtent: y.extent, horizontalExtent: x.extent,

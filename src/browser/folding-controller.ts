@@ -24,7 +24,8 @@ export type FoldingStatus = Readonly<{ status: "pending" | "ready" | "failed" | 
     groups: readonly string[]; message: string }>;
 
 export type FoldingController = Observable<FoldingStatus> & Readonly<{
-    setCollapsed: (collapsed: boolean, group?: string) => boolean;
+    collapse: (group?: string) => boolean;
+    expand: (group?: string) => boolean;
     refresh: () => void;
     dispose: () => void;
 }>;
@@ -172,7 +173,7 @@ export function createFoldingController(editor: TextEditor, discover: FoldDiscov
     editor.signal.addEventListener("abort", dispose, { once: true, signal: listeners.signal });
     refresh();
     return Object.freeze({ ...controllerObservable(cell, "Folding", () => disposed),
-        setCollapsed: (collapsed: boolean, group?: string) => available() && !busy()
-            && runCommand(collapsed ? "fold.collapse-all" : "fold.expand-all", group, false),
+        collapse: (group?: string) => available() && !busy() && runCommand("fold.collapse-all", group, false),
+        expand: (group?: string) => available() && !busy() && runCommand("fold.expand-all", group, false),
         refresh: () => { notifications.assertWritable(); refresh(); }, dispose });
 }

@@ -37,7 +37,7 @@ test("document mounts own Find, fold discovery and pending insertions across a r
             finish: () => {
                 const text = workspace.document(source.id).buffer.text(), ranges = view.folding.getSnapshot().regions.length;
                 replacement.dispose(); view.dispose(); workspace.release(source.id, { discard: true });
-                return { text, ranges, ...workspace.diagnostics() };
+                return { text, ranges, ...workspace.metrics() };
             }
         };
     });
@@ -258,7 +258,7 @@ test("revealing a source range in a read-only editor aligns the painted rows and
                 && view.getSnapshot().selectionSet === selection && document.activeElement === other && folding.getSnapshot().index.collapsedCount === 0;
             editor.reveal(row); viewport.flush(); const kept = viewport.getSnapshot().scrollTop === start;
             const selected = editor.reveal(positions, { align: "center", select: true, focus: true });
-            viewport.flush(); const centered = viewport.getDiagnostics();
+            viewport.flush(); const centered = viewport.metrics();
             const centerDelta = start - centered.scrollTop;
             const center = Math.abs(centerDelta - (centered.height - centered.lineHeight) / 2) < centered.lineHeight;
             const chosen = selected.status === "done" && selected.value.from === row.from && selected.value.to === row.to && view.getSnapshot().selection.head === row.to

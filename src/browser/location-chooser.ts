@@ -6,17 +6,17 @@ import { builtinKeyPriority } from "./command-registry.ts";
 import { choiceRows, moveChoice } from "./choice-rows.ts";
 import { editorElement } from "./editor-element.ts";
 import { viewUnavailable, failed, refused, stale } from "../core/outcome.ts";
-import type { NavigationController, NavigationControllerOptions, NavigationDestination, NavigationResult } from "./navigation-controller.ts";
+import type { NavigationController, NavigationControllerOptions, NavigationKind, NavigationDestination, NavigationResult } from "./navigation-controller.ts";
 import type { NavigationOrigin } from "./navigation-history.ts";
 import type { TextEditor } from "./text-editor.ts";
 
-type Kind = "definition" | "references";
+
 export type NavigationControlOptions = Readonly<{
     fileLabel?: (target: NavigationDestination) => string;
 }>;
 
 export function mountLocationChooser(editor: TextEditor, navigation: NavigationController, options: NavigationControllerOptions,
-    refusal: (kind: Kind) => ReturnType<typeof refused<"unsupported" | "disconnected">> | undefined) {
+    refusal: (kind: NavigationKind) => ReturnType<typeof refused<"unsupported" | "disconnected">> | undefined) {
     const { strings } = editor;
     const label = typeof options.control === "object" ? options.control.fileLabel : undefined;
     const notice = (error: unknown) => showControlNotice(editor, strings.text(asError(error).message));
@@ -83,7 +83,7 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
             button.onclick = () => choose(search, index);
         });
     }
-    const request: NavigationController["request"] = async (kind = "definition", pointed, includeDeclaration) => {
+    const request: NavigationController["request"] = async ({ kind = "definition", offset: pointed, includeDeclaration = true } = {}) => {
         const reason = refusal(kind);
         if (reason) return reason;
         if (disposed) return stale;
@@ -106,7 +106,7 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
         });
         status.textContent = strings.text(kind === "definition" ? "Finding definition…" : "Finding references…");
         overlay.show({ revision, offset });
-        const outcome = await navigation.request(kind, offset, includeDeclaration);
+        const outcome = await navigation.request({ kind, offset, includeDeclaration });
         if (active === search) {
             if (outcome.status === "failed") {
                 hide();
@@ -147,8 +147,8 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
         overlay.dispose();
     }
     try {
-        register("definition", "Go to definition", "F12", () => { void request("definition"); }, () => !disposed && !refusal("definition"));
-        register("references", "Find references", "Shift+F12", () => { void request("references"); }, () => !disposed && !refusal("references"));
+        register("definition", "Go to definition", "F12", () => { void request({ kind: "definition" }); }, () => !disposed && !refusal("definition"));
+        register("references", "Find references", "Shift+F12", () => { void request({ kind: "references" }); }, () => !disposed && !refusal("references"));
         for (const [id, label, key, direction, page] of [
             ["previous", "Previous location", "ArrowUp", -1, false], ["next", "Next location", "ArrowDown", 1, false],
             ["page-up", "Previous locations page", "PageUp", -1, true], ["page-down", "Next locations page", "PageDown", 1, true],

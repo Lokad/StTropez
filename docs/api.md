@@ -218,6 +218,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`HoverSnapshot`](../src/browser/hover-controller.ts) | type |  |
 | [`InlineDecoration`](../src/browser/viewport.ts) | type |  |
 | [`InputConflictDetail`](../src/browser/input-events.ts) | type | A recovery notification, not permission to apply an edit. |
+| [`inputConflictEvent`](../src/browser/input-events.ts) | value | Dispatched on the editor's input. |
 | [`isEditorIdle`](../src/browser/captured-view.ts) | function | A mounted, enabled editor with no composition, insertion or replacement in progress. |
 | [`LanguageConfiguration`](../src/browser/text-editor.ts) | type | Editing rules, line coloring and fold discovery shared by the panes that display a language. |
 | [`LineClass`](../src/browser/viewport.ts) | type |  |
@@ -235,8 +236,10 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`NavigationControlOptions`](../src/browser/location-chooser.ts) | type |  |
 | [`NavigationDestination`](../src/browser/navigation-controller.ts) | type |  |
 | [`NavigationHistory`](../src/browser/navigation-history.ts) | type |  |
+| [`NavigationKind`](../src/browser/navigation-controller.ts) | type |  |
 | [`NavigationOrigin`](../src/browser/navigation-history.ts) | type |  |
 | [`NavigationPointerLink`](../src/browser/navigation-controller.ts) | type |  |
+| [`NavigationRequest`](../src/browser/navigation-controller.ts) | interface |  |
 | [`NavigationResult`](../src/browser/navigation-controller.ts) | type |  |
 | [`NavigationSnapshot`](../src/browser/navigation-controller.ts) | type |  |
 | [`OccurrencesController`](../src/browser/lsp-highlights.ts) | type |  |

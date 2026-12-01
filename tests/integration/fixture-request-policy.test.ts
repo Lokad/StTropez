@@ -24,7 +24,7 @@ test("fixture hover policy belongs to the captured request across overlapping sc
         uri: `host+fixture:${name}`,
         languageId: "fixture",
     }).id));
-    defer(() => assert.equal(workspace.diagnostics().leases, 0));
+    defer(() => assert.equal(workspace.metrics().leases, 0));
     const packets: { id?: number; method?: string; params?: { id?: number; _fixture?: unknown; textDocument?: { uri: string } } }[] = [];
     let onHoverSent = () => {};
     const owner = new FixtureLspWorkspace(workspace, {
@@ -96,7 +96,7 @@ async function languagePolicy({ url, defer }: ProtocolFixture) {
         uri: "host+fixture:source",
         languageId: "fixture",
     });
-    defer(() => assert.equal(workspace.diagnostics().leases, 0));
+    defer(() => assert.equal(workspace.metrics().leases, 0));
     const document = workspace.document(source.id), defaultUri = "host+fixture:default", firstUri = "host+fixture:first", secondUri = "host+fixture:second";
     const owner = new FixtureLspWorkspace(workspace, {
         connect: () => openWebSocketTransport(url),

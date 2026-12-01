@@ -22,7 +22,12 @@ export type NavigationDestination = Omit<LspLocation, "target"> & Readonly<{
 }>;
 export type NavigationChoice = NavigationDestination & Readonly<{ index: number; open: (present: (destination: NavigationDestination) => void) => boolean }>;
 export type NavigationResult = Readonly<{ count: number; locationAt: (index: number) => NavigationChoice | undefined }>;
-type Kind = "definition" | "references";
+export type NavigationKind = "definition" | "references";
+export interface NavigationRequest {
+    readonly kind?: NavigationKind;
+    readonly offset?: number;
+    readonly includeDeclaration?: boolean;
+}
 export type NavigationPointerLink = Readonly<{ from: number; to: number; open: () => void }>;
 export type NavigationControllerOptions = Readonly<{
     /** A view-bound chooser expires when its source caret or folded projection changes. */
@@ -39,7 +44,7 @@ export type NavigationControllerOptions = Readonly<{
 }>;
 export type NavigationSnapshot = Readonly<{ status: "idle" | "pending" | "ready" | "empty" | "expired" | "failed" | "disposed"; result: NavigationResult | null }>;
 export type NavigationController = Observable<NavigationSnapshot> & Readonly<{
-    request: (kind?: Kind, offset?: number, includeDeclaration?: boolean) => Promise<Outcome<NavigationResult, LanguageRefusal>>;
+    request: (options?: NavigationRequest) => Promise<Outcome<NavigationResult, LanguageRefusal>>;
     cancel: () => void; dispose: () => void;
 }>;
 const idle: NavigationSnapshot = Object.freeze({ status: "idle", result: null });
@@ -139,7 +144,7 @@ export function mountNavigation(editor: TextEditor, owner: LspDocumentOwner, opt
             else source.cancel();
         }
     }
-    async function request(kind: Kind = "definition", offset = view.getSnapshot().selection.head, includeDeclaration = true): Promise<Outcome<NavigationResult, LanguageRefusal>> {
+    async function request({ kind = "definition", offset = view.getSnapshot().selection.head, includeDeclaration = true }: NavigationRequest = {}): Promise<Outcome<NavigationResult, LanguageRefusal>> {
         if (events.signal.aborted) return stale;
         notifications.assertWritable();
         const refusal = owner.refusal(`textDocument/${kind}`);
@@ -232,7 +237,7 @@ export function mountNavigation(editor: TextEditor, owner: LspDocumentOwner, opt
         activation = hover; hover = undefined; layer.clear();
         try {
             if (options.onDefinition) options.onDefinition(hit.offset);
-            else void controller.request("definition", hit.offset).catch(() => {});
+            else void controller.request({ kind: "definition", offset: hit.offset }).catch(() => {});
         } finally { const unused = activation; activation = undefined; release(unused); }
     }, events.signal, options.linkAt);
     editor.onEditIntent(kind => { if (kind === "compositionstart") cancel(); else if (markedLink) leave(); }, events.signal);

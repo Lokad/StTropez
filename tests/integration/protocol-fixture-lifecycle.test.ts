@@ -57,7 +57,7 @@ test("partial protocol setup releases the listener and leases while preserving s
             uri: "fixture:source",
             languageId: "fixture",
         });
-        defer(() => { order.push("leases"); assert.equal(workspace.diagnostics().leases, 0); });
+        defer(() => { order.push("leases"); assert.equal(workspace.metrics().leases, 0); });
         const owner = new FixtureLspWorkspace(workspace, {
             connect: () => openWebSocketTransport(url), features: ["textDocument/hover"],
             schedule: (ms, callback) => { const timer = setTimeout(callback, ms); return () => clearTimeout(timer); },
@@ -67,7 +67,7 @@ test("partial protocol setup releases the listener and leases while preserving s
         const scope = owner.createScope();
         defer(() => { order.push("scope"); scope.dispose(); throw cleanup; });
         scope.setDocuments([workspace.document(source.id)]); await scope.ensureConnected();
-        assert.ok(workspace.diagnostics().leases > 0);
+        assert.ok(workspace.metrics().leases > 0);
         throw primary;
     }), error => {
         assert.ok(error instanceof AggregateError); assert.deepEqual(error.errors, [primary, cleanup]); return true;

@@ -115,7 +115,7 @@ function fixture(text: string, clock: Pick<Performance, "now"> = performance) {
     const drain = () => { for (let turns = 0; tasks.size; turns++) { assert.ok(turns < 1000); step(); } assert.deepEqual(errors, []); };
     const edit = (from: number, to: number, insert: string) => { assert.equal(workspace.edit({ documentId, expectedRevision: document().revision, origin: "human", edits: [{ from, to, insert }], kind: "replace" }).status, "done"); };
     const select = (anchor: number, head = anchor) => view.setSelection({ expectedRevision: document().revision, selection: { anchor, head } });
-    const dispose = () => { find.dispose(); view.dispose(); assert.equal(tasks.size, 0); assert.equal(workspace.diagnostics().leases, 0); assert.equal(workspace.diagnostics().subscriptions, 0); };
+    const dispose = () => { find.dispose(); view.dispose(); assert.equal(tasks.size, 0); assert.equal(workspace.metrics().leases, 0); assert.equal(workspace.metrics().subscriptions, 0); };
     return { workspace, documentId, view, find, document, tasks, step, drain, edit, select, dispose };
 }
 
@@ -260,7 +260,7 @@ test("literal tasks bound advances and elapsed work, publish once and preserve r
             f.find.setFlags({ wholeWord: true }); f.find.setQuery("cat"); const before = publications; f.step();
             assert.equal(calls.length, cost ? 4 : 32); assert.ok(calls.every(call => call.units === 4096 && call.matches === 1024 && call.read <= 4096));
             assert.equal(publications, before + 1); assert.equal(f.find.getSnapshot().status, "searching"); assert.equal(f.tasks.size, 1);
-            assert.equal(f.find.getDiagnostics().maxScanStepMs, cost);
+            assert.equal(f.find.metrics().maxScanStepMs, cost);
             const obsolete = [...f.tasks.values()][0]!, advanced = calls.length;
             f.find.setQuery("dog"); const replacement = [...f.tasks]; obsolete();
             assert.deepEqual([...f.tasks], replacement); assert.equal(calls.length, advanced); assert.equal(f.find.getSnapshot().count, 0);

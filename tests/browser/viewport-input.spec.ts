@@ -52,7 +52,7 @@ test("viewport input ownership and render delivery survive removal, reentrancy a
             root.querySelector<HTMLButtonElement>(".st-fold-button")!.focus();
             let afterDestroy = 0; viewport.onRender(() => afterDestroy++);
             folding.setRanges(folding.getSnapshot(), []); viewport.flush();
-            const destroyed = viewport.getDiagnostics(); const inactive = !replacement.setComposing(true); replacement.dispose();
+            const destroyed = viewport.metrics(); const inactive = !replacement.setComposing(true); replacement.dispose();
             let closedRender = "";
             try { viewport.onRender(() => afterDestroy++); } catch (error) { closedRender = (error as Error).message; }
             viewport.flush();

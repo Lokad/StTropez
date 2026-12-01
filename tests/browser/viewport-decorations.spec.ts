@@ -279,7 +279,7 @@ test("a distant pane receives the correct incoming lexical state after editing o
             await waitForPaint("plain");
             const keptInterior = !reads.includes(source.buffer.offsetAt(500) + 1);
             editor.dispose();
-            return { jumpReads, neutralReads, keptPrefix, keptInterior, subscriptions: workspace.diagnostics().subscriptions };
+            return { jumpReads, neutralReads, keptPrefix, keptInterior, subscriptions: workspace.metrics().subscriptions };
         } finally {
             editor.dispose();
             host.remove();

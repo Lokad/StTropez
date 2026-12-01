@@ -64,7 +64,7 @@ const fixture = { ready: true, graphemeBoundaries, setText, edit, select, histor
     },
     stopFoldDiscovery: () => { foldingController?.dispose(); foldingController = undefined; },
     refreshFolds: () => foldingController?.refresh(), foldStatus: () => foldingController?.getSnapshot(),
-    setGroupCollapsed: (collapsed: boolean, group: string) => foldingController?.setCollapsed(collapsed, group),
+    setGroupCollapsed: (collapsed: boolean, group: string) => collapsed ? foldingController?.collapse(group) : foldingController?.expand(group),
     pointerDwell: (listener: (point: PointerDwellPosition) => void, delayMs: number) => observePointerDwell(editors.primary, listener, { delayMs }),
     overlay: (element: HTMLElement, options?: AnchoredOverlayOptions) => mountAnchoredOverlay(editors.primary, element, options),
     configure: editors.primary.configure,
@@ -87,13 +87,13 @@ const fixture = { ready: true, graphemeBoundaries, setText, edit, select, histor
         const current = workspace.getSnapshot().documents.find(document => document.id === source.id);
         const search = find.getSnapshot();
         return { document: current ? { revision: current.revision, length: current.buffer.length } : null,
-            primary: { ...editors.primary.getDiagnostics(), viewport: editors.primary.viewport.getDiagnostics(), selection: editors.primary.view.getSnapshot().selection },
-            secondary: { ...editors.secondary.getDiagnostics(), viewport: editors.secondary.viewport.getDiagnostics(), selection: editors.secondary.view.getSnapshot().selection },
+            primary: { ...editors.primary.metrics(), viewport: editors.primary.viewport.metrics(), selection: editors.primary.view.getSnapshot().selection },
+            secondary: { ...editors.secondary.metrics(), viewport: editors.secondary.viewport.metrics(), selection: editors.secondary.view.getSnapshot().selection },
             history: current ? workspace.observeHistory(source.id).getSnapshot() : null,
             find: search && { count: search.count, status: search.status },
             presentation: { primary: presentation.primary.snapshot(), secondary: presentation.secondary.snapshot() },
             conflicts: conflicts.map(item => ({ reason: item.reason, expectedRevision: item.expectedRevision, attemptedUnits: item.attemptedText.length,
-                ...(item.cause instanceof Error ? { error: item.cause.message } : {}) })), diagnostics: workspace.diagnostics(), disposed };
+                ...(item.cause instanceof Error ? { error: item.cause.message } : {}) })), diagnostics: workspace.metrics(), disposed };
     },
     dispose: () => {
         if (disposed) return; disposed = true; foldingController?.dispose(); listeners.abort(); unsubscribe(); find.dispose();

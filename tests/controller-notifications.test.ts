@@ -49,5 +49,5 @@ for (const kind of ["folding", "highlights"] as const) test(`${kind} commands re
     assert.equal(closed, 1);
     assert.throws(() => controller.subscribe(() => {}), /disposed/);
     await Promise.resolve(); // The provider releases the document lease after observer delivery.
-    assert.equal(tasks.size, 0); assert.equal(f.workspace.diagnostics().leases, 0);
+    assert.equal(tasks.size, 0); assert.equal(f.workspace.metrics().leases, 0);
 });

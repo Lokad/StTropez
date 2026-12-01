@@ -71,7 +71,7 @@ test("definition lookup uses its attached scope and recovers from a refused moun
         const editor = mountTextEditor(host, workspace, source.id);
         const connect = (signal: AbortSignal) => openWebSocketTransport("ws://" + location.host + "/lsp-fixture", { signal });
         const provider = new BrowserLspWorkspace(workspace, { maxScopes: 1, connect });
-        const ownership = () => { const { leases, subscriptions } = workspace.diagnostics(); return { leases, subscriptions }; };
+        const ownership = () => { const { leases, subscriptions } = workspace.metrics(); return { leases, subscriptions }; };
         const occupied = provider.createScope();
         const before = ownership();
         let refusal = "", retiredHits = 0, pointerHits = 0;
@@ -103,7 +103,7 @@ test("definition lookup uses its attached scope and recovers from a refused moun
         return { ownership, pointerHits: () => pointerHits, before, after, refusal, retiredHits: () => retiredHits,
             cancelNext() { cancelLookup = true; }, cancelled: () => !cancelLookup, prepared: () => prepared,
             lookup: async () => {
-                const result = await navigation.request("definition", 23);
+                const result = await navigation.request({ kind: "definition", offset: 23 });
                 if (result.status === "done") return result.value.locationAt(0)?.from;
                 return result.status === "failed" && result.error instanceof Error ? result.error.message : result.status;
             },
@@ -175,7 +175,7 @@ test("location jumps stay in the issuing split and recheck a delayed cross-file 
         });
         await provider.connect();
         return {
-            jump: async () => { await attachment.navigation.request("definition"); },
+            jump: async () => { await attachment.navigation.request({ kind: "definition" }); },
             status: () => ({ calls, back: history.getSnapshot().back,
                 heads: [sibling, source, destination].map(editor => editor.view.getSnapshot().selection.head) }),
             release: () => release?.(),
@@ -240,9 +240,9 @@ test("signature help can release focus to a host field and recover from a refuse
             hover() { tools.hover.request({ revision: editor.view.getSnapshot().revision, offset: 2 }); },
             inspection() { return tools.hover.getSnapshot().status; },
             overload() { return tools.signature.getSnapshot().activeSignature; },
-            binding() { const { scopes, documentParticipants } = provider.snapshot(); return [scopes, documentParticipants]; },
+            binding() { const { scopes, documentParticipants } = provider.metrics(); return [scopes, documentParticipants]; },
             finish() { editor.dispose(); provider.dispose(); },
-            owners() { const { views, subscriptions, leases } = workspace.diagnostics(); return { views, subscriptions, leases }; } };
+            owners() { const { views, subscriptions, leases } = workspace.metrics(); return { views, subscriptions, leases }; } };
     }, disabledLanguageFeatures);
     const source = page.getByRole("textbox", { name: "Source" }), field = page.getByRole("textbox", { name: "Host field" });
     expect(await fixture.evaluate(f => f.offline)).toEqual(["refused", "refused", "disconnected"]);

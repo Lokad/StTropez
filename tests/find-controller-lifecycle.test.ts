@@ -48,7 +48,7 @@ test("controller and workspace notifications reject writes and defer cancellatio
         assert.equal(scope.subscriptionCount(), 0);
     } finally {
         stops.forEach(stop => stop()); find.dispose(); comparison.dispose(); view.dispose();
-        assert.equal(tasks.size, 0); assert.equal(workspace.diagnostics().subscriptions, 0); assert.equal(workspace.diagnostics().leases, 0);
+        assert.equal(tasks.size, 0); assert.equal(workspace.metrics().subscriptions, 0); assert.equal(workspace.metrics().leases, 0);
     }
 });
 
@@ -85,7 +85,7 @@ test("changing whole-word mode excludes selected substring matches", () => {
         assert.equal(find.getSnapshot().wholeWord, true); assert.equal(find.getSnapshot().count, 1);
     } finally {
         find.dispose(); view.dispose();
-        assert.equal(tasks.size, 0); assert.equal(workspace.diagnostics().views, 0); assert.equal(workspace.diagnostics().subscriptions, 0); assert.equal(workspace.diagnostics().leases, 0);
+        assert.equal(tasks.size, 0); assert.equal(workspace.metrics().views, 0); assert.equal(workspace.metrics().subscriptions, 0); assert.equal(workspace.metrics().leases, 0);
     }
 });
 
@@ -119,7 +119,7 @@ for (const lifetime of ["destroyed", "view-disposed"] as const) for (const compo
             assert.deepEqual(view.getSnapshot(), selected); assert.deepEqual(workspace.observeHistory(documentId).getSnapshot(), history);
         } finally {
             stop(); find.dispose(); view.dispose();
-            assert.equal(workspace.diagnostics().views, 0); assert.equal(workspace.diagnostics().subscriptions, 0); assert.equal(workspace.diagnostics().leases, 0);
+            assert.equal(workspace.metrics().views, 0); assert.equal(workspace.metrics().subscriptions, 0); assert.equal(workspace.metrics().leases, 0);
         }
     });
 
@@ -171,6 +171,6 @@ test("case options retain raw Unicode matches and literal Replace All commits in
         assert.equal(workspace.undo({ documentId, expectedRevision: workspace.document(documentId).revision }).status, "done"); drain(); assert.equal(text(), many); assert.deepEqual(view.getSnapshot().selectionSet, complete);
     } finally {
         find.dispose(); view.dispose(); peer.dispose();
-        assert.equal(tasks.size, 0); assert.equal(workspace.diagnostics().subscriptions, 0); assert.equal(workspace.diagnostics().leases, 0); assert.equal(workspace.diagnostics().views, 0);
+        assert.equal(tasks.size, 0); assert.equal(workspace.metrics().subscriptions, 0); assert.equal(workspace.metrics().leases, 0); assert.equal(workspace.metrics().views, 0);
     }
 });

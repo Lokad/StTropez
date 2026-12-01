@@ -57,7 +57,7 @@ export type ComparisonViewState = Readonly<{
 export type TextComparison = Observable<TextComparisonSnapshot> & Readonly<{
     element: HTMLDivElement; controller: ComparisonController; commands: EditorCommands;
     panes: Readonly<{ working: TextEditor; reference: TextEditor }>; activePane: () => TextEditor;
-    getDiagnostics: () => TextComparisonDiagnostics;
+    metrics: () => TextComparisonDiagnostics;
     captureView: () => ComparisonViewState | undefined;
     restoreView: (saved: ComparisonViewState | undefined, options?: ViewRestoreOptions) => Outcome<void, "view-unavailable">;
     setScrollLinked: (linked: boolean) => void;
@@ -416,7 +416,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
                     ...(horizontalAnchor && horizontalAnchor.revision === folding?.revision && { horizontalAnchor: { ...horizontalAnchor, revision } }),
                 }) ? completed : viewUnavailable;
             },
-            getDiagnostics: () => {
+            metrics: () => {
                 const { linked, pending } = scroll.snapshot();
                 const rows = alignment.snapshot();
                 return Object.freeze({ generation: measuredGeneration, steps, advances, maxStepMs, totalStepMs,

@@ -314,7 +314,7 @@ export class Workspace {
         return handle;
     }
     resource(id: DocumentId): TextResourceHandle { return this.#requireDocument(id).handle; }
-    diagnostics(): Readonly<{ documents: number; views: number; leases: number; subscriptions: number;
+    metrics(): Readonly<{ documents: number; views: number; leases: number; subscriptions: number;
         history: Readonly<{ groups: number; changes: number; changedUnits: number }> }> {
         let views = 0, leases = 0;
         for (const record of this.#records.values()) {
@@ -322,7 +322,7 @@ export class Workspace {
             leases += record.leases.size;
         }
         return Object.freeze({ documents: this.#records.size, views, leases: leases + views,
-            history: this.#history.diagnostics(), subscriptions: this.#scope.subscriptionCount() });
+            history: this.#history.metrics(), subscriptions: this.#scope.subscriptionCount() });
     }
     #requireDocument(id: DocumentId): ResourceRecord {
         const record = this.#records.get(id);

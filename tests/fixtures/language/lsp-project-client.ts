@@ -30,6 +30,6 @@ export function createLspProjectClient(options: LspProjectOptions, onChange?: ()
         },
         isCurrent: () => !disposed && runner.isCurrent(),
         faultIdle: () => { if (disposed || busy || session.getSnapshot().phase !== "ready") return false; options.provider.disconnect(); return true; },
-        snapshot: () => Object.freeze({ connected: session.getSnapshot().phase === "ready", busy, disposed, version: "LSP3.17", epoch: session.getSnapshot().epoch, registered: session.commandNames().includes(options.reviewCommand), ...runner.snapshot(), protocol: session.snapshotOwnership() }),
+        snapshot: () => Object.freeze({ connected: session.getSnapshot().phase === "ready", busy, disposed, version: "LSP3.17", epoch: session.getSnapshot().epoch, registered: session.commandNames().includes(options.reviewCommand), ...runner.metrics(), protocol: session.metrics() }),
         dispose: () => { if (disposed) return; disposed = true; runner.dispose(); session.dispose(); } });
 }

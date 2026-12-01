@@ -19,10 +19,10 @@ export type FindBarOptions = Readonly<{
 }>;
 export type FindBar = Observable<FindSnapshot | null> & Readonly<{
     element: HTMLElement;
-    getDiagnostics(): FindDiagnostics | null;
+    metrics(): FindDiagnostics | null;
     attach(target: TextEditor | TextComparison): { dispose(): void };
     setTarget(editor: TextEditor): void;
-    open(replace?: boolean): void;
+    open(options?: Readonly<{ replace?: boolean }>): void;
     close(): void;
     dispose(): void;
 }>;
@@ -225,7 +225,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         const { head } = target.view.getSnapshot().selection;
         target.viewport.revealRange(head, head);
     }
-    function open(replace = false) {
+    function open({ replace = false }: Readonly<{ replace?: boolean }> = {}) {
         if (!target) return;
         const { anchor, head } = target.view.getSnapshot().selection;
         const focusReplacement = replace && (!!query.value || anchor !== head);
@@ -306,7 +306,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         }
         try {
             const bindings = bindFindCommands(editor, {
-                open(replace) { setTarget(editor); open(replace); },
+                open(replace) { setTarget(editor); open({ replace }); },
                 navigate(direction) {
                     if (!query.value) return false;
                     setTarget(editor);
@@ -355,7 +355,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         return { dispose: detach };
     }
     render();
-    return Object.freeze({ element: bar, ...store.observable, getDiagnostics: () => find?.getDiagnostics() ?? null, attach, setTarget, open, close, dispose() {
+    return Object.freeze({ element: bar, ...store.observable, metrics: () => find?.metrics() ?? null, attach, setTarget, open, close, dispose() {
         disposed = true;
         overlaySize?.disconnect();
         if (placementFrame !== undefined) win.cancelAnimationFrame(placementFrame);

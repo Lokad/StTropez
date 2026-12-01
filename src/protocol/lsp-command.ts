@@ -26,7 +26,7 @@ export type LspCommandRunner = Readonly<{
     sync: (scope: LspCommandScope, prepare?: LspPrepare) => Promise<void>; isCurrent: () => boolean; cancel: () => void; dispose: () => void;
     run: (command: string, args: readonly JsonValue[], scope: LspCommandScope, allowEdits?: boolean) => Promise<LspCommandReceipt>;
     runAuthorized: (invocation: LspCommand, scope: LspCommandScope, route: LspCommandRoute) => Promise<LspCommandReceipt>;
-    snapshot: () => Readonly<{ received: number; refused: number }>;
+    metrics: () => Readonly<{ received: number; refused: number }>;
 }>;
 
 /** One confirmed command per session. The host owns decisions and every document mutation. */
@@ -143,6 +143,6 @@ export function commandRunner(session: LspWorkspaceScope, notify: () => void = (
         run: (command, args, scope, allowEdits = true) => run({ title: command, command, arguments: args }, scope,
             { kind: "server", isCurrent: () => session.commandNames().includes(command) }, allowEdits),
         runAuthorized: (invocation: LspCommand, scope: LspCommandScope, route: LspCommandRoute) => run(invocation, scope, Object.freeze({ ...route }), true),
-        snapshot: () => Object.freeze({ received, refused }),
+        metrics: () => Object.freeze({ received, refused }),
         dispose: () => { if (disposed) return; disposed = true; stopState(); active?.call?.cancel(); changed(); invalidations.clear(); } });
 }

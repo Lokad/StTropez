@@ -21,15 +21,15 @@ function fixture() {
     const turn = () => { const entry = timers.entries().next().value; if (entry) { timers.delete(entry[0]); entry[1](); } };
     const drain = () => { let steps = 0; while (timers.size) { turn(); if (++steps > 1000) throw new Error("Conversion did not finish."); } };
     return { workspace, source, view, peer, tools, paste, drain, turn, timers, text, detach, setComposing: (value: boolean) => { composing = value; },
-        finish: () => { detach(); view.dispose(); peer.dispose(); workspace.release(source.id, { discard: true }); assert.equal(timers.size, 0); assert.deepEqual({ views: workspace.diagnostics().views, leases: workspace.diagnostics().leases, subscriptions: workspace.diagnostics().subscriptions }, { views: 0, leases: 0, subscriptions: 0 }); } };
+        finish: () => { detach(); view.dispose(); peer.dispose(); workspace.release(source.id, { discard: true }); assert.equal(timers.size, 0); assert.deepEqual({ views: workspace.metrics().views, leases: workspace.metrics().leases, subscriptions: workspace.metrics().subscriptions }, { views: 0, leases: 0, subscriptions: 0 }); } };
 }
 test("captured table paste replaces every range in one shared undo transaction without taking focus", () => {
     const f = fixture(); try {
-        f.view.setSelections({ expectedRevision: 0, ranges: [{ anchor: 1, head: 0 }, { anchor: 8, head: 7 }], primary: 1 }); const selected = f.view.getSnapshot().selectionSet, leases = f.workspace.diagnostics().leases;
-        f.paste('A\tB\r\n1\t"2"'); assert.equal(f.text(), "abc\r\nxyz"); assert.equal(f.workspace.diagnostics().leases, leases + 1); f.drain();
+        f.view.setSelections({ expectedRevision: 0, ranges: [{ anchor: 1, head: 0 }, { anchor: 8, head: 7 }], primary: 1 }); const selected = f.view.getSnapshot().selectionSet, leases = f.workspace.metrics().leases;
+        f.paste('A\tB\r\n1\t"2"'); assert.equal(f.text(), "abc\r\nxyz"); assert.equal(f.workspace.metrics().leases, leases + 1); f.drain();
         assert.equal(f.tools.state.getSnapshot().status, "applied"); assert.equal(f.text(), '"A","B"\r\n"1","2"bc\r\nxy"A","B"\r\n"1","2"');
         assert.equal(f.workspace.observeHistory(f.source.id).getSnapshot().undoDepth, 1); assert.equal(f.view.getSnapshot().selectionSet.ranges.length, 2);
-        assert.equal(f.workspace.diagnostics().leases, leases); assert.equal(f.workspace.diagnostics().subscriptions, 0);
+        assert.equal(f.workspace.metrics().leases, leases); assert.equal(f.workspace.metrics().subscriptions, 0);
         f.workspace.undo({ documentId: f.source.id, expectedRevision: 1 }); assert.equal(f.text(), "abc\r\nxyz"); assert.deepEqual(f.view.getSnapshot().selectionSet, selected);
         f.workspace.redo({ documentId: f.source.id, expectedRevision: 2 }); assert.equal(f.view.getSnapshot().selectionSet.ranges.length, 2);
     } finally { f.finish(); }

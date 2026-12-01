@@ -17,7 +17,7 @@ function fixture({ url, defer }: ProtocolFixture) {
         uri: `host+fixture:${name}`,
         languageId: "fixture",
     }));
-    defer(() => assert.equal(workspace.diagnostics().leases, 0));
+    defer(() => assert.equal(workspace.metrics().leases, 0));
     const documents = () => resources.map(resource => workspace.document(resource.id));
     const endpoint = url;
     const owner = new LspWorkspace(workspace, {

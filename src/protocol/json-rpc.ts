@@ -229,7 +229,7 @@ export class JsonRpcConnection {
             : error instanceof RpcError ? failure(id, error.code, error.message, error.data) : failure(id, rpcCodes.internalError, "Internal error"))
             .finally(() => { if (this.#incoming.get(id) === entry) this.#incoming.delete(id); listeners.clear(); });
     }
-    snapshot() { return Object.freeze({ disposed: this.#disposed, pendingRequests: this.#pending.size, incomingRequests: this.#incoming.size,
+    metrics() { return Object.freeze({ disposed: this.#disposed, pendingRequests: this.#pending.size, incomingRequests: this.#incoming.size,
         requestHandlers: this.#requests.size, notificationHandlers: [...this.#notifications.values()].reduce((n, handlers) => n + handlers.size, 0) }); }
     dispose(reason: Error = closedConnection()): void {
         if (this.#disposed) return; this.#disposed = true; this.#release(this.#stopListening);

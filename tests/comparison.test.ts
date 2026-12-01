@@ -32,7 +32,7 @@ test("a comparison of two documents follows reference edits and rejects an older
     assert.equal(revert.complete(), false);
     assert.equal(workspace.document(working).revision, 0);
     comparison.dispose();
-    assert.deepEqual([workspace.diagnostics().leases, workspace.diagnostics().subscriptions], [0, 0]);
+    assert.deepEqual([workspace.metrics().leases, workspace.metrics().subscriptions], [0, 0]);
 });
 
 test("invalid comparison budgets preserve live work and the shared minimum can finish it", () => {
@@ -56,7 +56,7 @@ test("invalid comparison budgets preserve live work and the shared minimum can f
     assert.equal(state.status, "ready"); assert.equal(state.hunks.length, 1); rejectInvalid();
     assert.equal(comparison.hunkAt(0)!.revert(), true);
     assert.equal(workspace.document(resource.id).buffer.equals(reference), true);
-    unsubscribe(); comparison.dispose(); assert.equal(workspace.diagnostics().leases, 0);
+    unsubscribe(); comparison.dispose(); assert.equal(workspace.metrics().leases, 0);
 });
 
 test("captured whole-review reversion preserves distant changes and complete shared history", () => {
@@ -79,7 +79,7 @@ test("captured whole-review reversion preserves distant changes and complete sha
     assert.equal(workspace.undo({ documentId: resource.id, expectedRevision: 2 }).status, "done");
     assert.equal(workspace.document(resource.id).buffer, buffer); assert.deepEqual(comparison.view.getSnapshot().selectionSet, before); assert.deepEqual(peer.getSnapshot().selectionSet, peerBefore);
     assert.equal(workspace.redo({ documentId: resource.id, expectedRevision: 3 }).status, "done"); assert.equal(workspace.document(resource.id).buffer.equals(reference), true);
-    assert.equal(ticket.complete(), false); peer.dispose(); comparison.dispose(); assert.equal(workspace.diagnostics().leases, 0);
+    assert.equal(ticket.complete(), false); peer.dispose(); comparison.dispose(); assert.equal(workspace.metrics().leases, 0);
 });
 
 test("delayed whole-review reversion rejects newer typing, selection, reference intent and saved version", () => {
@@ -96,7 +96,7 @@ test("delayed whole-review reversion rejects newer typing, selection, reference 
         if (change === "dispose") f.comparison.dispose();
         const before = f.workspace.document(f.resource.id), history = f.workspace.observeHistory(f.resource.id).getSnapshot();
         assert.equal(ticket.complete(), false, change); assert.equal(f.workspace.document(f.resource.id), before, change); assert.deepEqual(f.workspace.observeHistory(f.resource.id).getSnapshot(), history, change);
-        f.comparison.dispose(); assert.equal(f.workspace.diagnostics().leases, 0, change);
+        f.comparison.dispose(); assert.equal(f.workspace.metrics().leases, 0, change);
     }
 });
 
@@ -111,7 +111,7 @@ test("restoring permission cannot revive an old discard confirmation", () => {
     assert.equal(ticket.complete(), false);
     assert.equal(f.workspace.document(f.resource.id), before);
     f.comparison.dispose();
-    assert.equal(f.workspace.diagnostics().leases, 0);
+    assert.equal(f.workspace.metrics().leases, 0);
 });
 
 test("cancelled and empty whole-review reversions are inert and release explicit ownership", () => {
@@ -120,7 +120,7 @@ test("cancelled and empty whole-review reversions are inert and release explicit
     const acceptance = f.comparison.beginAcceptance(); acceptance.complete({ buffer: acceptance.capture.working.buffer, version: "same" }); ready(f.comparison);
     const before = f.workspace.document(f.resource.id), history = f.workspace.observeHistory(f.resource.id).getSnapshot();
     assert.equal(f.comparison.beginReversion().complete(), true); assert.equal(f.workspace.document(f.resource.id), before); assert.deepEqual(f.workspace.observeHistory(f.resource.id).getSnapshot(), history);
-    const pending = f.comparison.beginReversion(); f.comparison.dispose(); assert.equal(pending.complete(), false); assert.equal(f.workspace.diagnostics().leases, 0); assert.equal(f.workspace.diagnostics().subscriptions, 0);
+    const pending = f.comparison.beginReversion(); f.comparison.dispose(); assert.equal(pending.complete(), false); assert.equal(f.workspace.metrics().leases, 0); assert.equal(f.workspace.metrics().subscriptions, 0);
 });
 
 test("comparison hunk reversion is revision-guarded, undoable and shared across views", () => {
@@ -135,7 +135,7 @@ test("comparison hunk reversion is revision-guarded, undoable and shared across 
     assert.deepEqual(comparison.view.getSnapshot().selection, { anchor: 2, head: 4, anchorAffinity: "after", headAffinity: "before" });
     ready(comparison); const stale = comparison.hunkAt(0)!; edit("later"); assert.equal(stale.revert(), false);
     assert.equal(reference.buffer.slice(0, reference.buffer.length), "first\nbaseline\nlast\n");
-    sibling.dispose(); comparison.dispose(); assert.equal(workspace.diagnostics().leases, 0);
+    sibling.dispose(); comparison.dispose(); assert.equal(workspace.metrics().leases, 0);
 });
 
 test("running comparisons map retained review hunks through consecutive edits without enabling stale actions", () => {
@@ -160,7 +160,7 @@ test("running comparisons map retained review hunks through consecutive edits wi
         const final = ready(f.comparison); assert.notEqual(final.hunks, prior);
         const refresh = f.comparison.beginRefresh(); refresh.complete({ buffer: TextBuffer.from("replacement\n"), version: "other" });
         assert.deepEqual(f.comparison.getSnapshot().hunks, [], "old-baseline differences must never decorate a replacement reference");
-    } finally { f.comparison.dispose(); assert.equal(f.workspace.diagnostics().subscriptions, 0); }
+    } finally { f.comparison.dispose(); assert.equal(f.workspace.metrics().subscriptions, 0); }
 });
 
 test("provisional hunk mapping preserves row coordinates and merges collapsed change boundaries", () => {
@@ -206,7 +206,7 @@ test("unrelated edits leave the comparison snapshot intact and permissions gover
         workspace.edit({ documentId: other, expectedRevision: 0, origin: "host", edits: [{ from: 0, to: 0, insert: "x" }] });
         assert.equal(workspace.reads, 0); assert.equal(controller.getSnapshot(), captured);
         workspace.setCapabilities(source.id, { edit: [], save: true }); assert.equal(hunk.revert(), false);
-    } finally { controller.dispose(); assert.equal(workspace.diagnostics().subscriptions, 0); }
+    } finally { controller.dispose(); assert.equal(workspace.metrics().subscriptions, 0); }
 });
 
 test("refresh and acceptance preserve later typing, saved identity, history and explicit versions", () => {
@@ -222,7 +222,7 @@ test("refresh and acceptance preserve later typing, saved identity, history and 
     assert.equal(refresh.complete({ buffer: TextBuffer.from("new reference\r\n"), version: "reference-3" }), true);
     assert.equal(workspace.document(resource.id), later); assert.equal(ready(comparison).hunks.length > 0, true);
     assert.equal(ticket.complete({ buffer: captured, version: "duplicate" }), false);
-    comparison.dispose(); assert.equal(workspace.diagnostics().leases, 0);
+    comparison.dispose(); assert.equal(workspace.metrics().leases, 0);
 });
 
 test("same-lane and cross-lane races reject stale tickets, permission changes reject acceptance", () => {
@@ -235,7 +235,7 @@ test("same-lane and cross-lane races reject stale tickets, permission changes re
     assert.equal(denied.complete({ buffer: denied.capture.working.buffer, version: "denied" }), false);
     assert.throws(() => comparison.beginAcceptance(), /unavailable/);
     const allowedRefresh = comparison.beginRefresh(); allowedRefresh.cancel(); allowedRefresh.finish(); assert.equal(allowedRefresh.isCurrent(), false);
-    comparison.dispose(); assert.equal(workspace.diagnostics().leases, 0);
+    comparison.dispose(); assert.equal(workspace.metrics().leases, 0);
 });
 
 test("supplied views remain owned by the host and buffer resources retain their identity", () => {
@@ -251,7 +251,7 @@ test("supplied views remain owned by the host and buffer resources retain their 
     });
     assert.equal(workspace.document(display.id).buffer, buffer);
     for (const origin of ["human", "agent", "host"] as const) assert.notEqual(workspace.edit({ documentId: display.id, expectedRevision: 0, origin, edits: [{ from: 0, to: 0, insert: "bad" }] }).status, "done");
-    workspace.release(display.id); assert.equal(workspace.diagnostics().leases, 0);
+    workspace.release(display.id); assert.equal(workspace.metrics().leases, 0);
 });
 
 test("disposal cancels unfinished tickets and repeated long-line work without retaining workspace ownership", () => {
@@ -259,7 +259,7 @@ test("disposal cancels unfinished tickets and repeated long-line work without re
     workspace.edit({ documentId: resource.id, expectedRevision: 0, origin: "human", edits: [{ from: 0, to: 0, insert: "x".repeat(100000) }] });
     assert.equal(comparison.advance(512).status, "running");
     const refresh = comparison.beginRefresh(), acceptance = comparison.beginAcceptance();
-    comparison.dispose(); assert.equal(workspace.diagnostics().leases, 0); assert.equal(workspace.diagnostics().subscriptions, 0);
+    comparison.dispose(); assert.equal(workspace.metrics().leases, 0); assert.equal(workspace.metrics().subscriptions, 0);
     assert.equal(refresh.complete({ buffer: TextBuffer.from("late"), version: "late" }), false);
     assert.equal(acceptance.complete({ buffer: acceptance.capture.working.buffer, version: "late" }), false);
     assert.equal(comparison.advance().status, "disposed"); assert.equal(comparison.getSnapshot().working, null);
@@ -286,5 +286,5 @@ test("notification commands reject reentrancy and a disposed supplied view expir
     ready(comparison); assert.match(String(refusal), /Reentrant/); unsubscribe(); comparison.dispose();
     const view = workspace.createDocumentView(resource.id), controller = compareText(workspace, resource.id, reference, { view });
     view.dispose(); assert.equal(controller.advance().status, "expired"); assert.equal(controller.getSnapshot().baseline, null);
-    controller.dispose(); assert.equal(workspace.diagnostics().leases, 0);
+    controller.dispose(); assert.equal(workspace.metrics().leases, 0);
 });

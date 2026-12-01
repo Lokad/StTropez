@@ -28,7 +28,7 @@ test("completion owns immutable sorted choices, captured options and lazy fallba
     await client.run({ document: f.document(), offset: 2, fallback: () => { fallbackReads++; throw new Error("Unused fallback"); } }).result;
     assert.equal(fallbackReads, 0);
     assert.equal(batch.isCurrent(), false);
-    assert.equal(f.sent("textDocument/didOpen").length, 1); assert.equal(f.workspace.diagnostics().leases, 1);
+    assert.equal(f.sent("textDocument/didOpen").length, 1); assert.equal(f.workspace.metrics().leases, 1);
 });
 
 test("proved prefix adoption reads the actual Core change during notification and resolves against fresh synchronized text", async t => {
@@ -51,7 +51,7 @@ test("proved prefix adoption reads the actual Core change during notification an
     assert.equal(resolved.item!.detail, "resolved"); assert.ok(resolved.batch.isCurrent()); assert.equal(rebased.isCurrent(), false);
     assert.equal(f.document().buffer.apply(resolved.item!.replace.edits).buffer.text(), "import; alphaNext beta");
     assert.equal(f.sent("textDocument/didOpen").length, 1); assert.equal(f.sent("textDocument/didClose").length, 0);
-    assert.equal(f.workspace.diagnostics().leases, 1);
+    assert.equal(f.workspace.metrics().leases, 1);
 });
 
 test("incomplete refresh can retain a choice, cancel its replacement, and never publish the late list", async t => {
@@ -132,7 +132,7 @@ test("cancellation skips unstarted preparation, supersedes held work and preserv
     f.peer.onRequest("textDocument/completion", () => [null]);
     await assert.rejects(client.run({ document: f.document(), offset: 2 }).result, ProtocolDecodeError);
     assert.equal(second.isCurrent(), false);
-    assert.equal(f.provider.snapshot().documents, 0);
+    assert.equal(f.provider.metrics().documents, 0);
 });
 
 test("unsupported lazy snippets omit one choice and preserve current alternatives", async t => {
@@ -153,7 +153,7 @@ test("registration and URI replacement expire retained choices, while cancellati
         client = completionClient(f.provider), diagnostics = f.provider.createScope();
     t.after(() => { client.dispose(); diagnostics.dispose(); }); const binding = diagnostics.attachDocument(f.source.id);
     f.peer.onRequest("textDocument/completion", () => [choice()]); const batch = await client.run({ document: f.document(), offset: 2 }).result;
-    assert.equal(f.workspace.diagnostics().leases, 1);
+    assert.equal(f.workspace.metrics().leases, 1);
     await f.peer.sendRequest("client/registerCapability", { registrations: [{ id: "completion", method: "textDocument/completion", registerOptions: { documentSelector: null, resolveProvider: true } }] });
     assert.equal(batch.isBindingCurrent(), false); assert.throws(() => client.resolve(batch, batch.items[0]!), stale);
     const fresh = await client.run({ document: f.document(), offset: 2 }).result;
@@ -165,6 +165,6 @@ test("registration and URI replacement expire retained choices, while cancellati
     const replacing = f.provider.createScope(); t.after(replacing.dispose); replacing.attachDocument(f.source.id);
     assert.equal(fresh.isCurrent(), false); assert.throws(() => client.resolve(fresh, fresh.items[0]!), stale);
     const next = await client.run({ document: f.document(), offset: 2 }).result; client.cancel(); assert.equal(next.isCurrent(), false);
-    client.dispose(); assert.ok(f.provider.snapshot().documents > 0); assert.equal(f.provider.getSnapshot().phase, "ready");
+    client.dispose(); assert.ok(f.provider.metrics().documents > 0); assert.equal(f.provider.getSnapshot().phase, "ready");
     assert.equal(diagnostics.synchronized(binding), undefined, "URI replacement expired the original diagnostics binding.");
 });

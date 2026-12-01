@@ -49,7 +49,7 @@ function fixture(count = 5000) {
         counters: () => ({ reads, notifications, compositions, focuses }), setClockStep: (value: number) => { clockStep = value; },
         setComposing: (value: boolean) => { composing = value; }, setReference: (value: TextViewport | undefined) => { panes.setReference(value ? baselineMount : undefined); },
         refresh: () => { state = Object.freeze({ ...state, generation: state.generation + 1 }); },
-        dispose: () => { alignment.dispose(); panes.dispose(); view.dispose(); refView.dispose(); assert.equal(tasks.size, 0); assert.equal(workspace.diagnostics().subscriptions, 0);
+        dispose: () => { alignment.dispose(); panes.dispose(); view.dispose(); refView.dispose(); assert.equal(tasks.size, 0); assert.equal(workspace.metrics().subscriptions, 0);
             for (const input of [workingInput, referenceInput]) for (const type of ["compositionstart", "compositionend"]) assert.equal(getEventListeners(input, type).length, 0); } };
 }
 
@@ -89,7 +89,7 @@ test("optional comparison listeners detach, rebind current references and cancel
     };
     const listeners = () => [f.working, f.reference].flatMap(pane => [pane.renderListeners(), ...["scroll", "keydown", "beforeinput", "pointerdown", "compositionend"].map(type => getEventListeners(pane.element, type).length)]);
     const idle = () => {
-        assert.ok(listeners().every(n => n === 0)); assert.equal(f.workspace.diagnostics().subscriptions, 0); assert.equal(observed.size, 0);
+        assert.ok(listeners().every(n => n === 0)); assert.equal(f.workspace.metrics().subscriptions, 0); assert.equal(observed.size, 0);
         const before = f.counters().reads;
         for (const pane of [f.working, f.reference]) { pane.render(); for (const type of ["scroll", "keydown"]) pane.element.dispatchEvent(new Event(type)); }
         f.alignment.update(); scroll.update(); assert.equal(f.counters().reads, before); assert.equal(f.tasks.size, 0);
@@ -103,7 +103,7 @@ test("optional comparison listeners detach, rebind current references and cancel
             f.alignment.setEnabled(true); scroll.setLinked(true); f.drain(); assert.equal(observed.size, 2);
             assert.equal(f.working.renderListeners(), 1);
             assert.equal(getEventListeners(f.working.element, "pointerdown").length, 1);
-            assert.equal(f.workspace.diagnostics().subscriptions, 2);
+            assert.equal(f.workspace.metrics().subscriptions, 2);
             navigateBeforePaint(40 + pass * 20); scroll.setLinked(false);
             assert.equal(scroll.snapshot().pending, false); assert.equal(getEventListeners(f.working.element, "keydown").length, 0);
             assert.equal(f.working.renderListeners(), 1); assert.equal(observed.size, 0);
@@ -120,7 +120,7 @@ test("optional comparison listeners detach, rebind current references and cancel
         f.setReference(f.reference.value); f.drain();
         f.referenceInput.dispatchEvent(new Event("compositionend")); assert.equal(f.counters().compositions, 2);
         f.alignment.setEnabled(false); assert.equal(f.working.renderListeners(), 1);
-        assert.equal(getEventListeners(f.working.element, "compositionend").length, 0); assert.equal(f.workspace.diagnostics().subscriptions, 2);
+        assert.equal(getEventListeners(f.working.element, "compositionend").length, 0); assert.equal(f.workspace.metrics().subscriptions, 2);
         f.drain();
         navigateBeforePaint(140); scroll.dispose(); f.alignment.dispose(); idle();
     } finally { scroll.dispose(); f.dispose(); if (previous) Object.defineProperty(globalThis, "ResizeObserver", previous); else Reflect.deleteProperty(globalThis, "ResizeObserver"); }

@@ -352,7 +352,7 @@ export class TextBuffer {
         }
         return left.done === right.done;
     }
-    diagnostics(): Readonly<{ length: number; lineCount: number; height: number; retention: BufferRetention }> {
+    metrics(): Readonly<{ length: number; lineCount: number; height: number; retention: BufferRetention }> {
         return Object.freeze({ length: this.length, lineCount: this.lineCount, height: this.#root?.height ?? 0,
             retention: TextBuffer.retained([this]) });
     }

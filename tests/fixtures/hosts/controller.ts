@@ -215,7 +215,7 @@ export class HostController {
     }
     debug() {
         const source = this.source.getSnapshot(), form = this.connection.getSnapshot();
-        return { diagnostics: this.workspace.diagnostics(), layout: this.layout.getSnapshot(), activity: this.activity.getSnapshot(),
+        return { diagnostics: this.workspace.metrics(), layout: this.layout.getSnapshot(), activity: this.activity.getSnapshot(),
             source: { id: this.source.id, uri: this.workspace.document(this.source.id).language!.uri, revision: source.revision, length: source.state === "ready" ? this.workspace.document(this.source.id).buffer.length : 0,
                 serverVersion: source.metadata.serverVersion, dirty: source.metadata.dirty, saveStatus: source.metadata.saveStatus },
             ...this.sourceReview.debug(),

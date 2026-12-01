@@ -2,7 +2,7 @@ export type { LineTokenizer, TokenizerState } from "./line-tokenizer.ts";
 export type { PointerDwell, PointerDwellOptions, PointerDwellPosition } from "./pointer-dwell.ts";
 export type { BuiltinCommandId, EditorCommand, EditorCommands, EditorKeymap } from "./command-registry.ts";
 export type { ViewRestoreOptions, ViewRestoreResult, ViewState } from "./view-state.ts";
-export { editRefusedEvent } from "./input-events.ts";
+export { editRefusedEvent, inputConflictEvent } from "./input-events.ts";
 export type { EditRefusedDetail, InputConflictDetail } from "./input-events.ts";
 export type { DecorationLayer, DecorationLayerOptions, DecorationLayers, DecorationProvider } from "./decoration-layers.ts";
 export type { FoldLabels, InlineDecoration, LineClass, LineDecorator, PresentedLine, RenderedRowBounds, RevealAlignment, RevealOptions, TextViewport, TextViewportOptions, ViewportSettings, ViewportActivity, ViewportDiagnostics, ViewportSnapshot } from "./viewport.ts";
@@ -26,7 +26,7 @@ export type { SignatureController, SignatureControllerOptions, SignatureSnapshot
 export type { SignaturePopupOptions } from "./signature-popup.ts";
 export type { HoverPopupAction, HoverPopupOptions } from "./hover-popup.ts";
 export type { NavigationControlOptions } from "./location-chooser.ts";
-export type { NavigationController, NavigationControllerOptions, NavigationPointerLink, NavigationSnapshot, NavigationResult, NavigationChoice, NavigationDestination } from "./navigation-controller.ts";
+export type { NavigationRequest, NavigationKind, NavigationController, NavigationControllerOptions, NavigationPointerLink, NavigationSnapshot, NavigationResult, NavigationChoice, NavigationDestination } from "./navigation-controller.ts";
 export type { HoverController, HoverControllerOptions, HoverDiagnostics, HoverSnapshot } from "./hover-controller.ts";
 export type { CodeActionPopupOptions } from "./code-action-popup.ts";
 export type { CodeActionController, CodeActionControllerOptions, CodeActionSnapshot, CodeActionChoice, CodeActionPreview } from "./code-action-controller.ts";

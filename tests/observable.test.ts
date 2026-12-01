@@ -104,7 +104,7 @@ test("one shared observer sees the complete atomic edit and each history publica
         assert.equal(observations.length, 3); assert.deepEqual(observations[2], { text: ["+a", "+b"], revisions: [3, 3], heads: [2, 2], viewRevisions: [3, 3] });
         assert.deepEqual(errors, []);
     } finally { stops.forEach(stop => stop()); views.forEach(view => view.dispose()); sources.forEach(source => workspace.release(source.id, { discard: true })); }
-    assert.equal(workspace.diagnostics().subscriptions, 0);
+    assert.equal(workspace.metrics().subscriptions, 0);
 });
 
 test("delivery captures unique callbacks in order while registration changes affect the next publication", () => {

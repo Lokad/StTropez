@@ -125,7 +125,7 @@ async function smoke() {
             await page.getByRole("textbox", { name: "Find text" }).fill("qu.te");
             await expect(page.locator(".st-find-status")).toHaveText("1 of 2");
             const scanMs = await page.evaluate(
-                async (entry) => (await import(entry)).search.getDiagnostics().maxScanStepMs,
+                async (entry) => (await import(entry)).search.metrics().maxScanStepMs,
                 "./app.js"
             );
             assert.ok(Number.isFinite(scanMs) && scanMs >= 0);

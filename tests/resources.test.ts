@@ -54,7 +54,7 @@ test("internal resources keep captured ownership while workspace inventories con
     assert.equal(workspace.resolveResource(resourceTarget), undefined);
     workspace.release(scratch.id, { discard: true });
     assert.deepEqual(workspace.getSnapshot().resources.map(resource => resource.id), [source.id]);
-    assert.equal(workspace.diagnostics().documents, 1);
+    assert.equal(workspace.metrics().documents, 1);
 });
 
 test("resource keys retain exact component identity through failed creation and release", () => {
@@ -246,7 +246,7 @@ test("deferred resource release follows final ownership and preserves later unsa
     assert.equal(workspace.document(edited.id).text(), "keep base"); assert.throws(() => workspace.release(edited.id), /Explicit discard/);
     workspace.release(edited.id, { discard: true });
     assert.equal(edited.getSnapshot().state, "released");
-    assert.equal(workspace.diagnostics().documents, 0); assert.equal(workspace.diagnostics().leases, 0);
+    assert.equal(workspace.metrics().documents, 0); assert.equal(workspace.metrics().leases, 0);
 });
 
 test("capabilities reject all edit origins and prevent stale refresh from erasing local work", () => {
@@ -433,13 +433,13 @@ test("subscription diagnostics count independent registrations even after a reso
     const other = workspace.createTextResource({ title: "Other", key: { scope: "fixture", resource: "other", variant: "working" }, text: "x" });
     let calls = 0; const listener = () => { calls++; };
     const first = other.subscribe(listener), second = other.subscribe(listener);
-    assert.equal(workspace.diagnostics().subscriptions, 2);
+    assert.equal(workspace.metrics().subscriptions, 2);
     assert.equal(workspace.replaceText(other.id, "y", { expectedRevision: 0, origin: "human", history: "record" }).status, "done");
     assert.equal(calls, 1);
-    first(); first(); assert.equal(workspace.diagnostics().subscriptions, 1);
+    first(); first(); assert.equal(workspace.metrics().subscriptions, 1);
     assert.equal(workspace.replaceText(other.id, "z", { expectedRevision: 1, origin: "human", history: "record" }).status, "done");
     assert.equal(calls, 2); const third = other.subscribe(listener);
-    workspace.release(other.id, { discard: true }); assert.equal(calls, 3); assert.equal(workspace.diagnostics().subscriptions, 2);
-    second(); second(); assert.equal(workspace.diagnostics().subscriptions, 1);
-    third(); assert.equal(workspace.diagnostics().subscriptions, 0);
+    workspace.release(other.id, { discard: true }); assert.equal(calls, 3); assert.equal(workspace.metrics().subscriptions, 2);
+    second(); second(); assert.equal(workspace.metrics().subscriptions, 1);
+    third(); assert.equal(workspace.metrics().subscriptions, 0);
 });

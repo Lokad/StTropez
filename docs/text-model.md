@@ -80,7 +80,7 @@ Replace `[from, to)` with `after.chunks(insertFrom, insertTo)` to reconstruct th
 Separately stored equal text can yield a whole-document replacement.
 
 `sharedEdge(other, "start" | "end", range?)` yields cumulative proven lengths, possibly repeated. An empty
-range yields nothing. Close abandoned iterators. `diagnostics()` walks a tree and
+range yields nothing. Close abandoned iterators. `metrics()` walks a tree and
 `TextBuffer.retained(versions)` counts shared storage. Run both outside handlers.
 
 ## Host responsibilities

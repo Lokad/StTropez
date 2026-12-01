@@ -121,7 +121,7 @@ test("overlapping Saves use the captured files and the last acknowledged storage
             if (outcome === "closed") {
                 await project.language.dispose();
                 assert.equal(submissions.length, 1);
-                assert.equal(project.workspace.diagnostics().leases, 0);
+                assert.equal(project.workspace.metrics().leases, 0);
             } else if (outcome === "conflict" || reviewed) {
                 assert.equal(store.writes, 0);
                 assert.equal(store.row?.token, "peer");
@@ -379,7 +379,7 @@ test("demo construction rolls back acquired owners without retrying or replacing
         assert.equal(recoveryAttempts, 1); assert.equal(store.closes, 1);
         assert.equal(recovery.closes, point === "recovery-store" ? 0 : 1); assert.equal(watches, 0);
         if (workspace) {
-            const { documents, views, leases, subscriptions } = workspace.diagnostics();
+            const { documents, views, leases, subscriptions } = workspace.metrics();
             assert.deepEqual({ documents, views, leases, subscriptions },
                 { documents: 0, views: 0, leases: 0, subscriptions: 0 });
         }

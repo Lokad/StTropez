@@ -41,7 +41,7 @@ test("cancelling a definition lookup releases an unopened target during indexing
     const call = lookup(), rejected = assert.rejects(call.result, cancelled);
     await parked.promise; call.cancel(); await rejected; await settled();
     assert.equal(cancelledTurn, true); assert.equal(releases, 2);
-    client.dispose(); await settled(); assert.equal(f.workspace.diagnostics().leases, 0);
+    client.dispose(); await settled(); assert.equal(f.workspace.metrics().leases, 0);
 });
 
 test("reference loads overlap within a bound, preserve wire order and release siblings of a declined URI", async t => {
@@ -72,7 +72,7 @@ test("reference loads overlap within a bound, preserve wire order and release si
     gates[1]!.resolve(); await refused;
     for (const gate of gates) gate.resolve();
     await settled(); assert.deepEqual(started, [0, 1, 2, 3]); assert.deepEqual(released.sort(), [0, 2, 3]);
-    client.dispose(); await settled(); assert.equal(f.workspace.diagnostics().leases, 0);
+    client.dispose(); await settled(); assert.equal(f.workspace.metrics().leases, 0);
 });
 
 test("read-only target text survives an opened view and cannot supply editable workspace contents", async t => {
@@ -141,8 +141,8 @@ test("navigation resolves an opaque target once without synchronizing it, and re
     assert.equal(result.locations[0]!.from, 6); assert.equal(f.sent("textDocument/didOpen").length, 1); assert.equal(result.isCurrent(), true);
     const doc = f.workspace.document(f.other.id);
     f.workspace.edit({ documentId: doc.id, expectedRevision: doc.revision, edits: [{ from: 0, to: 0, insert: "changed " }], origin: "human" });
-    assert.equal(result.isCurrent(), false); client.cancel(); await settled(); assert.equal(lease!.released, 1); assert.equal(f.workspace.diagnostics().leases, 1);
-    client.dispose(); await settled(); assert.equal(f.workspace.diagnostics().leases, 0);
+    assert.equal(result.isCurrent(), false); client.cancel(); await settled(); assert.equal(lease!.released, 1); assert.equal(f.workspace.metrics().leases, 1);
+    client.dispose(); await settled(); assert.equal(f.workspace.metrics().leases, 0);
 });
 
 test("target cancellation and deferred release failures are reported without stopping cleanup", async t => {
@@ -156,8 +156,8 @@ test("target cancellation and deferred release failures are reported without sto
     await client.run({ document: source, offset: 6, kind: "definition" }).result; client.cancel();
     assert.ok(context.signal.aborted); await settled();
     assert.deepEqual(f.errors.splice(0).sort(), ["Target cancellation failure", "Target release failure"]);
-    assert.equal(lease.released, 1); assert.equal(f.workspace.diagnostics().leases, 1); assert.equal(f.provider.getSnapshot().phase, "ready");
-    client.dispose(); await settled(); assert.equal(f.workspace.diagnostics().leases, 0);
+    assert.equal(lease.released, 1); assert.equal(f.workspace.metrics().leases, 1); assert.equal(f.provider.getSnapshot().phase, "ready");
+    client.dispose(); await settled(); assert.equal(f.workspace.metrics().leases, 0);
 });
 
 for (const stop of ["cancel", "dispose", "supersede", "disconnect"] as const) test(`${stop} settles target loading promptly and releases a late host result exactly once`, async t => {
@@ -172,7 +172,7 @@ for (const stop of ["cancel", "dispose", "supersede", "disconnect"] as const) te
     else if (stop === "cancel") call.cancel();
     else client.dispose();
     await rejected; assert.equal(cancellations, 1); answer.resolve(lease.value); await settled(); assert.equal(lease.released, 1);
-    client.dispose(); await settled(); assert.equal(f.workspace.diagnostics().leases, 0);
+    client.dispose(); await settled(); assert.equal(f.workspace.metrics().leases, 0);
 });
 
 test("source edits and mismatched target identities reject a loaded result without publishing it", async t => {
@@ -183,7 +183,7 @@ test("source edits and mismatched target identities reject a loaded result witho
     const lease = retained(f); f.edit(); answer.resolve(lease.value); await rejected; await settled(); assert.equal(lease.released, 1);
     const other = clientFixture(t, undefined, async () => retained(other, "wrong:uri").value), next = navigationClient(other.provider); t.after(next.dispose);
     other.peer.onRequest("textDocument/definition", () => [{ uri, range }]); const origin = other.document();
-    await assert.rejects(next.run({ document: origin, offset: 0, kind: "definition" }).result, /does not match/); await settled(); assert.equal(other.workspace.diagnostics().leases, 0);
+    await assert.rejects(next.run({ document: origin, offset: 0, kind: "definition" }).result, /does not match/); await settled(); assert.equal(other.workspace.metrics().leases, 0);
 });
 
 test("malformed location and edit tails reject before any host loading", async t => {
@@ -213,7 +213,7 @@ test("rename and resolved actions retain unloaded null-version edit targets thro
     assert.equal(action.edit!.documents[0]!.target.document.documentId, f.other.id);
     assert.deepEqual(purposes, ["edit"], "The loaded resource is now directly addressable.");
     actions.cancel(); await settled(); assert.equal(action.edit!.isCurrent(), false);
-    assert.equal(f.workspace.diagnostics().leases, 1);
+    assert.equal(f.workspace.metrics().leases, 1);
 });
 
 test("switching lazy actions releases a late unopened target and leaves the replacement edit current", async t => {
@@ -239,7 +239,7 @@ test("a closed target cannot satisfy an invented wire version or bypass read-onl
     const f = clientFixture(t, undefined, async () => retained(f).value), client = renameClient(f.provider); t.after(client.dispose);
     const source = f.document();
     f.peer.onRequest("textDocument/rename", () => ({ documentChanges: [{ textDocument: { uri, version: 1 }, edits: [{ range, newText: "new" }] }] }));
-    await assert.rejects(client.run({ document: source, offset: 6, newName: "new" }).result, stale); await settled(); assert.equal(f.workspace.diagnostics().leases, 0);
+    await assert.rejects(client.run({ document: source, offset: 6, newName: "new" }).result, stale); await settled(); assert.equal(f.workspace.metrics().leases, 0);
     f.workspace.setCapabilities(f.other.id, { ...f.other.metadata.getSnapshot().capabilities, edit: [] });
     f.peer.onRequest("textDocument/rename", () => ({ changes: { [uri]: [{ range, newText: "new" }], [source.language!.uri]: [{ range, newText: "new" }] } }));
     const plan = await client.run({ document: source, offset: 6, newName: "new" }).result;

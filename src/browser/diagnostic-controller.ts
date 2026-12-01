@@ -29,7 +29,7 @@ export type DiagnosticSnapshot = Readonly<{
 }>;
 export type DiagnosticControllerOptions = Readonly<{ paint?: boolean }>;
 export type DiagnosticController = Observable<DiagnosticSnapshot> & Readonly<{
-    request: () => void; cancel: () => void; dispose: () => void;
+    resume: () => void; pause: () => void; dispose: () => void;
 }>;
 
 const empty: DiagnosticSnapshot = Object.freeze({ diagnostics: emptyList, diagnosticRevision: -1,
@@ -75,25 +75,25 @@ export function mountDiagnostic(editor: TextEditor, { scope, binding }: LspDocum
         notifications.publish(cell, Object.freeze({ diagnostics: Object.freeze(diagnostics), diagnosticRevision: result.snapshotRevision,
             diagnosticsPending: state.status === "pending", unversionedDiagnostics: Object.freeze(messages) }));
     };
-    const request = () => {
+    const resume = () => {
         notifications.assertWritable();
         if (disposed || stop) return;
         stop = source.subscribe(update); update();
     };
-    const cancel = () => {
+    const pause = () => {
         const captured = stop;
-        if (notifications.deferCancel(() => { if (captured === stop) cancel(); })) return;
+        if (notifications.deferCancel(() => { if (captured === stop) pause(); })) return;
         stop?.(); stop = undefined; clear();
     };
 
     const dispose = () => {
         if (disposed || notifications.deferCleanup(dispose)) return;
         disposed = true;
-        cancel();
+        pause();
 
         layer?.dispose();
         cell.clearSnapshotListeners();
     };
-    try { request(); } catch (error) { dispose(); throw error; }
-    return Object.freeze({ ...controllerObservable(cell, "Diagnostic", () => disposed, notifications), request, cancel, dispose });
+    try { resume(); } catch (error) { dispose(); throw error; }
+    return Object.freeze({ ...controllerObservable(cell, "Diagnostic", () => disposed, notifications), resume, pause, dispose });
 }

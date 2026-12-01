@@ -20,10 +20,10 @@ async function fixture(page: Page, text = "a\u00a0b\u200bc", enabled = false) {
         const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Warnings", key: { scope: "test", resource: "warnings", variant: "text" }, text });
         const host = document.createElement("section");
         host.style.cssText = "height:240px;width:600px"; document.body.append(host);
-        const before = workspace.diagnostics();
+        const before = workspace.metrics();
         try { mountTextEditor(host, workspace, resource.id, { settings: { characterWarnings: { allow: ["two"] } } }); throw new Error("Invalid allow-list accepted."); }
         catch (error) { if (!(error instanceof TypeError)) throw error; }
-        if (workspace.diagnostics().views !== before.views || host.childNodes.length) throw new Error("Invalid mount leaked a view or DOM.");
+        if (workspace.metrics().views !== before.views || host.childNodes.length) throw new Error("Invalid mount leaked a view or DOM.");
         const editor = mountTextEditor(host, workspace, resource.id, { ariaLabel: "Warning source", settings: { characterWarnings: enabled } });
         editor.decorations.addProvider({ order: 0, provide: line => [{ from: line.from, to: line.to, className: "fixture-color" }] });
         window.warningFixture = { workspace, editor, resource: resource.id, host,
@@ -67,8 +67,8 @@ test("warning policy composes with colors and selection; captures expire on edit
         const f = window.warningFixture, capture = f.editor.characterWarnings.query(0, 5)!;
         f.editor.dispose(); const configured = f.editor.configure({ characterWarnings: true }), query = f.editor.characterWarnings.query(0, 5);
         f.workspace.release(f.resource, { discard: true });
-        return { current: capture.isCurrent(), configured, query, configuration: f.editor.settings().characterWarnings, views: f.workspace.diagnostics().views,
-            subscriptions: f.workspace.diagnostics().subscriptions, children: f.host.childNodes.length };
+        return { current: capture.isCurrent(), configured, query, configuration: f.editor.settings().characterWarnings, views: f.workspace.metrics().views,
+            subscriptions: f.workspace.metrics().subscriptions, children: f.host.childNodes.length };
     });
     expect(end).toEqual({ current: false, configured: { status: "stale" }, query: null, configuration: false, views: 0, subscriptions: 0, children: 0 });
 });

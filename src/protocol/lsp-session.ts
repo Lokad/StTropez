@@ -515,7 +515,7 @@ export class LspSession {
                         // notify validates/encodes before sending; transport failures dispose RPC.
                         // Escaped text or range overhead can make the other encoding smaller.
                         const retryRanges = compact && hint?.before === old.index.buffer;
-                        if ((!retryRanges && changes.length < 2) || rpc.snapshot().disposed || !(error instanceof TypeError || error instanceof RangeError)) throw error;
+                        if ((!retryRanges && changes.length < 2) || rpc.metrics().disposed || !(error instanceof TypeError || error instanceof RangeError)) throw error;
                         changes = await lspTextChanges(old.index, snapshot.buffer, cooperate, retryRanges ? hint : undefined);
                         this.#ready(epoch); if (!valid()) { this.#dirty.add(uri); continue; }
                         send();
@@ -537,7 +537,7 @@ export class LspSession {
         }
     }
     #failDocument(entry: Entry, cause: unknown, epoch: number): void {
-        const rpc = this.#ready(epoch); if (rpc.snapshot().disposed) throw cause;
+        const rpc = this.#ready(epoch); if (rpc.metrics().disposed) throw cause;
         const snapshot = entry.snapshot, error = new RpcError(rpcCodes.pendingLimit, `LSP synchronization failed for ${snapshot.uri}: ${asError(cause).message}`);
         if (this.#remote.get(snapshot.uri)?.entry === entry) {
             rpc.notify(didCloseMethod, { textDocument: { uri: snapshot.uri } }); this.#remote.delete(snapshot.uri);
@@ -694,8 +694,8 @@ export class LspSession {
         if (this.#phase === "disposed" || this.#scope.deferCleanup(() => this.dispose())) return;
         this.#drop(new Error("LSP session disposed."), true);
     }
-    snapshotOwnership(): Readonly<{ documents: number; remoteDocuments: number; registrations: number; subscriptions: number; scheduledTasks: number; pendingDocumentRequests: number; pendingRequests: number; incomingRequests: number }> {
-        const rpc = this.#rpc?.snapshot(); return Object.freeze({ documents: this.#documents.size, remoteDocuments: this.#remote.size, registrations: this.#registrations.size, subscriptions: this.#scope.subscriptionCount(),
+    metrics(): Readonly<{ documents: number; remoteDocuments: number; registrations: number; subscriptions: number; scheduledTasks: number; pendingDocumentRequests: number; pendingRequests: number; incomingRequests: number }> {
+        const rpc = this.#rpc?.metrics(); return Object.freeze({ documents: this.#documents.size, remoteDocuments: this.#remote.size, registrations: this.#registrations.size, subscriptions: this.#scope.subscriptionCount(),
             scheduledTasks: this.#pauses.size + Number(!!this.#scheduled), pendingDocumentRequests: this.#documentCalls.size, pendingRequests: rpc?.pendingRequests ?? 0, incomingRequests: rpc?.incomingRequests ?? 0 });
     }
 }

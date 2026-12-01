@@ -27,7 +27,7 @@ test("fixture diagnostics address the requested URI and reject missing, unknown 
         uri: uri,
         languageId: "fixture",
     });
-    defer(() => assert.equal(workspace.diagnostics().leases, 0));
+    defer(() => assert.equal(workspace.metrics().leases, 0));
     const owner = new LspWorkspace(workspace, { connect: () => openWebSocketTransport(url), diagnostics: true,
         schedule: (ms, callback) => { const timer = setTimeout(callback, ms); return () => clearTimeout(timer); } });
     defer(() => owner.dispose());
@@ -76,7 +76,7 @@ test("generic host profile joins selector registration, space-triggered lazy sni
         uri: "host+fixture:other",
         languageId: "other",
     });
-    defer(() => assert.equal(workspace.diagnostics().leases, 0));
+    defer(() => assert.equal(workspace.metrics().leases, 0));
     const document = () => workspace.document(source.id), snapshots = () => [document()];
     const owner = new LspWorkspace(workspace, {
         connect: () => openWebSocketTransport(url), initializationOptions: { fixtureHostProfile: true },

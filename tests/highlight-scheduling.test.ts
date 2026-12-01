@@ -56,6 +56,6 @@ test("occurrences coalesce refreshes and bound busy retries from the actual debo
             await settled(); assert.equal(controller.getSnapshot().items.length, 0);
             controller.refresh(); assert.equal(tasks.size, 1);
         } finally { stopReady(); language.dispose(); layers.dispose(); view.dispose(); await f.provider.flush(); }
-        assert.equal(tasks.size, 0); assert.equal(f.workspace.diagnostics().leases, 0);
+        assert.equal(tasks.size, 0); assert.equal(f.workspace.metrics().leases, 0);
     }
 });

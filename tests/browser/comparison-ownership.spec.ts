@@ -75,12 +75,12 @@ test("independent comparison modules share workspace identity and release retain
         const current = workspace.resource(one.panes.reference.view.documentId), currentLease = workspace.acquire(current.id);
         one.dispose(); one.dispose(); two.dispose(); stopInventory();
         const afterDestroy = { children: host.childElementCount, controllers: [one.controller.getSnapshot().status, two.controller.getSnapshot().status],
-            leases: workspace.diagnostics().leases, views: workspace.diagnostics().views, subscriptions: workspace.diagnostics().subscriptions,
+            leases: workspace.metrics().leases, views: workspace.metrics().views, subscriptions: workspace.metrics().subscriptions,
             retained: [old.getSnapshot().state, current.getSnapshot().state] };
         oldLease.release(); currentLease.release(); await Promise.resolve();
-        const afterRelease = { documents: workspace.diagnostics().documents, retained: [old.getSnapshot().state, current.getSnapshot().state] };
+        const afterRelease = { documents: workspace.metrics().documents, retained: [old.getSnapshot().state, current.getSnapshot().state] };
         view.dispose(); workspace.release(source.id); host.remove(); secondHost.remove();
-        return { distinct, internal, hiddenThroughout, afterRefresh, afterDestroy, afterRelease, leases: workspace.diagnostics().leases };
+        return { distinct, internal, hiddenThroughout, afterRefresh, afterDestroy, afterRelease, leases: workspace.metrics().leases };
     });
     expect(result).toEqual({ distinct: true, internal: true, hiddenThroughout: true, afterRefresh: { stable: true, oldText: "head\n  needle\nend", text: "head\n  needle\nend\nneedle", retiredRejected: true, rulers: [72], query: "needle", folded: true, collapsed: 1, defaultWorking: true, activeReference: true },
         afterDestroy: { children: 0, controllers: ["disposed", "disposed"], leases: 3, views: 1, subscriptions: 0, retained: ["ready", "ready"] },
@@ -234,24 +234,24 @@ test("browser comparison work yields with large requested budgets and cancels it
                 clockRate = rate;
                 const workspace = new Workspace(), source = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "budget", variant: "working" }, text: "working" });
                 const host = document.createElement("section"); document.body.append(host);
-                const baseline = { buffer: TextBuffer.from("baseline"), version: "one" }, before = workspace.diagnostics();
+                const baseline = { buffer: TextBuffer.from("baseline"), version: "one" }, before = workspace.metrics();
                 // Clamping must not make invalid public input acceptable or leak a mount.
                 for (const invalid of [255, 256.5, Infinity, NaN]) {
                     let rejected = false; try { mountTextComparison(host, workspace, { working: source.id, baseline }, { workBudget: invalid }); } catch (error) { rejected = error instanceof RangeError; }
-                    if (!rejected || host.childElementCount || workspace.diagnostics().leases !== before.leases) throw new Error("Invalid mount budget was accepted or leaked ownership.");
+                    if (!rejected || host.childElementCount || workspace.metrics().leases !== before.leases) throw new Error("Invalid mount budget was accepted or leaked ownership.");
                 }
                 const mounted = mountTextComparison(host, workspace, { working: source.id, baseline }, requested === undefined ? {} : { workBudget: requested });
                 try {
                     now = calls = work = 0;
                     const queued = tasks.entries().next().value; if (!queued) throw new Error("Missing comparison work.");
                     tasks.delete(queued[0]); queued[1]();
-                    const pending = tasks.size, measured = mounted.getDiagnostics(), prior = calls; mounted.dispose();
-                    const terminal = mounted.getDiagnostics();
+                    const pending = tasks.size, measured = mounted.metrics(), prior = calls; mounted.dispose();
+                    const terminal = mounted.metrics();
                     if (terminal.maxStepMs !== measured.maxStepMs || terminal.totalStepMs !== measured.totalStepMs || !mounted.getSnapshot().disposed)
                         throw new Error("Disposal lost comparison measurements or terminal presentation state.");
                     for (const run of tasks.values()) run();
                     results.push({ requested: requested ?? null, clockRate, calls, elapsed: measured.maxStepMs, work, pending,
-                        cancelled: tasks.size === 0 && calls === prior && workspace.diagnostics().leases === 0 && workspace.diagnostics().subscriptions === 0 });
+                        cancelled: tasks.size === 0 && calls === prior && workspace.metrics().leases === 0 && workspace.metrics().subscriptions === 0 });
                 } finally { mounted.dispose(); workspace.release(source.id, { discard: true }); host.remove(); }
             }
         } finally {
@@ -288,7 +288,7 @@ test("typing below an aligned gap keeps the scrolled row in place on every paint
         const settle = async () => {
             for (let frame = 0; frame < 120; frame++) {
                 await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-                const state = comparison.getDiagnostics();
+                const state = comparison.metrics();
                 if (state.alignment.status === "ready" && !state.pendingScroll && !viewport.activity().pending
                     && !comparison.panes.reference.viewport.activity().pending) return;
             }
@@ -425,7 +425,7 @@ test("saved review follows canonical acknowledgements and adoptions without repl
                 review.controller.replaceBaseline("saved");
                 return { peer, stable: pane === review.panes.reference };
             },
-            dispose() { review.dispose(); workspace.release(file.id); host.remove(); return workspace.diagnostics().views; },
+            dispose() { review.dispose(); workspace.release(file.id); host.remove(); return workspace.metrics().views; },
         };
     });
     await expect.poll(() => fixture.evaluate(f => f.ready())).toBe(true);
