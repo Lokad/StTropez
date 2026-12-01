@@ -248,13 +248,13 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
     function render(): void {
         if (disposed) return; state = comparisonState();
         if (state.baseline && !referenceEditor()) {
-            if (!referenceId) display = workspace.createTextResource(workspace.createResourceKey("comparison", "baseline"), "Comparison baseline",
-                {
-                    value: state.baseline.buffer,
-                    serverVersion: state.baseline.version,
-                    capabilities: { edit: [], save: false },
-                    visibility: "internal",
-                });
+            if (!referenceId) display = workspace.createTextResource({
+                title: "Comparison baseline",
+                text: state.baseline.buffer,
+                serverVersion: state.baseline.version,
+                capabilities: { edit: [], save: false },
+                visibility: "internal",
+            });
             const mounted = mountEditor(referencePane.content, workspace, referenceId ?? display!.id, {
                 ariaLabel: strings.text("Comparison baseline source"), readOnly: true, ...paneOptions,
             }, presentation("baseline"));

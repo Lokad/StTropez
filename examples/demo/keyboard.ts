@@ -46,8 +46,9 @@ function traceEvent(event: Event, target: "editor" | "plain") {
 
 function mount(step: KeyboardStep) {
     const workspace = new Workspace();
-    const file = workspace.createTextResource({ scope: "keyboard", resource: step.id, variant: "working" }, "Sample", {
-        value: step.seed ?? ""
+    const file = workspace.createTextResource({
+        title: "Sample",
+        text: step.seed ?? ""
     });
     const editor = mountTextEditor(pane, workspace, file.id, {
         ariaLabel: "Sample editor",

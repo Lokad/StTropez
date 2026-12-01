@@ -31,7 +31,7 @@ function selectedFindQuery(source: TextEditor, regex: boolean): string | undefin
     const { anchor, head } = source.view.getSnapshot().selection;
     const limit = 4096;
     if (Math.abs(head - anchor) > limit) return;
-    const buffer = source.workspace.document(source.view.documentId).buffer;
+    const buffer = source.document().buffer;
     const text = anchor === head ? identifierAt(buffer, head, limit)
         : buffer.slice(Math.min(anchor, head), Math.max(anchor, head));
     if (!text || /[\r\n]/.test(text)) return;
@@ -175,7 +175,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
     function render() {
         const state = find?.getSnapshot();
         const readOnly = !!target?.getSnapshot().readOnlyReason;
-        const label = target && (options.targetLabel?.(target) ?? target.workspace.document(target.view.documentId).title);
+        const label = target && (options.targetLabel?.(target) ?? target.document().title);
         name.textContent = readOnly ? label + " · " + text("read-only") : "";
         const message = state ? strings.findStatus(state) : "";
         status.textContent = message;

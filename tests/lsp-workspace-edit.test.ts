@@ -8,8 +8,11 @@ import { LspLineIndex, RpcError } from "../src/protocol/index.ts";
 import type { LspWorkspaceEdit } from "../src/protocol/index.ts";
 
 function fixture(t: TestContext, text = "alpha\nbeta") {
-    const workspace = new Workspace(), resources = ["Source", "Unmounted"].map(name => workspace.createTextResource(
-        { scope: "edit", resource: name, variant: "working" }, name, { value: text }));
+    const workspace = new Workspace(), resources = ["Source", "Unmounted"].map(name => workspace.createTextResource({
+        title: name,
+        key: { scope: "edit", resource: name, variant: "working" },
+        text,
+    }));
     const documents = resources.map(resource => workspace.document(resource.id));
     const leases = resources.map(resource => workspace.acquire(resource.id));
     t.after(() => {
@@ -82,7 +85,7 @@ test("workspace-edit preflight and core validation refuse a bad last target with
     f.workspace.setCapabilities(f.resources[1]!.id, { edit: ["human"], save: true });
     reject(plan, /read-only/);
     f.workspace.setCapabilities(f.resources[1]!.id, { edit: ["human", "host"], save: true });
-    const foreign = new Workspace(), foreignId = foreign.createDocument({ scope: "foreign", resource: "source", variant: "working" }, "Foreign", "text"), foreignView = foreign.createDocumentView(foreignId);
+    const foreign = new Workspace(), foreignId = foreign.createTextResource({ title: "Foreign", key: { scope: "foreign", resource: "source", variant: "working" }, text: "text" }).id, foreignView = foreign.createDocumentView(foreignId);
     try { assert.throws(() => applyLspWorkspaceEdit(f.workspace, plan, { ...options, view: foreignView }), /view/); unchanged(); } finally { foreignView.dispose(); }
     const empty = await capture(f.documents, [[], []]);
     assert.deepEqual(applyLspWorkspaceEdit(f.workspace, empty, options), []); unchanged();

@@ -7,15 +7,15 @@ import type { CorpusId } from "../workloads.ts";
 import { viewportSettled } from "../readiness.ts";
 import "./style.css";
 
-const workspace = new Workspace(), source = workspace.createTextResource({ scope: "viewport", resource: "source", variant: "working" }, "Source", { value: corpus("lines-10000") });
-const progress = workspace.createTextResource({ scope: "viewport", resource: "progress", variant: "working" }, "Progress", { value: "0" });
+const workspace = new Workspace(), source = workspace.createTextResource({ title: "Source", key: { scope: "viewport", resource: "source", variant: "working" }, text: corpus("lines-10000") });
+const progress = workspace.createTextResource({ title: "Progress", key: { scope: "viewport", resource: "progress", variant: "working" }, text: "0" });
 const pane = (name: string) => document.getElementById(name)!;
 const views = { primary: mountTextViewport(pane("primary"), workspace, source.id, { ariaLabel: "Primary text viewport" }),
     secondary: mountTextViewport(pane("secondary"), workspace, source.id, { ariaLabel: "Secondary text viewport" }) };
 let ticks = 0, timer: ReturnType<typeof setInterval> | undefined, disposed = false;
 const listeners = new AbortController();
 function edit(expectedRevision: number, edits: readonly TextEdit[]) {
-    return workspace.edit({ documentId: source.id, expectedRevision, edits, origin: "host", history: { kind: "live" } });
+    return workspace.edit({ documentId: source.id, expectedRevision, edits, origin: "host", kind: "live" });
 }
 function load(id: CorpusId) {
     if (!corpusIds.includes(id)) throw new RangeError("Unknown workload.");
@@ -47,7 +47,7 @@ const unsubscribe = documentState.subscribe(status); status();
 const fixture = { ready: true, load, edit, background,
     bindLanguage: (uri: string) => workspace.setDocumentLanguage(source.id, { uri, languageId: "typescript" }),
     get settled() { return !disposed && viewportSettled(views.primary) && viewportSettled(views.secondary); },
-    reload: (value: string) => workspace.beginLoad(source).accept({ value }),
+    reload: (value: string) => workspace.beginLoad(source.id).accept({ value }),
     select: (which: "primary" | "secondary", ranges: readonly Selection[], primary = 0) => views[which].view.setSelections({ expectedRevision: workspace.document(source.id).revision, ranges, primary }),
     capture: (which: "primary" | "secondary") => views[which].captureView(),
     restore: (which: "primary" | "secondary", state: ViewState) => views[which].restoreView(state),

@@ -39,14 +39,24 @@ test("links and definitions retry a failed presentation and keep the requesting 
         const { mountNavigationPanel } = await import(path + "panel.js") as typeof import("../fixtures/hosts/navigation-panel.ts");
         const { HostDocumentLinks } = await import(path + "links.js") as typeof import("../fixtures/hosts/document-links.ts");
         const { mountDocumentLinksPanel } = await import(path + "linkPanel.js") as typeof import("../fixtures/hosts/document-links-panel.ts");
-        const ws = new Workspace(), source = ws.createTextResource({ scope: "host", resource: "main", variant: "working" }, "Main",
-            { value: "Currency", language: { uri: "project:main", languageId: "generic" } });
+        const ws = new Workspace(), source = ws.createTextResource({
+            title: "Main",
+            key: { scope: "host", resource: "main", variant: "working" },
+            text: "Currency",
+            uri: "project:main",
+            languageId: "generic",
+        });
         const editor = mountTextEditor(document.getElementById("source")!, ws, source.id, { ariaLabel: "Main" });
         const url = new URL("/lsp-fixture", location.href); url.protocol = "ws:";
         const provider = new BrowserLspWorkspace(ws, { connect: signal => openWebSocketTransport(url.href, { signal }),
             resolveTarget: async uri => uri === "library:types" ? { text: "// declarations\ntype Currency = string", languageId: "generic" } : undefined });
-        const module = ws.createTextResource({ scope: "host", resource: "currency", variant: "working" }, "Currency module",
-            { value: "export const currency = 1;", language: { uri: "project:currency", languageId: "generic" } });
+        const module = ws.createTextResource({
+            title: "Currency module",
+            key: { scope: "host", resource: "currency", variant: "working" },
+            text: "export const currency = 1;",
+            uri: "project:currency",
+            languageId: "generic",
+        });
         let destination: typeof editor | undefined;
         const attempted = new Set<string>();
         const panes = createNavigationHost({ workspace: ws, canCapture: () => true, present: id => {
@@ -55,7 +65,7 @@ test("links and definitions retry a failed presentation and keep the requesting 
             destination?.dispose();
             return destination = mountTextEditor(document.getElementById("destination")!, ws, id, { ariaLabel: label });
         } });
-        const notes = ws.createTextResource({ scope: "host", resource: "notes", variant: "working" }, "Notes", { value: "Plain text" });
+        const notes = ws.createTextResource({ title: "Notes", key: { scope: "host", resource: "notes", variant: "working" }, text: "Plain text" });
         const notesEditor = mountTextEditor(document.body.appendChild(document.createElement("div")), ws, notes.id, { ariaLabel: "Notes" });
         // The host closes an unrelated, non-language pane while the declaration lookup is in flight.
         const host = new HostNavigationTools(panes, { provider, prepare: () => async () => { notesEditor.dispose(); } });

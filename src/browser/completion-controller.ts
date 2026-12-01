@@ -323,7 +323,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
         const first = plan.snippet?.[0];
         const before = currentView();
         try { result = workspace.edit({ documentId, expectedRevision: captured.revision, origin: "human", edits: plan.edits, view: editor.view,
-            selectionSet: plan.selectionSet, history: { kind: "replace" } }); } finally { applying = false; }
+            selectionSet: plan.selectionSet, kind: "replace" }); } finally { applying = false; }
         if (result.status !== "done") { closeList("rejected", result.status === "stale" ? "stale-revision" : result.reason); return false; }
         if (parent && fieldPlan) snippet = { ...parent, stops: fieldPlan.stops, revision: result.value };
         else if (first && first.index !== 0) snippet = { stops: plan.snippet!, active: 0, revision: result.value, authority: authority(),
@@ -393,7 +393,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
         catch (error) { if (!(error instanceof RangeError)) throw error; publish("rejected"); return false; }
         if (!plan) return false; cancelAuto(); release(); applying = true;
         let result;
-        try { result = workspace.edit({ documentId, expectedRevision: document.revision, origin: "human", edits: plan.edits, selectionSet: plan.selectionSet, view: editor.view, history: { kind: "replace" } }); }
+        try { result = workspace.edit({ documentId, expectedRevision: document.revision, origin: "human", edits: plan.edits, selectionSet: plan.selectionSet, view: editor.view, kind: "replace" }); }
         finally { applying = false; }
         if (result.status !== "done") return false;
         snippet = { ...captured, stops: plan.stops, revision: result.value }; publish("snippet"); editor.focus(); return true;

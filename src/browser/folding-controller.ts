@@ -39,7 +39,7 @@ export function createFoldingController(editor: TextEditor, discover: FoldDiscov
     let initialGroup = options.initiallyCollapseGroup;
     if (!Number.isFinite(delay) || delay < 0) invalidRange("fold discovery delay");
     const notifications = workspace.createNotificationScope();
-    const cell = new Store<FoldingStatus>(Object.freeze({ status: "pending", revision: workspace.document(view.documentId).revision,
+    const cell = new Store<FoldingStatus>(Object.freeze({ status: "pending", revision: editor.document().revision,
         regions: 0, collapsed: 0, groups: emptyList, message: "Discovering folds…" }), notifications);
     const listeners = new AbortController(), runner = createCooperativeRunner(win);
     let disposed = false;
@@ -60,7 +60,7 @@ export function createFoldingController(editor: TextEditor, discover: FoldDiscov
     const later = runner.schedule;
     const current = (capture: NonNullable<typeof job>) => {
         if (job !== capture || !available()) return false;
-        const document = workspace.document(view.documentId);
+        const document = editor.document();
         return document.buffer === capture.document.buffer && document.revision === capture.document.revision;
     };
     const fail = (capture: NonNullable<typeof job>, error: unknown) => {
@@ -97,7 +97,7 @@ export function createFoldingController(editor: TextEditor, discover: FoldDiscov
     const start = () => {
         if (!available()) { cancel(); return; }
         if (busy()) { later(start, 16); return; }
-        const capture = { document: workspace.document(view.documentId), abort: new AbortController() };
+        const capture = { document: editor.document(), abort: new AbortController() };
         job = capture;
         void Promise.resolve().then(() => current(capture) ? discover(capture.document, capture.abort.signal, editor.settings().language.tabSize) : []).then(result => {
             if (!current(capture)) { if ("next" in result) result.dispose(); return; }
@@ -110,7 +110,7 @@ export function createFoldingController(editor: TextEditor, discover: FoldDiscov
     const commandTargets = (command: FoldCommand, group?: string) => {
         const collapsed = command.startsWith("fold.expand");
         const atCaret = !command.endsWith("-all");
-        const line = atCaret ? workspace.document(view.documentId).buffer.lineAt(view.getSnapshot().selection.head) : undefined;
+        const line = atCaret ? editor.document().buffer.lineAt(view.getSnapshot().selection.head) : undefined;
         return matchingFoldIds(view.folding.getSnapshot().index, collapsed, group, line);
     };
     const runCommand = (command: FoldCommand, group: unknown, activate = true): boolean => {
@@ -126,7 +126,7 @@ export function createFoldingController(editor: TextEditor, discover: FoldDiscov
         const applied = view.folding.setCollapsed(before, candidates, collapse, { moveHiddenCarets: activate });
         if (applied && activate) {
             // A nonempty selection can intentionally end in the hidden body.
-            const buffer = workspace.document(view.documentId).buffer;
+            const buffer = editor.document().buffer;
             const head = view.getSnapshot().selection.head;
             const hidden = view.folding.getSnapshot().index.hiddenBy(buffer.lineAt(head));
             editor.viewport.revealOffset(hidden ? lineContentEnd(buffer, hidden.lineFrom) : head);

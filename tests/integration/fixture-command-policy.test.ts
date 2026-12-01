@@ -51,8 +51,13 @@ test("project expiry before registration prevents dispatch and expiry during reg
     const client = createLspProjectClient({ provider: f.owner, reviewCommand: "fixture.review", statusCommand: "fixture.status",
         beforeRequest: session => requireDone(session.request("fixture/reviewRegistration", { registered: true })) });
     environment.defer(() => client.dispose());
-    const source = f.workspace.createTextResource({ scope: "project", resource: "source", variant: "working" }, "Source",
-        { value: "abc", language: { uri: "generic:source", languageId: "generic" } });
+    const source = f.workspace.createTextResource({
+        title: "Source",
+        key: { scope: "project", resource: "source", variant: "working" },
+        text: "abc",
+        uri: "generic:source",
+        languageId: "generic",
+    });
     const document = f.workspace.document(source.id);
     const input = { kind: "register" as const, documents: [{ document: document.id, revision: document.revision, length: 3 }], delay: 0 };
     let current = true;

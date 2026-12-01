@@ -72,7 +72,7 @@ test("selection replacement plans preserve original coordinates, per-range text 
 });
 
 test("atomic multi-range typing groups shared undo and maps independent retained views", () => {
-    const workspace = new Workspace(), source = workspace.createTextResource({ scope: "multi", resource: "source", variant: "working" }, "Source", { value: "alpha beta gamma" });
+    const workspace = new Workspace(), source = workspace.createTextResource({ title: "Source", key: { scope: "multi", resource: "source", variant: "working" }, text: "alpha beta gamma" });
     const document = () => workspace.document(source.id), primary = workspace.createDocumentView(source.id,
         createSelectionSet(16, [{ anchor: 0, head: 5 }, { anchor: 16, head: 11 }], 1));
     const secondary = workspace.createDocumentView(source.id, createSelectionSet(16, [{ anchor: 6, head: 10 }, { anchor: 5, head: 5 }], 0));
@@ -80,7 +80,7 @@ test("atomic multi-range typing groups shared undo and maps independent retained
     const deliveries: { state: ReturnType<typeof primary.getSnapshot>; revision: number; length: number }[] = [];
     const stop = primary.subscribe(() => { deliveries.push({ state: primary.getSnapshot(), revision: document().revision, length: document().buffer.length }); });
     const edit = (insert: string) => { const current = document(), plan = planSelectionEdits(current.buffer.length, primary.getSnapshot().selectionSet, insert);
-        return workspace.edit({ documentId: source.id, expectedRevision: current.revision, origin: "human", view: primary, ...plan, history: { kind: "typing", group: "continuous" } }); };
+        return workspace.edit({ documentId: source.id, expectedRevision: current.revision, origin: "human", view: primary, ...plan, kind: "typing", group: "continuous" }); };
     assert.equal(edit("X").status, "done"); assert.deepEqual(endpoints(secondary.getSnapshot().selectionSet), [[1, 1], [2, 6]]);
     assert.equal(edit("Y").status, "done"); assert.equal(deliveries.length, 2);
     assert.equal(document().buffer.slice(0, document().buffer.length), "XY beta XY"); assert.deepEqual(endpoints(primary.getSnapshot().selectionSet), [[2, 2], [10, 10]]);
@@ -102,8 +102,8 @@ test("atomic multi-range typing groups shared undo and maps independent retained
 });
 
 test("invalid, stale and unauthorized multi-range results cannot partially publish a document batch", () => {
-    const workspace = new Workspace(), first = workspace.createTextResource({ scope: "multi", resource: "a", variant: "working" }, "A", { value: "abcd" }),
-        second = workspace.createTextResource({ scope: "multi", resource: "b", variant: "working" }, "B", { value: "wxyz" });
+    const workspace = new Workspace(), first = workspace.createTextResource({ title: "A", key: { scope: "multi", resource: "a", variant: "working" }, text: "abcd" }),
+        second = workspace.createTextResource({ title: "B", key: { scope: "multi", resource: "b", variant: "working" }, text: "wxyz" });
     const a = workspace.createDocumentView(first.id), b = workspace.createDocumentView(second.id), snapshot = workspace.getSnapshot(), view = a.getSnapshot();
     const request = { documentId: first.id, expectedRevision: 0, origin: "human" as const, view: a, edits: [{ from: 0, to: 1, insert: "A" }] };
     assert.throws(() => workspace.editDocuments([request, { ...request, documentId: second.id, view: b, selectionSet: { ranges: [{ anchor: 8, head: 8 }], primary: 0 } }]), RangeError);
@@ -118,11 +118,11 @@ test("invalid, stale and unauthorized multi-range results cannot partially publi
 });
 
 test("selection-only changes seal their own typing group even when another batch participant changes text", () => {
-    const workspace = new Workspace(), a = workspace.createTextResource({ scope: "multi", resource: "a", variant: "working" }, "A", { value: "abcd" }),
-        b = workspace.createTextResource({ scope: "multi", resource: "b", variant: "working" }, "B", { value: "other" });
+    const workspace = new Workspace(), a = workspace.createTextResource({ title: "A", key: { scope: "multi", resource: "a", variant: "working" }, text: "abcd" }),
+        b = workspace.createTextResource({ title: "B", key: { scope: "multi", resource: "b", variant: "working" }, text: "other" });
     const view = workspace.createDocumentView(a.id, createSelectionSet(4, [{ anchor: 0, head: 0 }, { anchor: 4, head: 4 }], 1));
     const type = (insert: string) => { const current = workspace.document(a.id), plan = planSelectionEdits(current.buffer.length, view.getSnapshot().selectionSet, insert);
-        workspace.edit({ documentId: a.id, expectedRevision: current.revision, origin: "human", view, ...plan, history: { kind: "typing", group: "same" } }); };
+        workspace.edit({ documentId: a.id, expectedRevision: current.revision, origin: "human", view, ...plan, kind: "typing", group: "same" }); };
     type("X"); const unchanged = view.getSnapshot();
     assert.equal(view.setSelections({ expectedRevision: 1, ranges: unchanged.selectionSet.ranges, primary: unchanged.selectionSet.primary }), true); assert.strictEqual(view.getSnapshot(), unchanged);
     const selections = createSelectionSet(6, [{ anchor: 1, head: 1 }, { anchor: 3, head: 3 }, { anchor: 6, head: 6 }], 2);
@@ -136,7 +136,7 @@ test("selection-only changes seal their own typing group even when another batch
 });
 
 test("history bounds include captured selection ranges independently of changed text units", () => {
-    const workspace = new Workspace({ history: { maxSelectionRanges: 4 } }), source = workspace.createTextResource({ scope: "multi", resource: "limited", variant: "working" }, "Source", { value: "abc" });
+    const workspace = new Workspace({ history: { maxSelectionRanges: 4 } }), source = workspace.createTextResource({ title: "Source", key: { scope: "multi", resource: "limited", variant: "working" }, text: "abc" });
     const view = workspace.createDocumentView(source.id, createSelectionSet(3, [{ anchor: 0, head: 0 }, { anchor: 3, head: 3 }]));
     const type = () => { const current = workspace.document(source.id), plan = planSelectionEdits(current.buffer.length, view.getSnapshot().selectionSet, "x");
         workspace.edit({ documentId: source.id, expectedRevision: current.revision, origin: "human", view, ...plan }); };
@@ -145,7 +145,7 @@ test("history bounds include captured selection ranges independently of changed 
     type(); assert.equal(workspace.observeHistory(source.id).getSnapshot().undoDepth, 0);
     assert.throws(() => new Workspace({ history: { maxSelectionRanges: -1 } }), RangeError);
     view.dispose(); workspace.release(source.id, { discard: true });
-    const bounded = new Workspace({ history: { maxSelectionRanges: 6 } }), other = bounded.createTextResource({ scope: "multi", resource: "trim", variant: "working" }, "Source", { value: "abc" });
+    const bounded = new Workspace({ history: { maxSelectionRanges: 6 } }), other = bounded.createTextResource({ title: "Source", key: { scope: "multi", resource: "trim", variant: "working" }, text: "abc" });
     const retained = bounded.createDocumentView(other.id, createSelectionSet(3, [{ anchor: 0, head: 0 }, { anchor: 3, head: 3 }]));
     const append = (text: string) => { const d = bounded.document(other.id), plan = planSelectionEdits(d.buffer.length, retained.getSnapshot().selectionSet, text);
         bounded.edit({ documentId: other.id, expectedRevision: d.revision, origin: "human", view: retained, ...plan }); };
@@ -158,7 +158,7 @@ test("history bounds include captured selection ranges independently of changed 
 });
 
 test("seeded selection replacements and shared history match an independent string oracle", () => {
-    const workspace = new Workspace(), source = workspace.createTextResource({ scope: "multi", resource: "oracle", variant: "working" }, "Source", { value: "a😀\r\nβcdef".repeat(4) });
+    const workspace = new Workspace(), source = workspace.createTextResource({ title: "Source", key: { scope: "multi", resource: "oracle", variant: "working" }, text: "a😀\r\nβcdef".repeat(4) });
     const view = workspace.createDocumentView(source.id), states: { before: string; after: string; beforeSet: SelectionSet; afterSet: SelectionSet }[] = [];
     let text = "a😀\r\nβcdef".repeat(4), seed = 0x517ab;
     const next = () => (seed = nextSeed(seed));

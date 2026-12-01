@@ -10,12 +10,13 @@ const options = new URL(location.href).searchParams;
 const fixedRevisions = options.get("mode") === "revisions";
 const workspace = new Workspace();
 const workingBuffer = TextBuffer.from("const title = 'Working';\r\n// shared separator\r\nconst count = 2;\r\n// shared boundary\r\n\treturn title;\r\n// working note\r\n");
-const resource = workspace.createTextResource({ scope: "fixture", resource: "working", variant: "source" }, "Working source",
-    {
-        value: workingBuffer,
-        serverVersion: fixedRevisions ? "saved-2" : "saved-1",
-        capabilities: fixedRevisions ? { edit: [], save: false } : undefined,
-    });
+const resource = workspace.createTextResource({
+    title: "Working source",
+    key: { scope: "fixture", resource: "working", variant: "source" },
+    text: workingBuffer,
+    serverVersion: fixedRevisions ? "saved-2" : "saved-1",
+    capabilities: fixedRevisions ? { edit: [], save: false } : undefined,
+});
 const customControls = options.get("controls") === "host";
 function mount() {
     return mountTextComparison(document.querySelector<HTMLElement>("#comparison")!, workspace, { working: resource.id, baseline: { buffer: TextBuffer.from("const title = 'Baseline';\r\n// shared separator\r\nconst count = 1;\r\n// shared boundary\r\n  return title;\r\n"),
@@ -51,7 +52,7 @@ document.querySelector("#accept")!.addEventListener("click", () => begin("accept
 document.querySelector("#finish-accept")!.addEventListener("click", () => finish("accept"));
 document.querySelector("#undo")!.addEventListener("click", () => history("undo")); document.querySelector("#redo")!.addEventListener("click", () => history("redo"));
 document.querySelector("#dispose")!.addEventListener("click", dispose);
-function setText(value: string) { const current = workspace.document(resource.id); return workspace.edit({ documentId: current.id, expectedRevision: current.revision, origin: "host", history: { kind: "replace" }, edits: [{ from: 0, to: current.buffer.length, insert: value }] }); }
+function setText(value: string) { const current = workspace.document(resource.id); return workspace.edit({ documentId: current.id, expectedRevision: current.revision, origin: "host", kind: "replace", edits: [{ from: 0, to: current.buffer.length, insert: value }] }); }
 function snapshot() {
     const state = comparison.controller.getSnapshot(), current = workspace.document(resource.id);
     return { status: state.status, generation: state.generation, selection: comparison.controller.view.getSnapshot().selection, baseline: state.baseline && { epoch: state.baseline.epoch, version: state.baseline.version, length: state.baseline.buffer.length },

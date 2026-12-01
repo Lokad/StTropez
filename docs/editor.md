@@ -279,6 +279,9 @@ the primary caret and call `refresh()` when lexical rules change.
 
 ### View state, activity and limits
 
+`editor.document()` reads the current document. `editor.caret()` returns the primary caret’s zero-based
+line and column, UTF-16 offset and revision.
+
 `restoreView(saved, { selection: "current" })` restores scroll on remount and keeps the live
 selection. `activity().input` is `"composing"` during native composition and `"host-insertion"` while a host owns a captured insertion.
 [View restoration](viewport.md#scrolling-and-saved-views) · [Interaction clocks](testing.md#measuring-an-interaction)

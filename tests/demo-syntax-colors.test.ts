@@ -11,7 +11,7 @@ const presented = (capture: DocumentSnapshot, from = 0, to = capture.buffer.leng
 
 test("provisional syntax survives UTF-16 line deletion and exact undo/redo without crossing document identity", () => {
     const workspace = new Workspace(), text = "// café 😀\r\nconst total = 42;\n// last\n";
-    const id = workspace.createDocument({ scope: "colors", resource: "source", variant: "working" }, "source", text);
+    const id = workspace.createTextResource({ title: "source", key: { scope: "colors", resource: "source", variant: "working" }, text }).id;
     const colors = new DemoSyntaxColors(), initial = workspace.document(id), spans = analyzeTypeScript(text).spans;
     colors.update(initial); colors.accept(initial, spans);
     const before = colors.decorate(presented(initial));
@@ -30,11 +30,11 @@ test("provisional syntax survives UTF-16 line deletion and exact undo/redo witho
         edits: [{ from: 0, to: 0, insert: "x" }], origin: "host" });
     const skipped = workspace.document(id); colors.update(skipped);
     assert.deepEqual(colors.decorate(presented(skipped)), [], "a skipped revision cannot be reconstructed from only its final change");
-    const other = workspace.createDocument({ scope: "colors", resource: "other", variant: "working" }, "other", text);
+    const other = workspace.createTextResource({ title: "other", key: { scope: "colors", resource: "other", variant: "working" }, text }).id;
     colors.update(workspace.document(other));
     assert.deepEqual(colors.decorate(presented(workspace.document(other))), []);
     assert.deepEqual(colors.decorate(presented(redone)), []);
-    const foreign = new Workspace(), reused = foreign.createDocument(initial.key, "same local IDs", text), current = foreign.document(reused);
+    const foreign = new Workspace(), reused = foreign.createTextResource({ title: "same local IDs", key: initial.key, text }).id, current = foreign.document(reused);
     assert.notEqual(current.id, initial.id); assert.equal(current.revision, initial.revision); assert.notEqual(current.key, initial.key);
     colors.accept(initial, spans); colors.update(current);
     assert.deepEqual(colors.decorate(presented(current)), [], "equal workspace-local IDs must not reuse another workspace's colors");
@@ -42,7 +42,7 @@ test("provisional syntax survives UTF-16 line deletion and exact undo/redo witho
 
 test("100k-token colors keep bounded row work through delayed analysis, deleted spans and fresh classifications", () => {
     const workspace = new Workspace(), text = "// x\n".repeat(100_000);
-    const id = workspace.createDocument({ scope: "colors", resource: "large", variant: "working" }, "large", text);
+    const id = workspace.createTextResource({ title: "large", key: { scope: "colors", resource: "large", variant: "working" }, text }).id;
     const colors = new DemoSyntaxColors(), initial = workspace.document(id), raw = new Uint32Array(300_000);
     for (let i = 0; i < 100_000; i++) raw.set([i * 5, 4, 1], i * 3);
     let reads = 0;
@@ -80,7 +80,7 @@ test("100k-token colors keep bounded row work through delayed analysis, deleted 
 
 test("fresh compiler classifications replace provisional colors after a multiline lexical change", () => {
     const workspace = new Workspace(), text = "const message = `Hello\nworld`;\nconst total = 42;";
-    const id = workspace.createDocument({ scope: "colors", resource: "multiline", variant: "working" }, "multiline", text);
+    const id = workspace.createTextResource({ title: "multiline", key: { scope: "colors", resource: "multiline", variant: "working" }, text }).id;
     const colors = new DemoSyntaxColors(), initial = workspace.document(id);
     colors.update(initial); colors.accept(initial, analyzeTypeScript(text).spans);
     workspace.edit({ documentId: id, expectedRevision: initial.revision, edits: [{ from: 0, to: 0, insert: "/* open\n" }], origin: "host" });

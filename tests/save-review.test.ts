@@ -6,8 +6,12 @@ import type { SaveResponse, SaveSubmission, TextTransaction } from "../src/index
 
 test("a failed write in a multi-file save leaves only the unacknowledged file dirty", async () => {
     const workspace = new Workspace();
-    const files = ["first", "second"].map(name => workspace.createTextResource(
-        { scope: "project", resource: name, variant: "working" }, name, { value: "", serverVersion: "v0" }));
+    const files = ["first", "second"].map(name => workspace.createTextResource({
+        title: name,
+        key: { scope: "project", resource: name, variant: "working" },
+        text: "",
+        serverVersion: "v0",
+    }));
     for (const file of files) workspace.replaceText(file.id, "edit", { expectedRevision: "latest", origin: "human", history: "record" });
     const results = await Promise.allSettled(files.map((file, index) => requireCapture(workspace.captureSave(file.id)).run(() => {
         if (index === 1) throw new Error("write failed");
@@ -21,7 +25,7 @@ test("a failed write in a multi-file save leaves only the unacknowledged file di
 });
 
 function fixture() {
-    const workspace = new Workspace(), source = workspace.createTextResource({ scope: "review", resource: "source", variant: "working" }, "Source", { value: "base", serverVersion: "v0" });
+    const workspace = new Workspace(), source = workspace.createTextResource({ title: "Source", key: { scope: "review", resource: "source", variant: "working" }, text: "base", serverVersion: "v0" });
     const edit = (text: string) => { const current = workspace.document(source.id); return workspace.edit({ documentId: current.id, expectedRevision: current.revision,
         origin: "human", edits: [{ from: 0, to: current.buffer.length, insert: text }] }); };
     return { workspace, source, edit, commands: new SaveHost() };
@@ -162,7 +166,7 @@ test("adopting a saved buffer publishes the revision, authority and mapped view 
 
 test("reviewed documents adopt together, reject a stale participant and share Undo", () => {
     const { workspace, source, edit } = fixture(); edit("local");
-    const helper = workspace.createTextResource({ scope: "review", resource: "helper", variant: "working" }, "Helper", { value: "helper", serverVersion: "v0" });
+    const helper = workspace.createTextResource({ title: "Helper", key: { scope: "review", resource: "helper", variant: "working" }, text: "helper", serverVersion: "v0" });
     const first = { documentId: source.id, expectedRevision: 1, text: "remote", serverVersion: "v2" };
     const second = { documentId: helper.id, expectedRevision: 0, text: "remote helper", serverVersion: "v2" };
     const options = { history: "record" as const };
@@ -184,7 +188,7 @@ test("reviewed documents adopt together, reject a stale participant and share Un
 
 test("a reviewed batch can mark local text saved while changing another document", () => {
     const { workspace, source, edit } = fixture(); edit("local");
-    const helper = workspace.createTextResource({ scope: "review", resource: "other", variant: "working" }, "Other", { value: "old" });
+    const helper = workspace.createTextResource({ title: "Other", key: { scope: "review", resource: "other", variant: "working" }, text: "old" });
     const doc = workspace.document(source.id), versions = [
         { documentId: helper.id, text: "new", serverVersion: "v2", expectedRevision: 0 },
         { documentId: source.id, text: doc.buffer, serverVersion: "v2", expectedRevision: doc.revision },

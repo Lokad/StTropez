@@ -583,7 +583,7 @@ presentationTest("fold labels describe the hidden imports and their changes in e
         const { Workspace, TextBuffer } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextComparison } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace();
-        const id = workspace.createDocument({ scope: "review", resource: "source", variant: "working" }, "source", "first\nnew\nshared\nlast");
+        const id = workspace.createTextResource({ title: "source", key: { scope: "review", resource: "source", variant: "working" }, text: "first\nnew\nshared\nlast" }).id;
         const host = document.body.appendChild(document.createElement("section"));
         host.style.height = "400px";
         const review = mountTextComparison(host, workspace, { working: id, baseline: { version: "1", buffer: TextBuffer.from("first\nold\nshared\nlast") } }, {

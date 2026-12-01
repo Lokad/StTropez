@@ -10,7 +10,7 @@ import { regexMatches, regexReplacement } from "../src/core/regex-search.ts";
 
 for (const terminal of ["ready", "failed", "cancelled"] as const)
 test(`unchanged regex transfer steps preserve snapshot identity and accumulated timing through ${terminal}`, async t => {
-    const workspace = new Workspace(), documentId = workspace.createDocument({ scope: "find", resource: "progress", variant: "working" }, "Source", "catcat");
+    const workspace = new Workspace(), documentId = workspace.createTextResource({ title: "Source", key: { scope: "find", resource: "progress", variant: "working" }, text: "catcat" }).id;
     const view = workspace.createDocumentView(documentId), tasks = new Map<number, () => void>();
     let serial = 0, now = 0, calls = 0, disposed = false, late: ((step: SearchStep) => void) | undefined;
     const owner = Object.assign(new EventTarget(), { defaultView: { performance: { now: () => now },
@@ -54,7 +54,7 @@ test(`unchanged regex transfer steps preserve snapshot identity and accumulated 
 });
 
 function fixture(text: string, supplied = true) {
-    const workspace = new Workspace(), source = workspace.createTextResource({ scope: "find", resource: "regex", variant: "working" }, "Source", { value: text });
+    const workspace = new Workspace(), source = workspace.createTextResource({ title: "Source", key: { scope: "find", resource: "regex", variant: "working" }, text });
     const view = workspace.createDocumentView(source.id), peer = workspace.createDocumentView(source.id);
     let serial = 0, focused = 0, composing = false, holdSecond = false, failPlan = false, backendDisposed = false;
     let badPlan: "range" | "empty" | undefined;
@@ -216,7 +216,7 @@ test("partial async regex plans respect selection, revision, composition, author
 
 test("a held replacement reply cannot edit a replacement document in the same pane", async () => {
     const f = fixture("cat cat");
-    const replacement = f.workspace.createTextResource({ scope: "find", resource: "replacement", variant: "working" }, "New source", { value: "cat cat" });
+    const replacement = f.workspace.createTextResource({ title: "New source", key: { scope: "find", resource: "replacement", variant: "working" }, text: "cat cat" });
     const view = f.workspace.createDocumentView(replacement.id);
     try {
         f.find.setFlags({ regularExpression: true });

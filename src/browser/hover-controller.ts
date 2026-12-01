@@ -164,7 +164,7 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
             if (!available()) return viewUnavailable;
             const selected = view.getSnapshot(), offset = anchor?.offset ?? selected.selection.head;
             if (anchor && anchor.revision !== selected.revision) return stale;
-            const doc = workspace.document(view.documentId);
+            const doc = editor.document();
             if (!isOffset(offset, doc.buffer.length) || view.folding.getSnapshot().index.hiddenBy(doc.buffer.lineAt(offset))) {
                 return refused("unavailable-position");
             }

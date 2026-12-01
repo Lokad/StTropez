@@ -102,8 +102,12 @@ test("the handbook's scripted provider opens a document and serves hover", async
     };
     const peer = hoverFixture(schedule);
     const workspace = new Workspace();
-    const file = workspace.createTextResource({ scope: "test", resource: "sample", variant: "working" }, "sample", {
-        value: "sample", language: { uri: "file:///sample.ts", languageId: "typescript" },
+    const file = workspace.createTextResource({
+        title: "sample",
+        key: { scope: "test", resource: "sample", variant: "working" },
+        text: "sample",
+        uri: "file:///sample.ts",
+        languageId: "typescript",
     });
     const provider = new LspWorkspace(workspace, { schedule, connect: async () => peer.transport });
     try {

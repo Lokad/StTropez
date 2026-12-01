@@ -21,7 +21,7 @@ test("typing keeps a chosen overload across provider reordering until the call n
     const lifetime = new AbortController();
     const registry = createCommandRegistry(false, () => true, () => () => true, (): TextEditor => editor);
     const editor = {
-        ...editorState({ focused: true }), workspace, view, element: root, signal: lifetime.signal, commands: registry.commands,
+        ...editorState({ focused: true }), workspace, view, document: f.document, element: root, signal: lifetime.signal, commands: registry.commands,
         activity: () => ({ input: "idle" }), viewport: { revealOffset() {} },
         onEditIntent(listen: (kind: "beforeinput") => void, signal: AbortSignal) {
             root.addEventListener("beforeinput", () => listen("beforeinput"), { signal });
@@ -44,7 +44,7 @@ test("typing keeps a chosen overload across provider reordering until the call n
         root.dispatchEvent(new Event("beforeinput"));
         const offset = before.selection.head;
         assert.ok(workspace.edit({ documentId: view.documentId, expectedRevision: before.revision, origin: "human", view,
-            history: { kind: "typing" }, edits: [{ from: offset, to: offset, insert: text }],
+            kind: "typing", edits: [{ from: offset, to: offset, insert: text }],
             selection: { head: offset + text.length, anchor: offset + text.length } }).status === "done");
         dispatchTypedText(editor.element, before, view.getSnapshot(), text);
         await settled();

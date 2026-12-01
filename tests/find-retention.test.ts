@@ -76,7 +76,7 @@ test("literal repair agrees with fresh search across batches, raw surrogate seam
     const random = (n: number) => { seed = nextSeed(seed); return (seed >>> 8) % n; };
     const alphabet = ["a", "b", " ", "K", "k", "𐐀", "𐐨", "\ud801", "\udc00", "\n", "\u0301", "\u200c", "_", "\r"];
     const text = (n: number) => Array.from({ length: n }, () => alphabet[random(alphabet.length)]!).join("");
-    const workspace = new Workspace(), documentId = workspace.createDocument({ scope: "find", resource: "differential", variant: "working" }, "Source", "");
+    const workspace = new Workspace(), documentId = workspace.createTextResource({ title: "Source", key: { scope: "find", resource: "differential", variant: "working" }, text: "" }).id;
     for (let trial = 0; trial < 2000; trial++) {
         const original = text(20 + random(100));
         workspace.edit({ documentId, expectedRevision: workspace.document(documentId).revision, origin: "human", edits: [{ from: 0, to: workspace.document(documentId).buffer.length, insert: original }] });
@@ -105,7 +105,7 @@ test("caseless repair cannot expose a clipped surrogate as a new literal match",
 
 function fixture(text: string, clock: Pick<Performance, "now"> = performance) {
     const errors: unknown[] = [], workspace = new Workspace({ onListenerError: error => errors.push(error) });
-    const documentId = workspace.createDocument({ scope: "find", resource: "retention", variant: "working" }, "Source", text);
+    const documentId = workspace.createTextResource({ title: "Source", key: { scope: "find", resource: "retention", variant: "working" }, text }).id;
     const view = workspace.createDocumentView(documentId), tasks = new Map<number, () => void>(); let serial = 0;
     const owner = Object.assign(new EventTarget(), { defaultView: { performance: clock,
         setTimeout: (work: () => void) => { tasks.set(++serial, work); return serial; }, clearTimeout: (id: number) => tasks.delete(id) } });
@@ -113,7 +113,7 @@ function fixture(text: string, clock: Pick<Performance, "now"> = performance) {
     const find = findForView(workspace, editor), document = () => workspace.document(documentId);
     const step = () => { const entry = tasks.entries().next().value; assert.ok(entry); tasks.delete(entry[0]); entry[1](); };
     const drain = () => { for (let turns = 0; tasks.size; turns++) { assert.ok(turns < 1000); step(); } assert.deepEqual(errors, []); };
-    const edit = (from: number, to: number, insert: string) => { assert.equal(workspace.edit({ documentId, expectedRevision: document().revision, origin: "human", edits: [{ from, to, insert }], history: { kind: "replace" } }).status, "done"); };
+    const edit = (from: number, to: number, insert: string) => { assert.equal(workspace.edit({ documentId, expectedRevision: document().revision, origin: "human", edits: [{ from, to, insert }], kind: "replace" }).status, "done"); };
     const select = (anchor: number, head = anchor) => view.setSelection({ expectedRevision: document().revision, selection: { anchor, head } });
     const dispose = () => { find.dispose(); view.dispose(); assert.equal(tasks.size, 0); assert.equal(workspace.diagnostics().leases, 0); assert.equal(workspace.diagnostics().subscriptions, 0); };
     return { workspace, documentId, view, find, document, tasks, step, drain, edit, select, dispose };

@@ -57,7 +57,11 @@ export async function benchmarkModel() {
     for (const id of corpusIds) {
         const workspace = new Workspace();
         let oracle = corpus(id);
-        const documentId = workspace.createDocument({ scope: "bench", resource: id, variant: "working" }, id, oracle);
+        const documentId = workspace.createTextResource({
+            title: id,
+            key: { scope: "bench", resource: id, variant: "working" },
+            text: oracle
+        }).id;
         const samples = [],
             roots = [];
         let notifications = 0;
@@ -131,17 +135,17 @@ export async function benchmarkModel() {
     for (const resources of workspaceWorkload.resources) {
         for (const views of workspaceWorkload.activeViews) {
             const workspace = new Workspace();
-            const source = workspace.createTextResource(
-                { scope: "bench", resource: "source", variant: "working" },
-                "Source",
-                { value: "baseline" }
-            );
+            const source = workspace.createTextResource({
+                title: "Source",
+                key: { scope: "bench", resource: "source", variant: "working" },
+                text: "baseline"
+            });
             const others = Array.from({ length: resources - 1 }, (_, index) =>
-                workspace.createTextResource(
-                    { scope: "bench", resource: `document-${index}`, variant: "working" },
-                    "Document",
-                    { value: "unchanged" }
-                )
+                workspace.createTextResource({
+                    title: "Document",
+                    key: { scope: "bench", resource: `document-${index}`, variant: "working" },
+                    text: "unchanged"
+                })
             );
             /** @param {string} value */
             const write = (value) =>

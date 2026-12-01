@@ -13,13 +13,19 @@ import type { LspDocumentCapture, LspCommandScope, LspWorkspaceEdit } from "../.
 
 test("fixture diagnostics address the requested URI and reject missing, unknown or closed targets", { timeout: 15000 }, async () => withProtocolFixture(async ({ url, defer }) => {
     const firstUri = "host+fixture:first", uri = "host+fixture:second%20document";
-    const workspace = new Workspace(), first = workspace.createTextResource({ scope: "diagnostics", resource: "first", variant: "working" }, "First", {
-        value: "TODO first",
-        language: { uri: firstUri, languageId: "fixture" },
+    const workspace = new Workspace(), first = workspace.createTextResource({
+        title: "First",
+        key: { scope: "diagnostics", resource: "first", variant: "working" },
+        text: "TODO first",
+        uri: firstUri,
+        languageId: "fixture",
     });
-    const second = workspace.createTextResource({ scope: "diagnostics", resource: "second", variant: "working" }, "Second", {
-        value: "header\nTODO second",
-        language: { uri: uri, languageId: "fixture" },
+    const second = workspace.createTextResource({
+        title: "Second",
+        key: { scope: "diagnostics", resource: "second", variant: "working" },
+        text: "header\nTODO second",
+        uri: uri,
+        languageId: "fixture",
     });
     defer(() => assert.equal(workspace.diagnostics().leases, 0));
     const owner = new LspWorkspace(workspace, { connect: () => openWebSocketTransport(url), diagnostics: true,
@@ -56,13 +62,19 @@ test("fixture diagnostics address the requested URI and reject missing, unknown 
 
 test("generic host profile joins selector registration, space-triggered lazy snippets, occurrences and an explicitly authorized command", { timeout: 15000 }, async () => withProtocolFixture(async ({ url, defer }) => {
     const workspace = new Workspace(), initial = "const sample = 1;\nsample; ";
-    const source = workspace.createTextResource({ scope: "profile", resource: "source", variant: "working" }, "Source", {
-        value: initial,
-        language: { uri: "host+fixture:source", languageId: "fixture" },
+    const source = workspace.createTextResource({
+        title: "Source",
+        key: { scope: "profile", resource: "source", variant: "working" },
+        text: initial,
+        uri: "host+fixture:source",
+        languageId: "fixture",
     });
-    const other = workspace.createTextResource({ scope: "profile", resource: "other", variant: "working" }, "Other", {
-        value: "sample",
-        language: { uri: "host+fixture:other", languageId: "other" },
+    const other = workspace.createTextResource({
+        title: "Other",
+        key: { scope: "profile", resource: "other", variant: "working" },
+        text: "sample",
+        uri: "host+fixture:other",
+        languageId: "other",
     });
     defer(() => assert.equal(workspace.diagnostics().leases, 0));
     const document = () => workspace.document(source.id), snapshots = () => [document()];
@@ -78,7 +90,7 @@ test("generic host profile joins selector registration, space-triggered lazy sni
     defer(() => actions.dispose());
     const apply = (edit: LspWorkspaceEdit) => workspace.editDocuments(edit.documents.map(change => {
         assert.equal(change.target.document.documentId, source.id);
-        return { documentId: source.id, expectedRevision: change.target.document.revision, origin: "host", edits: change.edits, history: { kind: "refactor" } };
+        return { documentId: source.id, expectedRevision: change.target.document.revision, origin: "host", edits: change.edits, kind: "refactor" };
     }));
     scope.setDocuments([document(), workspace.document(other.id)]); await scope.ensureConnected();
     const binding = scope.attachDocument(source.id), nonmatching = scope.attachDocument(other.id);
@@ -96,7 +108,7 @@ test("generic host profile joins selector registration, space-triggered lazy sni
     assert.ok(choice?.snippet); assert.ok(choice.resolve); assert.equal(choice.additional.length, 0);
     const resolved = decodeLspResolvedCompletion(await requireDone(scope.request("completionItem/resolve", choice.resolve)), choice, capture);
     assert.equal(resolved.additional.length, 1); const plan = lspCompletionPlan(resolved, "replace");
-    assert.ok(workspace.edit({ documentId: before.id, expectedRevision: before.revision, origin: "human", edits: plan.edits, history: { kind: "replace" } }).status === "done");
+    assert.ok(workspace.edit({ documentId: before.id, expectedRevision: before.revision, origin: "human", edits: plan.edits, kind: "replace" }).status === "done");
     assert.equal(document().text(), "// resolved import\r\nconst sample = 1;\nsample; sample(value)");
     assert.ok(workspace.undo({ documentId: before.id, expectedRevision: document().revision }).status === "done"); assert.equal(document().text(), initial);
     const occurrences = await highlights.run({ document: document(), offset: 19 }).result;

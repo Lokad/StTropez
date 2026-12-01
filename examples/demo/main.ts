@@ -77,7 +77,7 @@ function findLabel(pane: TextEditor) {
         ? "JavaScript output"
         : pane === comparison?.panes.reference
           ? "Saved copy"
-          : pane.workspace.document(pane.view.documentId).title;
+          : pane.document().title;
 }
 const find = mountFindBar(element("search"), {
     createWorker: () => new Worker(new URL("regex-worker.js", document.baseURI), { type: "module" }),
@@ -426,9 +426,7 @@ function paintMetadata(): void {
     if (!project || !active || disposed) return;
     renderCodeMenu();
     if (activePane) {
-        const buffer = activePane.workspace.document(activePane.view.documentId).buffer,
-            { head } = activePane.view.getSnapshot().selection;
-        const { line, column } = buffer.positionAt(head);
+        const { line, column } = activePane.caret();
         element("cursor").textContent = `Ln ${line + 1}, Col ${column + 1}`;
     }
     element("status").textContent = project.message;
@@ -967,7 +965,7 @@ on("analysis-retry", () => {
     referenceFolding?.refresh();
 });
 on("inspect-characters", () => {
-    if (editor && project) inspectCharacters(editor, project.workspace, element("character-warning-details"));
+    if (editor) inspectCharacters(editor, element("character-warning-details"));
 });
 field("character-warnings").addEventListener(
     "change",

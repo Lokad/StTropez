@@ -8,7 +8,7 @@ test("viewport input ownership and render delivery survive removal, reentrancy a
         const path = "/viewport-input/";
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountViewport } = await import(path + "viewport.js") as typeof import("../../src/browser/viewport.ts");
-        const workspace = new Workspace(), source = workspace.createTextResource({ scope: "test", resource: "interaction", variant: "text" }, "Input", { value: "a\nb\nc\nd\n" });
+        const workspace = new Workspace(), source = workspace.createTextResource({ title: "Input", key: { scope: "test", resource: "interaction", variant: "text" }, text: "a\nb\nc\nd\n" });
         const host = document.createElement("section");
         host.style.cssText = "height:220px;width:800px;position:fixed;top:0;left:0"; document.body.append(host);
         const { viewport, bindInput } = mountViewport(host, workspace, source.id);

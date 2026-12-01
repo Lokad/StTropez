@@ -378,9 +378,9 @@ test("large comment and indentation edits form one shared undo transaction", () 
     assert.equal(result.text, "// x\n".repeat(2048));
     const spaces = plan(" ".repeat(20000) + "x", selection(20000), "newline");
     assert.equal(spaces.text, " ".repeat(20000) + "\n" + " ".repeat(20000) + "x");
-    const workspace = new Workspace(), resource = workspace.createTextResource({ scope: "test", resource: "comments", variant: "working" }, "Comments", { value: text });
+    const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Comments", key: { scope: "test", resource: "comments", variant: "working" }, text });
     const view = workspace.createDocumentView(resource.id); view.setSelection({ expectedRevision: 0, selection: { anchor: 0, head: text.length } });
-    assert.equal(workspace.edit({ documentId: resource.id, expectedRevision: 0, origin: "human", view, ...result.value, history: { kind: "replace" } }).status, "done");
+    assert.equal(workspace.edit({ documentId: resource.id, expectedRevision: 0, origin: "human", view, ...result.value, kind: "replace" }).status, "done");
     assert.equal(workspace.observeHistory(resource.id).getSnapshot().undoDepth, 1);
     assert.equal(workspace.undo({ documentId: resource.id, expectedRevision: 1 }).status, "done");
     assert.equal(workspace.document(resource.id).text(), text);

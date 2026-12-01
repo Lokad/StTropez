@@ -168,7 +168,7 @@ export class HostLanguageTools {
     readonly foldSelection = (): void => { this.foldTarget()?.editor.commands.run("fold.selection"); };
     readonly expandFolds = (): void => { this.foldTarget()?.editor.commands.run("fold.expand-all"); };
     private collapseSelection(session: Session): void {
-        const { editor } = session, document = this.workspace.document(editor.view.documentId), selected = editor.view.getSnapshot().selectionSet;
+        const { editor } = session, document = editor.document(), selected = editor.view.getSnapshot().selectionSet;
         const current = editor.view.folding.getSnapshot(), ranges: FoldRange[] = [...current.regions], ids = new Set(ranges.map(r => r.id)); let count = 0;
         const selections = selected.ranges.map(selection => {
             const low = Math.min(selection.anchor, selection.head), high = Math.max(selection.anchor, selection.head), first = document.buffer.lineAt(low), last = document.buffer.lineAt(high > low ? high - 1 : high);

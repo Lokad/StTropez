@@ -22,12 +22,13 @@ const workspace = new Workspace();
 const name = "tasks.md";
 const readSaved = () => sessionStorage.getItem(name) ?? "- [ ] Review the draft\n";
 const openedText = readSaved();
-const file = workspace.createTextResource(
-    { scope: "checklist", resource: name, variant: "working" }, name, {
-        value: openedText,
-        serverVersion: openedText,
-        language: { uri: "file:///tasks.md", languageId: "markdown" },
-    });
+const file = workspace.createTextResource({
+    title: name,
+    text: openedText,
+    serverVersion: openedText,
+    uri: "file:///tasks.md",
+    languageId: "markdown",
+});
 
 const primary = document.querySelector("main");
 if (!primary) throw new Error("Missing <main>.");
@@ -97,8 +98,10 @@ const checklistReady = () => editsReady(file);
 **Notes** and **Checklist** switch panes. **Dock notes** displays both.
 
 ```js file=app.js
-const notes = workspace.createTextResource(
-    { scope: "checklist", resource: "notes.md", variant: "working" }, "notes.md", { value: "" });
+const notes = workspace.createTextResource({
+    title: "notes.md",
+    text: "",
+});
 const notesHost = document.querySelector("aside");
 if (!notesHost) throw new Error("Missing notes pane.");
 const openNotes = () => {

@@ -56,10 +56,10 @@ export function applyTextDrop(request: TextDropRequest): TextDropResult {
     const edits = [...(move && sameDocument ? removals : []), { from: offset, to: offset, insert: text }].sort((a, b) => a.from - b.from || a.to - b.to);
     const initiator = move && sameDocument ? source!.view : view;
     const targetRequest = { documentId: view.documentId, expectedRevision, origin: "human" as const,
-        edits, view: initiator, selectionSet: after, history: { kind: "replace" as const } };
+        edits, view: initiator, selectionSet: after, kind: "replace" as const };
     const result = move && !sameDocument ? workspace.editDocuments([
         { documentId: source!.documentId, expectedRevision: source!.revision, origin: "human", edits: removals,
-            view: source!.view, selectionSet: removed!.selectionSet, history: { kind: "replace" } }, targetRequest,
+            view: source!.view, selectionSet: removed!.selectionSet, kind: "replace" }, targetRequest,
     ]) : workspace.editDocuments([targetRequest]);
     if (result.status !== "done") return Object.freeze({ applied: false, reason: result.status === "stale" ? "stale-revision" : result.reason });
     const revision = result.value.find(item => item.documentId === view.documentId)!.revision;

@@ -107,7 +107,7 @@ export class HostDocumentLinks {
     readonly bindList = this.linkList.bind;
     attach(id: string, editor: TextEditor) {
         if (this.disposed) throw new Error("Link panel is disposed.");
-        if (!this.host.workspace.document(editor.view.documentId).language) return attachPlainPane(this.sessions, id, editor, () => {
+        if (!editor.document().language) return attachPlainPane(this.sessions, id, editor, () => {
             if (this.cell.get().status === "resolving" && !this.presenting) this.cancel();
             this.active = undefined;
             this.publish();
@@ -188,7 +188,7 @@ export class HostDocumentLinks {
     readonly discover = () => this.start(false);
     private begin(origin: Session, returning = false, pointedOffset?: number) {
         if (this.disconnected || !this.sessions.has(origin) || !this.host.canCapture(origin.editor.view.documentId)) return;
-        const source = this.host.workspace.document(origin.editor.view.documentId);
+        const source = origin.editor.document();
         if (!source.language) return;
         const documents = new Map([[source.language.uri, source]]);
         const aliases = new Set(this.aliases.values());
@@ -231,7 +231,7 @@ export class HostDocumentLinks {
         if (this.disconnected || this.disposed || !this.host.canCapture(editor.view.documentId)) return;
         const origin = [...this.sessions.keys()].find(session => session.editor === editor);
         if (!origin?.controller) return;
-        const source = this.host.workspace.document(editor.view.documentId), previous = this.route;
+        const source = editor.document(), previous = this.route;
         const current = previous?.origin === origin && origin.controller.getSnapshot().status === "ready";
         const link = origin.controller.linkAt(offset) ?? (current ? undefined : pendingImport(source, offset));
         if (!link) return;

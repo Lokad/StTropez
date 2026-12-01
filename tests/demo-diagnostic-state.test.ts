@@ -13,8 +13,8 @@ function problem(document: DocumentSnapshot, from: number, to: number, related: 
 
 test("retained diagnostics map UTF-16 ranges and related locations without mutating accepted snapshots", () => {
     const workspace = new Workspace(), state = new DemoDiagnosticState();
-    const id = workspace.createDocument({ scope: "diagnostics", resource: "main", variant: "working" }, "main", "// 😀\r\nwrong\r\nend");
-    const other = workspace.createDocument({ scope: "diagnostics", resource: "other", variant: "working" }, "other", "const name = 1;");
+    const id = workspace.createTextResource({ title: "main", key: { scope: "diagnostics", resource: "main", variant: "working" }, text: "// 😀\r\nwrong\r\nend" }).id;
+    const other = workspace.createTextResource({ title: "other", key: { scope: "diagnostics", resource: "other", variant: "working" }, text: "const name = 1;" }).id;
     const original = workspace.document(id), linked = workspace.document(other), target = Object.freeze({ documentId: other, revision: 0, from: 6, to: 10 });
     const item = problem(original, 7, 12, [{ name: "other", message: "Declared here", line: 0, character: 6, target }]);
     state.update([original, linked]); assert.equal(state.accept([original, linked], [item]), true);
@@ -36,8 +36,11 @@ test("retained diagnostics map UTF-16 ranges and related locations without mutat
 test("an EOF diagnostic follows unrelated edits and disappears when its source is deleted", () => {
     const workspace = new Workspace();
     const state = new DemoDiagnosticState();
-    const id = workspace.createDocument({ scope: "diagnostics", resource: "main", variant: "working" },
-        "main", "ok\r\nif (ready) {");
+    const id = workspace.createTextResource({
+        title: "main",
+        key: { scope: "diagnostics", resource: "main", variant: "working" },
+        text: "ok\r\nif (ready) {",
+    }).id;
     const original = workspace.document(id);
     const eof = (document: DocumentSnapshot) => problem(document, document.buffer.length, document.buffer.length);
     state.update([original]);
@@ -64,8 +67,8 @@ test("an EOF diagnostic follows unrelated edits and disappears when its source i
 
 test("syntax reuse follows document identity and revision, including empty results and linked targets", () => {
     const workspace = new Workspace(), state = new DemoDiagnosticState();
-    const first = workspace.createDocument({ scope: "diagnostics", resource: "first", variant: "working" }, "first", "one");
-    const second = workspace.createDocument({ scope: "diagnostics", resource: "second", variant: "working" }, "second", "two");
+    const first = workspace.createTextResource({ title: "first", key: { scope: "diagnostics", resource: "first", variant: "working" }, text: "one" }).id;
+    const second = workspace.createTextResource({ title: "second", key: { scope: "diagnostics", resource: "second", variant: "working" }, text: "two" }).id;
     const a = workspace.document(first), b = workspace.document(second); state.update([a, b]);
     state.acceptSyntax(a, []); state.acceptSyntax(b, [problem(b, 0, 3)]); const reused = state.syntax(b);
     assert.deepEqual(state.syntax(a), []); assert.equal(state.update([a, b]), false);
@@ -73,7 +76,7 @@ test("syntax reuse follows document identity and revision, including empty resul
     const changed = workspace.document(first); state.update([changed, b]);
     assert.equal(state.syntax(changed), undefined); assert.equal(state.syntax(b), reused);
     state.acceptSyntax(a, []); assert.equal(state.syntax(changed), undefined, "late syntax is not reusable");
-    const foreign = new Workspace(), foreignId = foreign.createDocument(a.key, "same resource key", "one");
+    const foreign = new Workspace(), foreignId = foreign.createTextResource({ title: "same resource key", key: a.key, text: "one" }).id;
     const replacement = foreign.document(foreignId); assert.notEqual(replacement.id, a.id);
     state.update([replacement, b]); assert.equal(state.syntax(replacement), undefined);
     const linked = problem(b, 0, 3, [{ name: "first", message: "related", line: 0, character: 0,
@@ -84,8 +87,8 @@ test("syntax reuse follows document identity and revision, including empty resul
 
 test("missing lineage drops only affected diagnostic placements and retains unrelated syntax", () => {
     const workspace = new Workspace(), state = new DemoDiagnosticState();
-    const id = workspace.createDocument({ scope: "diagnostics", resource: "main", variant: "working" }, "main", "wrong");
-    const other = workspace.createDocument({ scope: "diagnostics", resource: "other", variant: "working" }, "other", "also wrong");
+    const id = workspace.createTextResource({ title: "main", key: { scope: "diagnostics", resource: "main", variant: "working" }, text: "wrong" }).id;
+    const other = workspace.createTextResource({ title: "other", key: { scope: "diagnostics", resource: "other", variant: "working" }, text: "also wrong" }).id;
     const a = workspace.document(id), b = workspace.document(other), unaffected = problem(b, 5, 10);
     state.update([a, b]); state.accept([a, b], [problem(a, 0, 5), unaffected]); state.acceptSyntax(b, []);
     for (let step = 0; step < 2; step++) workspace.edit({ documentId: id, expectedRevision: step, edits: [{ from: 0, to: 0, insert: "x" }], origin: "host" });

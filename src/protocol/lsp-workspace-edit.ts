@@ -45,7 +45,7 @@ export function applyLspWorkspaceEdit(workspace: Workspace, edit: LspWorkspaceEd
         const metadata = workspace.resource(document.id).metadata.getSnapshot();
         if (requiredOrigins?.some(required => !metadata.capabilities.edit.includes(required))) throw new Error("read-only");
         requests.push({ documentId: document.id, expectedRevision: document.revision, edits, origin,
-            ...(source === undefined ? {} : { source }), history: { kind: historyKind },
+            ...(source === undefined ? {} : { source }), kind: historyKind,
             ...(view?.documentId === document.id ? { view } : {}) });
     }
     if (!requests.length) return emptyList;

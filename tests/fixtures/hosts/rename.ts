@@ -108,7 +108,7 @@ export class HostRenameTools {
                 run: () => { this.cancel(); focusSourceCaret(editor); } }, { keys: ["Escape"], shared: true, priority: 9 });
             onSourceFocus(editor, signal, () => { this.active = session; this.publish(); });
             editor.onEditIntent(() => {
-                if (this.owner && this.owner !== session && this.host.workspace.document(editor.view.documentId).key.variant === "working") this.cancel();
+                if (this.owner && this.owner !== session && editor.document().key.variant === "working") this.cancel();
             }, signal);
         }, () => {
             if (this.active === session) this.active = undefined;

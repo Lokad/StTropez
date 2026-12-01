@@ -15,7 +15,7 @@ async function fixture(t: TestContext, text: string, diagnostics?: HoverDiagnost
     const timers = new Map<number, () => void>(); let serial = 0;
     const owner = { defaultView: { setTimeout: (work: () => void) => { timers.set(++serial, work); return serial; }, clearTimeout: (id: number) => timers.delete(id) } };
     const mount = new AbortController();
-    const editor = { workspace, view, signal: mount.signal,
+    const editor = { workspace, view, document: f.document, signal: mount.signal,
         element: { ownerDocument: owner, isConnected: true }, ...editorState(),
         activity: () => ({ input: "idle", disposed: false }), focus: () => { throw new Error("Hover moved focus."); } } as unknown as TextEditor;
     const language = attachEditorLanguage(editor, provider, { ...disabledLanguageFeatures, hover: { control: false, ...(diagnostics && { diagnostics }) } });

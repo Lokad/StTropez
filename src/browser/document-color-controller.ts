@@ -121,7 +121,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
         const { document, selectionSet } = p.capture;
         if (!p.capture.commit(() => {
             const result = workspace.edit({ documentId: document.id, expectedRevision: document.revision, edits,
-                origin: "host", source: "color-presentation", history: { kind: "refactor" }, view,
+                origin: "host", source: "color-presentation", kind: "refactor", view,
                 selectionSet: mapReplacementSelections(document.buffer.length, selectionSet, edits) });
             if (result.status === "stale") return false;
             if (result.status === "refused") throw new Error(result.reason);

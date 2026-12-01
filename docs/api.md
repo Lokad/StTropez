@@ -113,7 +113,7 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`textDifference`](../src/core/changes.ts) | function | Minimal single replacement for explicit whole-text boundaries such as native input or canonical saves. |
 | [`TextEdit`](../src/core/changes.ts) | type | Offsets are UTF-16 code units in the original document. |
 | [`TextResourceHandle`](../src/core/workspace.ts) | type | Observe one resource from its creation through release, including periods when its text is unavailable. |
-| [`TextResourceOptions`](../src/core/workspace.ts) | type | Omit value to open a loading document. |
+| [`TextResourceOptions`](../src/core/workspace.ts) | type | Omit text to open a loading document. |
 | [`TextTransaction`](../src/core/text-transaction.ts) | type |  |
 | [`TextTransactionOptions`](../src/core/workspace.ts) | type |  |
 | [`TextWriteResult`](../src/core/workspace.ts) | type | Success carries the current revision and whether the text changed. |

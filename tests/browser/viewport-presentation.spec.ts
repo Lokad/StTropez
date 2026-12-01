@@ -8,7 +8,7 @@ test.describe("scrolling beyond the last line", () => {
         const initial = await page.evaluate(async () => {
             const path = "/presentation-fixture/", { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
             const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
-            const workspace = new Workspace(), resource = workspace.createTextResource({ scope: "test", resource: "trailing-space", variant: "text" }, "Trailing space", { value: "head\nbody\nend" });
+            const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Trailing space", key: { scope: "test", resource: "trailing-space", variant: "text" }, text: "head\nbody\nend" });
             const host = document.createElement("section");
             host.style.cssText = "height:240.4px;width:600.4px;zoom:1.25"; document.body.append(host);
 
@@ -75,7 +75,7 @@ test.describe("scrolling beyond the last line", () => {
         await page.evaluate(async () => {
             const path = "/presentation-fixture/", { Workspace, TextBuffer } = await import(path + "core.js") as typeof import("../../src/index.ts");
             const { mountTextComparison } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
-            const workspace = new Workspace(), resource = workspace.createTextResource({ scope: "test", resource: "aligned-trailing", variant: "text" }, "Working", { value: "a\nb\nc" });
+            const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "aligned-trailing", variant: "text" }, text: "a\nb\nc" });
             const host = document.createElement("section");
             host.style.cssText = "height:500px;width:800px"; document.body.append(host);
             const comparison = mountTextComparison(host, workspace, { working: resource.id, baseline: { buffer: TextBuffer.from("extra\na\nb\nc"), version: "one" } }, { rowsAligned: true });
@@ -103,7 +103,7 @@ test.describe("scrolling beyond the last line", () => {
         const result = await page.evaluate(async () => {
             const path = "/presentation-fixture/", { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
             const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
-            const workspace = new Workspace(), resource = workspace.createTextResource({ scope: "test", resource: "empty-trailing", variant: "text" }, "Empty", { value: "" });
+            const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Empty", key: { scope: "test", resource: "empty-trailing", variant: "text" }, text: "" });
             const host = document.createElement("section");
             host.style.cssText = "height:240.6px;width:600.6px;zoom:1.25"; document.body.append(host);
             const editor = mountTextEditor(host, workspace, resource.id, { settings: { scrollBeyondLastLine: true } }), viewport = editor.viewport;
@@ -130,7 +130,7 @@ test("ligature policy changes native shaping while preserving caret, selection, 
         const path = "/presentation-fixture/", { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const face = new FontFace("StLigatureFixture", new Uint8Array(bytes)); await face.load(); document.fonts.add(face);
-        const workspace = new Workspace(), resource = workspace.createTextResource({ scope: "test", resource: "ligatures", variant: "text" }, "Ligatures", { value: "fi AB\nfi" });
+        const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Ligatures", key: { scope: "test", resource: "ligatures", variant: "text" }, text: "fi AB\nfi" });
         const host = document.createElement("section");
         host.style.cssText = "height:240px;width:600px;--st-font:StLigatureFixture;--st-font-size:40px"; document.body.append(host);
 
@@ -199,7 +199,7 @@ test("column rulers follow measured scroll/font/zoom without changing source geo
     const initial = await page.evaluate(async () => {
         const path = "/presentation-fixture/", { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
-        const workspace = new Workspace(), resource = workspace.createTextResource({ scope: "test", resource: "rulers", variant: "text" }, "Rulers", { value: ("x".repeat(200) + "\n").repeat(1000) });
+        const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Rulers", key: { scope: "test", resource: "rulers", variant: "text" }, text: ("x".repeat(200) + "\n").repeat(1000) });
         const host = document.createElement("section");
         host.style.cssText = "height:240px;width:600px"; document.body.append(host);
         for (const columns of [[0], [-1], [1.5], [Infinity], [NaN], [Number.MAX_SAFE_INTEGER + 1], Array(1), Array(129).fill(80)]) {
@@ -297,7 +297,7 @@ test("current-line presentation follows the primary caret through input, folding
     const initial = await page.evaluate(async () => {
         const path = "/presentation-fixture/", { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
-        const workspace = new Workspace(), resource = workspace.createTextResource({ scope: "test", resource: "current-line", variant: "text" }, "Current line", { value: "head\nbody\nmore\nend\n" });
+        const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Current line", key: { scope: "test", resource: "current-line", variant: "text" }, text: "head\nbody\nmore\nend\n" });
         const host = document.createElement("section"), style = document.createElement("style");
         host.style.cssText = "height:400px;width:800px;--st-current-line:#ffffff18";
         style.textContent = ".host-row { background: rgb(30, 45, 65) } .host-color { color: rgb(180, 60, 160) }"; document.body.append(style, host);

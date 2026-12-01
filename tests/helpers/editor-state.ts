@@ -30,7 +30,7 @@ export function controllerEditor(workspace: Workspace, documentId: DocumentId) {
     const lifetime = new AbortController();
     const registry = createCommandRegistry(false, () => true, () => () => true, (): TextEditor => editor);
     const editor = {
-        ...editorState({ focused: true }), workspace, view, signal: lifetime.signal, element, commands: registry.commands,
+        ...editorState({ focused: true }), workspace, view, document: () => workspace.document(documentId), signal: lifetime.signal, element, commands: registry.commands,
         settings: () => ({ language: resolveLanguageConfiguration() }), activity: () => ({ input: "idle" }),
         registerEditTransform: () => () => {}, viewport: { element: new EventTarget(), revealRange() {} },
         decorations: { add: () => ({ clear() {}, dispose() {} }) }, focus() {},

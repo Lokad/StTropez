@@ -232,13 +232,19 @@ async function languageFixture(t: test.TestContext) {
 
 function fixture(t: test.TestContext, extra: Partial<Pick<LspWorkspaceOptions,
     "maxDocumentUnits" | "maxDocuments" | "maxTotalUnits" | "features" | "schedule" | "rpc" | "onDiagnosticReport">> = {}) {
-    const workspace = new Workspace(), source = workspace.createTextResource({ scope: "generic", resource: "source", variant: "working" }, "Source", {
-        value: "a😀\r\nsource",
-        language: { uri: "host+opaque:workspace/source", languageId: "generic-language" },
+    const workspace = new Workspace(), source = workspace.createTextResource({
+        title: "Source",
+        key: { scope: "generic", resource: "source", variant: "working" },
+        text: "a😀\r\nsource",
+        uri: "host+opaque:workspace/source",
+        languageId: "generic-language",
     }),
-        companion = workspace.createTextResource({ scope: "generic", resource: "companion", variant: "working" }, "Companion", {
-            value: "companion",
-            language: { uri: "host+opaque:workspace/companion", languageId: "generic-language" },
+        companion = workspace.createTextResource({
+            title: "Companion",
+            key: { scope: "generic", resource: "companion", variant: "working" },
+            text: "companion",
+            uri: "host+opaque:workspace/companion",
+            languageId: "generic-language",
         });
     const timers = new Set<ReturnType<typeof setTimeout>>(), errors: string[] = [], peers: ReturnType<typeof peer>[] = [];
     const schedule: RpcScheduler = (ms, callback) => { const timer = setTimeout(() => { timers.delete(timer); callback(); }, ms); timers.add(timer); return () => { clearTimeout(timer); timers.delete(timer); }; };
@@ -282,7 +288,7 @@ test("workspace batches and grouped history retain bounded wire edits; skipped r
     };
     const type = (insert: string, step: number) => {
         const doc = f.workspace.document(id), far = doc.buffer.offsetAt(9_998) + 2 + step;
-        assert.equal(f.workspace.edit({ documentId: id, expectedRevision: doc.revision, origin: "human", history: { kind: "typing", group: "batch" },
+        assert.equal(f.workspace.edit({ documentId: id, expectedRevision: doc.revision, origin: "human", kind: "typing", group: "batch",
             edits: [{ from: 2 + step, to: 2 + step, insert }, { from: far, to: far, insert }] }).status, "done");
     };
     type("a", 0); await verify(true); type("b", 1); await verify(true);
@@ -539,8 +545,13 @@ test("custom requests see newly opened documents and edits made while synchroniz
     let reads = 0;
     peer.rpc.onRequest("test/read", () => { reads++; return peer.documents.get(uri)?.getText() ?? null; });
     assert.deepEqual(await scope.request("test/read", {}, { signal: AbortSignal.abort() }), { status: "stale" });
-    const file = f.workspace.createTextResource({ scope: "test", resource: "fresh", variant: "working" }, "Fresh",
-        { value: "first", language: { uri, languageId: "test" } });
+    const file = f.workspace.createTextResource({
+        title: "Fresh",
+        key: { scope: "test", resource: "fresh", variant: "working" },
+        text: "first",
+        uri,
+        languageId: "test",
+    });
     assert.deepEqual(await scope.request("test/read"), { status: "done", value: "first" });
     assert.equal(reads, 1);
     scope.attachDocument(file.id);
@@ -606,11 +617,13 @@ test("shared diagnostic placement preserves unknown freshness and expires on rec
     f.workspace.release(f.source.id, { discard: true });
     assert.equal(f.source.getSnapshot().state, "released");
     assert.equal(beforeReuse.isCurrent(), false); assert.equal(beforeReuse.isPlacementCurrent(), false); assert.equal(verified.isCurrent(), false);
-    const file = f.workspace.createTextResource({ scope: "generic", resource: "replacement", variant: "working" },
-        "Replacement", {
-            value: "new\nsource",
-            language: { uri: message.uri, languageId: capture.document.languageId },
-        });
+    const file = f.workspace.createTextResource({
+        title: "Replacement",
+        key: { scope: "generic", resource: "replacement", variant: "working" },
+        text: "new\nsource",
+        uri: message.uri,
+        languageId: capture.document.languageId,
+    });
     const replacement = a.attachDocument(file.id);
     await a.flush();
     const rebound = a.observeDiagnostics(replacement);
@@ -662,7 +675,7 @@ test("pending diagnostics map consecutive edits and undo without renewing provid
     assert.equal(beforeReconnect.isPlacementCurrent(), false); assert.equal(state.getSnapshot().status, "expired");
     await scope.flush(); await send([], scope.synchronized(binding)!.version);
     assert.equal(state.getSnapshot().status, "current"); assert.equal(state.getSnapshot().isCurrent(), true); assert.deepEqual(state.getSnapshot().result!.items, []);
-    const beforeLoad = state.getSnapshot(), load = f.workspace.beginLoad(f.source);
+    const beforeLoad = state.getSnapshot(), load = f.workspace.beginLoad(f.source.id);
     assert.equal(load.accept({ value: "replacement source" }), true); await scope.flush();
     assert.equal(beforeLoad.isPlacementCurrent(), false); assert.equal(state.getSnapshot().status, "expired"); assert.equal(state.getSnapshot().result, null);
     assert.equal(state.getSnapshot().lastReport, null);

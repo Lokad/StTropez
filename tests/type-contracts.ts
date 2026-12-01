@@ -5,7 +5,7 @@ import type { JsonRpcConnection, LspSession } from "../src/kernels/index.ts";
 
 export function providerOptions(group: string | undefined, version: string | undefined) {
     const fold: DiscoveredFold = { from: 0, to: 8, group };
-    const file: TextResourceOptions = { value: "", serverVersion: version };
+    const file: TextResourceOptions = { title: "Note", text: "", serverVersion: version };
     return { fold, file };
 }
 

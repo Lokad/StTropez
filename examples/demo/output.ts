@@ -5,11 +5,11 @@ import { linePrompt } from "../shared/line-prompt.ts";
 /** Compiler output has its own selection, scroll position and read-only document. */
 export function mountDemoOutput(host: HTMLElement, text: string, settings: EditorSettings) {
     const workspace = new Workspace();
-    const resource = workspace.createTextResource(
-        { scope: "demo-output", resource: "javascript", variant: "generated" },
-        "JavaScript output",
-        { value: text, capabilities: { edit: [], save: false } }
-    );
+    const resource = workspace.createTextResource({
+        title: "JavaScript output",
+        text,
+        capabilities: { edit: [], save: false }
+    });
     const editor = mountTextEditor(host, workspace, resource.id, {
         ariaLabel: "JavaScript output",
         readOnly: true,

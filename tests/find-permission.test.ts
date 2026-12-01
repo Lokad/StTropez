@@ -6,7 +6,7 @@ import { findForView } from "../src/browser/find.ts";
 import type { FindHost } from "../src/browser/find.ts";
 
 for (const change of ["permission", "read-only"] as const) test(`literal replacement respects ${change} changes and requires explicit retry`, () => {
-    const workspace = new Workspace(), source = workspace.createTextResource({ scope: "find", resource: "authority", variant: "working" }, "Source", { value: "cat cat" });
+    const workspace = new Workspace(), source = workspace.createTextResource({ title: "Source", key: { scope: "find", resource: "authority", variant: "working" }, text: "cat cat" });
     const view = workspace.createDocumentView(source.id);
     let serial = 0; const tasks = new Map<number, () => void>();
     const owner = Object.assign(new EventTarget(), { defaultView: { performance, setTimeout: (work: () => void) => { tasks.set(++serial, work); return serial; }, clearTimeout: (id: number) => tasks.delete(id) } });

@@ -7,7 +7,7 @@ test("minimap gestures preserve focus and multiple selections as the document pr
         const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace(), lines = Array.from({ length: 200 }, (_, i) => i < 75 || i > 150 ? "    section " + i : "");
         lines[0] = "x".repeat(200);
-        const resource = workspace.createTextResource({ scope: "test", resource: "map", variant: "text" }, "Map", { value: lines.join("\n") });
+        const resource = workspace.createTextResource({ title: "Map", key: { scope: "test", resource: "map", variant: "text" }, text: lines.join("\n") });
         const host = document.createElement("section");
         host.style.cssText = "width:410.5px;height:240.5px;zoom:1.25"; document.body.append(host);
         const editor = mountTextEditor(host, workspace, resource.id), viewport = editor.viewport;
@@ -98,7 +98,7 @@ test("minimap projects comparison gaps and follows linked and independent scroll
         const path = "/presentation-fixture/", { Workspace, TextBuffer } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextComparison } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const lines = Array.from({ length: 160 }, (_, i) => "section " + i);
-        const workspace = new Workspace(), resource = workspace.createTextResource({ scope: "test", resource: "map-review", variant: "text" }, "Working", { value: lines.join("\n") });
+        const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "map-review", variant: "text" }, text: lines.join("\n") });
         const host = document.createElement("section");
         host.style.width = "900px"; document.body.append(host); lines.splice(40, 0, ...Array<string>(80).fill("baseline section"));
         const comparison = mountTextComparison(host, workspace, { working: resource.id, baseline: { buffer: TextBuffer.from(lines.join("\n")), version: "one" } }, { rowsAligned: true, settings: {

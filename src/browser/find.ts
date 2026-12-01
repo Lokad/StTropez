@@ -506,7 +506,7 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
             }
             const head = range ? range.from + edits[0]!.insert.length : undefined, started = win.performance.now();
             const applied = workspace.edit({ documentId, expectedRevision: state.revision, origin: "human", edits, view: editor.view,
-                ...(head === undefined ? {} : { selection: { anchor: head, head } }), history: { kind: "replace" } });
+                ...(head === undefined ? {} : { selection: { anchor: head, head } }), kind: "replace" });
             stopPlanAuthority?.(); stopPlanAuthority = undefined;
             if (!valid()) return applied.status === "done" ? replaced : stale;
             replaceTransactionMs = win.performance.now() - started;

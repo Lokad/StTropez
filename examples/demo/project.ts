@@ -155,16 +155,13 @@ export class DemoProject {
         const owners = new CleanupScope();
         let file: DemoFile;
         try {
-            const resource = this.workspace.createTextResource(
-                { scope: `demo:${this.sample.id}`, resource: name, variant: "working" },
-                name,
-                {
-                    value,
-                    serverVersion: this.token,
-                    capabilities: readOnly ? { edit: [], save: false } : undefined,
-                    language: this.services?.language.languageFor(name) ?? null
-                }
-            );
+            const resource = this.workspace.createTextResource({
+                title: name,
+                text: value,
+                serverVersion: this.token,
+                capabilities: readOnly ? { edit: [], save: false } : undefined,
+                ...(this.services?.language.languageFor(name) ?? null)
+            });
             owners.defer(() => {
                 this.workspace.release(resource.id, { discard: true });
             });

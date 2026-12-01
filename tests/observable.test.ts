@@ -83,7 +83,7 @@ test("single-store publication preserves snapshot identity and SameValue suppres
 
 test("one shared observer sees the complete atomic edit and each history publication once", () => {
     const errors: unknown[] = [], workspace = new Workspace({ onListenerError: error => errors.push(error) });
-    const sources = ["a", "b"].map(name => workspace.createTextResource({ scope: "test", resource: name, variant: "text" }, name, { value: name }));
+    const sources = ["a", "b"].map(name => workspace.createTextResource({ title: name, key: { scope: "test", resource: name, variant: "text" }, text: name }));
     const views = sources.map(source => workspace.createDocumentView(source.id, { anchor: 1, head: 1 }));
     const channels = sources.flatMap((source, i) => [source, source.metadata, workspace.observeDocument(source.id),
         workspace.observeHistory(source.id), views[i]!, views[i]!.folding]);
@@ -182,7 +182,7 @@ test("nested scope batches deliver final state once with captured registrations 
 
 test("a failed synchronous batch publishes committed workspace changes and releases the notification boundary", () => {
     const workspace = new Workspace(), scope = workspace.createNotificationScope();
-    const source = workspace.createTextResource({ scope: "batch", resource: "source", variant: "working" }, "Source", { value: "a" });
+    const source = workspace.createTextResource({ title: "Source", key: { scope: "batch", resource: "source", variant: "working" }, text: "a" });
     const seen: string[] = [], failure = new Error("command");
     const stop = source.subscribe(() => {
         seen.push(workspace.document(source.id).text());

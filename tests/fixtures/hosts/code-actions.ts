@@ -120,7 +120,7 @@ export class HostActionsTools {
             onSourceFocus(editor, signal, () => { this.active = s; this.publish(); });
             editor.onEditIntent(() => {
                 if (this.panel && this.panel.source !== s && this.cell.get().active && this.panel.source.controller.getSnapshot().status !== "executing"
-                    && this.host.workspace.document(editor.view.documentId).key.variant === "working") this.cancel();
+                    && editor.document().key.variant === "working") this.cancel();
             }, signal);
             register({ id: "actions.request", label: "Preview module action", enabled: () => this.available(s),
                 run: from => { this.active = s; this.start(from !== "panel"); } }, { keys: ["Mod+."] });
@@ -144,7 +144,7 @@ export class HostActionsTools {
     private start(keyboard: boolean): void {
         const origin = this.active, module = this.cell.get().module;
         if (this.disconnected || !origin || !this.available(origin)) { this.publish({ message: "Focus an available source and reconnect first." }); return; }
-        const doc = this.host.workspace.document(origin.editor.view.documentId);
+        const doc = origin.editor.document();
         if (doc.key.variant !== "working" || this.documents().some(doc => !this.host.canCapture(doc.id))) {
             this.publish({ message: "Finish pending input, navigation, table conversion or composition in the captured project first." }); return;
         }

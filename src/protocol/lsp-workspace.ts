@@ -396,11 +396,13 @@ export class LspWorkspace {
                 if (!isLspIdentityPart(source.languageId) || !(typeof source.text === "string" || source.text instanceof TextBuffer)) invalidType("read-only target");
                 if (source.text.length > limit) invalidRange("LSP target size");
                 const buffer = typeof source.text === "string" ? TextBuffer.from(source.text) : source.text;
-                const resource = this.#workspace.createTextResource(this.#workspace.createResourceKey("lsp", uri), uri, {
-                    value: buffer,
+                const resource = this.#workspace.createTextResource({
+                    title: uri,
+                    text: buffer,
                     capabilities: { edit: [], save: false },
                     visibility: "internal",
-                    language: { uri, languageId: source.languageId },
+                    uri,
+                    languageId: source.languageId,
                 });
                 lease = this.#workspace.acquire(resource.id);
                 this.#workspace.release(resource.id);

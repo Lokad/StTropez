@@ -51,7 +51,7 @@ test("off-side discovery handles nested indentation, tab stops, interior blanks 
     } finally { TextBuffer.prototype.lineAt = lineAt; }
 });
 test("rediscovery follows mapped headers, keeps view choices through edit/undo and rejects crossing discoveries", () => {
-    const workspace = new Workspace(), resource = workspace.createTextResource({ scope: "fold", resource: "discover", variant: "working" }, "Outline", { value: "root\n  child\n    leaf\n  sibling\nend" });
+    const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Outline", key: { scope: "fold", resource: "discover", variant: "working" }, text: "root\n  child\n    leaf\n  sibling\nend" });
     const a = workspace.createDocumentView(resource.id), b = workspace.createDocumentView(resource.id);
     const discover = () => { const doc = workspace.document(resource.id); for (const view of [a, b]) view.folding.setRanges(view.folding.getSnapshot(), reconcileFoldRanges(doc.buffer, finish(discoverIndentationFolds(doc.buffer)), view.folding.getSnapshot().regions)); };
     try {
@@ -70,7 +70,7 @@ test("rediscovery follows mapped headers, keeps view choices through edit/undo a
 test("rediscovery keeps the moved block collapsed through repeated moves, Undo and Redo", () => {
     const original = "steps\n  prepare\n    check\n    build\n  publish\n    report\nend\n";
     const workspace = new Workspace();
-    const id = workspace.createDocument({ scope: "test", resource: "outline", variant: "text" }, "Outline", original);
+    const id = workspace.createTextResource({ title: "Outline", key: { scope: "test", resource: "outline", variant: "text" }, text: original }).id;
     const view = workspace.createDocumentView(id);
     const document = () => workspace.document(id);
     const folds = view.folding;
@@ -181,11 +181,11 @@ test("marker validation and lookup cooperate and cancelled or failed discovery s
 });
 
 test("expanded discovery metadata does not split an otherwise continuous typing undo group", () => {
-    const workspace = new Workspace(), resource = workspace.createTextResource({ scope: "fold", resource: "history", variant: "working" }, "Outline", { value: "root\n  child" });
+    const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Outline", key: { scope: "fold", resource: "history", variant: "working" }, text: "root\n  child" });
     const view = workspace.createDocumentView(resource.id);
     const type = (insert: string) => { const doc = workspace.document(resource.id); workspace.edit({ documentId: doc.id, expectedRevision: doc.revision,
         edits: [{ from: doc.buffer.length, to: doc.buffer.length, insert }], origin: "human", view,
-        selection: { anchor: doc.buffer.length + insert.length, head: doc.buffer.length + insert.length }, history: { kind: "typing", group: "continuous" } }); };
+        selection: { anchor: doc.buffer.length + insert.length, head: doc.buffer.length + insert.length }, kind: "typing", group: "continuous" }); };
     try {
         type("a"); const doc = workspace.document(resource.id);
         view.folding.setRanges(view.folding.getSnapshot(), reconcileFoldRanges(doc.buffer, finish(discoverIndentationFolds(doc.buffer)), []));

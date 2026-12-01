@@ -55,7 +55,7 @@ export class HostNavigationTools {
         const { workspace } = this.host;
         const session: Session = { id, editor, controller: undefined };
         let targets = new Map<DocumentId, Session>();
-        const attachment = workspace.document(editor.view.documentId).language && attachEditorLanguage(editor, this.options.provider, { ...disabledLanguageFeatures,
+        const attachment = editor.document().language && attachEditorLanguage(editor, this.options.provider, { ...disabledLanguageFeatures,
             documents: () => workspace.getSnapshot().documents.filter(doc => doc.language !== null),
             prepare: (method, scope) => this.options.prepare(method === "textDocument/references" ? "references" : "definition", { delay: 0 })(scope),
             navigation: {

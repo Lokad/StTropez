@@ -17,8 +17,11 @@ test("input refresh reuses bounded projections while repairing native state and 
         const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const { inputContext } = await import(path + "context.js") as typeof import("../../src/browser/input-context.ts");
         const { observeBufferReads } = await import(path + "probe.js") as typeof import("../observe-buffer-reads.ts");
-        const workspace = new Workspace(), source = workspace.createTextResource({ scope: "test", resource: "context-reuse", variant: "text" }, "Context",
-            { value: "const row = '東京 😀';\r\n".repeat(1000) });
+        const workspace = new Workspace(), source = workspace.createTextResource({
+            title: "Context",
+            key: { scope: "test", resource: "context-reuse", variant: "text" },
+            text: "const row = '東京 😀';\r\n".repeat(1000),
+        });
         const host = document.createElement("section");
         host.style.cssText = "height:220px;width:800px;position:fixed;top:0;left:0"; document.body.append(host);
         const editor = mountTextEditor(host, workspace, source.id), input = editor.element.querySelector("textarea")!;

@@ -7,7 +7,7 @@ import type { DocumentChange, TextEdit } from "../src/index.ts";
 
 function fixture() {
     const workspace = new Workspace();
-    const documentId = workspace.createDocument({ scope: "demo", resource: "sample", variant: "working" }, "Sample", "abc");
+    const documentId = workspace.createTextResource({ title: "Sample", key: { scope: "demo", resource: "sample", variant: "working" }, text: "abc" }).id;
         return { workspace, documentId };
 }
 
@@ -34,7 +34,7 @@ test("language changes publish a new document identity without replaying an edit
     assert.equal(view.getSnapshot(), selection); assert.equal(workspace.observeHistory(documentId).getSnapshot(), history);
     assert.deepEqual(changes, [before.change]);
     const late: DocumentChange[] = [], detach = workspace.onDocumentChange(documentId, change => late.push(change));
-    workspace.createNotificationScope().batch(() => {
+    workspace.batch(() => {
         workspace.setDocumentLanguage(documentId, pair);
         workspace.edit({ documentId, expectedRevision: before.revision, edits: [{ from: 0, to: 0, insert: "?" }], origin: "human" });
         workspace.setDocumentLanguage(documentId, null);
@@ -47,10 +47,10 @@ test("URI lookup selects one visible ready document and release belongs to its c
     const workspace = new Workspace();
     const key = (variant: string) => ({ scope: "project", resource: "source", variant });
     const language = { uri: "project:a%2Fb", languageId: "fixture" };
-    const options = { language };
-    const first = workspace.createTextResource(key("work"), "Work", { value: "one", ...options });
-    workspace.createTextResource(key("internal"), "Preview", { value: "copy", ...options, visibility: "internal" });
-    const loading = workspace.createTextResource(key("loading"), "Loading", options);
+    const options = language;
+    const first = workspace.createTextResource({ title: "Work", key: key("work"), text: "one", ...options });
+    workspace.createTextResource({ title: "Preview", key: key("internal"), text: "copy", ...options, visibility: "internal" });
+    const loading = workspace.createTextResource({ title: "Loading", key: key("loading"), ...options });
     const events: string[] = [];
     const watch = (id: typeof first.id) => workspace.onDocumentChange(id, change => events.push(change.kind),
         after => { events.push("released " + id); after(() => events.push("after " + id)); });
@@ -60,7 +60,7 @@ test("URI lookup selects one visible ready document and release belongs to its c
     unsubscribe();
     assert.equal(workspace.documentForUri(language.uri), workspace.document(first.id));
     assert.equal(workspace.documentForUri("project:a/b"), undefined);
-    const second = workspace.createTextResource(key("peer"), "Peer", { value: "two", ...options });
+    const second = workspace.createTextResource({ title: "Peer", key: key("peer"), text: "two", ...options });
     assert.equal(workspace.documentForUri(language.uri), undefined);
     workspace.setDocumentLanguage(second.id, null);
     assert.equal(workspace.documentForUri(language.uri)?.id, first.id);
@@ -78,7 +78,7 @@ test("URI lookup selects one visible ready document and release belongs to its c
     await Promise.resolve();
     assert.equal(workspace.documentForUri(language.uri)?.id, second.id);
     workspace.setDocumentLanguage(second.id, null);
-    const replacement = workspace.createTextResource(key("work"), "Reopened", { value: "new", ...options });
+    const replacement = workspace.createTextResource({ title: "Reopened", key: key("work"), text: "new", ...options });
     assert.equal(workspace.documentForUri(language.uri)?.id, replacement.id);
     workspace.replaceText(replacement.id, "fresh", { expectedRevision: "latest", origin: "host", history: "record" });
     await Promise.resolve();
@@ -95,8 +95,8 @@ test("edits, grouped history and batches publish immutable changes in previous c
     const stop = workspace.onDocumentChange(documentId, change => changes.push(change));
     const base = workspace.document(documentId), edits = [{ from: 0, to: 1, insert: "AA" }, { from: 3, to: 3, insert: "!" }];
     const write = (revision: number, batch: typeof edits) => workspace.edit({ documentId, expectedRevision: revision,
-        origin: "host", source: "peer", edits: batch, history: { kind: "replace", group: "batch" } });
-    workspace.createNotificationScope().batch(() => {
+        origin: "host", source: "peer", edits: batch, kind: "replace", group: "batch" });
+    workspace.batch(() => {
         write(0, edits); edits[0]!.insert = "XXX"; write(1, [{ from: 1, to: 3, insert: "b" }]);
         assert.equal(changes.length, 0);
     });
@@ -124,7 +124,7 @@ test("forwarded transactions and history send the two distant changes and keep i
     }, { ...options, expectedRevision: before.revision, history: "record" });
     assert.ok(result.status === "done");
     const forward = [{ from: 0, to: 0, insert: "[" }, { from: body.length, to: body.length, insert: "]" }];
-    const peer = workspace.createDocument({ scope: "fixture", resource: "peer", variant: "working" }, "Peer", body);
+    const peer = workspace.createTextResource({ title: "Peer", key: { scope: "fixture", resource: "peer", variant: "working" }, text: body }).id;
     const replay = (expected: typeof forward) => {
         const current = workspace.document(documentId), reads = bufferReads(current.buffer).sliceUnits, edits = current.change!.edits;
         assert.ok(bufferReads(current.buffer).sliceUnits - reads < 32);
@@ -173,7 +173,7 @@ test("forwarded edits keep surrogate pairs and CRLF together in both coordinate 
 test("a branching follow-up loop stops without discarding independent notifications or later edits", async () => {
     const errors: unknown[] = [];
     const workspace = new Workspace({ onListenerError: error => { errors.push(error); throw new Error("reporter failed"); } });
-    const id = workspace.createDocument({ scope: "demo", resource: "loop", variant: "working" }, "Loop", "");
+    const id = workspace.createTextResource({ title: "Loop", key: { scope: "demo", resource: "loop", variant: "working" }, text: "" }).id;
     const append = (source: string) => workspace.edit({ documentId: id, expectedRevision: workspace.document(id).revision,
         edits: [{ from: 0, to: 0, insert: "x" }], origin: "host", source });
     let writes = 0, independent = 0;
@@ -259,8 +259,11 @@ test("snapshots are immutable, stable between changes and notify subscribers onc
 });
 
 test("scoped publication defers inventory traversal until the coarse snapshot is requested", t => {
-    const workspace = new Workspace(), files = Array.from({ length: 1000 }, (_, i) => workspace.createTextResource(
-        { scope: "test", resource: String(i), variant: "working" }, "Document", { value: "before" }));
+    const workspace = new Workspace(), files = Array.from({ length: 1000 }, (_, i) => workspace.createTextResource({
+        title: "Document",
+        key: { scope: "test", resource: String(i), variant: "working" },
+        text: "before",
+    }));
     const before = workspace.getSnapshot(); let after = before, notifications = 0;
     const stop = workspace.subscribe(() => { notifications++; });
     // Count synchronous collection visits, not elapsed time on a shared machine.

@@ -10,10 +10,10 @@ import { TextHistory } from "../src/core/history.ts";
 
 function fixture(text = "abc", history?: HistoryOptions) {
     const errors: unknown[] = [], workspace = new Workspace({ onListenerError: error => errors.push(error), ...(history ? { history } : {}) });
-    const source = workspace.createTextResource({ scope: "history", resource: "source", variant: "working" }, "Source", { value: text, serverVersion: "v0" });
+    const source = workspace.createTextResource({ title: "Source", key: { scope: "history", resource: "source", variant: "working" }, text, serverVersion: "v0" });
     const document = () => workspace.document(source.id), state = workspace.observeHistory(source.id);
     const replace = (value: string, kind: EditKind = "replace", group?: string) => workspace.edit({ documentId: source.id, expectedRevision: document().revision,
-        origin: kind === "proposal" ? "agent" : "human", history: { kind, ...(group ? { group } : {}) }, edits: [{ from: 0, to: document().buffer.length, insert: value }] });
+        origin: kind === "proposal" ? "agent" : "human", kind, ...(group ? { group } : {}), edits: [{ from: 0, to: document().buffer.length, insert: value }] });
     const undo = () => workspace.undo({ documentId: source.id, expectedRevision: document().revision });
     const redo = () => workspace.redo({ documentId: source.id, expectedRevision: document().revision });
     return { workspace, source, document, state, replace, undo, redo, errors };
@@ -24,8 +24,8 @@ test("a guarded draft restore maps live views and clears linked undo and redo at
     replace("draft");
     const draft = document();
     const view = workspace.createDocumentView(draft.id, { anchor: 1, head: 4 });
-    const peer = workspace.createDocument({ scope: "history", resource: "peer", variant: "working" }, "Peer", "peer");
-    const unrelated = workspace.createDocument({ scope: "history", resource: "other", variant: "working" }, "Other", "");
+    const peer = workspace.createTextResource({ title: "Peer", key: { scope: "history", resource: "peer", variant: "working" }, text: "peer" }).id;
+    const unrelated = workspace.createTextResource({ title: "Other", key: { scope: "history", resource: "other", variant: "working" }, text: "" }).id;
     const prefix = (documentId: DocumentId, text: string) => ({
         documentId, expectedRevision: workspace.document(documentId).revision,
         origin: "host" as const, edits: [{ from: 0, to: 0, insert: text }]
@@ -41,7 +41,7 @@ test("a guarded draft restore maps live views and clears linked undo and redo at
     const observed: string[] = [];
     const stop = peerHistory.subscribe(() => observed.push(document().text()));
     const result = workspace.edit({ documentId: draft.id, expectedRevision: rejected.revision, origin: "host",
-        edits: [{ from: 0, to: 4, insert: "" }], history: { kind: "replace", reset: true } });
+        edits: [{ from: 0, to: 4, insert: "" }], kind: "replace", history: "reset" });
     stop();
     assert.deepEqual(result, { status: "done", value: rejected.revision + 1 });
     assert.deepEqual(observed, [draft.text()]);
@@ -65,7 +65,7 @@ test("a history-only reset checks every target before clearing stacks and preser
     const { workspace, source, document, state, replace, undo } = fixture();
     replace("draft"); replace("later"); assert.ok(undo().status === "done");
     const request = { documentId: source.id, expectedRevision: document().revision, origin: "host" as const,
-        edits: [], history: { kind: "replace" as const, reset: true } };
+        edits: [], kind: "replace" as const, history: "reset" as const };
     const history = state.getSnapshot();
     assert.deepEqual(history, { undoDepth: 1, redoDepth: 1 });
     const permissions = source.metadata.getSnapshot().capabilities;
@@ -73,10 +73,10 @@ test("a history-only reset checks every target before clearing stacks and preser
     assert.deepEqual(workspace.edit(request), { status: "refused", reason: "read-only" });
     workspace.setCapabilities(source.id, permissions);
     assert.deepEqual(workspace.edit({ ...request, expectedRevision: request.expectedRevision - 1 }), { status: "stale" });
-    const peer = workspace.createDocument({ scope: "history", resource: "peer", variant: "working" }, "Peer", "");
+    const peer = workspace.createTextResource({ title: "Peer", key: { scope: "history", resource: "peer", variant: "working" }, text: "" }).id;
     assert.deepEqual(workspace.editDocuments([request, { ...request, documentId: peer, expectedRevision: 1 }]), { status: "stale" });
-    assert.throws(() => workspace.editDocuments([request, { ...request, documentId: peer, history: { kind: "replace" } }]), /one origin and history policy/);
-    assert.throws(() => workspace.edit({ ...request, history: { ...request.history, group: "typing" } }), /undo group/);
+    assert.throws(() => workspace.editDocuments([request, { ...request, documentId: peer, history: "record" }]), /one origin and history policy/);
+    assert.throws(() => workspace.edit({ ...request, group: "typing" }), /undo group/);
     assert.equal(state.getSnapshot(), history);
     const before = document();
     let notifications = 0;
@@ -95,7 +95,7 @@ test("packed bulk changes preserve initiating selection, independent views and e
     const before = document().buffer, first = workspace.createDocumentView(source.id, { anchor: 1, head: 1 });
     const second = workspace.createDocumentView(source.id, { anchor: 2 * 24 + 11, head: 998 * 24 + 12 });
     const edits = Array.from({ length: 1000 }, (_, line) => ({ from: line * 24, to: line * 24 + 5, insert: "let" }));
-    assert.equal(workspace.edit({ documentId: source.id, expectedRevision: 0, origin: "human", edits, view: first, history: { kind: "replace" } }).status, "done");
+    assert.equal(workspace.edit({ documentId: source.id, expectedRevision: 0, origin: "human", edits, view: first, kind: "replace" }).status, "done");
     const after = document().buffer; assert.equal(first.getSnapshot().selection.head, 3);
     assert.equal(second.getSnapshot().selection.anchor, 2 * 22 + 9); assert.equal(second.getSnapshot().selection.head, 998 * 22 + 10);
     assert.equal(source.metadata.getSnapshot().dirty, true); assert.equal(state.getSnapshot().undoDepth, 1);
@@ -160,7 +160,7 @@ test("two view selections map independently and survive history traversal", () =
     const primary = workspace.createDocumentView(source.id, { anchor: 3, head: 3 });
     const secondary = workspace.createDocumentView(source.id, { anchor: 7, head: 4 });
     const after: Selection = { anchor: 5, head: 5 };
-    workspace.edit({ documentId: source.id, expectedRevision: 0, origin: "human", history: { kind: "typing", group: "one" }, view: primary,
+    workspace.edit({ documentId: source.id, expectedRevision: 0, origin: "human", kind: "typing", group: "one", view: primary,
         selection: after, edits: [{ from: 3, to: 3, insert: "XY" }] });
     assert.deepEqual([primary.getSnapshot().selection.anchor, primary.getSnapshot().selection.head], [5, 5]);
     assert.deepEqual([secondary.getSnapshot().selection.anchor, secondary.getSnapshot().selection.head], [9, 6]);
@@ -210,12 +210,12 @@ test("undo restores selections inside a host replacement only to the views that 
 
 test("typing grouping is local to its document while unrelated live traffic and saves continue", async () => {
     const { workspace, source, document, replace, state, undo } = fixture();
-    const other = workspace.createTextResource({ scope: "history", resource: "background", variant: "working" }, "Background", { value: "0" });
+    const other = workspace.createTextResource({ title: "Background", key: { scope: "history", resource: "background", variant: "working" }, text: "0" });
     const commands = new SaveHost();
     for (let index = 1; index <= 3; index++) {
         replace(`abc${"x".repeat(index)}`, "typing", "continuous");
         workspace.edit({ documentId: other.id, expectedRevision: workspace.document(other.id).revision,
-            origin: "host", history: { kind: "live" }, edits: [{ from: 0, to: 1, insert: String(index) }] });
+            origin: "host", kind: "live", edits: [{ from: 0, to: 1, insert: String(index) }] });
         await commands.save(workspace.captureSave(other.id), { save: async () => ({ kind: "saved", serverVersion: `v${index}` }) });
     }
     assert.equal(state.getSnapshot().undoDepth, 1); assert.equal(workspace.observeHistory(other.id).getSnapshot().undoDepth, 3);
@@ -226,7 +226,7 @@ test("typing grouping is local to its document while unrelated live traffic and 
 test("default history retains 150 word groups and an earlier edit in another document", () => {
     const { workspace, document, replace, undo } = fixture("first");
     assert.ok(replace("first edit").status === "done");
-    const other = workspace.createDocument({ scope: "history", resource: "words", variant: "working" }, "Words", "");
+    const other = workspace.createTextResource({ title: "Words", key: { scope: "history", resource: "words", variant: "working" }, text: "" }).id;
     const words = Array.from({ length: 150 }, (_, index) => "word" + index + " ");
     const target = () => ({ documentId: other, expectedRevision: workspace.document(other).revision });
 
@@ -234,7 +234,7 @@ test("default history retains 150 word groups and an earlier edit in another doc
         for (const insert of word) {
             const at = workspace.document(other).buffer.length;
             assert.ok(workspace.edit({
-                ...target(), origin: "human", history: { kind: "typing", group: word },
+                ...target(), origin: "human", kind: "typing", group: word,
                 edits: [{ from: at, to: at, insert }],
             }).status === "done");
         }
@@ -256,9 +256,9 @@ test("default history retains 150 word groups and an earlier edit in another doc
 
 test("multi-document edits preflight every target, publish coherently, and undo/redo one shared unit", () => {
     const { workspace, source, document, errors } = fixture();
-    const other = workspace.createTextResource({ scope: "history", resource: "other", variant: "working" }, "Other", { value: "xyz" });
+    const other = workspace.createTextResource({ title: "Other", key: { scope: "history", resource: "other", variant: "working" }, text: "xyz" });
     const requests = () => [source, other].map(handle => ({ documentId: handle.id, expectedRevision: workspace.document(handle.id).revision,
-        origin: "host" as const, history: { kind: "refactor" as const }, edits: [{ from: 1, to: 2, insert: "!" }] }));
+        origin: "host" as const, kind: "refactor" as const, edits: [{ from: 1, to: 2, insert: "!" }] }));
     const original = workspace.getSnapshot(), malformed = requests(); malformed[1]!.edits[0]!.to = 99;
     assert.throws(() => workspace.editDocuments(malformed)); assert.equal(workspace.getSnapshot(), original);
     const stale = requests(); stale[1]!.expectedRevision = 99; assert.deepEqual(workspace.editDocuments(stale), { status: "stale" });
@@ -282,7 +282,7 @@ test("multi-document edits preflight every target, publish coherently, and undo/
 
 test("later edits block linked undo; branching invalidates dependent redo and release clears linked history", () => {
     const { workspace, source, document, replace } = fixture();
-    const other = workspace.createTextResource({ scope: "history", resource: "other", variant: "working" }, "Other", { value: "xyz" });
+    const other = workspace.createTextResource({ title: "Other", key: { scope: "history", resource: "other", variant: "working" }, text: "xyz" });
     workspace.editDocuments([source, other].map(handle => ({ documentId: handle.id, expectedRevision: 0, origin: "host", edits: [{ from: 0, to: 0, insert: "!" }] })));
     replace("later");
     assert.deepEqual(workspace.undo({ documentId: other.id, expectedRevision: 1 }), { status: "refused", reason: "history-blocked" });
@@ -298,8 +298,8 @@ test("later edits block linked undo; branching invalidates dependent redo and re
 
 test("undo and redo map a later view through a long group of separated edits", () => {
     const workspace = new Workspace();
-    const id = workspace.createDocument({ scope: "history", resource: "group", variant: "working" }, "Group", "abc".repeat(1_101));
-    const request = { documentId: id, origin: "human", history: { kind: "typing", group: "one" } } as const;
+    const id = workspace.createTextResource({ title: "Group", key: { scope: "history", resource: "group", variant: "working" }, text: "abc".repeat(1_101) }).id;
+    const request = { documentId: id, origin: "human", kind: "typing", group: "one" } as const;
     workspace.editDocuments([{ ...request, expectedRevision: 0, text: "ABC".repeat(1_101) }]);
     for (let i = 0; i < 1_101; i++) {
         const at = i * 4 + 1;
@@ -327,15 +327,18 @@ test("history bounds count groups, changes and changed units without flattening,
     replace("oversized".repeat(100)); assert.equal(state.getSnapshot().undoDepth, 0); assert.notEqual(undo().status, "done");
     assert.equal(bufferReads(document().buffer).textExports, 0);
     assert.throws(() => fixture("", { maxChanges: -1 }), RangeError);
-    const independent = workspace.createDocument({ scope: "history", resource: "independent", variant: "working" }, "Independent", "a");
+    const independent = workspace.createTextResource({ title: "Independent", key: { scope: "history", resource: "independent", variant: "working" }, text: "a" }).id;
     workspace.edit({ documentId: independent, expectedRevision: 0, origin: "human", edits: [{ from: 0, to: 1, insert: "b" }] });
     replace("another oversized".repeat(100));
     assert.equal(workspace.observeHistory(independent).getSnapshot().undoDepth, 1);
 });
 
 test("workspace history snapshots follow changed stack depths rather than all open documents", t => {
-    const workspace = new Workspace(), ids = Array.from({ length: 1000 }, (_, i) => workspace.createDocument(
-        { scope: "many", resource: String(i), variant: "working" }, "Document", "x"));
+    const workspace = new Workspace(), ids = Array.from({ length: 1000 }, (_, i) => workspace.createTextResource({
+        title: "Document",
+        key: { scope: "many", resource: String(i), variant: "working" },
+        text: "x",
+    }).id);
     const id = ids[0]!, peer = ids[1]!, view = workspace.createDocumentView(id);
     const untouched = workspace.observeHistory(ids[999]!).getSnapshot(), snapshots = TextHistory.prototype.snapshot;
     let calls: string[] = [];
@@ -345,7 +348,7 @@ test("workspace history snapshots follow changed stack depths rather than all op
         calls = []; work(); results.push({ action, calls: [...calls].sort(), expected: [...expected].sort() });
     };
     const edit = () => workspace.edit({ documentId: id, expectedRevision: workspace.document(id).revision,
-        origin: "human", history: { kind: "typing", group: "continuous" }, edits: [{ from: 0, to: 0, insert: "a" }] });
+        origin: "human", kind: "typing", group: "continuous", edits: [{ from: 0, to: 0, insert: "a" }] });
     try {
         capture("first edit", () => { assert.equal(edit().status, "done"); }, [id]);
         capture("group extension", () => { assert.equal(edit().status, "done"); }, []);
@@ -368,7 +371,7 @@ test("workspace history snapshots follow changed stack depths rather than all op
 
 test("history publishes transitive redo clearing and oversized linked boundaries and keeps unrelated history", () => {
     const errors: unknown[] = [], workspace = new Workspace({ history: { maxGroups: 3, maxChangedUnits: 16 }, onListenerError: error => errors.push(error) });
-    const [a, b, c, d] = ["a", "b", "c", "d"].map(resource => workspace.createDocument({ scope: "linked", resource, variant: "working" }, resource, "")) as [DocumentId, DocumentId, DocumentId, DocumentId];
+    const [a, b, c, d] = ["a", "b", "c", "d"].map(resource => workspace.createTextResource({ title: resource, key: { scope: "linked", resource, variant: "working" }, text: "" }).id) as [DocumentId, DocumentId, DocumentId, DocumentId];
     const edit = (ids: DocumentId[], insert = "x") => assert.equal(workspace.editDocuments(ids.map(documentId => ({ documentId,
         expectedRevision: workspace.document(documentId).revision, origin: "human" as const, edits: [{ from: 0, to: 0, insert }] }))).status, "done");
     const state = (id: DocumentId) => workspace.observeHistory(id).getSnapshot();
@@ -423,7 +426,7 @@ test("canonical saves and deferred receipts remain exact through undo and redo, 
     redo(); assert.equal(document().text(), "next"); assert.equal(source.metadata.getSnapshot().dirty, false);
     const view = workspace.createDocumentView(source.id, { anchor: 4, head: 4 });
     const loadedRevision = document().revision;
-    const load = workspace.beginLoad(source); assert.equal(view.setSelection({ expectedRevision: loadedRevision, selection: { anchor: 0, head: 0 } }), false);
+    const load = workspace.beginLoad(source.id); assert.equal(view.setSelection({ expectedRevision: loadedRevision, selection: { anchor: 0, head: 0 } }), false);
     load.accept({ value: "reloaded", serverVersion: "v3" });
     assert.equal(document().text(), "reloaded"); assert.equal(state.getSnapshot().undoDepth, 0); assert.equal(view.getSnapshot().selection.head, 0); view.dispose();
 });

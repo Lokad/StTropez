@@ -19,7 +19,7 @@ test("owner activity retains immutable captures without collecting metrics and f
         const { isEditorIdle } = await import(path + "captures.js") as typeof import("../../src/browser/captured-view.ts");
         const { editorSettled, viewportSettled } = await import(path + "readiness.js") as typeof import("../fixtures/readiness.ts");
         const { ComparisonRowsCursor } = await import(path + "rows.js") as typeof import("../../src/core/comparison-rows.ts");
-        const workspace = new Workspace(), source = workspace.createTextResource({ scope: "test", resource: "activity", variant: "text" }, "Activity", { value: "const sample = 123;\n".repeat(100) });
+        const workspace = new Workspace(), source = workspace.createTextResource({ title: "Activity", key: { scope: "test", resource: "activity", variant: "text" }, text: "const sample = 123;\n".repeat(100) });
         const host = document.createElement("section");
         host.style.cssText = "height:220px;width:800px;position:fixed;top:0;left:0"; document.body.append(host);
         const { editor, input, setComparisonRows } = mountEditor(host, workspace, source.id), viewport = editor.viewport;

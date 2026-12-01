@@ -22,7 +22,7 @@ import { graphemeBoundaries, pointAtBoundaries } from "../core/graphemes.ts";
 import { createSelectionSet, normalizeSelectionSet, planSelectionEdits, sameSelectionSet } from "../core/selections.ts";
 import { selectionOccurrences } from "../core/selection-occurrences.ts";
 import type { Affinity } from "../core/positions.ts";
-import type { DocumentId, DocumentView, DocumentViewSnapshot, Workspace } from "../core/workspace.ts";
+import type { DocumentId, DocumentSnapshot, DocumentView, DocumentViewSnapshot, Workspace } from "../core/workspace.ts";
 import type { EditKind, Selection } from "../core/history.ts";
 import type { SelectionSet } from "../core/selections.ts";
 import type { BufferPosition, TextBuffer } from "../core/text-buffer.ts";
@@ -125,6 +125,10 @@ export type TextEditor = Observable<TextEditorSnapshot> & Readonly<{ element: HT
     /** Runs registered commands on this mount and reports whether they were accepted. */
     commands: EditorCommands; keymap: EditorKeymap;
     reveal: (target: RevealTarget, options?: EditorRevealOptions) => Outcome<LocatedRange, "view-unavailable">;
+    /** Current document snapshot for this pane. */
+    document: () => DocumentSnapshot;
+    /** Zero-based buffer position and UTF-16 offset of the primary caret. */
+    caret: () => BufferPosition & Readonly<{ offset: number; revision: number }>;
     focus: () => void; captureView: () => ViewState; restoreView: TextViewport["restoreView"];
     /** Immutable activity capture, reused while its fields are unchanged. Does not collect metrics. */
     activity: () => TextEditorActivity;
@@ -464,7 +468,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         try {
             const result = workspace.edit({ documentId, expectedRevision, origin: "human", edits, view,
                 ...("ranges" in selection ? { selectionSet: selection } : { selection }),
-                history: { kind, ...(key ? { group: key } : {}) } });
+                kind, ...(key ? { group: key } : {}) });
             applied = result.status === "done";
             if (result.status === "done") {
                 if (accepted && currentDocument().revision === result.value) accepted(edits);
@@ -1540,6 +1544,11 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
             editTransform = transform; return () => { if (editTransform === transform) editTransform = undefined; };
         },
         reveal,
+        document: currentDocument,
+        caret: () => {
+            const { buffer, revision } = currentDocument(), offset = currentView().selection.head;
+            return Object.freeze({ ...buffer.positionAt(offset), offset, revision });
+        },
         captureView: () => { syncSelection(); return viewport.captureView(); },
         restoreView: (state, options) => { const result = viewport.restoreView(state, options); if (result) refresh(); return result; },
         getDiagnostics: () => Object.freeze({ ...activity(), inputUnits: input.value.length, inputEvents, lastInputMs, beforeInputEvents, lastBeforeInputMs, keydownEvents, lastKeydownMs,

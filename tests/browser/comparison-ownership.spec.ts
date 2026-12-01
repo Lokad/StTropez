@@ -21,7 +21,7 @@ test("independent comparison modules share workspace identity and release retain
         // Distinct module URLs exercise two views that share the same core module.
         const first = await import(path + "comparison.js?one") as typeof import("../../src/browser/comparison.ts");
         const second = await import(path + "comparison.js?two") as typeof first;
-        const workspace = new Workspace(), source = workspace.createTextResource({ scope: "test", resource: "source", variant: "working" }, "Working", { value: "working" });
+        const workspace = new Workspace(), source = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "source", variant: "working" }, text: "working" });
         const view = workspace.createDocumentView(source.id);
         const host = document.createElement("section"); document.body.append(host);
         const baseline = { buffer: TextBuffer.from("head\n  needle\nend"), version: "one" };
@@ -93,7 +93,7 @@ test("a translated review toolbar shares navigation labels with both panes", asy
         const { Workspace, TextBuffer } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextComparison } = await import(path + "tools.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace();
-        const id = workspace.createDocument({ scope: "review", resource: "test", variant: "working" }, "Test", "a\nb\nc");
+        const id = workspace.createTextResource({ title: "Test", key: { scope: "review", resource: "test", variant: "working" }, text: "a\nb\nc" }).id;
         const host = document.body.appendChild(document.createElement("section"));
         host.id = "translated-review";
         let commandLabels: Record<string, string> = { "select-all": "Tout sélectionner" };
@@ -159,7 +159,7 @@ test("a document reference follows edits in its source editor and stays read-onl
         const path = "/comparison-ownership/", { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextComparison, mountTextEditor } = await import(path + "tools.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace();
-        const resource = (name: string) => workspace.createDocument({ scope: "review", resource: name, variant: "source" }, name, "a");
+        const resource = (name: string) => workspace.createTextResource({ title: name, key: { scope: "review", resource: name, variant: "source" }, text: "a" }).id;
         const working = resource("working"), baseline = resource("baseline");
         const host = document.createElement("section"); host.id = "follow-document"; document.body.append(host);
         const pane = () => host.appendChild(document.createElement("div"));
@@ -232,7 +232,7 @@ test("browser comparison work yields with large requested budgets and cancels it
             for (const { requested, rate } of [{ requested: undefined, rate: 1 }, { requested: 256, rate: 1 },
                 { requested: Number.MAX_SAFE_INTEGER, rate: 1 }, { requested: undefined, rate: 0 }]) {
                 clockRate = rate;
-                const workspace = new Workspace(), source = workspace.createTextResource({ scope: "test", resource: "budget", variant: "working" }, "Working", { value: "working" });
+                const workspace = new Workspace(), source = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "budget", variant: "working" }, text: "working" });
                 const host = document.createElement("section"); document.body.append(host);
                 const baseline = { buffer: TextBuffer.from("baseline"), version: "one" }, before = workspace.diagnostics();
                 // Clamping must not make invalid public input acceptable or leak a mount.
@@ -275,8 +275,11 @@ test("typing below an aligned gap keeps the scrolled row in place on every paint
         const { Workspace, TextBuffer } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextComparison } = await import(path + "comparison.js") as typeof import("../../src/browser/comparison.ts");
         const rows = Array.from({ length: 120 }, (_, i) => "row " + i);
-        const workspace = new Workspace(), source = workspace.createTextResource(
-            { scope: "test", resource: "aligned", variant: "working" }, "Aligned", { value: rows.slice(12).join("\n") });
+        const workspace = new Workspace(), source = workspace.createTextResource({
+            title: "Aligned",
+            key: { scope: "test", resource: "aligned", variant: "working" },
+            text: rows.slice(12).join("\n"),
+        });
         const host = document.createElement("section");
         host.style.cssText = "height:300px;width:800px;position:fixed;inset:0";
         document.body.append(host);
@@ -337,7 +340,7 @@ test("review highlights survive every typing paint while exact comparison work i
         const { Workspace, TextBuffer } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { TextDiff } = await import(path + "diff.js") as typeof import("../../src/core/diff.ts");
         const { mountTextComparison } = await import(path + "comparison.js") as typeof import("../../src/browser/comparison.ts");
-        const workspace = new Workspace(), source = workspace.createTextResource({ scope: "test", resource: "paint", variant: "working" }, "Working", { value: "old\n" + "unchanged\n".repeat(4000) });
+        const workspace = new Workspace(), source = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "paint", variant: "working" }, text: "old\n" + "unchanged\n".repeat(4000) });
         const host = document.createElement("section");
         host.id = "held-comparison"; host.style.height = "540px"; document.body.append(host);
         const mounted = mountTextComparison(host, workspace, { working: source.id, baseline: { buffer: TextBuffer.from("new\n" + "unchanged\n".repeat(4000)), version: "one" } });
@@ -400,7 +403,7 @@ test("saved review follows canonical acknowledgements and adoptions without repl
         const { Workspace, TextBuffer } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextComparison } = await import(path + "tools.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace();
-        const file = workspace.createTextResource(workspace.createResourceKey("review", "note"), "Note", { value: "before" });
+        const file = workspace.createTextResource({ title: "Note", text: "before" });
         const host = document.body.appendChild(document.createElement("section"));
         const review = mountTextComparison(host, workspace, { working: file.id, baseline: "saved" });
         const pane = review.panes.reference;

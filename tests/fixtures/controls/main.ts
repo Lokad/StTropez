@@ -6,11 +6,13 @@ import "sttropez/editor.css";
 
 const workspace = new Workspace();
 const name = "colors.ts";
-const file = workspace.createTextResource({ scope: "controls", resource: name, variant: "working" }, name,
-    {
-        value: 'const accent = "#5fae99";\nuse(accent);',
-        language: { uri: "file:///colors.ts", languageId: "typescript" },
-    });
+const file = workspace.createTextResource({
+    title: name,
+    key: { scope: "controls", resource: name, variant: "working" },
+    text: 'const accent = "#5fae99";\nuse(accent);',
+    uri: "file:///colors.ts",
+    languageId: "typescript",
+});
 const strings: ControlStrings = location.search === "?locale=fr" ? {
     text: label => label === "New name" ? "Nouveau nom" : label,
     reviewChanges: count => String(count) + (count === 1 ? " modification" : " modifications"),

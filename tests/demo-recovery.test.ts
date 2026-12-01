@@ -30,7 +30,7 @@ class MemoryDraftStore implements DraftStore {
 function fixture(store = new MemoryDraftStore(), inputIdle = () => true) {
     const workspace = new Workspace();
     const files = ["a.ts", "b.ts"].map(name => {
-        const resource = workspace.createTextResource({ scope: "test", resource: name, variant: "working" }, name, { value: `original ${name}` });
+        const resource = workspace.createTextResource({ title: name, key: { scope: "test", resource: name, variant: "working" }, text: `original ${name}` });
         return { name, resource, view: workspace.createDocumentView(resource.id) };
     });
     const recovery = new DemoRecovery(workspace, files, "sample", () => null, inputIdle, store);
@@ -53,7 +53,7 @@ test("partial editor inventories checkpoint every file and restore only against 
         const workspace = new Workspace(), store = new MemoryDraftStore(), files: DemoFile[] = [], unloaded: Record<string, string> = { "a.ts": "original a.ts", "b.ts": "original b.ts" };
         let recovery: DemoRecovery | undefined;
         const load = (name: string) => {
-            const resource = workspace.createTextResource({ scope: "partial", resource: name, variant: "working" }, name, { value: unloaded[name]! });
+            const resource = workspace.createTextResource({ title: name, key: { scope: "partial", resource: name, variant: "working" }, text: unloaded[name]! });
             files.push({ name, resource, view: workspace.createDocumentView(resource.id) }); delete unloaded[name]; recovery?.filesChanged();
         };
         load("a.ts");

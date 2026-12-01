@@ -17,7 +17,7 @@ test("decorated viewport bounds endpoint reads and preserves overlap order, sele
         const path = "/viewport-decorations/";
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextViewport } = await import(path + "viewport.js") as typeof import("../../src/browser/viewport.ts");
-        const workspace = new Workspace(), source = workspace.createTextResource({ scope: "test", resource: "paint", variant: "text" }, "Paint", { value: "x".repeat(512) });
+        const workspace = new Workspace(), source = workspace.createTextResource({ title: "Paint", key: { scope: "test", resource: "paint", variant: "text" }, text: "x".repeat(512) });
         const host = document.createElement("section"), style = document.createElement("style");
         host.style.cssText = "height:200px;width:1000px"; style.textContent = ".paint-first { color: rgb(200, 20, 30) } .paint-second { background-color: rgb(10, 30, 60) }"; document.body.append(host, style);
         let reads = 0, overlap = false;
@@ -59,7 +59,7 @@ test("a retained diagnostic, swatch and point follow typing and history in a scr
         const workspace = new Workspace(), target = 500;
         const lines = Array<string>(1000).fill("const item = 1;");
         lines[target] = "paint red"; lines[target + 1] = "";
-        const id = workspace.createDocument({ scope: "test", resource: "marks", variant: "text" }, "Paint", lines.join("\r\n"));
+        const id = workspace.createTextResource({ title: "Paint", key: { scope: "test", resource: "marks", variant: "text" }, text: lines.join("\r\n") }).id;
         const host = document.createElement("div"), style = document.createElement("style");
         style.textContent = ".swatch { width: .7em; height: .7em; background: var(--color) }";
         host.style.cssText = "position:fixed;inset:0;width:700px;height:260px";
@@ -170,8 +170,11 @@ test("a failed tokenizer seed retries on edit and an offscreen lexer exception p
         const { mountTextEditor } = await import(path + "editor.js") as typeof import("../../src/browser/index.ts");
         const errors: string[] = [];
         const workspace = new Workspace({ onListenerError: error => errors.push(String(error)) });
-        const id = workspace.createDocument({ scope: "test", resource: "lexer", variant: "work" }, "Lexer",
-            "body\n".repeat(150) + "broken\n" + "body\n".repeat(150));
+        const id = workspace.createTextResource({
+            title: "Lexer",
+            key: { scope: "test", resource: "lexer", variant: "work" },
+            text: "body\n".repeat(150) + "broken\n" + "body\n".repeat(150),
+        }).id;
         const host = document.createElement("section");
         host.style.cssText = "height:160px;width:400px";
         document.body.append(host);
@@ -213,7 +216,7 @@ test("a distant pane receives the correct incoming lexical state after editing o
         const { mountTextEditor } = await import(path + "editor.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace();
         const text = "body\n".repeat(1_500);
-        const file = workspace.createTextResource({ scope: "test", resource: "source", variant: "work" }, "Source", { value: text });
+        const file = workspace.createTextResource({ title: "Source", key: { scope: "test", resource: "source", variant: "work" }, text });
         const host = document.createElement("main");
         host.style.cssText = "height:180px;width:400px";
         document.body.append(host);
@@ -261,7 +264,7 @@ test("a distant pane receives the correct incoming lexical state after editing o
             await waitForPaint("plain");
             workspace.undo({ documentId: file.id, expectedRevision: 4 });
             workspace.undo({ documentId: file.id, expectedRevision: 5 });
-            const load = workspace.beginLoad(file);
+            const load = workspace.beginLoad(file.id);
             load.accept({ value: "/*" + text });
             jump();
             await waitForPaint("block");

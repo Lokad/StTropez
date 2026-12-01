@@ -17,7 +17,7 @@ async function fixture(page: Page, text = "a\u00a0b\u200bc", enabled = false) {
     await page.evaluate(async ({ text, enabled }) => {
         const path = "/warning-fixture/", { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
-        const workspace = new Workspace(), resource = workspace.createTextResource({ scope: "test", resource: "warnings", variant: "text" }, "Warnings", { value: text });
+        const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Warnings", key: { scope: "test", resource: "warnings", variant: "text" }, text });
         const host = document.createElement("section");
         host.style.cssText = "height:240px;width:600px"; document.body.append(host);
         const before = workspace.diagnostics();

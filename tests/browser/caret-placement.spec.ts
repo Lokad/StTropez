@@ -16,7 +16,7 @@ for (const shadow of [false, true]) test(`${shadow ? "shadow" : "document"} care
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountViewport } = await import(path + "viewport.js") as typeof import("../../src/browser/viewport.ts");
         const { mountInputCaret } = await import(path + "caret.js") as typeof import("../../src/browser/input-caret.ts");
-        const workspace = new Workspace(), source = workspace.createTextResource({ scope: "test", resource: "caret", variant: "text" }, "Caret", { value: ("0123456789".repeat(16) + "\n").repeat(1000) });
+        const workspace = new Workspace(), source = workspace.createTextResource({ title: "Caret", key: { scope: "test", resource: "caret", variant: "text" }, text: ("0123456789".repeat(16) + "\n").repeat(1000) });
         const host = document.createElement("section");
         const container = document.createElement("div"); document.body.append(container);
         const tree = shadow ? container.attachShadow({ mode: "closed" }) : container;

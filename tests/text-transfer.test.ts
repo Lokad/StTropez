@@ -4,8 +4,8 @@ import { Workspace } from "../src/index.ts";
 import { applyTextDrop, captureTextTransfer } from "../src/browser/text-transfer.ts";
 
 function fixture(value: string, other = "target") {
-    const workspace = new Workspace(), source = workspace.createTextResource({ scope: "transfer", resource: "source", variant: "working" }, "Source", { value });
-    const destination = workspace.createTextResource({ scope: "transfer", resource: "target", variant: "working" }, "Target", { value: other });
+    const workspace = new Workspace(), source = workspace.createTextResource({ title: "Source", key: { scope: "transfer", resource: "source", variant: "working" }, text: value });
+    const destination = workspace.createTextResource({ title: "Target", key: { scope: "transfer", resource: "target", variant: "working" }, text: other });
     const sourceView = workspace.createDocumentView(source.id), targetView = workspace.createDocumentView(destination.id);
     return { workspace, source, destination, sourceView, targetView,
         text: (id = source.id) => { const b = workspace.document(id).buffer; return b.slice(0, b.length); },

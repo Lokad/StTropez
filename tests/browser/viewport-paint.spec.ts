@@ -17,7 +17,7 @@ test("viewport skips unchanged row work while consuming scheduled notifications 
         const { mountViewport } = await import(path + "viewport.js") as typeof import("../../src/browser/viewport.ts");
         const { ComparisonRowsCursor } = await import(path + "rows.js") as typeof import("../../src/core/comparison-rows.ts");
         const { observeBufferReads } = await import(path + "probe.js") as typeof import("../observe-buffer-reads.ts");
-        const workspace = new Workspace(), source = workspace.createTextResource({ scope: "test", resource: "paint-captures", variant: "text" }, "Paint", { value: "const sample = 123;\r\n".repeat(1000) });
+        const workspace = new Workspace(), source = workspace.createTextResource({ title: "Paint", key: { scope: "test", resource: "paint-captures", variant: "text" }, text: "const sample = 123;\r\n".repeat(1000) });
         const host = document.createElement("section");
         host.style.cssText = "height:220px;width:800px;position:fixed;top:0;left:0"; document.body.append(host);
         let calls = 0, notices = 0, shade = "paint-a";

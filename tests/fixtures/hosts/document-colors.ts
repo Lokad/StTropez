@@ -126,7 +126,7 @@ export class HostDocumentColors {
         this.disconnected = false;
         this.cancel();
         this.host.reconnect?.();
-        for (const s of this.sessions.keys()) s.controller?.setSwatches(this.host.workspace.document(s.editor.view.documentId).key.variant === "working");
+        for (const s of this.sessions.keys()) s.controller?.setSwatches(s.editor.document().key.variant === "working");
     };
     readonly bindList = this.colorList.bind;
     readonly bindValue = this.valueField.bind;
@@ -138,7 +138,7 @@ export class HostDocumentColors {
     }
     attach(id: string, editor: TextEditor) {
         if (this.disposed) throw new Error("Color panel is disposed.");
-        const source = this.host.workspace.document(editor.view.documentId);
+        const source = editor.document();
         if (!source.language) return attachPlainPane(this.sessions, id, editor, () => {
             this.active = undefined;
             this.publish();
@@ -176,13 +176,13 @@ export class HostDocumentColors {
     private inspect(s: Session, ordinal: number, color: DocumentColorChoice) {
         if (this.owner !== s || s.controller.getSnapshot().colors[ordinal] !== color) return;
         s.controller.dismissPreview();
-        const value = colorReference(this.host.workspace.document(s.editor.view.documentId), color).label;
+        const value = colorReference(s.editor.document(), color).label;
         this.render(s, { page: Math.floor(ordinal / colorLimits.page), selected: ordinal, value });
         this.valueField.element?.focus(); this.valueField.element?.select();
     }
     private start(keyboard: boolean, swatch?: LspDocumentColor) {
         const s = this.active;
-        if (!s || this.disconnected || !this.host.canCapture(s.editor.view.documentId) || this.host.workspace.document(s.editor.view.documentId).key.variant !== "working") return;
+        if (!s || this.disconnected || !this.host.canCapture(s.editor.view.documentId) || s.editor.document().key.variant !== "working") return;
         const state = s.controller.getSnapshot();
         if (swatch && this.owner === s && (state.status === "ready" || state.status === "presentations" || state.status === "review")) {
             const index = state.colors.findIndex(c => c.from === swatch.from && c.to === swatch.to && sameColor(c.color, swatch.color));
@@ -190,7 +190,7 @@ export class HostDocumentColors {
         }
         this.cancel(); this.owner = s; this.metrics.requested++;
         this.selectedSwatch = swatch;
-        if (swatch) this.value = colorReference(this.host.workspace.document(s.editor.view.documentId), swatch).label;
+        if (swatch) this.value = colorReference(s.editor.document(), swatch).label;
         void s.controller.request().then(result => {
             if (this.owner === s && result.status === "refused" && result.reason === "unsupported") {
                 this.owner = undefined;

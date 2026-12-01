@@ -55,7 +55,7 @@ export class HostDomainTools {
     }
     private sync(session: Session): void {
         if (!this.available(session)) { if (this.job?.session === session) this.invalidate(this.job); return; }
-        const revision = this.workspace.document(session.editor.view.documentId).revision, folds = session.editor.view.folding.getSnapshot();
+        const revision = session.editor.document().revision, folds = session.editor.view.folding.getSnapshot();
         const changed = session.data.revision !== revision, byId = new Map(folds.regions.map(r => [r.id, r]));
         for (const [key, owned] of session.data.owned) {
             const current = byId.get(owned.id);
@@ -66,7 +66,7 @@ export class HostDomainTools {
         if (this.active === session) this.publish();
     }
     attach(id: string, editor: TextEditor): () => void {
-        const token = `domain-session-${this.workspace.allocateIdentity()}`, revision = this.workspace.document(editor.view.documentId).revision;
+        const token = `domain-session-${this.workspace.allocateIdentity()}`, revision = editor.document().revision;
         const data = this.data.get(editor.view) ?? { revision, owned: new Map<string, OwnedFold>(), annotations: noAnnotations };
         const layer = editor.decorations.add({ order: 30 });
         this.data.set(editor.view, data); const session = { token, id, editor, layer, data }, listeners = new AbortController(); this.sessions.set(token, session);
@@ -95,7 +95,7 @@ export class HostDomainTools {
         try {
             // Analysis replaces fold metadata, so it needs the exact fold generation but allows selection movement.
             return this.available(job.session) && job.session.editor.activity().input !== "composing" && this.canCapture(job.session.editor.view.documentId)
-                && (!job.analysis || this.workspace.document(job.session.editor.view.documentId).revision === job.input.revision
+                && (!job.analysis || job.session.editor.document().revision === job.input.revision
                     && job.session.editor.view.folding.getSnapshot().generation === job.analysis.folds.generation && this.authority(job.session) === job.analysis.authority);
         } catch { return false; }
     }
@@ -118,7 +118,7 @@ export class HostDomainTools {
         const session = this.active; if (!this.guard(session)) return;
         if (kind === "import" && !this.editable(session)) { this.publish({ message: "Import insertion requires an editable source." }); return; }
         this.cancel(); this.sync(session);
-        const document = this.workspace.document(session.editor.view.documentId), win = session.editor.element.ownerDocument.defaultView!;
+        const document = session.editor.document(), win = session.editor.element.ownerDocument.defaultView!;
         const analysis = kind === "analyze" ? { folds: session.editor.view.folding.getSnapshot(), authority: this.authority(session),
             lease: this.workspace.acquire(document.id) } : undefined;
         const input: DomainInput = { id: this.workspace.allocateIdentity(), revision: document.revision, buffer: document.buffer, kind, module: "catalogue" };
@@ -153,7 +153,7 @@ export class HostDomainTools {
                 source.signal.removeEventListener("abort", expire);
                 const applied = source.commit(() => this.workspace.edit({ documentId: source.document.id,
                     expectedRevision: source.document.revision, view: source.view, origin: "human",
-                    edits, source: "import", history: { kind: "refactor" } }).status === "done");
+                    edits, source: "import", kind: "refactor" }).status === "done");
                 if (!applied) { expire(); return; }
                 this.metrics.applied++; this.release(job);
                 for (const attached of this.sessions.values()) if (attached.editor.view.documentId === document.id) this.sync(attached);
@@ -192,7 +192,7 @@ export class HostDomainTools {
         session.editor.focus();
     };
     reveal(token: string, revision: number, id: string): void {
-        const session = this.sessions.get(token); if (!this.guard(session) || session.data.revision !== revision || this.workspace.document(session.editor.view.documentId).revision !== revision) return;
+        const session = this.sessions.get(token); if (!this.guard(session) || session.data.revision !== revision || session.editor.document().revision !== revision) return;
         const annotation = session.data.annotations.find(item => item.id === id); if (!annotation) return;
         session.editor.reveal({ ...annotation, revision }, { select: true, focus: true });
     }

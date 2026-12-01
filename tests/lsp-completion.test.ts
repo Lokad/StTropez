@@ -10,7 +10,7 @@ const range = (from: number, to: number) => ({ start: { line: 0, character: from
 const choice = (label = "alphaNext") => ({ label, data: { token: label }, textEdit: { newText: label, insert: range(0, 2), replace: range(0, 5) } });
 const type = (f: ReturnType<typeof clientFixture>, at = 2, insert = "x") => {
     const document = f.document(); assert.equal(f.workspace.edit({ documentId: document.id, expectedRevision: document.revision,
-        edits: [{ from: at, to: at, insert }], origin: "human", history: { kind: "typing" } }).status, "done");
+        edits: [{ from: at, to: at, insert }], origin: "human", kind: "typing" }).status, "done");
 };
 
 test("completion owns immutable sorted choices, captured options and lazy fallback without browser state", async t => {
@@ -93,7 +93,7 @@ test("shortening a typed prefix cancels resolution and stops at the provider's o
     const old = client.resolve(extended, extended.items[0]!), rejected = assert.rejects(old.result, cancelled);
     await entered.promise;
     const erase = (from: number, to: number) => f.workspace.edit({ documentId: f.source.id, expectedRevision: f.document().revision,
-        edits: [{ from, to, insert: "" }], origin: "human", history: { kind: "delete" } });
+        edits: [{ from, to, insert: "" }], origin: "human", kind: "delete" });
     assert.ok(erase(2, 3).status === "done");
     const shortened = client.rebase(extended, f.document())!;
     await rejected; answer.resolve({ ...wire, detail: "obsolete" }); await settled();

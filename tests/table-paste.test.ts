@@ -6,14 +6,14 @@ import { HostTablePaste } from "../examples/shared/table-paste.ts";
 import { captureInsertion } from "../src/browser/captured-insertion.ts";
 
 function fixture() {
-    const workspace = new Workspace(), source = workspace.createTextResource({ scope: "table", resource: "source", variant: "working" }, "Source", { value: "abc\r\nxyz" });
+    const workspace = new Workspace(), source = workspace.createTextResource({ title: "Source", key: { scope: "table", resource: "source", variant: "working" }, text: "abc\r\nxyz" });
     const view = workspace.createDocumentView(source.id), peer = workspace.createDocumentView(source.id);
     const timers = new Map<number, () => void>(); let serial = 0, composing = false;
     const owner = { defaultView: { performance, setTimeout: (work: () => void) => { timers.set(++serial, work); return serial; }, clearTimeout: (id: number) => timers.delete(id) }, activeElement: null };
     const editor = { workspace, view, signal: new AbortController().signal,
         element: { ownerDocument: owner }, registerPasteHandler: () => () => {},
         captureInsertion: () => captureInsertion(editor, () => !composing,
-            (plan, revision) => workspace.edit({ documentId: source.id, expectedRevision: revision, edits: plan.edits, selectionSet: plan.selectionSet, origin: "human", view, history: { kind: "paste" } }).status === "done", () => {}),
+            (plan, revision) => workspace.edit({ documentId: source.id, expectedRevision: revision, edits: plan.edits, selectionSet: plan.selectionSet, origin: "human", view, kind: "paste" }).status === "done", () => {}),
         focus: () => { throw new Error("Table paste must not focus a later editor."); } } as unknown as TextEditor;
     const tools = new HostTablePaste(), detach = tools.attach("primary", editor); tools.setEnabled(true);
     const text = () => { const b = workspace.document(source.id).buffer; return b.slice(0, b.length); };

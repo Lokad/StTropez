@@ -20,7 +20,7 @@ async function fixture(page: Page, shadow = false) {
     await page.evaluate(async ({ shadow, css }) => {
         const path = "/bracket-fixture/", { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
-        const workspace = new Workspace(), resource = workspace.createTextResource({ scope: "test", resource: "brackets", variant: "text" }, "Brackets", { value: "(a) [b]" });
+        const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Brackets", key: { scope: "test", resource: "brackets", variant: "text" }, text: "(a) [b]" });
         const container = document.createElement("div"); document.body.append(container);
         const root = shadow ? container.attachShadow({ mode: "open" }) : container, style = document.createElement("style"), host = document.createElement("section");
         style.textContent = css + ".fixture-color { color: rgb(160, 30, 120) }"; host.style.cssText = "height:240px;width:600px"; root.append(style, host);

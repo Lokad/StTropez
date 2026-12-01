@@ -8,9 +8,12 @@ import { DemoLanguage } from "../examples/demo/language.ts";
 /** Exercise the host's check loop against captured provider replies without opening a server. */
 async function fixture(count: number, relatedLine?: number) {
     const workspace = new Workspace(), files = Array.from({ length: count }, (_, i) => {
-        const name = `${i}.ts`, resource = workspace.createTextResource({ scope: "diagnostics", resource: name, variant: "working" }, name, {
-            value: "let value = 1;",
-            language: { uri: `file:///${name}`, languageId: "typescript" },
+        const name = `${i}.ts`, resource = workspace.createTextResource({
+            title: name,
+            key: { scope: "diagnostics", resource: name, variant: "working" },
+            text: "let value = 1;",
+            uri: `file:///${name}`,
+            languageId: "typescript",
         });
         return { name, resource, view: workspace.createDocumentView(resource.id) };
     });

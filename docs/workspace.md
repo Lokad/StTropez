@@ -12,14 +12,14 @@ import { Workspace } from "sttropez";
 
 export function openFile() {
     const workspace = new Workspace();
-    const source = workspace.createTextResource(
-        { scope: "project", resource: "source.ts", variant: "working" },
-        "Source", {
-            value: "const value = 1;\n",
-            serverVersion: "source-v1",
-            language: { uri: "project:source.ts", languageId: "typescript" },
-        }
-    );
+    const source = workspace.createTextResource({
+        title: "Source",
+        key: { scope: "project", resource: "source.ts", variant: "working" },
+        text: "const value = 1;\n",
+        serverVersion: "source-v1",
+        uri: "project:source.ts",
+        languageId: "typescript",
+    });
     return { workspace, source, view: workspace.createDocumentView(source.id) };
 }
 ```
@@ -30,10 +30,11 @@ export function openFile() {
 
 A resource key groups scope, resource and variant. Reopening a released key gives it a new `DocumentId`.
 Use the handle’s `id` to edit, read metadata, acquire a lease or release the resource.
-Across awaits, capture and resolve a `ResourceTarget`. Views of one document share text and history.
+Across awaits, keep the issuing document id and revision. Views of one document share text and history.
 Local revision tracks edits. Server version identifies the saved baseline.
 
-Pass a string or an immutable `TextBuffer` as `value` when creating a document. Omitting `value` leaves it loading.
+Pass a string or an immutable `TextBuffer` as `text`. Omit it to create a loading resource.
+An omitted key allocates a distinct resource even when two documents have the same title.
 
 `ownsDocumentView(view)` checks that the view belongs to this workspace. To target one mount,
 capture its editor and check `editor.signal`. Disposing the editor aborts the signal even if the host keeps the view.
@@ -54,13 +55,12 @@ import { TextBuffer } from "sttropez";
 import type { Workspace } from "sttropez";
 
 export function createReference(workspace: Workspace, buffer: TextBuffer) {
-    return workspace.createTextResource(
-        workspace.createResourceKey("review", "reference"), "Reference", {
-            value: buffer,
-            capabilities: { edit: [], save: false },
-            visibility: "internal",
-        }
-    );
+    return workspace.createTextResource({
+        title: "Reference",
+        text: buffer,
+        capabilities: { edit: [], save: false },
+        visibility: "internal",
+    });
 }
 ```
 
@@ -128,7 +128,7 @@ export function prependPair(
     if (left === right) throw new Error("Choose two different documents.");
     return workspace.editDocuments([left, right].map(documentId => ({
         documentId, expectedRevision: workspace.document(documentId).revision,
-        origin: "host" as const, history: { kind: "refactor" as const },
+        origin: "host" as const, kind: "refactor" as const,
         edits: [{ from: 0, to: 0, insert: prefix }]
     })));
 }
@@ -156,7 +156,7 @@ export function reviewRollback(workspace: Workspace, id: DocumentId, draft: stri
     const change = textDifference(reviewed.text(), draft);
     return () => workspace.edit({
         documentId: id, expectedRevision: reviewed.revision, origin: "host",
-        edits: change ? [change] : [], history: { kind: "replace", reset: true }
+        edits: change ? [change] : [], kind: "replace", history: "reset"
     });
 }
 ```
@@ -173,7 +173,7 @@ history through it in every participant.
 
 ### Loading and resource lifetime
 
-Call `workspace.beginLoad(handle)` before starting a read. Complete it with `accept({ value, serverVersion })`
+Call `workspace.beginLoad(documentId)` before starting a read. Complete it with `accept({ value, serverVersion })`
 or `fail(message)`. Call `dispose()` to abandon it and restore the previous state. A superseded read releases
 its lease immediately and ignores late replies. Acceptance resets selections, folds and linked history.
 
@@ -318,7 +318,7 @@ the current command finishes. A one-shot listener can unsubscribe itself and que
 Unsubscribing outside the listener cancels its pending work. Follow-up chains allow 256 callbacks.
 Closing a view or releasing a lease inside a listener takes effect after the current command.
 
-`createNotificationScope().batch(action)` groups notifications. Writes survive exceptions. Captured
+`batch(action)` groups notifications. Writes survive exceptions. Captured
 callbacks run once in order. For atomic writes use `editDocuments`.
 
 ```ts
@@ -328,7 +328,7 @@ export function restrictPair(workspace: Workspace, first: DocumentId, second: Do
     // Resolve both targets before changing either one.
     workspace.resource(first);
     workspace.resource(second);
-    workspace.createNotificationScope().batch(() => {
+    workspace.batch(() => {
         workspace.setCapabilities(first, { edit: [], save: true });
         workspace.setCapabilities(second, { edit: [], save: true });
     });

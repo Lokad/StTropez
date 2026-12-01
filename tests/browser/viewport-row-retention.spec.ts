@@ -15,8 +15,11 @@ test("viewport maps retained source rows through newline edits without stale con
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountViewport } = await import(path + "viewport.js") as typeof import("../../src/browser/viewport.ts");
         const { ComparisonRowsCursor } = await import(path + "rows.js") as typeof import("../../src/core/comparison-rows.ts");
-        const workspace = new Workspace(), source = workspace.createTextResource({ scope: "test", resource: "retained-rows", variant: "text" }, "Rows",
-            { value: Array.from({ length: 1200 }, (_, i) => `const row_${i} = ${i};`).join("\r\n") });
+        const workspace = new Workspace(), source = workspace.createTextResource({
+            title: "Rows",
+            key: { scope: "test", resource: "retained-rows", variant: "text" },
+            text: Array.from({ length: 1200 }, (_, i) => `const row_${i} = ${i};`).join("\r\n"),
+        });
         const host = document.createElement("section");
         host.style.cssText = "height:260px;width:800px;position:fixed;top:0;left:0"; document.body.append(host);
         let shade = "row-token", early = false;

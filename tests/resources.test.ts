@@ -12,7 +12,7 @@ function deferred<T>() {
 }
 function fixture() {
     const workspace = new Workspace();
-    const source = workspace.createTextResource({ scope: "scope", resource: "source", variant: "working" }, "Same label", { value: "abc", serverVersion: "v0" });
+    const source = workspace.createTextResource({ title: "Same label", key: { scope: "scope", resource: "source", variant: "working" }, text: "abc", serverVersion: "v0" });
     const edit = (text: string, origin: "human" | "agent" | "host" = "human") => workspace.edit({ documentId: source.id,
         expectedRevision: workspace.document(source.id).revision, origin,
         edits: [{ from: 0, to: workspace.document(source.id).text().length, insert: text }] });
@@ -22,10 +22,17 @@ function fixture() {
 test("internal resources keep captured ownership while workspace inventories contain only host resources", async () => {
     const { workspace, source } = fixture(), before = workspace.getSnapshot();
     const options = { visibility: "internal" as const }, buffer = TextBuffer.from("immutable reference");
-    const reference = workspace.createTextResource({ scope: "test", resource: "reference", variant: "one" }, "Reference",
-        { value: buffer, capabilities: { edit: [], save: false }, ...options });
-    const scratch = workspace.createTextResource({ scope: "test", resource: "scratch", variant: "one" }, "Scratch", {
-        value: "x",
+    const reference = workspace.createTextResource({
+        title: "Reference",
+        key: { scope: "test", resource: "reference", variant: "one" },
+        text: buffer,
+        capabilities: { edit: [], save: false },
+        ...options,
+    });
+    const scratch = workspace.createTextResource({
+        title: "Scratch",
+        key: { scope: "test", resource: "scratch", variant: "one" },
+        text: "x",
         ...options,
     });
     const resourceTarget = workspace.captureResource(reference.id);
@@ -60,15 +67,15 @@ test("resource keys retain exact component identity through failed creation and 
         { scope: "__proto__", resource: '["x", "y"]', variant: "\ufffd" },
     ];
     for (const key of keys) {
-        const handle = workspace.createTextResource(key, "Document", { value: "" });
-        assert.throws(() => workspace.createTextResource({ ...key }, "Duplicate", { value: "" }), /already exists/);
-        foreign.createTextResource(key, "Independent", { value: "" });
+        const handle = workspace.createTextResource({ title: "Document", key, text: "" });
+        assert.throws(() => workspace.createTextResource({ title: "Duplicate", key: { ...key }, text: "" }), /already exists/);
+        foreign.createTextResource({ title: "Independent", key, text: "" });
         assert.deepEqual(handle.metadata.getSnapshot().key, key);
     }
     const key = { scope: "lifecycle", resource: "item", variant: "working" }, before = workspace.getSnapshot();
-    assert.throws(() => workspace.createTextResource(key, "Bad value", { value: NaN as never }), TypeError);
+    assert.throws(() => workspace.createTextResource({ title: "Bad value", key, text: NaN as never }), TypeError);
     assert.equal(workspace.getSnapshot(), before);
-    const handle = workspace.createTextResource(key, "Valid", { value: "" }), capturedKey = { ...key }, target = workspace.captureResource(handle.id);
+    const handle = workspace.createTextResource({ title: "Valid", key, text: "" }), capturedKey = { ...key }, target = workspace.captureResource(handle.id);
     key.resource = "mutated";
     assert.deepEqual(handle.metadata.getSnapshot().key, capturedKey); assert.ok(Object.isFrozen(handle.metadata.getSnapshot().key));
     const lease = workspace.acquire(handle.id);
@@ -77,23 +84,22 @@ test("resource keys retain exact component identity through failed creation and 
     lease.release();
     workspace.replaceText(handle.id, "1", { expectedRevision: 0, history: "record", origin: "human" });
     assert.throws(() => workspace.release(handle.id), /discard/);
-    assert.throws(() => workspace.createTextResource(capturedKey, "Still owned"), /already exists/);
+    assert.throws(() => workspace.createTextResource({ title: "Still owned", key: capturedKey }), /already exists/);
     workspace.release(handle.id, { discard: true });
-    const replacement = workspace.createTextResource(capturedKey, "Replacement", { value: "new" });
+    const replacement = workspace.createTextResource({ title: "Replacement", key: capturedKey, text: "new" });
     assert.notEqual(replacement.id, handle.id); assert.equal(workspace.resolveResource(target), undefined);
     assert.equal(handle.getSnapshot().state, "released");
 
     const generated = new Workspace();
     // The first document consumes ID 1; the next generated variant must skip the host-owned "2".
-    generated.createTextResource({ scope: "generated", resource: "item", variant: "2" }, "Host");
-    const next = generated.createResourceKey("generated", "item"), later = generated.createResourceKey("generated", "item");
+    generated.createTextResource({ title: "Host", key: { scope: "", resource: "item", variant: "2" } });
+    const next = generated.createTextResource({ title: "item" }).metadata.getSnapshot().key, later = generated.createTextResource({ title: "item" }).metadata.getSnapshot().key;
     assert.notEqual(next.variant, "2"); assert.notDeepEqual(next, later); assert.ok(Object.isFrozen(next));
-    generated.createTextResource(next, "Generated");
 });
 
 test("resource-key allocation and duplicate checks do not traverse the workspace inventory", t => {
     const workspace = new Workspace();
-    for (let i = 0; i < 1000; i++) workspace.createTextResource({ scope: "many", resource: String(i), variant: "working" }, "Document");
+    for (let i = 0; i < 1000; i++) workspace.createTextResource({ title: "Document", key: { scope: "many", resource: String(i), variant: "working" } });
     const values = Map.prototype.values; let visits = 0;
     Map.prototype.values = function () {
         const iterator = values.call(this), next = iterator.next.bind(iterator);
@@ -101,35 +107,35 @@ test("resource-key allocation and duplicate checks do not traverse the workspace
         return iterator;
     };
     try {
-        const key = workspace.createResourceKey("many", "new"), allocation = visits; visits = 0;
-        workspace.createTextResource(key, "New"); const creation = visits; visits = 0;
-        assert.throws(() => workspace.createTextResource({ ...key }, "Duplicate"), /already exists/);
+        const key = workspace.createTextResource({ title: "New" }).metadata.getSnapshot().key;
+        const creation = visits; visits = 0;
+        assert.throws(() => workspace.createTextResource({ title: "Duplicate", key: { ...key } }), /already exists/);
         const duplicate = visits;
-        t.diagnostic(JSON.stringify({ allocation, creation, duplicate }));
-        assert.deepEqual({ allocation, creation, duplicate }, { allocation: 0, creation: 0, duplicate: 0 });
+        t.diagnostic(JSON.stringify({ creation, duplicate }));
+        assert.deepEqual({ creation, duplicate }, { creation: 0, duplicate: 0 });
     } finally { Map.prototype.values = values; }
 });
 
 test("loads distinguish readiness, ignore superseded responses and release ownership on disposal", () => {
     const workspace = new Workspace();
-    const handle = workspace.createTextResource({ scope: "probe", resource: "loading", variant: "working" }, "Loading");
+    const handle = workspace.createTextResource({ title: "Loading", key: { scope: "probe", resource: "loading", variant: "working" } });
     assert.equal(handle.getSnapshot().state, "loading");
     assert.throws(() => workspace.document(handle.id));
     assert.notEqual(workspace.edit({ documentId: handle.id, expectedRevision: 0, origin: "human", edits: [] }).status, "done");
-    const abandoned = workspace.beginLoad(handle); abandoned.dispose();
+    const abandoned = workspace.beginLoad(handle.id); abandoned.dispose();
     assert.equal(handle.getSnapshot().state, "failed"); assert.ok(handle.metadata.getSnapshot().failure);
     abandoned.dispose(); assert.equal(workspace.ownership(handle.id).leases, 0);
-    const first = workspace.beginLoad(handle), second = workspace.beginLoad(handle);
+    const first = workspace.beginLoad(handle.id), second = workspace.beginLoad(handle.id);
 
     assert.equal(workspace.ownership(handle.id).leases, 1);
     assert.equal(second.fail("Synthetic failure"), true);
     assert.equal(handle.getSnapshot().state, "failed");
-    const retry = workspace.beginLoad(handle);
+    const retry = workspace.beginLoad(handle.id);
     assert.equal(retry.accept({ value: "ready", serverVersion: "v1" }), true);
     assert.equal(first.accept({ value: "stale", serverVersion: "old" }), false);
-    const interrupted = workspace.beginLoad(handle);
+    const interrupted = workspace.beginLoad(handle.id);
     assert.equal(interrupted.accept({ value: "older", get serverVersion() {
-        workspace.beginLoad(handle).accept({ value: "ready", serverVersion: "v2" });
+        workspace.beginLoad(handle.id).accept({ value: "ready", serverVersion: "v2" });
         return "v1";
     } }), false);
     assert.equal(handle.metadata.getSnapshot().serverVersion, "v2");
@@ -139,14 +145,14 @@ test("loads distinguish readiness, ignore superseded responses and release owner
     workspace.release(handle.id);
     assert.equal(handle.getSnapshot().state, "released");
     assert.equal(workspace.resolveResource(target), undefined);
-    const fresh = workspace.createTextResource({ scope: "probe", resource: "loading", variant: "working" }, "Fresh", { value: "new" });
+    const fresh = workspace.createTextResource({ title: "Fresh", key: { scope: "probe", resource: "loading", variant: "working" }, text: "new" });
     assert.notEqual(fresh.id, handle.id);
 });
 
 test("abandoning superseded refreshes restores the saved text with current permissions", () => {
     const { workspace, source } = fixture(), before = source.getSnapshot();
     assert.ok(before.state === "ready");
-    const older = workspace.beginLoad(source), latest = workspace.beginLoad(source);
+    const older = workspace.beginLoad(source.id), latest = workspace.beginLoad(source.id);
     older.dispose(); assert.equal(source.getSnapshot().state, "loading");
     workspace.setCapabilities(source.id, { edit: [], save: false });
     latest.dispose();
@@ -160,7 +166,7 @@ test("abandoning superseded refreshes restores the saved text with current permi
 
 test("text reload resets every view's folds and selection at the accepted document revision", () => {
     const errors: unknown[] = [], workspace = new Workspace({ onListenerError: error => errors.push(error) }), initial = "header\nbody\nlast\n";
-    const resource = workspace.createTextResource({ scope: "load", resource: "source", variant: "working" }, "Source", { value: initial });
+    const resource = workspace.createTextResource({ title: "Source", key: { scope: "load", resource: "source", variant: "working" }, text: initial });
     const views = [workspace.createDocumentView(resource.id), workspace.createDocumentView(resource.id)];
     const old = views.map(view => {
         view.setSelection({ expectedRevision: 0, selection: { anchor: initial.length, head: initial.length } });
@@ -179,7 +185,7 @@ test("text reload resets every view's folds and selection at the accepted docume
         }
     });
     for (const value of ["", "a\nb\nc\nd\ne\n", "short"]) {
-        assert.equal(workspace.beginLoad(resource).accept({ value }), true);
+        assert.equal(workspace.beginLoad(resource.id).accept({ value }), true);
         const document = workspace.document(resource.id);
         for (const [i, view] of views.entries()) {
             const folds = view.folding.getSnapshot();
@@ -195,8 +201,8 @@ test("text reload resets every view's folds and selection at the accepted docume
 
 test("scoped subscriptions keep unrelated handles and metadata stable, deliver despite errors and reject reentrant writes", () => {
     const errors: unknown[] = [], workspace = new Workspace({ onListenerError: error => { errors.push(error); throw new Error("Reporter failed"); } });
-    const source = workspace.createTextResource({ scope: "probe", resource: "source", variant: "working" }, "Source", { value: "a" });
-    const other = workspace.createTextResource({ scope: "probe", resource: "other", variant: "working" }, "Other", { value: "one" });
+    const source = workspace.createTextResource({ title: "Source", key: { scope: "probe", resource: "source", variant: "working" }, text: "a" });
+    const other = workspace.createTextResource({ title: "Other", key: { scope: "probe", resource: "other", variant: "working" }, text: "one" });
     const write = (insert: string) => workspace.edit({ documentId: source.id, expectedRevision: workspace.document(source.id).revision,
         origin: "human", edits: [{ from: 0, to: 1, insert }] });
     write("b"); // Make dirty before measuring unchanged metadata.
@@ -217,9 +223,8 @@ test("scoped subscriptions keep unrelated handles and metadata stable, deliver d
 });
 
 test("deferred resource release follows final ownership and preserves later unsaved work", async () => {
-    const workspace = new Workspace(), keys = [workspace.createResourceKey("test", "display"), workspace.createResourceKey("test", "display")];
-    assert.notDeepEqual(keys[0], keys[1]); assert.ok(Object.isFrozen(keys[0]));
-    const source = workspace.createTextResource(keys[0]!, "Reference", { value: "base" }), target = workspace.captureResource(source.id);
+    const workspace = new Workspace();
+    const source = workspace.createTextResource({ title: "Reference", text: "base" }), target = workspace.captureResource(source.id);
     const view = workspace.createDocumentView(source.id), lease = workspace.acquire(source.id);
     workspace.release(source.id); view.dispose(); await Promise.resolve();
     assert.equal(workspace.resolveResource(target), source); assert.equal(workspace.document(source.id).text(), "base");
@@ -227,14 +232,14 @@ test("deferred resource release follows final ownership and preserves later unsa
     assert.equal(workspace.resolveResource(target), source); replacementLease.release(); await Promise.resolve();
     assert.equal(workspace.resolveResource(target), undefined); assert.equal(source.getSnapshot().state, "released"); lease.release();
 
-    const observed = workspace.createTextResource(workspace.createResourceKey("test", "display"), "Observed", { value: "read" });
+    const observed = workspace.createTextResource({ title: "Observed", text: "read" });
     const observedView = workspace.createDocumentView(observed.id);
     workspace.release(observed.id);
     const stop = workspace.subscribe(() => observedView.dispose());
-    const trigger = workspace.createTextResource(workspace.createResourceKey("test", "trigger"), "Trigger", { value: "change" });
+    const trigger = workspace.createTextResource({ title: "Trigger", text: "change" });
     stop(); await Promise.resolve(); assert.equal(observed.getSnapshot().state, "released"); workspace.release(trigger.id);
 
-    const edited = workspace.createTextResource(keys[1]!, "Edited", { value: "base" }), held = workspace.acquire(edited.id), editedTarget = workspace.captureResource(edited.id);
+    const edited = workspace.createTextResource({ title: "Edited", text: "base" }), held = workspace.acquire(edited.id), editedTarget = workspace.captureResource(edited.id);
     workspace.release(edited.id);
     workspace.edit({ documentId: edited.id, expectedRevision: 0, origin: "human", edits: [{ from: 0, to: 0, insert: "keep " }] });
     held.release(); await Promise.resolve(); assert.equal(workspace.resolveResource(editedTarget), edited);
@@ -251,7 +256,7 @@ test("capabilities reject all edit origins and prevent stale refresh from erasin
     assert.deepEqual(workspace.captureSave(source.id), { status: "refused", reason: "save-denied" });
     workspace.setCapabilities(source.id, { edit: ["human"], save: true });
     edit("new work");
-    assert.throws(() => workspace.beginLoad(source));
+    assert.throws(() => workspace.beginLoad(source.id));
     assert.equal(workspace.document(source.id).text(), "new work");
 });
 
@@ -289,7 +294,7 @@ test("two queued saves capture exact contents; canonical replies preserve later 
     edit("second"); const second = commands.save(workspace.captureSave(source.id), port);
     edit("human correction");
     assert.equal(workspace.ownership(source.id).saves, 2);
-    assert.throws(() => workspace.beginLoad(source));
+    assert.throws(() => workspace.beginLoad(source.id));
     await Promise.resolve(); assert.equal(calls.length, 1); assert.equal(calls[0]!.text, "first");
     responses[0]!.resolve({ kind: "saved", serverVersion: "v1", canonical: "FIRST" });
     const receipt = await first;
@@ -337,7 +342,7 @@ test("a lost receipt preserves the queued draft and a second runner cannot relea
 
 test("a batch starts every ticket before writing and matches replies to their captured submissions", async () => {
     const { workspace, source, edit } = fixture();
-    const peer = workspace.createTextResource(workspace.createResourceKey("test", "peer"), "Peer", { value: "base" });
+    const peer = workspace.createTextResource({ title: "Peer", text: "base" });
     const capture = () => requireCapture(workspace.captureSaves([source.id, peer.id]));
     edit("submitted");
     const result = await runSaveBatch(capture(), ([first, second]) => {
@@ -425,7 +430,7 @@ test("save permission is rechecked before queued submission, and host error reco
 
 test("subscription diagnostics count independent registrations even after a resource is released", () => {
     const workspace = new Workspace();
-    const other = workspace.createTextResource({ scope: "fixture", resource: "other", variant: "working" }, "Other", { value: "x" });
+    const other = workspace.createTextResource({ title: "Other", key: { scope: "fixture", resource: "other", variant: "working" }, text: "x" });
     let calls = 0; const listener = () => { calls++; };
     const first = other.subscribe(listener), second = other.subscribe(listener);
     assert.equal(workspace.diagnostics().subscriptions, 2);

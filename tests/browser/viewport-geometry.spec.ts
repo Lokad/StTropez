@@ -8,7 +8,7 @@ test("viewport retains valid native geometry and expires changed captures withou
         const path = "/viewport-geometry/";
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextViewport } = await import(path + "viewport.js") as typeof import("../../src/browser/viewport.ts");
-        const workspace = new Workspace(), source = workspace.createTextResource({ scope: "test", resource: "geometry", variant: "text" }, "Geometry", { value: ("x".repeat(500) + "\r\n").repeat(60) });
+        const workspace = new Workspace(), source = workspace.createTextResource({ title: "Geometry", key: { scope: "test", resource: "geometry", variant: "text" }, text: ("x".repeat(500) + "\r\n").repeat(60) });
         const host = document.createElement("section"), style = document.createElement("style");
         host.style.cssText = "height:220px;width:800px;position:fixed;top:0;left:0"; document.body.append(host, style);
         const viewport = mountTextViewport(host, workspace, source.id);

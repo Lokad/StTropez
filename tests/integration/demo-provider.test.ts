@@ -81,9 +81,12 @@ test("real demo provider uses public workspace capture/sync over WebSocket and r
         assert.equal(config.versions.typescript, "5.9.3"); assert.equal(config.versions.server, "5.1.3");
         const comments = "\n// Example row".repeat(300);
         const workspace = new Workspace(), files = Object.entries(demoSample("errors").files).map(([name, value]) => ({ name,
-            resource: workspace.createTextResource({ scope: "demo-test", resource: name, variant: "working" }, name, {
-                value: name === "main.ts" ? value + comments : value,
-                language: { uri: config.documents[name]!.uri, languageId: "typescript" },
+            resource: workspace.createTextResource({
+                title: name,
+                key: { scope: "demo-test", resource: name, variant: "working" },
+                text: name === "main.ts" ? value + comments : value,
+                uri: config.documents[name]!.uri,
+                languageId: "typescript",
             }) }));
         owner = new LspWorkspace(workspace, { connect: () => openWebSocketTransport(url.replace("http:", "ws:") + config.endpoint),
             rootUri: config.rootUri, features: ["textDocument/hover", "textDocument/definition", "workspace/executeCommand"],

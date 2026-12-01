@@ -4,7 +4,7 @@ import { Workspace } from "../src/index.ts";
 import { createNavigationHistory, type TextEditor, type ViewState } from "../src/browser/index.ts";
 
 function pane(workspace: Workspace, name: string, head: number, top: number) {
-    const id = workspace.createDocument({ scope: "history", resource: name, variant: "working" }, name, "abcdefghijkl");
+    const id = workspace.createTextResource({ title: name, key: { scope: "history", resource: name, variant: "working" }, text: "abcdefghijkl" }).id;
     const view = workspace.createDocumentView(id, { anchor: head, head });
     const mount = new AbortController();
     let scrollTop = top;

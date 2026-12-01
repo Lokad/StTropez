@@ -12,7 +12,7 @@ import { editorSettled } from "../readiness.ts";
 import type { CorpusId } from "../workloads.ts";
 import "./style.css";
 
-const workspace = new Workspace(), source = workspace.createTextResource({ scope: "editing", resource: "source", variant: "working" }, "Source", { value: corpus("lines-10000") });
+const workspace = new Workspace(), source = workspace.createTextResource({ title: "Source", key: { scope: "editing", resource: "source", variant: "working" }, text: corpus("lines-10000") });
 const pane = (id: string) => document.getElementById(id)!;
 const presentation = { primary: new EditingPresentation(), secondary: new EditingPresentation() };
 const params = new URLSearchParams(location.search);
@@ -26,7 +26,7 @@ const listeners = new AbortController(); let disposed = false;
 let foldingController: FoldingController | undefined;
 const conflicts: InputConflictDetail[] = [];
 pane("primary").addEventListener(inputConflictEvent, event => { conflicts.push((event as CustomEvent<InputConflictDetail>).detail); }, { signal: listeners.signal });
-function edit(edits: readonly TextEdit[]) { return workspace.edit({ documentId: source.id, expectedRevision: workspace.document(source.id).revision, edits, origin: "host", history: { kind: "live" } }); }
+function edit(edits: readonly TextEdit[]) { return workspace.edit({ documentId: source.id, expectedRevision: workspace.document(source.id).revision, edits, origin: "host", kind: "live" }); }
 function setText(text: string) {
     const current = workspace.document(source.id); edit([{ from: 0, to: current.buffer.length, insert: text }]);
     for (const editor of Object.values(editors)) { editor.view.setSelection({ expectedRevision: workspace.document(source.id).revision, selection: { anchor: 0, head: 0 } }); editor.viewport.scrollTo({ top: 0, left: 0 }); }

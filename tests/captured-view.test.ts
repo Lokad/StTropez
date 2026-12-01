@@ -5,7 +5,7 @@ import { Workspace } from "../src/index.ts";
 import { captureViewRequest } from "../src/browser/index.ts";
 
 function fixture(t: TestContext) {
-    const workspace = new Workspace(), source = workspace.createTextResource({ scope: "capture", resource: "source", variant: "working" }, "Source", { value: "alpha\nbeta\ngamma" });
+    const workspace = new Workspace(), source = workspace.createTextResource({ title: "Source", key: { scope: "capture", resource: "source", variant: "working" }, text: "alpha\nbeta\ngamma" });
     const view = workspace.createDocumentView(source.id);
     t.after(async () => {
         await Promise.resolve(); view.dispose(); workspace.release(source.id, { discard: true });

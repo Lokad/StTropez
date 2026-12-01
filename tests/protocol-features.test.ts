@@ -305,7 +305,7 @@ test("contextual choices retain their captured first-line placement when indenta
 
 test("several-caret completion formats each context and restores the full transaction and primary selection through undo", async t => {
     const initial = "// header\r\n    saMORE\r\n\t\tsaMORE\r\n        saMORE\r\n", { capture } = await captured(initial);
-    const workspace = new Workspace(), resource = workspace.createTextResource({ scope: "completion", resource: "source", variant: "working" }, "Source", { value: initial, serverVersion: "v0" });
+    const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Source", key: { scope: "completion", resource: "source", variant: "working" }, text: initial, serverVersion: "v0" });
     const document = () => workspace.document(resource.id), view = workspace.createDocumentView(resource.id); t.after(() => view.dispose());
     const offsets = [capture.index.offsetAt({ line: 1, character: 6 }), capture.index.offsetAt({ line: 2, character: 4 }), capture.index.offsetAt({ line: 3, character: 10 })];
     assert.ok(view.setSelections({ expectedRevision: 0, ranges: offsets.map(head => ({ anchor: head, head })), primary: 1 })); const before = view.getSnapshot().selectionSet;
@@ -323,7 +323,7 @@ test("several-caret completion formats each context and restores the full transa
     let publications = 0; const stop = workspace.observeDocument(resource.id).subscribe(() => publications++); t.after(stop);
     const root = document().buffer;
     assert.ok(workspace.edit({ documentId: resource.id, expectedRevision: 0, origin: "human", edits: plan.edits,
-        selectionSet: plan.selectionSet, view, history: { kind: "replace" } }).status === "done");
+        selectionSet: plan.selectionSet, view, kind: "replace" }).status === "done");
     assert.equal(publications, 1); assert.equal(document().buffer.text(), expected);
     assert.equal(workspace.observeHistory(resource.id).getSnapshot().undoDepth, 1);
     assert.deepEqual(plan.snippet![0]!.ranges.map(range => document().buffer.slice(range.from, range.to)), Array(6).fill("ok"));

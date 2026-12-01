@@ -21,13 +21,16 @@ test("shipped sample files and benchmark corpora fit in 512 KB of UTF-8", () => 
 
 test("source notes follow every edit in a workspace batch", async () => {
     const workspace = new Workspace();
-    const resource = workspace.createTextResource({ scope: "notes", resource: "rules", variant: "working" },
-        "Rules", { value: "one two three" });
+    const resource = workspace.createTextResource({
+        title: "Rules",
+        key: { scope: "notes", resource: "rules", variant: "working" },
+        text: "one two three",
+    });
     const documentId = resource.id;
     const notes = new HostSourceNotes(workspace, documentId);
     notes.add(0, 4, 7, "keep");
     notes.add(0, 8, 13, "remove");
-    workspace.createNotificationScope().batch(() => {
+    workspace.batch(() => {
         workspace.edit({ documentId, expectedRevision: 0, origin: "host", edits: [{ from: 0, to: 0, insert: "#" }] });
         workspace.edit({ documentId, expectedRevision: 1, origin: "host", edits: [{ from: 9, to: 14, insert: "" }] });
     });
@@ -36,7 +39,7 @@ test("source notes follow every edit in a workspace batch", async () => {
     assert.deepEqual(state.notes.map(({ text, range }) => [text, range.from, range.to]), [["keep", 5, 8]]);
     const save = requireCapture(workspace.captureSave(resource.id));
     await save.settle({ kind: "saved", serverVersion: "saved" });
-    const reload = workspace.beginLoad(resource);
+    const reload = workspace.beginLoad(resource.id);
     reload.accept({ value: "different text", serverVersion: "external" });
     assert.deepEqual(notes.state.getSnapshot(), { revision: workspace.document(documentId).revision, notes: [] });
     workspace.release(resource.id, { discard: true });

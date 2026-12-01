@@ -205,7 +205,7 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
             || after.selection.anchor !== caret) return;
         let from = Math.min(before.head, caret), to = Math.max(before.head, caret);
         if (current.argumentKey === "Backspace" || current.argumentKey === "Delete") {
-            const change = workspace.document(view.documentId).change, edit = change?.edits[0];
+            const change = editor.document().change, edit = change?.edits[0];
             if (change?.previousRevision !== document.revision || change.revision !== after.revision || change.kind !== "delete"
                 || change.origin !== "human" || change.edits.length !== 1 || !edit || edit.insert || edit.from !== caret
                 || (current.argumentKey === "Backspace" ? edit.to : edit.from) !== before.head) return;
@@ -218,7 +218,7 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
         const { anchor, signature } = cell.get(), caret = after.selection.head;
         if (!job?.typing || !anchor || !signature || after.selectionSet.ranges.length !== 1
             || after.selection.anchor !== caret || caret !== anchor.offset + text.length || /[()[\]{};\r\n\u2028\u2029]/u.test(text)) return;
-        const change = workspace.document(view.documentId).change;
+        const change = editor.document().change;
         if (change?.previousRevision !== anchor.revision || change.origin !== "human" || change.kind !== "typing" || change.edits.length !== 1) return;
         const edit = change.edits[0]!;
         if (edit.from !== anchor.offset || edit.to !== anchor.offset || edit.insert !== text) return;
@@ -245,7 +245,7 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
             if (queued.context.isRetrigger) stopTimer();
             else cancel();
         }
-        const doc = workspace.document(view.documentId);
+        const doc = editor.document();
         let trigger = "";
         for (const option of provider.queryFeatureOptions(signatureHelpMethod, doc)) {
             for (const list of [option.triggerCharacters, armed && option.retriggerCharacters]) {

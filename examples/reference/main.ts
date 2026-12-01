@@ -45,10 +45,12 @@ try {
 }
 
 const workspace = new Workspace();
-const file = workspace.createTextResource({ scope: "quote", resource: name, variant: "working" }, name, {
-    value: opened.text,
+const file = workspace.createTextResource({
+    title: name,
+    text: opened.text,
     serverVersion: opened.version,
-    language: { uri: "file:///reference/quote.ts", languageId: "typescript" }
+    uri: "file:///reference/quote.ts",
+    languageId: "typescript"
 });
 const view = workspace.createDocumentView(file.id);
 const settings = { minimap: true, bracketMatching: true, language: { tabSize: 4, lineComment: "//", folds: {} } };

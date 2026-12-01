@@ -35,7 +35,7 @@ test("nested collapsed rows keep independent child state and index visible rows 
 });
 
 function fixture() {
-    const model = new Workspace(), source = model.createTextResource({ scope: "fold", resource: "source", variant: "working" }, "Source", { value: "header\r\nbody one\r\nbody two\r\nend" });
+    const model = new Workspace(), source = model.createTextResource({ title: "Source", key: { scope: "fold", resource: "source", variant: "working" }, text: "header\r\nbody one\r\nbody two\r\nend" });
     const view = model.createDocumentView(source.id), peer = model.createDocumentView(source.id);
     const text = () => { const b = model.document(source.id).buffer; return b.slice(0, b.length); };
     return { model, source, view, peer, text, finish: () => { view.dispose(); peer.dispose(); model.release(source.id, { discard: true }); assert.equal(model.diagnostics().views, 0); assert.equal(model.diagnostics().leases, 0); assert.equal(model.diagnostics().subscriptions, 0); } };
@@ -43,8 +43,10 @@ function fixture() {
 
 test("composed host edits replay folded moves in order and preserve later fold choices", () => {
     const workspace = new Workspace();
-    const source = workspace.createTextResource({ scope: "fold", resource: "group", variant: "text" }, "Outline", {
-        value: "a\n  A\nb\n  B\nc\n  C\ntail"
+    const source = workspace.createTextResource({
+        title: "Outline",
+        key: { scope: "fold", resource: "group", variant: "text" },
+        text: "a\n  A\nb\n  B\nc\n  C\ntail",
     });
     const id = source.id;
     const view = workspace.createDocumentView(id);
@@ -60,7 +62,7 @@ test("composed host edits replay folded moves in order and preserve later fold c
         // A named host action can combine ordinary edits and several line moves into one Undo.
         const append = () => {
             const { revision, buffer } = document();
-            assert.ok(workspace.edit({ documentId: id, expectedRevision: revision, origin: "host", history, view,
+            assert.ok(workspace.edit({ documentId: id, expectedRevision: revision, origin: "host", ...history, view,
                 edits: [{ from: buffer.length, to: buffer.length, insert: "!" }] }).status === "done");
         };
         append();
@@ -69,7 +71,7 @@ test("composed host edits replay folded moves in order and preserve later fold c
             const proposal = planLanguageEdit(buffer, view.getSnapshot().selectionSet, "move-line-down",
                 resolveLanguageConfiguration(), snapshot().index);
             const plan = structuredClone(proposal);
-            assert.ok(workspace.edit({ documentId: id, expectedRevision: revision, origin: "host", history, view,
+            assert.ok(workspace.edit({ documentId: id, expectedRevision: revision, origin: "host", ...history, view,
                 edits: plan.edits, selectionSet: plan.selectionSet }).status === "done");
         }
         append();
@@ -108,8 +110,10 @@ test("composed host edits replay folded moves in order and preserve later fold c
 
 test("copied line moves carry each view's folds through undo and redo", () => {
     const workspace = new Workspace();
-    const source = workspace.createTextResource({ scope: "fold", resource: "move", variant: "text" }, "Move", {
-        value: "a\r\n  A\nb\n  B\r\nmiddle\n  untouched\nc\n  C\r\nd\r\n  D"
+    const source = workspace.createTextResource({
+        title: "Move",
+        key: { scope: "fold", resource: "move", variant: "text" },
+        text: "a\r\n  A\nb\n  B\r\nmiddle\n  untouched\nc\n  C\r\nd\r\n  D",
     });
     const documentId = source.id;
     const main = workspace.createDocumentView(documentId);
@@ -266,7 +270,7 @@ test("fold anchors map through interior edits, shared undo/redo and no-op select
 for (const origin of ["edit", "proposal", "canonical"] as const) test(`${origin} and replay publish mapped views, folds and history together`, async () => {
     const errors: unknown[] = [], model = new Workspace({ onListenerError: error => errors.push(error) });
     const original = "head\none\ntwo\nend", updated = "head\none\nnew\ntwo\nend";
-    const source = model.createTextResource({ scope: "fold", resource: origin, variant: "working" }, "Source", { value: original });
+    const source = model.createTextResource({ title: "Source", key: { scope: "fold", resource: origin, variant: "working" }, text: original });
     const view = model.createDocumentView(source.id), peer = model.createDocumentView(source.id);
     view.setSelection({ expectedRevision: 0, selection: { anchor: 9, head: 9 } }); peer.setSelection({ expectedRevision: 0, selection: { anchor: original.length, head: original.length } });
     for (const target of [view, peer]) target.folding.setRanges(target.folding.getSnapshot(), [{ id: "block", from: 0, to: 13, collapsed: true }]);
@@ -294,7 +298,7 @@ for (const origin of ["edit", "proposal", "canonical"] as const) test(`${origin}
             const result = await ticket.settle({ kind: "saved", serverVersion: "saved", canonical: updated });
             assert.ok(result.kind === "saved" && result.receipt.canonicalApplied);
         }
-        else if (origin === "proposal") assert.equal(model.edit({ documentId: source.id, expectedRevision: source.getSnapshot().revision, origin: "agent", history: { kind: "proposal" }, edits }).status, "done");
+        else if (origin === "proposal") assert.equal(model.edit({ documentId: source.id, expectedRevision: source.getSnapshot().revision, origin: "agent", kind: "proposal", edits }).status, "done");
         else assert.equal(model.edit({ documentId: source.id, expectedRevision: 0, origin: "host", edits }).status, "done");
         expectedRevision = 2; assert.equal(model.undo({ documentId: source.id, expectedRevision: 1 }).status, "done");
         expectedRevision = 3; assert.equal(model.redo({ documentId: source.id, expectedRevision: 2 }).status, "done");
@@ -318,7 +322,7 @@ test("boundary newline removal cannot publish crossing folds or interrupt an ato
 });
 
 test("mapped sparse folds agree with a naive row oracle across bounded structural edits and undo", () => {
-    const model = new Workspace(), source = model.createTextResource({ scope: "fold", resource: "structural", variant: "working" }, "Source", { value: "header\r\nbody\n".repeat(60) + "end" });
+    const model = new Workspace(), source = model.createTextResource({ title: "Source", key: { scope: "fold", resource: "structural", variant: "working" }, text: "header\r\nbody\n".repeat(60) + "end" });
     const view = model.createDocumentView(source.id); let seed = 5321;
     const next = (limit: number) => { seed = nextSeed(seed); return seed % limit; };
     const verify = () => {
@@ -366,14 +370,14 @@ test("mapped sparse folds agree with a naive row oracle across bounded structura
 });
 
 test("fold updates reuse unchanged metadata and bound line lookups to changed endpoints", () => {
-    const model = new Workspace(), source = model.createTextResource({ scope: "fold", resource: "reuse", variant: "working" }, "Source", { value: "header\nbody\n".repeat(2000) + "tail" });
+    const model = new Workspace(), source = model.createTextResource({ title: "Source", key: { scope: "fold", resource: "reuse", variant: "working" }, text: "header\nbody\n".repeat(2000) + "tail" });
     const view = model.createDocumentView(source.id), peer = model.createDocumentView(source.id);
     const lineAt = TextBuffer.prototype.lineAt; let reads = 0;
     const edit = (from: number, to: number, insert: string, grouped = false) => {
         const before = model.document(source.id); reads = 0;
         model.edit({ documentId: source.id, expectedRevision: before.revision, origin: "human", view,
             edits: [{ from, to, insert }], selection: { anchor: from + insert.length, head: from + insert.length },
-            ...(grouped ? { history: { kind: "typing" as const, group: "fold-edges" } } : {}) });
+            ...(grouped ? { kind: "typing" as const, group: "fold-edges" } : {}) });
         assert.ok(reads < 20, `line lookups must not scale with 2000 untouched regions: ${reads}`);
     };
     try {

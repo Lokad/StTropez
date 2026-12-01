@@ -43,7 +43,7 @@ test("presentation sends bounded deltas from queued finishes, rejects late resul
     const h = harness(), presentation = new DemoPresentation(() => {}), workspace = new Workspace();
     try {
         const text = "const count: number = 1;\n" + "// padding\n".repeat(20000);
-        const id = workspace.createDocument({ scope: "syntax", resource: "one", variant: "working" }, "one", text);
+        const id = workspace.createTextResource({ title: "one", key: { scope: "syntax", resource: "one", variant: "working" }, text }).id;
         const capture = () => workspace.document(id), worker = h.workers[0]!;
         presentation.update(capture()); h.drain(); worker.flush();
         assert.equal(units(worker.messages), text.length); assert.equal(presentation.status, "ready");
@@ -71,7 +71,7 @@ test("presentation sends bounded deltas from queued finishes, rejects late resul
         }
         h.drain(); worker.flush();
         assert.equal(units(worker.messages.slice(pending)), 2); assert.match(presentation.javascript, /const count = 57;/);
-        const other = new Workspace(), otherId = other.createDocument({ scope: "syntax", resource: "two", variant: "working" }, "two", "const separate = true;");
+        const other = new Workspace(), otherId = other.createTextResource({ title: "two", key: { scope: "syntax", resource: "two", variant: "working" }, text: "const separate = true;" }).id;
         const beforeSwitch = worker.messages.length;
         presentation.update(other.document(otherId)); h.drain(); worker.flush();
         assert.equal(worker.messages.slice(beforeSwitch).find(m => m.kind === "start")?.kind, "start");
@@ -86,8 +86,8 @@ test("presentation sends bounded deltas from queued finishes, rejects late resul
 test("presentation cancels partial uploads and retry owns a fresh worker while old events stay inert", () => {
     const h = harness(), presentation = new DemoPresentation(() => {}), workspace = new Workspace();
     try {
-        const large = workspace.createDocument({ scope: "syntax", resource: "large", variant: "working" }, "large", "// text\n".repeat(30000));
-        const small = workspace.createDocument({ scope: "syntax", resource: "small", variant: "working" }, "small", "const tiny = 1;");
+        const large = workspace.createTextResource({ title: "large", key: { scope: "syntax", resource: "large", variant: "working" }, text: "// text\n".repeat(30000) }).id;
+        const small = workspace.createTextResource({ title: "small", key: { scope: "syntax", resource: "small", variant: "working" }, text: "const tiny = 1;" }).id;
         const first = h.workers[0]!;
         presentation.update(workspace.document(large)); h.turn();
         assert.equal(units(first.messages), 65536);

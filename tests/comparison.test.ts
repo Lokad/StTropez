@@ -6,7 +6,7 @@ import { TextBuffer, Workspace } from "../src/index.ts";
 import { mapComparisonHunks } from "../src/core/comparison-presentation.ts";
 import type { ComparisonController } from "../src/index.ts";
 function fixture(suffix = "") {
-    const workspace = new Workspace(), resource = workspace.createTextResource({ scope: "test", resource: "working", variant: "source" }, "Working", { value: "first\nworking\nlast\n" + suffix, serverVersion: "saved-1" });
+    const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "working", variant: "source" }, text: "first\nworking\nlast\n" + suffix, serverVersion: "saved-1" });
     const reference = Object.freeze({ buffer: TextBuffer.from("first\nbaseline\nlast\n" + suffix), version: "reference-1" });
     const comparison = compareText(workspace, resource.id, reference);
     const edit = (insert: string) => workspace.edit({ documentId: resource.id, expectedRevision: workspace.document(resource.id).revision,
@@ -17,8 +17,8 @@ function ready(controller: ComparisonController) { let state = controller.getSna
 
 test("a comparison of two documents follows reference edits and rejects an older reversion", () => {
     const workspace = new Workspace();
-    const working = workspace.createDocument({ scope: "test", resource: "work", variant: "text" }, "Working", "a\nb\n");
-    const reference = workspace.createDocument({ scope: "test", resource: "base", variant: "text" }, "Reference", "a\nc\n");
+    const working = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "work", variant: "text" }, text: "a\nb\n" }).id;
+    const reference = workspace.createTextResource({ title: "Reference", key: { scope: "test", resource: "base", variant: "text" }, text: "a\nc\n" }).id;
     const comparison = compareText(workspace, working, reference);
     assert.equal(ready(comparison).hunks.length, 1);
     const revert = comparison.beginReversion();
@@ -37,7 +37,7 @@ test("a comparison of two documents follows reference edits and rejects an older
 
 test("invalid comparison budgets preserve live work and the shared minimum can finish it", () => {
     const workspace = new Workspace(), prefix = "same\r\n".repeat(1000), reference = TextBuffer.from(prefix + "baseline\n");
-    const resource = workspace.createTextResource({ scope: "test", resource: "budget", variant: "working" }, "Working", { value: prefix + "working\n" });
+    const resource = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "budget", variant: "working" }, text: prefix + "working\n" });
     const comparison = compareText(workspace, resource.id, { buffer: reference, version: "one" });
     let notifications = 0; const unsubscribe = comparison.subscribe(() => notifications++);
     const rejectInvalid = () => {
@@ -61,8 +61,10 @@ test("invalid comparison budgets preserve live work and the shared minimum can f
 
 test("captured whole-review reversion preserves distant changes and complete shared history", () => {
     const workspace = new Workspace(), text = "first\r\n" + "unchanged value\r\n".repeat(10_000) + "last 😀\r", reference = TextBuffer.from(text);
-    const resource = workspace.createTextResource({ scope: "review", resource: "source", variant: "working" }, "Working", {
-        value: reference,
+    const resource = workspace.createTextResource({
+        title: "Working",
+        key: { scope: "review", resource: "source", variant: "working" },
+        text: reference,
         serverVersion: "saved-1",
     });
     const comparison = compareText(workspace, resource.id, { buffer: reference, version: "review-1" }), peer = workspace.createDocumentView(resource.id);
@@ -196,8 +198,8 @@ test("provisional hunk mapping preserves row coordinates and merges collapsed ch
 
 test("unrelated edits leave the comparison snapshot intact and permissions govern reversion", () => {
     class ObservedWorkspace extends Workspace { reads = 0; override document(...args: Parameters<Workspace["document"]>) { this.reads++; return super.document(...args); } }
-    const workspace = new ObservedWorkspace(), source = workspace.createTextResource({ scope: "review", resource: "own", variant: "source" }, "Own", { value: "working" });
-    const other = workspace.createDocument({ scope: "review", resource: "other", variant: "source" }, "Other", "other");
+    const workspace = new ObservedWorkspace(), source = workspace.createTextResource({ title: "Own", key: { scope: "review", resource: "own", variant: "source" }, text: "working" });
+    const other = workspace.createTextResource({ title: "Other", key: { scope: "review", resource: "other", variant: "source" }, text: "other" }).id;
     const controller = compareText(workspace, source.id, { buffer: TextBuffer.from("base"), version: "one" });
     try {
         const captured = ready(controller), hunk = controller.hunkAt(0)!; workspace.reads = 0;
@@ -240,8 +242,10 @@ test("supplied views remain owned by the host and buffer resources retain their 
     const { workspace, resource, reference, comparison } = fixture(); comparison.dispose();
     const view = workspace.createDocumentView(resource.id), controller = compareText(workspace, resource.id, reference, { view });
     controller.dispose(); assert.equal(workspace.ownsDocumentView(view), true); view.dispose();
-    const buffer = TextBuffer.from("a\r\nb\n").replace(1, 1, "\t"), display = workspace.createTextResource({ scope: "test", resource: "reference", variant: "display" }, "Reference", {
-        value: buffer,
+    const buffer = TextBuffer.from("a\r\nb\n").replace(1, 1, "\t"), display = workspace.createTextResource({
+        title: "Reference",
+        key: { scope: "test", resource: "reference", variant: "display" },
+        text: buffer,
         serverVersion: "v1",
         capabilities: { edit: [], save: false },
     });

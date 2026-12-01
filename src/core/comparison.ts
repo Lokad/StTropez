@@ -156,7 +156,7 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
                 const edits = current.hunks.map(hunk => ({ from: hunk.working.from, to: hunk.working.to,
                     insert: current.baseline!.buffer.slice(hunk.baseline.from, hunk.baseline.to) }));
                 return workspace.edit({ documentId, expectedRevision: capture.working.revision, origin: "human", view,
-                    history: { kind: "replace" }, edits }).status === "done";
+                    kind: "replace", edits }).status === "done";
             } finally { finish(); }
         }, cancel: finish, finish });
     }
@@ -183,7 +183,7 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
             if (!canAccept() || generation !== current.generation || current.status !== "ready" || !current.working || !current.baseline) return false;
             const insert = current.baseline.buffer.slice(hunk.baseline.from, hunk.baseline.to);
             return workspace.edit({ documentId, expectedRevision: current.working.revision, origin: "human", view,
-                history: { kind: "replace" }, edits: [{ from: hunk.working.from, to: hunk.working.to, insert }],
+                kind: "replace", edits: [{ from: hunk.working.from, to: hunk.working.to, insert }],
                 selection: { anchor: hunk.working.from, head: hunk.working.from } }).status === "done";
         } });
     }, replaceBaseline: value => {

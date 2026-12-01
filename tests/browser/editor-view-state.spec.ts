@@ -8,7 +8,7 @@ test("document mounts own Find, fold discovery and pending insertions across a r
         const { createFindController } = await import(path + "find.js") as typeof import("../../src/browser/find.ts");
         const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace();
-        const source = workspace.createTextResource({ scope: "test", resource: "document", variant: "working" }, "Source", { value: "one\n  two\nend" });
+        const source = workspace.createTextResource({ title: "Source", key: { scope: "test", resource: "document", variant: "working" }, text: "one\n  two\nend" });
         const view = workspace.createDocumentView(source.id);
         const host = document.createElement("main");
         host.style.height = "240px"; document.body.append(host);
@@ -55,11 +55,11 @@ test("cancelling a refresh makes the same selection editable before the stale re
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace();
-        const source = workspace.createTextResource({ scope: "test", resource: "refresh", variant: "working" }, "Source", { value: "left middle right" });
+        const source = workspace.createTextResource({ title: "Source", key: { scope: "test", resource: "refresh", variant: "working" }, text: "left middle right" });
         const host = document.createElement("main"); document.body.append(host);
         const editor = mountTextEditor(host, workspace, source.id);
         editor.view.setSelection({ expectedRevision: 0, selection: { anchor: 11, head: 5 } });
-        const refresh = workspace.beginLoad(source);
+        const refresh = workspace.beginLoad(source.id);
         return { cancel: refresh.dispose, late: () => refresh.accept({ value: "obsolete" }), dispose: editor.dispose };
     });
     const input = page.getByRole("textbox", { name: "Source" });
@@ -77,7 +77,7 @@ test("a narrower pane keeps a previously visible caret in view and preserves del
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace();
-        const id = workspace.createDocument({ scope: "test", resource: "wide", variant: "working" }, "line", ("a".repeat(800) + "\n").repeat(60));
+        const id = workspace.createTextResource({ title: "line", key: { scope: "test", resource: "wide", variant: "working" }, text: ("a".repeat(800) + "\n").repeat(60) }).id;
         const host = document.createElement("div");
         host.style.cssText = "width:800px;height:180px";
         document.body.append(host);
@@ -132,7 +132,7 @@ test("remounting after edits uses the retained selection, maps a fresh view or c
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace();
-        const file = workspace.createTextResource({ scope: "test", resource: "restore", variant: "working" }, "Source", { value: "left\nmiddle\nright" });
+        const file = workspace.createTextResource({ title: "Source", key: { scope: "test", resource: "restore", variant: "working" }, text: "left\nmiddle\nright" });
         const id = file.id, view = workspace.createDocumentView(id);
         const host = document.createElement("main"); host.style.height = "160px"; document.body.append(host);
         let editor = mountTextEditor(host, workspace, view);
@@ -152,8 +152,11 @@ test("remounting after edits uses the retained selection, maps a fresh view or c
             workspace.edit({ documentId: id, expectedRevision: 1, origin: "host", edits: [{ from: 2, to: 12, insert: "" }] });
             editor = mountTextEditor(host, workspace, id);
             const clamped = editor.restoreView(saved), second = editor.view.getSnapshot().selectionSet;
-            const wrong = { ...saved, folding: { ...saved.folding!, documentId: workspace.createTextResource(
-                { scope: "test", resource: "other", variant: "working" }, "Other", { value: "" }).id } };
+            const wrong = { ...saved, folding: { ...saved.folding!, documentId: workspace.createTextResource({
+                title: "Other",
+                key: { scope: "test", resource: "other", variant: "working" },
+                text: "",
+            }).id } };
             const foreign = editor.restoreView(wrong);
             editor.dispose();
             editor = mountTextEditor(host, workspace, view);
@@ -184,8 +187,11 @@ test("Back restores the origin selections across edits at a same-file destinatio
         const { mountTextEditor, createNavigationHistory } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace();
         const padding = "abc\n".repeat(60);
-        const resource = workspace.createTextResource({ scope: "test", resource: "jump", variant: "source" }, "Jump",
-            { value: padding + "abc\norigin line\n" + padding });
+        const resource = workspace.createTextResource({
+            title: "Jump",
+            key: { scope: "test", resource: "jump", variant: "source" },
+            text: padding + "abc\norigin line\n" + padding,
+        });
         const { id: documentId } = resource;
         const host = document.body.appendChild(document.createElement("section"));
         host.style.height = "160px";
@@ -226,8 +232,11 @@ test("revealing a source range in a read-only editor aligns the painted rows and
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace();
-        const resource = workspace.createTextResource({ scope: "test", resource: "reveal", variant: "working" }, "Source",
-            { value: Array.from({ length: 200 }, (_, i) => "row " + i + " 😀").join("\r\n") });
+        const resource = workspace.createTextResource({
+            title: "Source",
+            key: { scope: "test", resource: "reveal", variant: "working" },
+            text: Array.from({ length: 200 }, (_, i) => "row " + i + " 😀").join("\r\n"),
+        });
         const host = document.createElement("main"), other = document.createElement("button");
         host.style.height = "200px"; document.body.append(other, host);
         const editor = mountTextEditor(host, workspace, resource.id, { readOnly: true });
@@ -258,7 +267,7 @@ test("revealing a source range in a read-only editor aligns the painted rows and
             editor.restoreView(origin); viewport.flush();
             const returned = viewport.getSnapshot().scrollTop === origin.scrollTop && view.getSnapshot().selection.anchor === 5 && view.getSnapshot().selection.head === 1
                 && view.getSnapshot().selectionSet.ranges.length === 2;
-            const refresh = workspace.beginLoad(resource);
+            const refresh = workspace.beginLoad(resource.id);
             const unavailable = editor.reveal(row, { select: true });
             refresh.dispose();
             editor.dispose();

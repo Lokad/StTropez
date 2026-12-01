@@ -19,7 +19,7 @@ async function fixture(t: TestContext) {
     const view = workspace.createDocumentView(f.source.id);
     const lifetime = new AbortController();
     const editor = {
-        ...editorState(), workspace, view, signal: lifetime.signal,
+        ...editorState(), workspace, view, document: f.document, signal: lifetime.signal,
         element: { isConnected: true, ownerDocument: { defaultView: { setTimeout, clearTimeout } } },
         viewport: { revealOffset() {} }, focus() {},
         activity: () => ({ input: "idle" }),

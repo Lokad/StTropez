@@ -52,7 +52,7 @@ export class HostLoadedSource {
         const loaded = this.loaded ?? createWorkingSource(this.workspace,
             `loaded-${this.workspace.getSnapshot().revision}`, "Loaded source");
         const target = this.layout.targetText(loaded.id);
-        const operation = this.workspace.beginLoad(loaded);
+        const operation = this.workspace.beginLoad(loaded.id);
         this.layout.surface("loading");
         this.pendingLoad = () => {
             operation.accept({ value: "loaded resource", serverVersion: "loaded-v1" });

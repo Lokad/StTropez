@@ -524,7 +524,7 @@ export class DemoRecovery {
                     documentId: item.document.id,
                     expectedRevision: item.document.revision,
                     origin: "host",
-                    history: { kind: "replace" },
+                    kind: "replace",
                     text: draft.files[item.file.name]!
                 }))
             );
