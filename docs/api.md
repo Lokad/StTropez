@@ -56,6 +56,7 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`EditingRules`](../src/core/language-configuration.ts) | type | Callbacks inspect this exact immutable buffer; language analysis and its cost belong to the host. |
 | [`EditKind`](../src/core/history.ts) | type |  |
 | [`EditOrigin`](../src/core/workspace.ts) | type |  |
+| [`EditReason`](../src/core/workspace.ts) | type |  |
 | [`EditRequest`](../src/core/workspace.ts) | type |  |
 | [`EditResult`](../src/core/workspace.ts) | type | Success carries the resulting document revision. |
 | [`EnterIndent`](../src/core/language-configuration.ts) | type |  |
@@ -82,6 +83,7 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`NotificationScope`](../src/core/observable.ts) | class | All stores publish before delivery. |
 | [`Observable`](../src/core/observable.ts) | type |  |
 | [`ObservableListener`](../src/core/observable.ts) | type |  |
+| [`Outcome`](../src/core/outcome.ts) | type | Result of a command or request against a captured workspace or view. |
 | [`PairingContext`](../src/core/language-configuration.ts) | type |  |
 | [`PositionMapping`](../src/core/positions.ts) | type |  |
 | [`ResourceKey`](../src/core/workspace.ts) | type | Persistent host key for a resource, scoped by project and variant. |
@@ -372,6 +374,7 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 | [`LspWorkspaceOptions`](../src/protocol/lsp-workspace.ts) | type | Configure the shared session, diagnostic delivery and host resolution of unopened targets. |
 | [`LspWorkspaceScope`](../src/protocol/lsp-workspace.ts) | type | Own document bindings, requests and subscriptions that share a workspace connection. |
 | [`LspWorkspaceSnapshot`](../src/protocol/lsp-workspace.ts) | type |  |
+| [`Outcome`](../src/core/outcome.ts) | type | Result of a command or request against a captured workspace or view. |
 | [`ProtocolDecodeError`](../src/protocol/wire.ts) | class | Malformed or unsupported provider data; distinct from host validation and callbacks. |
 | [`RpcCall`](../src/protocol/json-rpc.ts) | type |  |
 | [`RpcError`](../src/protocol/wire.ts) | class |  |
@@ -393,4 +396,5 @@ Declarations start at `kernels/index.d.ts` in the assets directory.
 | [`JsonRpcConnection`](../src/protocol/json-rpc.ts) | class | Bidirectional JSON-RPC 2.0 over an ordered, message-delimited host transport. |
 | [`LiteralSearch`](../src/core/search.ts) | class | Non-overlapping literal UTF-16 matches over immutable pieces. |
 | [`LspSession`](../src/protocol/lsp-session.ts) | class | Host-driven LSP 3.17 session. |
+| [`Outcome`](../src/core/outcome.ts) | type | Result of a command or request against a captured workspace or view. |
 | [`TextDiff`](../src/core/diff.ts) | class |  |

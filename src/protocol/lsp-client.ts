@@ -1,6 +1,6 @@
 import { throwDisposed } from "../core/bounds.ts";
 import { rpcCodes, cancelledRequest, staleRequest, closedConnection, RpcError } from "./wire.ts";
-import { refused } from "../core/outcome.ts";
+import { disconnected, refused } from "../core/outcome.ts";
 import { NotificationScope, Store, type Observable, type ObservableListener } from "../core/observable.ts";
 import type { DocumentId, DocumentSnapshot } from "../core/workspace.ts";
 import type { JsonValue } from "./wire.ts";
@@ -57,7 +57,7 @@ export function retainLspDocument(provider: LspWorkspace, id: DocumentId) {
         return project;
     }
     function refusal(method: LspDocumentFeature) {
-        if (scope.getSnapshot().phase !== "ready") return refused("disconnected");
+        if (scope.getSnapshot().phase !== "ready") return disconnected;
         return scope.canRequest(method, binding) ? undefined : refused("unsupported");
     }
     return { provider, scope, binding, replace, release, refusal, dispose: scope.dispose };

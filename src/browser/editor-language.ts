@@ -31,6 +31,7 @@ type FeatureOptions = {
     colors: DocumentColorControllerOptions;
     links: DocumentLinkControllerOptions;
 };
+export type LanguageRefusal = "view-unavailable" | "disconnected" | "unsupported";
 export type LanguageServices = Readonly<{
     documents?: (() => readonly DocumentSnapshot[]) | undefined;
     onError?: ((error: unknown) => void) | undefined;

@@ -1,10 +1,10 @@
-import type { LanguageServices } from "./editor-language.ts";
+import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
 import { moveChoice } from "./choice-rows.ts";
 import { transientSurface } from "./transient-surface.ts";
 import { builtinKeyPriority } from "./command-registry.ts";
 import { listenUntil } from "./listen.ts";
 import { mountCompletionList } from "./completion-list.ts";
-import { done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
+import { viewUnavailable, readOnlyRefusal, disconnected, done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { isIndex, isPositiveInteger } from "../core/bounds.ts";
 import { completionMethod } from "../protocol/lsp-methods.ts";
@@ -55,7 +55,7 @@ export type CompletionControllerOptions = Readonly<{ automatic?: boolean;
     /** Visible choice rows for PageUp/Down. Defaults to ten. Return zero for a hidden list. */
     getPageSize?: () => number;
     }>;
-export type CompletionController = Observable<CompletionSnapshot> & Readonly<{ request: () => Promise<Outcome<CompletionSnapshot>>; cancel: () => void;
+export type CompletionController = Observable<CompletionSnapshot> & Readonly<{ request: () => Promise<Outcome<CompletionSnapshot, LanguageRefusal | "unsupported-selection" | "read-only">>; cancel: () => void;
     dispose: () => void;
     getDiagnostics: () => Readonly<{ lastCompletionBeforeInputMs: number; lastCompletionCommandMs: number }> }>;
 function connectionStatus(phase: LspWorkspaceSnapshot["phase"]): CompletionSnapshot["status"] {
@@ -173,18 +173,18 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
         captured.choice = result.choice;
         captured.id = workspace.allocateIdentity();
     }
-    const request = async (invocation: Invocation = { kind: 1 }, moving?: Job): Promise<Outcome<CompletionSnapshot>> => {
+    const request = async (invocation: Invocation = { kind: 1 }, moving?: Job): Promise<Outcome<CompletionSnapshot, LanguageRefusal | "unsupported-selection" | "read-only">> => {
         notifications.assertWritable();
         let owned: Job | undefined;
         try {
-            if (disposed) return refused("unavailable-view");
+            if (disposed) return stale;
             cancelAuto();
-            if (editor.getSnapshot().readOnlyReason) return refused("not-writable");
+            if (editor.getSnapshot().readOnlyReason) return readOnlyRefusal;
             const refusal = ownerConnection.refusal(completionMethod);
             if (refusal) return refusal;
             if (!available() || !idle()) {
                 publish("busy");
-                return refused("unavailable-view");
+                return viewUnavailable;
             }
             const selections = currentView().selectionSet, selected = selections.ranges[selections.primary]!;
             const document = currentDocument();
@@ -197,12 +197,12 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
             const field = snippet?.stops[snippet.active]!.ranges.find(range => range.from <= Math.min(selected.anchor, selected.head) && caret <= range.to);
             if (connectionPhase() !== "ready") {
                 publish("disconnected");
-                return refused("disconnected");
+                return disconnected;
             }
             const previous = invocation.automatic && job?.batch && current(job) && bindingCurrent(job) ? job : undefined;
             const display = moving ?? previous;
             release(!!display);
-            if (surface && !surface.claim(invocation.automatic ? "completion" : "explicit")) return refused("unavailable-view");
+            if (surface && !surface.claim(invocation.automatic ? "completion" : "explicit")) return viewUnavailable;
             const captured: Job = {
                 // Only a refresh at the original caret retains actionable choices.
                 id: previous?.id ?? workspace.allocateIdentity(), revision: document.revision, buffer: document.buffer,
@@ -324,7 +324,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
         const before = currentView();
         try { result = workspace.edit({ documentId, expectedRevision: captured.revision, origin: "human", edits: plan.edits, view: editor.view,
             selectionSet: plan.selectionSet, history: { kind: "replace" } }); } finally { applying = false; }
-        if (result.status !== "done") { closeList("rejected", result.reason); return false; }
+        if (result.status !== "done") { closeList("rejected", result.status === "stale" ? "stale-revision" : result.reason); return false; }
         if (parent && fieldPlan) snippet = { ...parent, stops: fieldPlan.stops, revision: result.value };
         else if (first && first.index !== 0) snippet = { stops: plan.snippet!, active: 0, revision: result.value, authority: authority(),
             indentation: captured.indentation, maxUnits: completion.insertion.maxUnits, primaryGroup: captured.selections.primary };

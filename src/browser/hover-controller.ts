@@ -1,7 +1,7 @@
-import type { LanguageServices } from "./editor-language.ts";
+import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
 import { hoverMethod } from "../protocol/lsp-methods.ts";
 import { onAbort } from "./listen.ts";
-import { done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
+import { viewUnavailable, done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
 import { isOffset } from "../core/bounds.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { controllerObservable } from "./controller-observable.ts";
@@ -34,7 +34,7 @@ export type HoverSnapshot = Readonly<{
     diagnostics: readonly MatchedDiagnostic[];
 }>;
 export type HoverController = Observable<HoverSnapshot> & Readonly<{
-    request: (anchor?: OverlayPosition, mode?: "refresh" | "reuse") => Promise<Outcome<HoverSnapshot>>;
+    request: (anchor?: OverlayPosition, mode?: "refresh" | "reuse") => Promise<Outcome<HoverSnapshot, LanguageRefusal | "unavailable-position">>;
     cancel: () => void; dispose: () => void;
 }>;
 
@@ -49,7 +49,7 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
     const client = hoverClient(owner);
     let inspection: Inspection | undefined, disposed = false;
     const diagnostics = options.diagnostics ?? providerDiagnostics(owner);
-    let pending: Promise<Outcome<HoverSnapshot>> | undefined;
+    let pending: Promise<Outcome<HoverSnapshot, LanguageRefusal | "unavailable-position">> | undefined;
     const publish = (next: HoverSnapshot) => notifications.publish(cell, Object.freeze(next));
     const status = (status: HoverSnapshot["status"], message: string, revision: number | null = null) =>
         publish({ ...idle, status, message, revision });
@@ -131,7 +131,7 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
             status("empty", "No information at this position.", revision);
         }
     }
-    async function read(current: Inspection, capture: NonNullable<Inspection["capture"]>): Promise<Outcome<HoverSnapshot>> {
+    async function read(current: Inspection, capture: NonNullable<Inspection["capture"]>): Promise<Outcome<HoverSnapshot, LanguageRefusal | "unavailable-position">> {
         let timedOut = false;
         let symbol: LspHoverResult | null = null;
         try {
@@ -155,13 +155,13 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
         render(current);
         return failure ?? done(cell.get());
     }
-    async function request(anchor?: OverlayPosition, mode: "refresh" | "reuse" = "refresh"): Promise<Outcome<HoverSnapshot>> {
+    async function request(anchor?: OverlayPosition, mode: "refresh" | "reuse" = "refresh"): Promise<Outcome<HoverSnapshot, LanguageRefusal | "unavailable-position">> {
         notifications.assertWritable();
         const refusal = owner.refusal(hoverMethod);
         if (refusal) return refusal;
         let owned = inspection;
         try {
-            if (!available()) return refused("unavailable-view");
+            if (!available()) return viewUnavailable;
             const selected = view.getSnapshot(), offset = anchor?.offset ?? selected.selection.head;
             if (anchor && anchor.revision !== selected.revision) return stale;
             const doc = workspace.document(view.documentId);
@@ -182,7 +182,7 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
             release();
             owned = undefined;
             const capture = captureViewRequest(editor, { available });
-            if (!capture) return refused("unavailable-view");
+            if (!capture) return viewUnavailable;
             const current: Inspection = { revision: capture.document.revision, selection: capture.selectionSet,
                 folds: capture.folding.index, offset, capture, stops: [] };
             owned = inspection = current;

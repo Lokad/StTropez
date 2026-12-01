@@ -158,7 +158,7 @@ function switchView(review: boolean) {
         if (captured) savedReview = captured;
         current.dispose();
         current = mount(review);
-        if (!savedReview || !current.comparison?.restoreView({ ...savedReview, working })) {
+        if (!savedReview || current.comparison?.restoreView({ ...savedReview, working }).status !== "done") {
             current.editor.restoreView(working);
         }
     }

@@ -232,9 +232,9 @@ test.describe(`plain LSP code actions`, () => {
         await preview(page);
         await choices(page).nth(1).click();
         await expect(status).toContainText("read-only or locked");
-        expect(await page.evaluate(() => window.hostFixture.snapshot().bindings.actions.state.confirm?.())).toEqual({ status: "refused", reason: "not-writable" });
+        expect(await page.evaluate(() => window.hostFixture.snapshot().bindings.actions.state.confirm?.())).toEqual({ status: "refused", reason: "read-only" });
         expect(await page.evaluate(() => window.hostFixture.snapshot().bindings.actions.state.choices[1]!.select()))
-            .toEqual({ status: "refused", reason: "not-writable" });
+            .toEqual({ status: "refused", reason: "read-only" });
         await waitForActions(page);
         await exact(page, raw);
         expect((await snapshot(page)).history).toEqual(before.history);

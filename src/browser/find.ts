@@ -23,7 +23,7 @@ import { humanEditRefusal } from "./input-events.ts";
 import type { TextViewport } from "./viewport.ts";
 import type { DecorationLayers } from "./decoration-layers.ts";
 const literalBudget = Object.freeze({ units: 4096, matches: 1024, calls: 32 });
-type ReplacementRefusal = Exclude<EditResult, { status: "done" }>["reason"] | "composition-active";
+type ReplacementRefusal = Extract<EditResult, { status: "refused" }>["reason"] | "composition-active";
 const replacementMessages: Partial<Record<ReplacementRefusal, string>> = {
     "read-only": "This document is read-only.",
     "not-ready": "The document is unavailable.",
@@ -73,7 +73,7 @@ export type FindSnapshot = FindNotice & Readonly<{
 /** Maximum search step and last replacement transaction durations, in milliseconds. */
 export type FindDiagnostics = Readonly<{ maxScanStepMs: number; replaceTransactionMs: number }>;
 /** Immediate effect of a Find command. A queued operation publishes its final state to the controller. */
-type FindAction = Outcome<"selected" | "replaced" | "queued">;
+type FindAction = Outcome<"selected" | "replaced" | "queued", ReplacementRefusal | "no-preview" | "no-match" | "backend-unavailable" | "no-change">;
 const selected = done("selected" as const);
 const replaced = done("replaced" as const);
 const queued = done("queued" as const);
@@ -510,7 +510,8 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
             stopPlanAuthority?.(); stopPlanAuthority = undefined;
             if (!valid()) return applied.status === "done" ? replaced : stale;
             replaceTransactionMs = win.performance.now() - started;
-            if (applied.status !== "done") return refuseReplacement(applied.reason, true);
+            if (applied.status === "stale") return stale;
+            if (applied.status === "refused") return refuseReplacement(applied.reason, true);
             if (request && readDocument().revision === state.revision) publish({ status: "ready" });
             if (range && range.from === range.to && store.get().query === state.query && store.get().regularExpression && valid()) {
                 replacedZero = { revision: readDocument().revision, head: head!, selectionSet: currentSelection() };

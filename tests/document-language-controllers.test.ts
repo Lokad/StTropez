@@ -143,7 +143,7 @@ test("code action discovery settles before a cancelled or superseded provider re
     const f = await fixture(t);
     const releaseInput = f.workspace.beginInput(f.editor.view);
     const actions = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, codeActions: { control: false } }).codeActions;
-    assert.deepEqual(await actions.request(), { status: "refused", reason: "unavailable-view" });
+    assert.deepEqual(await actions.request(), { status: "refused", reason: "view-unavailable" });
     releaseInput();
     const held = holdReply(f, "textDocument/codeAction", [{ title: "Retired" }]);
     const previous = actions.request();
@@ -189,7 +189,7 @@ test("a rename request returns its preview, refusal or provider error", async t 
     f.peer.onRequest("textDocument/rename", () => null);
     const empty = await rename.request("next", { review: true });
     assert.equal(empty.status, "done");
-    assert.deepEqual(empty.value.apply(), { status: "refused", reason: "no-changes" });
+    assert.deepEqual(empty.value.apply(), { status: "refused", reason: "no-change" });
     const held = holdReply(f, "textDocument/rename", null);
     const previous = rename.request("earlier");
     await held.received;
@@ -242,7 +242,7 @@ test("direct rename applies its whole project in one undo step or refuses it", a
         changes: { "generic:source": [replacement], "generic:other": [replacement] }
     }));
     f.workspace.setCapabilities(f.other.id, { edit: ["host"], save: true });
-    assert.deepEqual(await rename.request("next"), { status: "refused", reason: "not-writable" });
+    assert.deepEqual(await rename.request("next"), { status: "refused", reason: "read-only" });
     assert.deepEqual([f.document().buffer, other().buffer], before.map(doc => doc.buffer));
     f.workspace.setCapabilities(f.other.id, { edit: ["host", "human"], save: true });
     const result = await rename.request("next");
@@ -250,7 +250,7 @@ test("direct rename applies its whole project in one undo step or refuses it", a
     assert.deepEqual(result.value, before.map(({ id, title }) => ({ document: id, title })));
     assert.equal(result.value, rename.getSnapshot().changes);
     assert.deepEqual([f.document(), other()].map(doc => doc.buffer.slice(0, 4)), ["next", "next"]);
-    assert.deepEqual(await rename.request("next"), { status: "refused", reason: "no-changes" });
+    assert.deepEqual(await rename.request("next"), { status: "refused", reason: "no-change" });
     assert.equal(previews, 0);
     assert.ok(f.workspace.undo({ documentId: other().id, expectedRevision: other().revision }).status === "done");
     assert.deepEqual([f.document(), other()].map(doc => doc.buffer.text()), before.map(doc => doc.buffer.text()));

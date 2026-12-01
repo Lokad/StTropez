@@ -1,10 +1,10 @@
-import type { LanguageServices } from "./editor-language.ts";
+import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
 import { onAbort } from "./listen.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { documentLinkMethod } from "../protocol/lsp-methods.ts";
 import { languageReview } from "./language-review.ts";
 import type { Observable } from "../core/observable.ts";
-import { done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
+import { viewUnavailable, done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
 import type { LspDocumentLink } from "../protocol/lsp-features.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
 import { documentRangeWatch } from "./document-range-watch.ts";
@@ -17,7 +17,7 @@ import type { TextEditor } from "./text-editor.ts";
 
 export type DocumentLinkChoice = Readonly<{
     from: number; to: number; tooltip: string; target: string | null; canResolve: boolean;
-    open: (present: (uri: string) => void) => Promise<Outcome<string>>;
+    open: (present: (uri: string) => void) => Promise<Outcome<string, "view-unavailable" | "resolving" | "no-target">>;
 }>;
 export type DocumentLinkSnapshot = Readonly<{
     status: "idle" | "pending" | "ready" | "resolving" | "expired" | "failed" | "disposed";
@@ -28,7 +28,7 @@ export type DocumentLinkControllerOptions = Readonly<{
 
 }>;
 export type DocumentLinkController = Observable<DocumentLinkSnapshot> & Readonly<{
-    request: () => Promise<Outcome<readonly DocumentLinkChoice[]>>; cancel: () => void; dispose: () => void;
+    request: () => Promise<Outcome<readonly DocumentLinkChoice[], LanguageRefusal>>; cancel: () => void; dispose: () => void;
     setPaint: (enabled: boolean) => void;
     linkAt: (offset: number) => DocumentLinkChoice | undefined;
 }>;
@@ -96,7 +96,7 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
         const source = capture();
         if (!source) {
             publish("expired");
-            return refused("unavailable-view");
+            return viewUnavailable;
         }
         let pending: Job | undefined;
         try {
@@ -119,7 +119,7 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
         return result;
     }
     async function open(selected: DocumentLinkChoice, index: number, present: (uri: string) => void,
-        watched?: Watched): Promise<Outcome<string>> {
+        watched?: Watched): Promise<Outcome<string, "view-unavailable" | "resolving" | "no-target">> {
         scope.assertWritable();
         const beforeJob = active.job;
         let j: Job | undefined;
@@ -141,7 +141,7 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
             if (!current(j)) { expire(j); return stale; }
             if (target === null && selected.canResolve) {
                 const source = j.source ?? capture();
-                if (!source) return refused("unavailable-view");
+                if (!source) return viewUnavailable;
                 if (!j.source) bindCapture(j, source);
                 publish("resolving", watched ? emptyList : before.links);
                 const resolved = watched ? (await j.client.run({ document: source.document }).result).items[0]!
@@ -165,7 +165,7 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
         try { present(target); } catch (error) { return failed(error); }
         return done(target);
     }
-    async function request(): Promise<Outcome<readonly DocumentLinkChoice[]>> {
+    async function request(): Promise<Outcome<readonly DocumentLinkChoice[], LanguageRefusal>> {
         scope.assertWritable();
         if (signal.aborted) return stale;
         const refusal = owner.refusal(documentLinkMethod);

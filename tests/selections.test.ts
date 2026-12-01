@@ -111,7 +111,7 @@ test("invalid, stale and unauthorized multi-range results cannot partially publi
     assert.equal(workspace.observeHistory(first.id).getSnapshot().undoDepth, 0);
     assert.throws(() => workspace.edit({ ...request, view: b, selectionSet: createSelectionSet(4, [{ anchor: 1, head: 1 }]) }));
     assert.throws(() => workspace.edit({ ...request, selection: { anchor: 0, head: 0 }, selectionSet: createSelectionSet(4, [{ anchor: 1, head: 1 }]) }));
-    assert.deepEqual(workspace.edit({ ...request, expectedRevision: 1 }), { status: "stale", reason: "stale-revision" });
+    assert.deepEqual(workspace.edit({ ...request, expectedRevision: 1 }), { status: "stale" });
     workspace.setCapabilities(first.id, { edit: ["host"], save: true });
     const locked = workspace.getSnapshot(); assert.deepEqual(workspace.edit(request), { status: "refused", reason: "read-only" }); assert.strictEqual(workspace.getSnapshot(), locked);
     a.dispose(); b.dispose(); workspace.release(first.id, { discard: true }); workspace.release(second.id, { discard: true });

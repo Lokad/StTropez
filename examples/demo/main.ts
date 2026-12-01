@@ -693,7 +693,10 @@ function mountFile(file: DemoFile, focus?: "working" | "reference"): void {
     element("character-warning-details").replaceChildren();
     const saved = savedViews.get(file);
     const review = savedReviews.get(file);
-    if (saved && !(review && comparison?.restoreView({ ...review, working: saved }, { selection: "current" }))) {
+    if (
+        saved &&
+        (!review || comparison?.restoreView({ ...review, working: saved }, { selection: "current" }).status !== "done")
+    ) {
         editor.restoreView(saved, { selection: "current" });
     }
     folding = editor.folding!;

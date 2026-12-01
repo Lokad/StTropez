@@ -1,11 +1,11 @@
-import type { LanguageServices } from "./editor-language.ts";
+import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
 import { onAbort } from "./listen.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { documentColorMethod, colorPresentationMethod } from "../protocol/lsp-methods.ts";
 import { languageReview } from "./language-review.ts";
 import { changedDocument, type ChangedDocument } from "./language-command.ts";
 import type { Observable } from "../core/observable.ts";
-import { done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
+import { viewUnavailable, readOnlyRefusal, done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
 import { mapReplacementSelections } from "../core/selections.ts";
 import { decodeLspColor } from "../protocol/lsp-features.ts";
 import type { LspColor, LspColorPresentation, LspDocumentColor } from "../protocol/lsp-features.ts";
@@ -22,13 +22,13 @@ import type { TextEditor } from "./text-editor.ts";
 
 export type DocumentColorChoice = LspDocumentColor & Readonly<{
     revision: number;
-    presentations: (color: LspColor) => Promise<Outcome<readonly ColorPresentationChoice[]>>;
+    presentations: (color: LspColor) => Promise<Outcome<readonly ColorPresentationChoice[], "view-unavailable" | "invalid-color">>;
 }>;
 type Changes = readonly ChangedDocument[];
 export type ColorPresentationChoice = ReturnType<typeof colorChoice>;
 export type ColorPresentationReview = Readonly<{
     reference: DocumentColorChoice; proposed: LspColor; choice: ColorPresentationChoice;
-    edits: LspColorPresentation["edits"]; notes: readonly LspWorkspaceEditNote[]; canApply: boolean; apply: () => Outcome<Changes>;
+    edits: LspColorPresentation["edits"]; notes: readonly LspWorkspaceEditNote[]; canApply: boolean; apply: () => Outcome<Changes, "read-only">;
 }>;
 export type DocumentColorSnapshot = Readonly<{
     status: "idle" | "discovering" | "ready" | "previewing" | "presentations" | "review" | "applied" | "expired" | "failed" | "disposed";
@@ -43,7 +43,7 @@ export type DocumentColorController = Observable<DocumentColorSnapshot> & Readon
     colorAt: (offset: number) => LspDocumentColor | undefined;
     openPicker: (mark: LspDocumentColor) => boolean;
     setSwatches: (enabled: boolean) => void;
-    request: () => Promise<Outcome<readonly DocumentColorChoice[]>>;
+    request: () => Promise<Outcome<readonly DocumentColorChoice[], LanguageRefusal>>;
     dismissPreview: () => void; cancel: () => void; dispose: () => void;
 }>;
 type Capture = CapturedViewRequest;
@@ -54,10 +54,10 @@ type Job = TimedRequest & { client: LspColorClient; project: ReturnType<typeof r
 const idle: DocumentColorSnapshot = Object.freeze({ status: "idle", colors: emptyList, presentations: emptyList, review: null, message: "", changed: false });
 
 function colorChoice(label: string, index: number,
-    choose: (choice: ColorPresentationChoice, index: number, review: boolean) => Outcome<ColorPresentationReview | Changes>) {
-    function select(options: Readonly<{ review: true }>): Outcome<ColorPresentationReview>;
-    function select(options?: Readonly<{ review?: false }>): Outcome<Changes>;
-    function select(options: Readonly<{ review?: boolean }>): Outcome<ColorPresentationReview | Changes>;
+    choose: (choice: ColorPresentationChoice, index: number, review: boolean) => Outcome<ColorPresentationReview | Changes, "read-only">) {
+    function select(options: Readonly<{ review: true }>): Outcome<ColorPresentationReview, "read-only">;
+    function select(options?: Readonly<{ review?: false }>): Outcome<Changes, "read-only">;
+    function select(options: Readonly<{ review?: boolean }>): Outcome<ColorPresentationReview | Changes, "read-only">;
     function select(options?: Readonly<{ review?: boolean }>) {
         return choose(choice, index, options?.review === true);
     }
@@ -116,14 +116,15 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
         if (current(j)) publish("ready", { colors: state.get().colors });
         else expire(j);
     }
-    function apply(p: Preview, edits: LspColorPresentation["edits"]): Outcome<Changes> {
-        if (!writable()) return refused("not-writable");
+    function apply(p: Preview, edits: LspColorPresentation["edits"]): Outcome<Changes, "read-only"> {
+        if (!writable()) return readOnlyRefusal;
         const { document, selectionSet } = p.capture;
         if (!p.capture.commit(() => {
             const result = workspace.edit({ documentId: document.id, expectedRevision: document.revision, edits,
                 origin: "host", source: "color-presentation", history: { kind: "refactor" }, view,
                 selectionSet: mapReplacementSelections(document.buffer.length, selectionSet, edits) });
-            if (result.status !== "done") throw new Error(result.reason);
+            if (result.status === "stale") return false;
+            if (result.status === "refused") throw new Error(result.reason);
             return true;
         })) return stale;
         const updated = workspace.document(document.id);
@@ -132,10 +133,10 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
         publish("applied", { changed });
         return done(changed ? Object.freeze([changedDocument(updated)]) : emptyList);
     }
-    function choose(choice: ColorPresentationChoice, index: number, review: false, expected: ColorPresentationReview): Outcome<Changes>;
-    function choose(choice: ColorPresentationChoice, index: number, review: boolean): Outcome<ColorPresentationReview | Changes>;
+    function choose(choice: ColorPresentationChoice, index: number, review: false, expected: ColorPresentationReview): Outcome<Changes, "read-only">;
+    function choose(choice: ColorPresentationChoice, index: number, review: boolean): Outcome<ColorPresentationReview | Changes, "read-only">;
     function choose(choice: ColorPresentationChoice, index: number, review: boolean,
-        expected?: ColorPresentationReview): Outcome<ColorPresentationReview | Changes> {
+        expected?: ColorPresentationReview): Outcome<ColorPresentationReview | Changes, "read-only"> {
         scope.assertWritable();
         const j = active.job;
         try {
@@ -143,7 +144,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
             const snapshot = state.get();
             if (!j || !p || !result || snapshot.presentations[index] !== choice || !current(j) || !p.capture.isCurrent()) return stale;
             if (expected && snapshot.review !== expected) return stale;
-            if (expected?.canApply === false) return refused("not-writable");
+            if (expected?.canApply === false) return readOnlyRefusal;
             if (!review) return apply(p, result.edits);
             if (snapshot.review?.choice === choice) return done(snapshot.review);
             const doc = p.capture.document;
@@ -156,7 +157,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
             return j && active.job === j && !j.invalid ? fail(error) : stale;
         }
     }
-    async function preview(reference: DocumentColorChoice, index: number, value: LspColor): Promise<Outcome<readonly ColorPresentationChoice[]>> {
+    async function preview(reference: DocumentColorChoice, index: number, value: LspColor): Promise<Outcome<readonly ColorPresentationChoice[], "view-unavailable" | "invalid-color">> {
         scope.assertWritable();
         const j = active.job, { colors } = state.get();
         if (!j?.reply || colors[index] !== reference) return stale;
@@ -172,7 +173,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
             const source = capture();
             if (!source) {
                 expire(j);
-                return refused("unavailable-view");
+                return viewUnavailable;
             }
             p = j.preview = { capture: source, reference, proposed };
             onAbort(source.signal, () => {
@@ -208,7 +209,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
             return fail(error);
         }
     }
-    async function request(): Promise<Outcome<readonly DocumentColorChoice[]>> {
+    async function request(): Promise<Outcome<readonly DocumentColorChoice[], LanguageRefusal>> {
         scope.assertWritable();
         if (signal.aborted) return stale;
         const refusal = owner.refusal(documentColorMethod);
@@ -220,7 +221,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
             source = capture();
             if (!source) {
                 publish("expired");
-                return refused("unavailable-view");
+                return viewUnavailable;
             }
             const { document } = source;
             const client = colorClient(owner);

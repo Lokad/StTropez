@@ -1,3 +1,4 @@
+export type { Outcome } from "../core/outcome.ts";
 export type { LspClientDiagnostics, LspFeatureClient, LspDocumentRequest, LspPositionRequest, LspProjectRequest } from "./lsp-client.ts";
 export { RpcError, ProtocolDecodeError, isStaleRequest } from "./wire.ts";
 export type { JsonValue } from "./wire.ts";

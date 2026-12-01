@@ -3,7 +3,7 @@ import { attachLineTokenizer, type LineTokenizer, type TokenizerState } from "./
 import { createFoldingController, type FoldDiscovery, type FoldingController } from "./folding-controller.ts";
 import { discoverIndentationFolds, type IndentationFoldingOptions } from "../core/fold-discovery.ts";
 import type { NavigationDestination } from "./navigation-controller.ts";
-import { done, refused, stale, type Outcome } from "../core/outcome.ts";
+import { viewUnavailable, completed, done, refused, stale, type Outcome } from "../core/outcome.ts";
 import { resolveControlStrings, type ControlStrings } from "./control-strings.ts";
 import { listenUntil, onAbort } from "./listen.ts";
 import { throwDisposed, clamp, invalidType, invalidRange, isNonNegativeInteger, isPositiveInteger } from "../core/bounds.ts";
@@ -117,14 +117,14 @@ export type TextEditor = Observable<TextEditorSnapshot> & Readonly<{ element: HT
     onEditIntent: (listener: (kind: EditorEditIntent) => void, signal?: AbortSignal) => { dispose(): void };
     /** One synchronous edit planner per view. Its result still passes Workspace validation/history. */
     registerEditTransform: (transform: TextEditorEditTransform) => () => void;
-    configure: <State extends TokenizerState>(changes: EditorSettings<State>) => boolean;
+    configure: <State extends TokenizerState>(changes: EditorSettings<State>) => Outcome<void, "composition-active">;
     readonly folding?: FoldingController | undefined;
     settings: () => ResolvedEditorSettings;
     bracketMatching: BracketHighlights;
     characterWarnings: CharacterWarningHighlights;
     /** Runs registered commands on this mount and reports whether they were accepted. */
     commands: EditorCommands; keymap: EditorKeymap;
-    reveal: (target: RevealTarget, options?: EditorRevealOptions) => Outcome<LocatedRange>;
+    reveal: (target: RevealTarget, options?: EditorRevealOptions) => Outcome<LocatedRange, "view-unavailable">;
     focus: () => void; captureView: () => ViewState; restoreView: TextViewport["restoreView"];
     /** Immutable activity capture, reused while its fields are unchanged. Does not collect metrics. */
     activity: () => TextEditorActivity;
@@ -363,13 +363,13 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         }
     }
     const revealScope = workspace.createNotificationScope();
-    function reveal(target: RevealTarget, options: EditorRevealOptions = {}): Outcome<LocatedRange> {
+    function reveal(target: RevealTarget, options: EditorRevealOptions = {}): Outcome<LocatedRange, "view-unavailable"> {
         const { align = "nearest", select = false, focus: takeFocus = false } = options;
         validateRevealAlignment(align);
         if (typeof select !== "boolean" || typeof takeFocus !== "boolean") invalidType("reveal flags");
         if (disposed || !live()) return stale;
         if (input.disabled || resource.getSnapshot().state !== "ready" || composing || hostInsertion) {
-            return refused("unavailable-view");
+            return viewUnavailable;
         }
         const { revision, buffer } = currentDocument();
         function offset(position: BufferPosition): number {
@@ -468,7 +468,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
                 revealCaret(after.selection);
                 if (typedText && after.revision === result.value && (!transformed || edits.some(edit => edit.insert.length > 0))) typedAt = after;
                 if (type && key) group = { type, revision: result.value, selectionSet: after.selectionSet, tail, key }; }
-            else conflict(result.reason, edits[0], expectedRevision, context.from, recoveryText);
+            else conflict(result.status === "stale" ? "stale-revision" : result.reason, edits[0], expectedRevision, context.from, recoveryText);
         } finally {
             committing = false;
             try { transformed?.complete?.(applied); }
@@ -530,7 +530,8 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         if (input.readOnly) { refresh(); return false; }
         if (!live()) { conflict("expired-view"); refresh(); return false; }
         const result = workspace[direction]({ documentId, expectedRevision: revision });
-        if (result.status !== "done" && result.reason !== "history-empty") conflict(result.reason);
+        if (result.status === "stale") conflict("stale-revision");
+        else if (result.status === "refused" && result.reason !== "history-empty") conflict(result.reason);
         else if (result.status === "done") revealCaret(currentView().selection, "center-if-outside");
         refresh(); return result.status === "done";
     }
@@ -1501,12 +1502,13 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         commands: registry.commands, keymap: registry.keymap,
         settings,
         configure: changes => {
-            if (disposed || composing && changes.language !== undefined) return false;
+            if (disposed) return stale;
+            if (composing && changes.language !== undefined) return refused("composition-active");
             const nextLanguage = changes.language === undefined ? language : resolveLanguageConfiguration({ ...language, ...changes.language });
             const nextPaste = changes.pasteLineEndings === undefined ? pasteLineEndings : pastePolicy(changes.pasteLineEndings);
             const nextBrackets = changes.bracketMatching === undefined ? bracketOptions : matching(changes.bracketMatching);
             const nextWarnings = changes.characterWarnings === undefined ? warningOptions : classifyWarnings(changes.characterWarnings);
-            if (!viewport.configure(changes)) return false;
+            if (!viewport.configure(changes)) return stale;
             const languageChanged = nextLanguage !== language;
             if (languageChanged || nextPaste !== pasteLineEndings) hostInsertion?.cancel();
             if (languageChanged) {
@@ -1526,7 +1528,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             if (languageChanged) { root.style.tabSize = String(language.tabSize); viewport.invalidate(); refresh(); }
             if (changes.bracketMatching !== undefined) brackets!.configure(nextBrackets);
             if (languageChanged) brackets!.refresh();
-            return true;
+            return completed;
         },
         registerEditTransform: transform => {
             if (disposed) throwDisposed("Editor");

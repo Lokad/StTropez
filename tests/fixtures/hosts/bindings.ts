@@ -102,7 +102,7 @@ export class ViewBindings {
             reference.decorations.addProvider({ order: 0, provide: referencePresentation.decorate });
             scope.defer(this.language.attachReference("reference", reference, referencePresentation, () => review.controller.getSnapshot().baseline));
             const state = this.states.get("comparison")?.get(view.documentId);
-            if (!review.restoreView(this.reviewState, { selection: "current" }) && state) {
+            if (review.restoreView(this.reviewState, { selection: "current" }).status !== "done" && state) {
                 review.panes.working.restoreView(state, { selection: "current" });
             }
             const documentId = review.panes.working.view.documentId;
@@ -187,7 +187,7 @@ export class ViewBindings {
     }
     configureSource(id: "primary" | "secondary" | "comparison", configuration: import("../../../src/browser/index.ts").LanguageConfiguration): boolean {
         const editor = id === "comparison" ? this.review?.panes.working : this.mounted.get(id)?.editor;
-        return editor?.configure({ language: configuration }) ?? false;
+        return editor?.configure({ language: configuration }).status === "done";
     }
     constructor(controller: HostController) {
         this.controller = controller;

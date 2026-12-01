@@ -280,6 +280,6 @@ isolatedTest("a read-only pane can inspect links and refuses completion on the s
         } finally { second.dispose(); host.remove(); await dispose(); }
     }, disabledLanguageFeatures);
     expect(result).toEqual({ status: "ready", sameConnection: true, offered: false,
-        completion: { status: "refused", reason: "not-writable" }, fixesOffered: false,
+        completion: { status: "refused", reason: "read-only" }, fixesOffered: false,
         fixes: { status: "refused", reason: "read-only" }, command: { status: "refused", reason: "read-only" }, listing: "done" });
 });

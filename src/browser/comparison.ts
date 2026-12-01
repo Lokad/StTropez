@@ -1,3 +1,4 @@
+import { viewUnavailable, completed, stale, type Outcome } from "../core/outcome.ts";
 import type { TokenizerState } from "./line-tokenizer.ts";
 import { resolveControlStrings, type ControlStrings } from "./control-strings.ts";
 import { onAbort } from "./listen.ts";
@@ -58,7 +59,7 @@ export type TextComparison = Observable<TextComparisonSnapshot> & Readonly<{
     panes: Readonly<{ working: TextEditor; reference: TextEditor }>; activePane: () => TextEditor;
     getDiagnostics: () => TextComparisonDiagnostics;
     captureView: () => ComparisonViewState | undefined;
-    restoreView: (saved: ComparisonViewState | undefined, options?: ViewRestoreOptions) => boolean;
+    restoreView: (saved: ComparisonViewState | undefined, options?: ViewRestoreOptions) => Outcome<void, "view-unavailable">;
     setScrollLinked: (linked: boolean) => void;
     setRowsAligned: (aligned: boolean) => void;
     navigateHunk: (direction: -1 | 1) => boolean;
@@ -391,19 +392,19 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
             },
             restoreView(saved: ComparisonViewState | undefined, options?: ViewRestoreOptions) {
                 const state = controller.getSnapshot();
-                if (!saved || saved.resource !== state.working?.key) return false;
+                if (disposed || saved && saved.resource !== state.working?.key) return stale;
+                if (!saved || !working.restoreView(saved.working, options)) return viewUnavailable;
                 setRowsAligned(saved.rowsAligned);
                 setScrollLinked(saved.scrollLinked);
-                working.restoreView(saved.working, options);
                 if (saved.reference !== referenceId || saved.baseline.buffer !== state.baseline?.buffer
-                    || saved.baseline.version !== state.baseline.version) return true;
+                    || saved.baseline.version !== state.baseline.version) return completed;
                 const { folding, verticalAnchor, horizontalAnchor, ...position } = saved.referenceView;
                 const revision = reference.view.getSnapshot().revision;
-                return !!reference.restoreView({ ...position,
+                return reference.restoreView({ ...position,
                     ...(folding && { folding: { ...folding, documentId: reference.view.documentId, revision } }),
                     ...(verticalAnchor && verticalAnchor.revision === folding?.revision && { verticalAnchor: { ...verticalAnchor, revision } }),
                     ...(horizontalAnchor && horizontalAnchor.revision === folding?.revision && { horizontalAnchor: { ...horizontalAnchor, revision } }),
-                });
+                }) ? completed : viewUnavailable;
             },
             getDiagnostics: () => {
                 const { linked, pending } = scroll.snapshot();

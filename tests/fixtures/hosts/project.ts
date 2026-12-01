@@ -234,7 +234,7 @@ export class HostProjectTools {
         if (result.status === "done") {
             this.publish({ status: "ready", message: "Captured provider edit decision acknowledged." });
         } else if (result.status === "refused") {
-            this.publish({ status: "rejected", message: result.reason === "not-writable"
+            this.publish({ status: "rejected", message: result.reason === "read-only"
                 ? "An edit target is read-only or locked." : result.reason });
         } else {
             this.metrics.failed++;

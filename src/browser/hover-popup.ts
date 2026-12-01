@@ -2,7 +2,7 @@ import { transientSurface } from "./transient-surface.ts";
 import { builtinKeyPriority } from "./command-registry.ts";
 import { listenUntil } from "./listen.ts";
 import { emptyList } from "../core/empty-list.ts";
-import { refused } from "../core/outcome.ts";
+import { viewUnavailable } from "../core/outcome.ts";
 import { mountAnchoredOverlay, type OverlayPosition } from "./anchored-overlay.ts";
 import { mountDocumentation, type DocumentationOptions } from "./documentation.ts";
 import { revealSelectionHead } from "./input-caret.ts";
@@ -84,8 +84,8 @@ export function mountHoverPopup(editor: TextEditor, hover: HoverController, opti
         hover.cancel();
     }
     async function inspect(point?: OverlayPosition, mode?: "refresh" | "reuse", byPointer = false) {
-        if (signal.aborted || options.beforeInspect?.(byPointer ? "pointer" : "keyboard") === false) return refused("unavailable-view");
-        if (!surface.claim(byPointer ? "hover" : "explicit")) return refused("unavailable-view");
+        if (signal.aborted || options.beforeInspect?.(byPointer ? "pointer" : "keyboard") === false) return viewUnavailable;
+        if (!surface.claim(byPointer ? "hover" : "explicit")) return viewUnavailable;
         const selected = view.getSnapshot();
         const target = point ?? { revision: selected.revision, offset: selected.selection.head, affinity: selected.selection.headAffinity ?? "after" };
         if (!point) revealSelectionHead(editor);

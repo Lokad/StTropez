@@ -407,7 +407,7 @@ test.describe("plain selected LSP features", () => {
         await discover();
         await preview("#445566"); const beforeReadOnly = await snapshot(page);
         await expect(apply).toBeDisabled();
-        expect(await page.evaluate(() => window.hostFixture.snapshot().bindings.colors.state.apply!())).toEqual({ status: "refused", reason: "not-writable" });
+        expect(await page.evaluate(() => window.hostFixture.snapshot().bindings.colors.state.apply!())).toEqual({ status: "refused", reason: "read-only" });
         await exact(page, current);
         expect((await snapshot(page)).history).toEqual(beforeReadOnly.history);
         await page.evaluate(() => window.hostFixture.setSourceReadOnly(false));

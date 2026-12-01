@@ -185,8 +185,8 @@ test("a document reference follows edits in its source editor and stays read-onl
         host.addEventListener("release", () => { review.dispose(); source.dispose(); host.remove(); }, { once: true });
         return { followsReference: review.panes.reference.view.documentId === baseline, restoredToOther, partial };
     });
-    expect(result).toEqual({ followsReference: true, restoredToOther: false,
-        partial: { restored: true, aligned: true, linked: false, working: 1, reference: 0 } });
+    expect(result).toEqual({ followsReference: true, restoredToOther: { status: "stale" },
+        partial: { restored: { status: "done", value: undefined }, aligned: true, linked: false, working: 1, reference: 0 } });
     const host = page.locator("#follow-document"), source = host.getByRole("textbox", { name: "Reference source editor" });
     const reference = host.getByRole("textbox", { name: "Comparison baseline source" });
     await expect(host.locator(".st-comparison-controls output")).toHaveText("No changes");

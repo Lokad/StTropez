@@ -53,7 +53,7 @@ test("successive edits publish one revision, map other views and undo together",
     assert.equal(workspace.document(id).text(), "base"); assert.equal(view.getSnapshot().selection.head, 4);
     assert.equal(workspace.redo({ documentId: id, expectedRevision: 2 }).status, "done");
     assert.equal(workspace.document(id).text(), "!bXYe");
-    assert.deepEqual(workspace.transact(id, () => assert.fail("stale callback ran"), { ...options, expectedRevision: 0 }), { status: "stale", reason: "stale-revision" });
+    assert.deepEqual(workspace.transact(id, () => assert.fail("stale callback ran"), { ...options, expectedRevision: 0 }), { status: "stale" });
     stop(); view.dispose();
 });
 
@@ -88,7 +88,7 @@ test("whole-text writes retain unchanged ranges, report no-ops and guard the cap
     assert.equal(current.change?.source, "draft");
     assert.deepEqual(workspace.replaceText(id, TextBuffer.from("new base"), options), { status: "done", value: { changed: false, revision: 1 } });
     assert.equal(workspace.document(id), current);
-    assert.deepEqual(workspace.replaceText(id, "stale", { ...options, expectedRevision: 0 }), { status: "stale", reason: "stale-revision" });
+    assert.deepEqual(workspace.replaceText(id, "stale", { ...options, expectedRevision: 0 }), { status: "stale" });
     assert.equal(workspace.undo({ documentId: id, expectedRevision: 1 }).status, "done");
     assert.equal(workspace.document(id).text(), "base"); assert.equal(view.getSnapshot().selection.head, 4);
     workspace.replaceText(id, "base", { ...options, history: "reset" });
@@ -151,7 +151,7 @@ test("adopting a saved buffer publishes the revision, authority and mapped view 
     assert.equal(workspace.document(source.id).buffer, old.buffer);
     assert.equal(source.metadata.getSnapshot().dirty, true);
     assert.deepEqual(workspace.adoptSaved(source.id, { text: saved, serverVersion: "late", history: "reset", expectedRevision: 2 }),
-        { status: "stale", reason: "stale-revision" });
+        { status: "stale" });
     assert.equal(workspace.document(source.id).buffer, old.buffer); assert.equal(source.metadata.getSnapshot().serverVersion, "v3");
     assert.equal(workspace.redo({ documentId: source.id, expectedRevision: 3 }).status, "done");
     assert.equal(source.metadata.getSnapshot().dirty, false);
@@ -167,7 +167,7 @@ test("reviewed documents adopt together, reject a stale participant and share Un
     const second = { documentId: helper.id, expectedRevision: 0, text: "remote helper", serverVersion: "v2" };
     const options = { history: "record" as const };
     const original = source.getSnapshot(), undo = workspace.observeHistory(source.id).getSnapshot();
-    assert.deepEqual(workspace.adoptSavedDocuments([first, { ...second, expectedRevision: 1 }], options), { status: "stale", reason: "stale-revision" });
+    assert.deepEqual(workspace.adoptSavedDocuments([first, { ...second, expectedRevision: 1 }], options), { status: "stale" });
     const lease = workspace.acquire(helper.id, { preventReload: true });
     assert.deepEqual(workspace.adoptSavedDocuments([first, second], options), { status: "refused", reason: "not-ready" }); lease.release();
     assert.equal(source.getSnapshot(), original); assert.equal(workspace.observeHistory(source.id).getSnapshot(), undo);

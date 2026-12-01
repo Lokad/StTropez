@@ -72,9 +72,9 @@ test("a history-only reset checks every target before clearing stacks and preser
     workspace.setCapabilities(source.id, { ...permissions, edit: ["human"] });
     assert.deepEqual(workspace.edit(request), { status: "refused", reason: "read-only" });
     workspace.setCapabilities(source.id, permissions);
-    assert.deepEqual(workspace.edit({ ...request, expectedRevision: request.expectedRevision - 1 }), { status: "stale", reason: "stale-revision" });
+    assert.deepEqual(workspace.edit({ ...request, expectedRevision: request.expectedRevision - 1 }), { status: "stale" });
     const peer = workspace.createDocument({ scope: "history", resource: "peer", variant: "working" }, "Peer", "");
-    assert.deepEqual(workspace.editDocuments([request, { ...request, documentId: peer, expectedRevision: 1 }]), { status: "stale", reason: "stale-revision" });
+    assert.deepEqual(workspace.editDocuments([request, { ...request, documentId: peer, expectedRevision: 1 }]), { status: "stale" });
     assert.throws(() => workspace.editDocuments([request, { ...request, documentId: peer, history: { kind: "replace" } }]), /one origin and history policy/);
     assert.throws(() => workspace.edit({ ...request, history: { ...request.history, group: "typing" } }), /undo group/);
     assert.equal(state.getSnapshot(), history);
@@ -261,7 +261,7 @@ test("multi-document edits preflight every target, publish coherently, and undo/
         origin: "host" as const, history: { kind: "refactor" as const }, edits: [{ from: 1, to: 2, insert: "!" }] }));
     const original = workspace.getSnapshot(), malformed = requests(); malformed[1]!.edits[0]!.to = 99;
     assert.throws(() => workspace.editDocuments(malformed)); assert.equal(workspace.getSnapshot(), original);
-    const stale = requests(); stale[1]!.expectedRevision = 99; assert.deepEqual(workspace.editDocuments(stale), { status: "stale", reason: "stale-revision" });
+    const stale = requests(); stale[1]!.expectedRevision = 99; assert.deepEqual(workspace.editDocuments(stale), { status: "stale" });
     assert.equal(workspace.getSnapshot(), original);
     let notifications = 0;
     const unsubscribe = workspace.observeDocument(source.id).subscribe(() => {
@@ -406,7 +406,7 @@ test("no-op/malformed/stale edits publish no history or text and reject foreign 
     assert.equal(localView.getSnapshot().selection.head, 1); assert.equal(workspace.getSnapshot(), before); localView.dispose();
     workspace.edit({ documentId: source.id, expectedRevision: 0, origin: "human", edits: [{ from: 0, to: 1, insert: "" }, { from: 1, to: 1, insert: "a" }] });
     assert.equal(workspace.getSnapshot(), before); assert.equal(state.getSnapshot(), oldHistory);
-    assert.deepEqual(workspace.undo({ documentId: source.id, expectedRevision: 9 }), { status: "stale", reason: "stale-revision" });
+    assert.deepEqual(workspace.undo({ documentId: source.id, expectedRevision: 9 }), { status: "stale" });
     const foreignId = foreign.getSnapshot().documents[0]!.id, view = foreign.createDocumentView(foreignId);
     assert.throws(() => workspace.edit({ documentId: source.id, expectedRevision: 0, origin: "human", view, edits: [{ from: 0, to: 0, insert: "bad" }] }));
     assert.equal(workspace.getSnapshot(), before); assert.equal(document().revision, 0); view.dispose();

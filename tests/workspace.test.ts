@@ -236,7 +236,7 @@ test("late agent edits cannot overwrite a newer human revision", () => {
     const { workspace, documentId } = fixture();
     workspace.edit({ documentId, expectedRevision: 0, origin: "human", edits: [{ from: 1, to: 2, insert: "B" }] });
     assert.deepEqual(workspace.edit({ documentId, expectedRevision: 0, origin: "agent", edits: [{ from: 0, to: 3, insert: "old" }] }),
-        { status: "stale", reason: "stale-revision" });
+        { status: "stale" });
     assert.equal(workspace.document(documentId).text(), "aBc");
 });
 

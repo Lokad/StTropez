@@ -1,10 +1,10 @@
-import type { LanguageServices } from "./editor-language.ts";
+import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
 import { codeActionMethod } from "../protocol/lsp-methods.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { controllerObservable } from "./controller-observable.ts";
 import { Store } from "../core/observable.ts";
 import type { Observable } from "../core/observable.ts";
-import { done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
+import { viewUnavailable, readOnlyRefusal, done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
 import type { DocumentId } from "../core/workspace.ts";
 import { actionClient, type LspActionResult } from "../protocol/lsp-actions.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
@@ -16,12 +16,13 @@ import type { TextEditor } from "./text-editor.ts";
 
 import { mountCodeActionPopup, type CodeActionPopupOptions } from "./code-action-popup.ts";
 
+type ActionRefusal = "read-only" | "disabled" | "command-unavailable" | "declined";
 type Changes = readonly ChangedDocument[];
-type SelectionResult = Outcome<CodeActionPreview | Changes>;
+type SelectionResult = Outcome<CodeActionPreview | Changes, ActionRefusal>;
 export type CodeActionChoice = ReturnType<typeof actionChoice>;
 export type CodeActionPreview = Readonly<{
     title: string; command: string | null; disabled: string | null;
-    canApply: boolean; readEdits: (first: number, end: number) => LspEditNotes | undefined; apply: () => Promise<Outcome<readonly ChangedDocument[]>>;
+    canApply: boolean; readEdits: (first: number, end: number) => LspEditNotes | undefined; apply: () => Promise<Outcome<readonly ChangedDocument[], ActionRefusal>>;
 }>;
 export type CodeActionSnapshot = Readonly<{
     status: "idle" | "pending" | "ready" | "resolving" | "executing" | "expired" | "failed" | "applied" | "executed";
@@ -39,13 +40,13 @@ export type CodeActionControllerOptions = Readonly<{
 type Job = {
     capture: CapturedCommand;
     timer?: number; invalid: boolean; batch?: LspActionResult; selection?: LspCodeAction;
-    failure?: Outcome<never>;
+    failure?: ReturnType<typeof failed>;
     changes?: Map<DocumentId, ChangedDocument>;
     resolving?: { index: number; finish: (resolved?: LspCodeAction) => void };
 };
 function actionChoice(action: LspCodeAction, index: number, disabled: string | null, choose: (review: boolean) => Promise<SelectionResult>) {
-    function select(options: Readonly<{ review: true }>): Promise<Outcome<CodeActionPreview>>;
-    function select(options?: Readonly<{ review?: false }>): Promise<Outcome<Changes>>;
+    function select(options: Readonly<{ review: true }>): Promise<Outcome<CodeActionPreview, ActionRefusal>>;
+    function select(options?: Readonly<{ review?: false }>): Promise<Outcome<Changes, ActionRefusal>>;
     function select(options: Readonly<{ review?: boolean }>): Promise<SelectionResult>;
     function select(options?: Readonly<{ review?: boolean }>) {
         return choose(options?.review === true).catch(failed);
@@ -58,7 +59,7 @@ function afterEdits(reason: string, count?: number) {
 }
 const empty: CodeActionSnapshot = Object.freeze({ status: "idle", message: "", choices: emptyList, choice: null, preview: null, changes: emptyList });
 export type CodeActionController = Observable<CodeActionSnapshot> & Readonly<{
-    request: () => Promise<Outcome<readonly CodeActionChoice[]>>; cancel: () => void; dispose: () => void;
+    request: () => Promise<Outcome<readonly CodeActionChoice[], LanguageRefusal | "read-only">>; cancel: () => void; dispose: () => void;
 }>;
 
 /** Resolve and apply each choice against the editor that requested it. */
@@ -118,14 +119,14 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
     const disabled = (batch: LspActionResult, action: LspCodeAction) => action.disabled ?? (action.command
         ? !reviewEdit || !batch.supports(action.command) ? "This command is unavailable." : null
         : !action.resolve && !action.edit?.documents.some(part => part.edits.length) ? "The provider returned no text changes." : null);
-    async function apply(j: Job | undefined, index: number, preview: CodeActionPreview | null): Promise<Outcome<Changes>> {
+    async function apply(j: Job | undefined, index: number, preview: CodeActionPreview | null): Promise<Outcome<Changes, ActionRefusal>> {
         scope.assertWritable();
         const action = j?.selection, batch = j?.batch, state = cell.get();
         if (state.status !== "ready" || state.choice !== index || state.preview !== preview) return stale;
         if (!j || !action || !batch || !current(j)) return stale;
-        if (editor.getSnapshot().readOnlyReason) return refused("read-only");
+        if (editor.getSnapshot().readOnlyReason) return readOnlyRefusal;
         if (disabled(batch, action) !== null) return refused("disabled");
-        if (!writableEdit(editor, action.edit)) return refused("not-writable");
+        if (!writableEdit(editor, action.edit)) return readOnlyRefusal;
         if (action.command && (!client.getSnapshot().commandAvailable || options.canRunCommand?.() === false)) {
             publish({ ...cell.get(), message: "Another command is active. Try again." });
             return refused("command-unavailable");
@@ -133,7 +134,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
         const transaction = commandTransaction(editor, j.capture, () => current(j), reviewEdit, !!action.command, scope, "code-action");
         const changed = j.changes = transaction.changes;
         let message = "Applied the edits.";
-        let failure: Outcome<never> | undefined;
+        let failure: Outcome<never, ActionRefusal> | undefined;
         try {
             if (action.command) {
                 j.timer = win.setTimeout(() => expire(j), 120000);
@@ -148,7 +149,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
                 }
                 if (receipt.decision?.applied === false) {
                     message = receipt.decision.failureReason ?? "Provider edits declined.";
-                    failure = refused(message);
+                    failure = refused(message === "read-only" ? "read-only" : "declined");
                 } else message = typeof receipt.value === "string" ? receipt.value : "Command completed.";
             } else if (action.edit) transaction.write(action.edit);
         } catch (error) {
@@ -223,10 +224,10 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
         const applied = job?.changes?.size;
         finish("idle", applied ? afterEdits("Action command cancelled.", applied) : "");
     }
-    async function request(): Promise<Outcome<readonly CodeActionChoice[]>> {
+    async function request(): Promise<Outcome<readonly CodeActionChoice[], LanguageRefusal | "read-only">> {
         if (disposed) return stale;
         scope.assertWritable();
-        if (!canList()) return refused("read-only");
+        if (!canList()) return readOnlyRefusal;
         const refusal = owner.refusal(codeActionMethod);
         if (refusal) return refusal;
         cancel();
@@ -235,7 +236,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
             const capture = captureEditCommand(editor, options, () => { if (pending) expire(pending); });
             if (!capture) {
                 publish({ ...empty, status: "expired", message: "Finish the current editor operation before requesting actions." });
-                return refused("unavailable-view");
+                return viewUnavailable;
             }
             const source = capture.first.signal;
             const j: Job = { capture, invalid: false };

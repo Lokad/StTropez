@@ -64,7 +64,7 @@ export function openProblem(editor: TextEditor, revision: number, from: number, 
 ```
 
 Select and focus are opt-in, including in read-only panes. `align` accepts `"nearest"`,
-`"center-if-outside"`, `"start"` or `"center"`. A `done` outcome carries the clamped range. A changed revision or closed view returns `stale`. During composition or another active input operation, the view returns `refused` with reason `unavailable-view`.
+`"center-if-outside"`, `"start"` or `"center"`. A `done` outcome carries the clamped range. A changed revision or closed view returns `stale`. During composition or another active input operation, the view returns `refused` with reason `view-unavailable`.
 
 ### Input and host commands
 
@@ -184,8 +184,8 @@ export function attachConvertedPaste(
 
 ### Language configuration
 
-`configure({ language })` changes the supplied rules on one pane. Other language settings carry over. It returns
-`false` during composition or after disposal. Read resolved rules from `editor.settings().language`.
+`configure({ language })` changes the supplied rules on one pane. Other language settings carry over. During composition it returns `refused` with reason
+`composition-active`. A disposed editor returns `stale`. Read resolved rules from `editor.settings().language`.
 
 | Setting | Behavior |
 | --- | --- |

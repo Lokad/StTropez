@@ -254,6 +254,6 @@ test("revealing a source range in a read-only editor aligns the painted rows and
             return { stale, unavailable, released, rejected, untouched, preview, kept, center, chosen, full: full.status === "done" && full.value.from === 0 && full.value.to === buffer.length, returned };
         } finally { editor.dispose(); other.remove(); host.remove(); }
     });
-    expect(result).toEqual({ stale: { status: "stale" }, unavailable: { status: "refused", reason: "unavailable-view" },
+    expect(result).toEqual({ stale: { status: "stale" }, unavailable: { status: "refused", reason: "view-unavailable" },
         released: { status: "stale" }, rejected: true, untouched: true, preview: true, kept: true, center: true, chosen: true, full: true, returned: true });
 });

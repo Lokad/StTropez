@@ -5,7 +5,7 @@ import { mountAnchoredOverlay } from "./anchored-overlay.ts";
 import { builtinKeyPriority } from "./command-registry.ts";
 import { choiceRows, moveChoice } from "./choice-rows.ts";
 import { editorElement } from "./editor-element.ts";
-import { failed, refused, stale } from "../core/outcome.ts";
+import { viewUnavailable, failed, refused, stale } from "../core/outcome.ts";
 import type { NavigationController, NavigationControllerOptions, NavigationDestination, NavigationResult } from "./navigation-controller.ts";
 import type { NavigationOrigin } from "./navigation-history.ts";
 import type { TextEditor } from "./text-editor.ts";
@@ -16,7 +16,7 @@ export type LocationChooserOptions = Readonly<{
 }>;
 
 export function mountLocationChooser(editor: TextEditor, navigation: NavigationController, options: NavigationControllerOptions,
-    refusal: (kind: Kind) => ReturnType<typeof refused> | undefined) {
+    refusal: (kind: Kind) => ReturnType<typeof refused<"unsupported" | "disconnected">> | undefined) {
     const { strings } = editor;
     const label = typeof options.control === "object" ? options.control.fileLabel : undefined;
     const notice = (error: unknown) => showControlNotice(editor, strings.text(asError(error).message));
@@ -96,7 +96,7 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
             origin = options.history?.capture(editor, offset);
         } catch (error) { cancel(); return failed(error); }
         if (disposed) return stale;
-        if (options.history && !origin) { cancel(); return refused("unavailable-view"); }
+        if (options.history && !origin) { cancel(); return viewUnavailable; }
         const search: Search = { origin, index: 0 };
         active = search;
         rows.set(0, 0);

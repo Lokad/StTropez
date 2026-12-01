@@ -1,4 +1,4 @@
-import { done, refused, stale } from "./outcome.ts";
+import { readOnlyRefusal, done, refused, stale, type StateOutcome } from "./outcome.ts";
 import { throwDisposed, invalidType, invalidRange, isNonNegativeInteger } from "./bounds.ts";
 import type { TextEdit } from "./changes.ts";
 import { compactDocumentEdit, replacementSpan, textDifference } from "./changes.ts";
@@ -91,7 +91,7 @@ type WriteResult = Readonly<{ kind: "saved"; receipt: SaveReceipt } | { kind: "c
 type SaveWrite = (submission: SaveSubmission) => SaveResponse | Promise<SaveResponse>;
 type Settlement = SaveResponse | SaveFailure | Abandoned;
 type SaveRefusal = "not-ready" | "save-denied" | "input-pending";
-type Capture<T> = ReturnType<typeof done<T>> | ReturnType<typeof refused<SaveRefusal>> | typeof stale;
+type Capture<T> = StateOutcome<T, SaveRefusal>;
 /** One captured write. Call run for storage I/O or settle with the outcome of an externally sequenced write. */
 export type SaveTicket = Readonly<{ documentId: DocumentId; revision: number; text: string;
     run: (write: SaveWrite) => Promise<WriteResult>;
@@ -148,10 +148,9 @@ export type TextTransactionOptions = Readonly<{
     origin: EditOrigin; source?: string; view?: DocumentView;
     history: "record" | "reset"; kind?: EditKind;
 }>;
-const staleRevision = Object.freeze({ status: "stale", reason: "stale-revision" } as const);
-type EditReason = "missing-document" | "not-ready" | "read-only" | "input-pending" | "history-empty" | "history-blocked";
-type EditRefusal = typeof staleRevision | ReturnType<typeof refused<EditReason>>;
-type EditOutcome<T> = ReturnType<typeof done<T>> | EditRefusal;
+export type EditReason = "missing-document" | "not-ready" | "read-only" | "input-pending" | "history-empty" | "history-blocked";
+type EditOutcome<T> = StateOutcome<T, EditReason>;
+type EditRefusal = Exclude<EditOutcome<never>, { status: "done" }>;
 /** Success carries the current revision and whether the text changed. */
 export type TextWriteResult = EditOutcome<Readonly<{ changed: boolean; revision: number }>>;
 /** Success carries the resulting document revision. */
@@ -656,9 +655,9 @@ export class Workspace {
     #validateEdit(record: ResourceRecord, revision: number, origin: EditOrigin): EditRefusal | undefined {
         const state = record.state.get();
         if (state.state !== "ready") return refused("not-ready");
-        if (!state.metadata.capabilities.edit.includes(origin)) return refused("read-only");
+        if (!state.metadata.capabilities.edit.includes(origin)) return readOnlyRefusal;
         if (origin !== "human" && state.metadata.inputPending) return refused("input-pending");
-        if (state.revision !== revision) return staleRevision;
+        if (state.revision !== revision) return stale;
         return undefined;
     }
     setDocumentLanguage(id: DocumentId, language: DocumentLanguage | null): void {
@@ -777,8 +776,8 @@ export class Workspace {
             const state = record.state.get();
             if (!record.buffer || state.state !== "ready" || record.saveReservations || record.reloadReservations) return refused("not-ready");
             if (state.metadata.inputPending) return refused("input-pending");
-            if (writeRevision(version.expectedRevision, state.revision) !== state.revision) return staleRevision;
-            if (state.metadata.dirty && !state.metadata.capabilities.edit.includes("host")) return refused("read-only");
+            if (writeRevision(version.expectedRevision, state.revision) !== state.revision) return stale;
+            if (state.metadata.dirty && !state.metadata.capabilities.edit.includes("host")) return readOnlyRefusal;
             if (version.serverVersion !== null && typeof version.serverVersion !== "string") invalidType("saved text version");
             const before = record.buffer, { buffer, mapping, changedUnits: units } = replaceDocumentBuffer(before, version.text);
             const metadata: ResourceMetadata = { ...state.metadata, serverVersion: version.serverVersion, dirty: false, saveStatus: "idle", failure: null };

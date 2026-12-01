@@ -1,3 +1,4 @@
+export type { Outcome } from "../core/outcome.ts";
 export { composePositionMaps } from "../core/positions.ts";
 export { bufferDifference } from "../core/buffer-change.ts";
 export type { LiteralSearch } from "../core/search.ts";

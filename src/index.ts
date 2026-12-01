@@ -1,3 +1,5 @@
+export type { EditReason } from "./core/workspace.ts";
+export type { Outcome } from "./core/outcome.ts";
 export { textDifference } from "./core/changes.ts";
 export type { TextEdit } from "./core/changes.ts";
 export { anchoredRange } from "./core/positions.ts";

@@ -70,7 +70,7 @@ test("warning policy composes with colors and selection; captures expire on edit
         return { current: capture.isCurrent(), configured, query, configuration: f.editor.settings().characterWarnings, views: f.workspace.diagnostics().views,
             subscriptions: f.workspace.diagnostics().subscriptions, children: f.host.childNodes.length };
     });
-    expect(end).toEqual({ current: false, configured: false, query: null, configuration: false, views: 0, subscriptions: 0, children: 0 });
+    expect(end).toEqual({ current: false, configured: { status: "stale" }, query: null, configuration: false, views: 0, subscriptions: 0, children: 0 });
 });
 
 test("warning marks preserve native shaping, range geometry and hit testing", async ({ page }, info) => {

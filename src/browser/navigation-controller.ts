@@ -1,10 +1,10 @@
-import type { LanguageServices } from "./editor-language.ts";
+import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
 import { mountLocationChooser, type LocationChooserOptions } from "./location-chooser.ts";
 import { onAbort } from "./listen.ts";
 import { controllerObservable } from "./controller-observable.ts";
 import { Store } from "../core/observable.ts";
 import type { Observable } from "../core/observable.ts";
-import { done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
+import { viewUnavailable, done, failed, stale, type Outcome } from "../core/outcome.ts";
 import type { DocumentId } from "../core/workspace.ts";
 import { navigationClient, type LspNavigationClient, type LspNavigationResult, type LspDefinitionPreview } from "../protocol/lsp-navigation.ts";
 import type { LspLocation } from "../protocol/lsp-features.ts";
@@ -39,7 +39,7 @@ export type NavigationControllerOptions = Readonly<{
 }>;
 export type NavigationSnapshot = Readonly<{ status: "idle" | "pending" | "ready" | "empty" | "expired" | "failed" | "disposed"; result: NavigationResult | null }>;
 export type NavigationController = Observable<NavigationSnapshot> & Readonly<{
-    request: (kind?: Kind, offset?: number, includeDeclaration?: boolean) => Promise<Outcome<NavigationResult>>;
+    request: (kind?: Kind, offset?: number, includeDeclaration?: boolean) => Promise<Outcome<NavigationResult, LanguageRefusal>>;
     cancel: () => void; dispose: () => void;
 }>;
 const idle: NavigationSnapshot = Object.freeze({ status: "idle", result: null });
@@ -139,7 +139,7 @@ export function mountNavigation(editor: TextEditor, owner: LspDocumentOwner, opt
             else source.cancel();
         }
     }
-    async function request(kind: Kind = "definition", offset = view.getSnapshot().selection.head, includeDeclaration = true): Promise<Outcome<NavigationResult>> {
+    async function request(kind: Kind = "definition", offset = view.getSnapshot().selection.head, includeDeclaration = true): Promise<Outcome<NavigationResult, LanguageRefusal>> {
         if (events.signal.aborted) return stale;
         notifications.assertWritable();
         const refusal = owner.refusal(`textDocument/${kind}`);
@@ -156,7 +156,7 @@ export function mountNavigation(editor: TextEditor, owner: LspDocumentOwner, opt
                 clearExplicit();
                 release(prepared);
                 publish("expired");
-                return prepared ? stale : refused("unavailable-view");
+                return prepared ? stale : viewUnavailable;
             }
             client = prepared?.client ?? explicit?.client ?? hover?.client ?? navigationClient(owner);
         } catch (error) {

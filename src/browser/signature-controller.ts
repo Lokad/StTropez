@@ -1,8 +1,8 @@
-import type { LanguageServices } from "./editor-language.ts";
+import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
 import { transientSurface } from "./transient-surface.ts";
 import { builtinKeyPriority } from "./command-registry.ts";
 import { listenUntil, onAbort } from "./listen.ts";
-import { done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
+import { viewUnavailable, done, failed, stale, type Outcome } from "../core/outcome.ts";
 import { asError, isStaleRequest } from "../protocol/wire.ts";
 import { signatureHelpMethod } from "../protocol/lsp-methods.ts";
 import { controllerObservable } from "./controller-observable.ts";
@@ -30,7 +30,7 @@ export type SignatureSnapshot = Readonly<{
     signature: LspSignature | null; activeSignature: number; signatureCount: number;
 }>;
 export type SignatureController = Observable<SignatureSnapshot> & Readonly<{
-    request: () => Promise<Outcome<SignatureSnapshot>>; cancel: () => void; dispose: () => void;
+    request: () => Promise<Outcome<SignatureSnapshot, LanguageRefusal>>; cancel: () => void; dispose: () => void;
 }>;
 type Call = ReturnType<LspSignatureClient["run"]>;
 type Request = { capture: CapturedViewRequest; call?: Call; help?: NonNullable<Awaited<Call["result"]>>;
@@ -123,14 +123,14 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
         onAbort(capture.signal, () => expire(current));
         return current;
     }
-    async function request(context: LspSignatureContext = manual): Promise<Outcome<SignatureSnapshot>> {
+    async function request(context: LspSignatureContext = manual): Promise<Outcome<SignatureSnapshot, LanguageRefusal>> {
         notifications.assertWritable();
         const refusal = owner.refusal(signatureHelpMethod);
         if (refusal) return refusal;
         let current: Request | undefined;
         let timedOut = false;
         try {
-            if (!available()) return refused("unavailable-view");
+            if (!available()) return viewUnavailable;
             options.beforeRequest?.();
             stopTimer();
             const retained = context.isRetrigger && job && !job.call && job.capture.isCurrent() ? job : undefined;
@@ -139,11 +139,11 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
             current = retained ?? captureRequest();
             if (!current) {
                 cancel();
-                return refused("unavailable-view");
+                return viewUnavailable;
             }
             if (surface && !surface.claim(context === manual ? "explicit" : "signature")) {
                 cancel();
-                return refused("unavailable-view");
+                return viewUnavailable;
             }
             const { capture } = current;
             const doc = capture.document, offset = capture.selectionSet.ranges[capture.selectionSet.primary]!.head;

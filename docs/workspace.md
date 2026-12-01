@@ -79,8 +79,8 @@ document with a shared origin and history policy. `replaceText` accepts a string
 
 Read `result.status` after an edit. On `done`, `value` holds the resulting revision for a single edit,
 or a list of document IDs and revisions for a batch. `replaceText` returns `{ revision, changed }` in
-`value` so a host can skip work for an identical replacement. On `stale` or `refused`, the target
-retains its text and the result includes a reason.
+`value` so a host can skip work for an identical replacement. A changed revision returns `stale`. A refusal leaves the text unchanged and
+includes one of the following reasons.
 
 | Reason | When it occurs |
 | --- | --- |
@@ -88,7 +88,6 @@ retains its text and the result includes a reason.
 | `not-ready` | Loading or failure prevents editing, or a pending save or protected load prevents adopting saved text. |
 | `read-only` | The resource denies the requested edit origin. |
 | `input-pending` | A pane has captured human input. Retry host or agent edits after it settles. |
-| `stale-revision` | The document has changed since the request was prepared. |
 | `history-empty` | There is no entry in the requested Undo or Redo direction. |
 | `history-blocked` | A participating document has a different history entry or buffer. |
 

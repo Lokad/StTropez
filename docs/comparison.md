@@ -109,7 +109,8 @@ Pass language settings to the comparison for coloring and folds on both sides. U
 preserves the reference editor, reruns Find and maps surviving folds.
 
 Call `comparison.captureView()` before unmounting. After remounting, `comparison.restoreView(saved)` restores
-the alignment, scroll linking and working view. It returns false for a different working resource. The reference
+the alignment, scroll linking and working view. It returns `stale` for a different working resource and
+`refused` with reason `view-unavailable` when there is no state to restore. The reference
 selection, folds and scroll anchors apply only to the captured reference identity, buffer and version.
 Pass `{ selection: "current" }` to keep the working view’s live caret. [Decorations](viewport.md#decoration-layers)
 

@@ -2,7 +2,7 @@ import type { LanguageServices } from "./editor-language.ts";
 import { onAbort } from "./listen.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { Store, type Observable, type NotificationScope } from "../core/observable.ts";
-import { done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
+import { viewUnavailable, readOnlyRefusal, done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
 import type { DocumentId, DocumentSnapshot } from "../core/workspace.ts";
 import { applyLspWorkspaceEdit } from "../protocol/lsp-workspace-edit.ts";
 import { commandRunner, type LspCommandScope } from "../protocol/lsp-command.ts";
@@ -23,7 +23,7 @@ export function changedDocument(doc: DocumentSnapshot): ChangedDocument {
 
 export type CommandEditReviewer = (request: LspApplyEdit, context: LspRequestContext) => boolean | Promise<boolean>;
 export type LanguageCommands = Observable<readonly ChangedDocument[]> & Readonly<{
-    run: (name: string, args?: readonly JsonValue[]) => Promise<Outcome<readonly ChangedDocument[]>>;
+    run: (name: string, args?: readonly JsonValue[]) => Promise<Outcome<readonly ChangedDocument[], "read-only" | "command-unavailable" | "view-unavailable" | "declined">>;
     cancel: () => void;
     dispose: () => void;
 }>;
@@ -98,7 +98,7 @@ export function commandTransaction(editor: TextEditor, captured: CapturedCommand
         async review(request, context) {
             captured.project.includeEdit(request.edit);
             if (!reviewEdit || !context.isCurrent()) return { applied: false };
-            if (!writableEdit(editor, request.edit)) return { applied: false, failureReason: "not-writable" };
+            if (!writableEdit(editor, request.edit)) return { applied: false, failureReason: "read-only" };
             let stop!: () => void;
             const cancelled = new Promise<boolean>(resolve => { stop = context.onCancel(() => resolve(false)); });
             try {
@@ -131,9 +131,9 @@ export function mountLanguageCommands(editor: TextEditor, owner: LspDocumentOwne
         owner.release(bindings);
         bindings = new Map();
     }
-    async function run(name: string, args: readonly JsonValue[] = []): Promise<Outcome<readonly ChangedDocument[]>> {
+    async function run(name: string, args: readonly JsonValue[] = []): Promise<Outcome<readonly ChangedDocument[], "read-only" | "command-unavailable" | "view-unavailable" | "declined">> {
         if (events.signal.aborted) return stale;
-        if (editor.getSnapshot().readOnlyReason) return refused("read-only");
+        if (editor.getSnapshot().readOnlyReason) return readOnlyRefusal;
         if (active || !owner.scope.getSnapshot().commandAvailable || !owner.scope.commandNames().includes(name)) {
             return refused("command-unavailable");
         }
@@ -142,14 +142,14 @@ export function mountLanguageCommands(editor: TextEditor, owner: LspDocumentOwne
             captured = captureEditCommand(editor, options, () => queueMicrotask(() => {
                 if (captured && active === captured) cancel();
             }), false);
-            if (!captured) return refused("unavailable-view");
+            if (!captured) return viewUnavailable;
             active = captured;
             captured.collectDocuments();
             publish(emptyList);
             const transaction = commandTransaction(editor, captured, captured.current, reviewEdit, true, scope, "server-command", publish);
             const receipt = await runner.run(name, args, transaction.scope);
             if (!captured.current()) return stale;
-            if (receipt.decision?.applied === false) return refused(receipt.decision.failureReason ?? "declined");
+            if (receipt.decision?.applied === false) return refused(receipt.decision.failureReason === "read-only" ? "read-only" : "declined");
             return done(changes.get());
         } catch (error) {
             return (captured && captured !== active) || isStaleRequest(error) ? stale : failed(error);
