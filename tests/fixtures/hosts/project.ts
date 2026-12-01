@@ -129,7 +129,7 @@ export class HostProjectTools {
         job.origin.editor.element.ownerDocument.defaultView!.clearTimeout(job.timer);
         for (const stop of job.stops.splice(0)) stop();
         job.capture.cancel();
-        for (const lease of job.leases.splice(0)) lease.release();
+        for (const lease of job.leases.splice(0)) lease.dispose();
     }
     readonly cancel = (): void => {
         if (this.action) {

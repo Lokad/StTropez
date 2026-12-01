@@ -1,5 +1,5 @@
 import { Workspace } from "sttropez";
-import { attachEditorLanguage, BrowserLspWorkspace, createFoldingController, mountFindBar, mountTextComparison,
+import { attachEditorLanguage, BrowserLspWorkspace, attachFolding, mountFindBar, mountTextComparison,
     mountTextEditor, openWebSocketTransport } from "sttropez/browser";
 import type { ControlStrings } from "sttropez/browser";
 import "sttropez/editor.css";
@@ -60,7 +60,7 @@ window.addEventListener("pagehide", event => {
 export function readDefaultShortcuts() {
     const container = document.createElement("div");
     document.body.append(container);
-    const folding = createFoldingController(editor, () => []);
+    const folding = attachFolding(editor, () => []);
     let comparison: ReturnType<typeof mountTextComparison> | undefined;
     try {
         comparison = mountTextComparison(container, workspace, { working: file.documentId, baseline: {

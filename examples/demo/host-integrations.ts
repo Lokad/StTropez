@@ -196,7 +196,7 @@ export function mountHostIntegrations(
             editor.commands.register(
                 { id: "host.note.add", label: controls.annotate.textContent!, run: annotate },
                 { keys: [noteKey] }
-            ).dispose
+            )
         );
         scope.defer(
             editor.commands.register(
@@ -208,7 +208,7 @@ export function mountHostIntegrations(
                     }
                 },
                 { keys: [formatKey] }
-            ).dispose
+            )
         );
         controls.annotate.title = noteKey;
         controls.mode.title = formatKey + " switches format";

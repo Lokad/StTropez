@@ -16,7 +16,7 @@ function fixture(t: TestContext, text = "alpha\nbeta") {
     const documents = resources.map(resource => workspace.document(resource.documentId));
     const leases = resources.map(resource => workspace.acquire(resource.documentId));
     t.after(() => {
-        leases.forEach(lease => lease.release()); resources.forEach(resource => workspace.release(resource.documentId, { discard: true }));
+        leases.forEach(lease => lease.dispose()); resources.forEach(resource => workspace.release(resource.documentId, { discard: true }));
         assert.equal(workspace.metrics().leases, 0);
     });
     return { workspace, resources, documents };

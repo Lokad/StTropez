@@ -31,7 +31,7 @@ export type FoldingController = Observable<FoldingStatus> & Readonly<{
 }>;
 
 /** One discovery policy for one retained view. Providers own syntax; the editor owns fold projection. */
-export function createFoldingController(editor: TextEditor, discover: FoldDiscovery,
+export function attachFolding(editor: TextEditor, discover: FoldDiscovery,
     options: Readonly<{ delayMs?: number; initiallyCollapseGroup?: string }> = {}): FoldingController {
     const { workspace, view } = editor, win = editor.element.ownerDocument.defaultView!;
     requireLanguageView(editor);
@@ -135,7 +135,7 @@ export function createFoldingController(editor: TextEditor, discover: FoldDiscov
         }
         return applied;
     };
-    const registrations: { dispose(): void }[] = [];
+    const registrations: (() => void)[] = [];
     try {
         for (const id of Object.keys(foldLabels) as FoldCommand[]) {
             registrations.push(editor.commands.register({ id, label: foldLabels[id], owner: "editor", category: "Folding",
@@ -146,7 +146,7 @@ export function createFoldingController(editor: TextEditor, discover: FoldDiscov
         editor.keymap.bind("Mod+Shift+[", "fold.collapse", { shared: true, priority: builtinKeyPriority.editor });
         editor.keymap.bind("Mod+Shift+]", "fold.expand", { shared: true, priority: builtinKeyPriority.editor });
     } catch (error) {
-        for (const registration of registrations) registration.dispose();
+        for (const registration of registrations) registration();
         throw error;
     }
     const document = workspace.observeDocument(view.documentId);
@@ -161,7 +161,7 @@ export function createFoldingController(editor: TextEditor, discover: FoldDiscov
     const dispose = () => {
         if (disposed || notifications.deferCleanup(dispose)) return;
         disposed = true;
-        for (const registration of registrations) registration.dispose();
+        for (const registration of registrations) registration();
         cancel();
         listeners.abort();
         stopDocument();

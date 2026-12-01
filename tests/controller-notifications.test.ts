@@ -2,7 +2,7 @@ import { disabledLanguageFeatures } from "./helpers/language-options.ts";
 import { editorState } from "./helpers/editor-state.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createFoldingController } from "../src/browser/folding-controller.ts";
+import { attachFolding } from "../src/browser/folding-controller.ts";
 import { createCommandRegistry } from "../src/browser/command-registry.ts";
 import { attachEditorLanguage } from "../src/browser/index.ts";
 import { createDecorationLayers } from "../src/browser/decoration-layers.ts";
@@ -23,7 +23,7 @@ for (const kind of ["folding", "highlights"] as const) test(`${kind} commands re
     const lifetime = new AbortController();
     const editor = { decorations: layers.handle, commands: registry.commands, keymap: registry.keymap, signal: lifetime.signal, workspace: f.workspace, view, document: f.document, element: Object.assign(new EventTarget(), { ownerDocument: owner }), ...editorState(),
         activity: () => ({ disposed: false, input: "idle" }), viewport: { revealRange: () => {} }, focus: () => {} } as unknown as TextEditor;
-    const controller = kind === "folding" ? createFoldingController(editor, () => [])
+    const controller = kind === "folding" ? attachFolding(editor, () => [])
         : attachEditorLanguage(editor, f.provider, { ...disabledLanguageFeatures, occurrences: {} }).occurrences;
     const commands = [controller.refresh];
     if (kind === "folding") commands.push(() => { editor.commands.run("fold.collapse-all"); });

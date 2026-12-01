@@ -50,7 +50,7 @@ export type LspWorkspaceScope = ScopeAccess & Observable<LspWorkspaceSnapshot> &
     captureBinding: (document: LspDocument, method?: LspFeature) => LspBindingCapture | undefined;
     observeDiagnostics: (document: LspDocument) => Observable<LspDiagnosticState>;
     reserveCommand: (applyEdit?: Handler) => Readonly<{
-        requestCommand: LspSession["requestCommand"]; isCurrent: () => boolean; release: () => void;
+        requestCommand: LspSession["requestCommand"]; isCurrent: () => boolean; dispose: () => void;
     }>;
     resolveTarget: ResolveRetainedTarget;
     /** Route deferred host callback failures through the provider's existing onError policy. */
@@ -349,7 +349,7 @@ export class LspWorkspace {
     #releaseLease(entry: DocumentEntry): void {
         const lease = entry.lease;
         delete entry.lease;
-        if (lease) void Promise.resolve().then(lease.release).catch(error => this.#report(error));
+        if (lease) void Promise.resolve().then(lease.dispose).catch(error => this.#report(error));
     }
     commandNames(): readonly string[] {
         return this.#session.commandNames();
@@ -376,8 +376,8 @@ export class LspWorkspace {
         let lease: ResourceLease | undefined, released = false;
         const release = () => {
             if (released) return; released = true;
-            try { lease?.release(); } finally {
-                try { void Promise.resolve(source.release?.()).catch(error => this.#report(error)); } catch (error) { this.#report(error); }
+            try { lease?.dispose(); } finally {
+                try { void Promise.resolve(source.dispose?.()).catch(error => this.#report(error)); } catch (error) { this.#report(error); }
             }
         };
         try {
@@ -432,7 +432,7 @@ export class LspWorkspace {
                 const index = capture?.index ?? await LspLineIndex.create(doc.buffer, cooperateDuringScan(check, pause, this.#options.now));
                 check();
                 const document = Object.freeze({ ...doc.language!, documentId: doc.documentId, revision: doc.revision, buffer: doc.buffer });
-                return Object.freeze({ target: Object.freeze({ document, index, version: capture?.version ?? null, isCurrent }), release });
+                return Object.freeze({ target: Object.freeze({ document, index, version: capture?.version ?? null, isCurrent }), dispose: release });
             } finally { context.signal.removeEventListener("abort", abort); }
         } catch (error) { release(); throw error; }
     }
@@ -544,7 +544,7 @@ export class LspWorkspace {
             reserveCommand: applyEdit => { const intent = reserve(applyEdit); return Object.freeze({
                 requestCommand: (...args: Parameters<LspSession["requestCommand"]>) => sendCommand(intent, ...args),
                 isCurrent: () => this.#commandCurrent(intent),
-                release: () => { if (this.#command === intent) this.#endCommand(intent, true); } }); },
+                dispose: () => { if (this.#command === intent) this.#endCommand(intent, true); } }); },
             attachDocument: attach,
             isDocumentCurrent: (document, snapshot) => {
                 const entry = handles.get(document);

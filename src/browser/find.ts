@@ -639,7 +639,7 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
         if (current !== state.current || state.wrappedTo) publish({ current, wrappedTo: null });
     });
     const subscriptions = [stopSelection, () => owner.removeEventListener("focusin", focusChanged), () => window?.removeEventListener("blur", focusChanged),
-        () => focusOrigin?.removeEventListener("blur", originBlurred), editIntent.dispose, stopFolds, documentChanges.subscribe(() => {
+        () => focusOrigin?.removeEventListener("blur", originBlurred), editIntent, stopFolds, documentChanges.subscribe(() => {
         const current = documentChanges.getSnapshot();
         if (current && sameOwner(observed, current) && current.revision === observed.revision && current.buffer === observed.buffer) return;
         if (store.get().status === "cancelled" && valid()) { observed = readDocument(); publish({ revision: observed.revision, length: observed.buffer.length }); }
@@ -655,7 +655,7 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
         editor.signal?.removeEventListener("abort", dispose);
         const notice = planCursor ? cancelledReplacement : noNotice;
         stop(); backend?.dispose(); subscriptions.forEach(unsubscribe => unsubscribe());
-        layer?.dispose(); lease.release();
+        layer?.dispose(); lease.dispose();
         reset({ status: "disposed", query: "", length: 0, ...notice });
         store.clearSnapshotListeners();
     };

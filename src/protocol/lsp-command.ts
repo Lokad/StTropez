@@ -136,7 +136,7 @@ export function commandRunner(session: LspWorkspaceScope, notify: () => void = (
             }
             if (!capturedProject(op)) throwStaleRequest();
             return Object.freeze({ value, decision: op.decision });
-        } finally { stopCancel(); op.call?.cancel(); reservation.release(); if (active === op) active = undefined; changed(); }
+        } finally { stopCancel(); op.call?.cancel(); reservation.dispose(); if (active === op) active = undefined; changed(); }
     };
     return Object.freeze({ sync: async (scope, prepare) => { await synchronize(scope, prepare); }, isCurrent: () => !disposed && (!active || current(active)),
         cancel: () => { const op = active; if (!op) return; op.call?.cancel(); if (active === op) active = undefined; changed(); },

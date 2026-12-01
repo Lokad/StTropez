@@ -24,6 +24,6 @@ export async function runWithResources<R>(
             settings: Object.freeze({ mode: settings.mode }),
         }));
     } finally {
-        lease.release();
+        lease.dispose();
     }
 }

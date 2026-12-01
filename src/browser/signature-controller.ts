@@ -264,7 +264,7 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
     }
     function bind(id: string, label: string, keys: string[], enabled: () => boolean, run: () => void | boolean) {
         const registration = editor.commands.register({ id, label, owner: "editor", category: "Signature help", enabled, run }, { keys, priority: builtinKeyPriority.signature });
-        onDispose(registration.dispose);
+        onDispose(registration);
     }
     let providerState = provider.getSnapshot();
     onDispose(provider.subscribe(() => {

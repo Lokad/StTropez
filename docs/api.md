@@ -131,6 +131,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`AnchoredOverlay`](../src/browser/anchored-overlay.ts) | type |  |
 | [`AnchoredOverlayOptions`](../src/browser/anchored-overlay.ts) | type |  |
 | [`attachEditorLanguage`](../src/browser/editor-language.ts) | function | Independently mounted panels on the same editor and provider share its source binding. |
+| [`attachFolding`](../src/browser/folding-controller.ts) | function | One discovery policy for one retained view. |
 | [`BracketHighlights`](../src/browser/bracket-highlights.ts) | type |  |
 | [`BracketHighlightSnapshot`](../src/browser/bracket-highlights.ts) | type |  |
 | [`BrowserLspWorkspace`](../src/browser/lsp-workspace.ts) | class | Shares the protocol workspace's bindings and scopes. |
@@ -159,7 +160,6 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`CompletionSnapshot`](../src/browser/completion-controller.ts) | type |  |
 | [`CompletionSnippet`](../src/browser/completion-controller.ts) | type |  |
 | [`ControlStrings`](../src/browser/control-strings.ts) | type |  |
-| [`createFoldingController`](../src/browser/folding-controller.ts) | function | One discovery policy for one retained view. |
 | [`createNavigationHistory`](../src/browser/navigation-history.ts) | function | Keep successful jumps and map the saved positions through document changes. |
 | [`DecorationLayer`](../src/browser/decoration-layers.ts) | type |  |
 | [`DecorationLayerOptions`](../src/browser/decoration-layers.ts) | type |  |

@@ -10,7 +10,7 @@ export { mountTextEditor } from "./text-editor.ts";
 export type { AnchoredOverlay, AnchoredOverlayOptions, OverlayAnchor, OverlayPosition, OverlayHideReason } from "./anchored-overlay.ts";
 export type { BracketHighlights, BracketHighlightSnapshot } from "./bracket-highlights.ts";
 export type { CharacterWarningHighlights, CharacterWarningCapture } from "./character-warnings.ts";
-export { createFoldingController } from "./folding-controller.ts";
+export { attachFolding } from "./folding-controller.ts";
 export type { FoldDiscovery, FoldDiscoveryBatch, FoldDiscoveryResult, FoldDiscoveryCursor, FoldCommand, FoldingStatus, FoldingController } from "./folding-controller.ts";
 export { openWebSocketTransport } from "./lsp-websocket.ts";
 export { BrowserLspWorkspace, type BrowserLspWorkspaceOptions } from "./lsp-workspace.ts";

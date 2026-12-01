@@ -55,7 +55,7 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
     if (options.view) workspace.requireView(documentId, options.view);
     const retention = workspace.acquire(documentId);
     let view: DocumentView;
-    try { view = options.view ?? workspace.createDocumentView(documentId); } catch (error) { retention.release(); throw error; }
+    try { view = options.view ?? workspace.createDocumentView(documentId); } catch (error) { retention.dispose(); throw error; }
     const referenceLease = referenceDocument && workspace.acquire(referenceDocument.getSnapshot()!.documentId);
     const scope = workspace.createNotificationScope(options.onListenerError);
     const state = new Store<ComparisonSnapshot>(Object.freeze({ status: "running", generation: 0, baseline: initialBaseline,
@@ -108,7 +108,7 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
         const lease = workspace.acquire(documentId);
         const finish = () => {
             if (scope.deferCleanup(finish) || !pending.delete(finish)) return;
-            lease.release();
+            lease.dispose();
         };
         pending.add(finish);
         return finish;
@@ -195,9 +195,9 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
     },
     beginRefresh: () => begin("refresh"), beginAcceptance: () => begin("accept"), beginReversion, dispose: function dispose() {
         if (disposed || scope.deferCleanup(dispose)) return;
-        retention.release();
+        retention.dispose();
         for (const finish of [...pending]) finish();
-        disposed = true; stopDocument(); stopReference?.(); referenceLease?.release(); job?.dispose(); job = undefined;
+        disposed = true; stopDocument(); stopReference?.(); referenceLease?.dispose(); job?.dispose(); job = undefined;
         if (!options.view) view.dispose();
         publish({ status: "disposed", generation: state.get().generation + 1, baseline: null, working: null, hunks: emptyList, progress: null, failure: null });
         state.close("Comparison");

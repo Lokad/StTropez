@@ -106,7 +106,7 @@ export class HostDomainTools {
     }
     private release(job: Job): void {
         if (this.job === job) this.job = undefined;
-        job.invalid = true; job.session.editor.element.ownerDocument.defaultView!.clearTimeout(job.timeout); job.abort.abort(); job.analysis?.lease.release();
+        job.invalid = true; job.session.editor.element.ownerDocument.defaultView!.clearTimeout(job.timeout); job.abort.abort(); job.analysis?.lease.dispose();
     }
     readonly cancel = (): void => {
         const job = this.job; if (!job) return; this.release(job); this.metrics.cancelled++;

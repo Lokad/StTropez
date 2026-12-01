@@ -113,13 +113,13 @@ export function mountHoverPopup(editor: TextEditor, hover: HoverController, opti
     }
     try {
         stops.push(commands.register({ id: "hover.inspect", label: "Inspect type", owner: "editor", category: "Hover", enabled: canInspect,
-            run: () => { void inspect(); } }, { keys: ["Mod+k Mod+i"], priority: builtinKeyPriority.editor }).dispose);
+            run: () => { void inspect(); } }, { keys: ["Mod+k Mod+i"], priority: builtinKeyPriority.editor }));
         stops.push(commands.register({ id: "hover.dismiss", label: "Dismiss hover", owner: "editor", category: "Hover",
             enabled: () => !!anchor || dwell.isPending(), run: () => {
                 const shown = !!anchor && !popup.hidden;
                 cancel();
                 return shown;
-            } }, { keys: ["Escape"], priority: builtinKeyPriority.hover, shared: true }).dispose);
+            } }, { keys: ["Escape"], priority: builtinKeyPriority.hover, shared: true }));
     } catch (error) { dispose(); throw error; }
     listen(element, "pointerenter", () => win.clearTimeout(leaveTimer));
     listen(element, "pointerleave", () => {

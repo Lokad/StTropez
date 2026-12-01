@@ -49,7 +49,7 @@ test("internal resources keep captured ownership while workspace inventories con
     const view = workspace.createDocumentView(reference.documentId), lease = workspace.acquire(reference.documentId);
     workspace.release(reference.documentId);
     await Promise.resolve(); assert.equal(reference.getSnapshot().state, "ready");
-    lease.release(); await Promise.resolve(); assert.equal(reference.getSnapshot().state, "ready");
+    lease.dispose(); await Promise.resolve(); assert.equal(reference.getSnapshot().state, "ready");
     view.dispose(); await Promise.resolve(); assert.equal(reference.getSnapshot().state, "released");
     assert.equal(workspace.resolveResource(resourceTarget), undefined);
     workspace.release(scratch.documentId, { discard: true });
@@ -81,7 +81,7 @@ test("resource keys retain exact component identity through failed creation and 
     const lease = workspace.acquire(handle.documentId);
     workspace.release(handle.documentId);
     assert.equal(workspace.resolveResource(target), handle);
-    lease.release();
+    lease.dispose();
     workspace.replaceText(handle.documentId, "1", { expectedRevision: 0, history: "record", origin: "human" });
     assert.throws(() => workspace.release(handle.documentId), /discard/);
     assert.throws(() => workspace.createTextResource({ title: "Still owned", key: capturedKey }), /already exists/);
@@ -228,9 +228,9 @@ test("deferred resource release follows final ownership and preserves later unsa
     const view = workspace.createDocumentView(source.documentId), lease = workspace.acquire(source.documentId);
     workspace.release(source.documentId); view.dispose(); await Promise.resolve();
     assert.equal(workspace.resolveResource(target), source); assert.equal(workspace.document(source.documentId).text(), "base");
-    lease.release(); const replacementLease = workspace.acquire(source.documentId); await Promise.resolve();
-    assert.equal(workspace.resolveResource(target), source); replacementLease.release(); await Promise.resolve();
-    assert.equal(workspace.resolveResource(target), undefined); assert.equal(source.getSnapshot().state, "released"); lease.release();
+    lease.dispose(); const replacementLease = workspace.acquire(source.documentId); await Promise.resolve();
+    assert.equal(workspace.resolveResource(target), source); replacementLease.dispose(); await Promise.resolve();
+    assert.equal(workspace.resolveResource(target), undefined); assert.equal(source.getSnapshot().state, "released"); lease.dispose();
 
     const observed = workspace.createTextResource({ title: "Observed", text: "read" });
     const observedView = workspace.createDocumentView(observed.documentId);
@@ -242,7 +242,7 @@ test("deferred resource release follows final ownership and preserves later unsa
     const edited = workspace.createTextResource({ title: "Edited", text: "base" }), held = workspace.acquire(edited.documentId), editedTarget = workspace.captureResource(edited.documentId);
     workspace.release(edited.documentId);
     workspace.edit({ documentId: edited.documentId, expectedRevision: 0, origin: "human", edits: [{ from: 0, to: 0, insert: "keep " }] });
-    held.release(); await Promise.resolve(); assert.equal(workspace.resolveResource(editedTarget), edited);
+    held.dispose(); await Promise.resolve(); assert.equal(workspace.resolveResource(editedTarget), edited);
     assert.equal(workspace.document(edited.documentId).text(), "keep base"); assert.throws(() => workspace.release(edited.documentId), /Explicit discard/);
     workspace.release(edited.documentId, { discard: true });
     assert.equal(edited.getSnapshot().state, "released");

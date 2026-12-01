@@ -114,7 +114,7 @@ test("language shortcuts follow their panel and editor through attachment failur
                 let refused = false;
                 try { panel.attach("primary", first); } catch (error) { refused = String(error).includes("Key binding conflicts: Escape"); }
                 const rollback = { refused, commands: owned(first), sessions: sessions(), escape: first.commands.run("host.escape") };
-                conflict.dispose();
+                conflict();
                 if (feature !== "hover") {
                     first.focus();
                     const failure = new Error("The host could not render the focused panel");

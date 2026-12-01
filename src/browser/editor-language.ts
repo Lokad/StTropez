@@ -145,7 +145,7 @@ export function attachEditorLanguage(editor: TextEditor, provider: LspWorkspace,
     binding.users++;
     let disposed = false;
     const features: Partial<Features> = {};
-    const commands: { dispose(): void }[] = [];
+    const commands: (() => void)[] = [];
     function atCaret(id: string, label: string, action: (at: number) => (() => void) | undefined) {
         const selected = () => action(editor.view.getSnapshot().selection.head);
         commands.push(editor.commands.register({ id, label, owner: "editor", category: "Language",
@@ -162,7 +162,7 @@ export function attachEditorLanguage(editor: TextEditor, provider: LspWorkspace,
     function dispose() {
         if (disposed || scope.deferCleanup(dispose)) return;
         disposed = true;
-        for (const command of commands) command.dispose();
+        for (const command of commands) command();
         for (const feature of Object.values(features).reverse()) feature.dispose();
         for (const key of Object.keys(features) as (keyof Features)[]) binding.features.delete(key);
         if (!--binding.users) {

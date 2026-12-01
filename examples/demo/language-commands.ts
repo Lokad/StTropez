@@ -106,7 +106,7 @@ export function mountLanguageCommands(
                     run: (from) => run(command, from === "menu")
                 },
                 { keys, priority: 50 }
-            ).dispose
+            )
         );
     }
     scope.defer(
@@ -122,7 +122,7 @@ export function mountLanguageCommands(
                 }
             },
             { keys: ["Escape"], priority: 50 }
-        ).dispose
+        )
     );
     const events = new AbortController();
     scope.defer(() => events.abort());

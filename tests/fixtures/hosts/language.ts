@@ -113,7 +113,7 @@ export class HostLanguageTools {
         const { editor } = session;
         try {
             const binding = this.find.attach(editor);
-            listeners.signal.addEventListener("abort", binding.dispose, { once: true });
+            listeners.signal.addEventListener("abort", binding, { once: true });
             const register = scopedCommands(editor, listeners.signal);
             for (const [id, label, code, apply] of [
                 ["fold.selection", "Fold selected lines", "BracketLeft", () => this.collapseSelection(session)],

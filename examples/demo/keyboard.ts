@@ -1,5 +1,5 @@
 import { discoverIndentationFolds, Workspace } from "../../src/index.ts";
-import { createFoldingController, mountTextEditor, type FoldingController } from "../../src/browser/index.ts";
+import { attachFolding, mountTextEditor, type FoldingController } from "../../src/browser/index.ts";
 import { keyboardSteps, type KeyboardStep, type SampleState } from "./keyboard-steps.ts";
 import "./keyboard.css";
 
@@ -82,7 +82,7 @@ function mount(step: KeyboardStep) {
     );
     let folds: FoldingController | undefined;
     if (step.id === "fold" || step.id === "unfold") {
-        folds = createFoldingController(
+        folds = attachFolding(
             editor,
             (doc) => discoverIndentationFolds(doc.buffer, { group: "function", tabSize: 2 }),
             { delayMs: 0, ...(step.folded && { initiallyCollapseGroup: "function" }) }

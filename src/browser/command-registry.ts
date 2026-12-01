@@ -37,14 +37,14 @@ export const builtinKeyPriority = {
 } as const;
 /** Register, inspect and run commands on a specific editor mount. */
 export type EditorCommands = Readonly<{
-    register: (command: EditorCommand, shortcuts?: BindingOptions & { readonly keys: readonly string[] }) => { dispose(): void };
+    register: (command: EditorCommand, shortcuts?: BindingOptions & { readonly keys: readonly string[] }) => () => void;
     run: (id: CommandId, argument?: unknown) => boolean;
     get: (id: CommandId, argument?: unknown) => CommandInfo | undefined;
     list: () => readonly CommandInfo[];
 }>;
 /** Bind shortcuts for this mount and forward a shared shortcut from a host control. */
 export type EditorKeymap = Readonly<{
-    bind: (keys: string, id: CommandId, options?: BindingOptions) => { dispose(): void };
+    bind: (keys: string, id: CommandId, options?: BindingOptions) => () => void;
     unbind: (keys: string) => void;
     /** Configured sequences for this command on this mount, including shared shortcuts. */
     getShortcuts: (id: CommandId) => readonly string[];
@@ -96,20 +96,20 @@ export function commandRegistration(entries: Map<string, EditorCommand>, scopes:
             throw new Error(`Cannot register command: ${entry.id}`);
         }
         entries.set(entry.id, entry);
-        const registration = { dispose() {
+        function unregister() {
             if (entries.get(entry.id) !== entry) return;
             entries.delete(entry.id);
             for (const scope of scopes) scope.removeBindings(entry.id);
-        } };
+        }
         try {
             for (const keys of shortcuts?.keys ?? []) {
                 for (const scope of scopes) scope.bind(keys, entry.id, shortcuts);
             }
         } catch (error) {
-            registration.dispose();
+            unregister();
             throw error;
         }
-        return registration;
+        return unregister;
     };
 }
 
@@ -250,7 +250,7 @@ export function createCommandRegistry(apple: boolean, available: () => boolean, 
                 throw new Error(`Key binding conflicts: ${keys}`);
             const binding = { id, keys: keys.trim().replace(/\s+/g, " "), shared: options?.shared ?? false, priority, repeat: options?.repeat ?? true };
             reset(); group.set(last, [binding, ...choices].sort((a, b) => b.priority - a.priority)); bindings.set(first, group);
-            return { dispose: () => remove(first, last, candidate => candidate !== binding) };
+            return () => remove(first, last, candidate => candidate !== binding);
         },
         unbind(keys) {
             remove(...sequence(keys));

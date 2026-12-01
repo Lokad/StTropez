@@ -19,7 +19,7 @@ test("edit intents belong to the source pane and expire with their observer or m
         primary.dispatchEvent(new CompositionEvent("compositionstart"));
         primary.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertCompositionText", data: "a", isComposing: true }));
         primary.dispatchEvent(new CompositionEvent("compositionend"));
-        registration.dispose(); cut(primary);
+        registration(); cut(primary);
         f.onEditIntent(kind => kinds.push("aborted " + kind), abort.signal); abort.abort(); cut(primary);
         f.onEditIntent(kind => kinds.push("disposed " + kind)); f.dispose(); cut(primary);
         field.remove(); return { kinds, compositionAtStart };
@@ -690,7 +690,7 @@ test("a rebound chord belongs to its editor and leaves host field editing local"
         const initial = keymap.getShortcuts("sample.action");
         keymap.unbind(keys);
         const unbound = keymap.getShortcuts("sample.action");
-        keymap.bind(keys, "sample.action", { shared: true }); old.dispose();
+        keymap.bind(keys, "sample.action", { shared: true }); old();
         keymap.bind(keys, "sample.action", { shared: true, priority: -1 });
         const rebound = keymap.getShortcuts("sample.action");
         const forward = (event: KeyboardEvent) => { keymap.handle(event); };
@@ -708,12 +708,12 @@ test("a rebound chord belongs to its editor and leaves host field editing local"
             press("k"); const shiftedDigit = press("2", false, true);
             enabled = false; const disabled = commands.run("sample.action");
             const listed = commands.list().find(entry => entry.id === "sample.action");
-            command.dispose();
+            command();
             let retired = "";
             try { commands.run("sample.action"); } catch (error) { retired = (error as Error).message; }
             return { prefix, chord, afterBlur, afterMove, local, composing, shiftedDigit, disabled, listed, retired, calls,
                 initial, frozen: Object.isFrozen(initial), unbound, rebound, disposed: keymap.getShortcuts("sample.action") };
-        } finally { command.dispose(); document.body.removeEventListener("keydown", forward); host.remove(); }
+        } finally { command(); document.body.removeEventListener("keydown", forward); host.remove(); }
     });
     expect(keys).toEqual({ prefix: true, chord: true, afterBlur: false, afterMove: false, local: false, composing: false, disabled: false,
         shiftedDigit: true, listed: { id: "sample.action", label: "Sample action", owner: "host", category: "General", enabled: false },
@@ -739,7 +739,7 @@ test("popup bindings fall back in priority order and roll back conflicts without
         const fellBack = press("Escape") && document.activeElement === editor;
         open = true; commands.run("find.open");
         const dismissedPopup = press("Escape") && document.activeElement === query;
-        higher.dispose();
+        higher();
         const dismissedFind = press("Escape") && document.activeElement === editor;
         return { calls, conflict, partial, fellBack, dismissedPopup, dismissedFind, after: press("Escape") };
     })).toEqual({ calls: ["popup", "popup"], conflict: true, partial: false, fellBack: true, dismissedPopup: true, dismissedFind: true, after: false });

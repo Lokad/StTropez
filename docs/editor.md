@@ -212,7 +212,7 @@ export function undoMenuItem(editor: TextEditor) {
 }
 ```
 
-`commands.register(command, { keys, priority })` installs both until disposal.
+`commands.register(command, { keys, priority })` returns a function that removes the command and its shortcuts.
 Translate with `strings.commandLabel(id, fallback)`. For a host chord, choose a free sequence such as `editor.keymap.bind("Mod+k Mod+y", id)`.
 `keymap.unbind(keys)` clears those keys. Join modifiers with `+` and separate chord strokes with a space.
 Use a character, a named editing or function key, or `Code:` followed by a physical key code.
@@ -231,8 +231,7 @@ Use a character, a named editing or function key, or `Code:` followed by a physi
 ### Edit intent and input recovery
 
 `editor.onEditIntent(listener, signal?)` reports `beforeinput`, `compositionstart`, `paste` and `cut` before
-handling. Use it to dismiss previews. A gesture may emit several events or make no edit. Dispose the
-listener or abort its signal.
+handling. Use it to dismiss previews. A gesture may emit several events or make no edit. Call the returned function or abort its signal.
 
 The editor reports refused edits and input conflicts on `editor.element`. Keep the listener through disposal to capture unfinished input. Both events bubble within the DOM root.
 

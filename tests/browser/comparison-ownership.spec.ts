@@ -44,12 +44,12 @@ test("independent comparison modules share workspace identity and release retain
         }
         const two = second.mountTextComparison(secondHost, workspace, { working: source.documentId, baseline }, { controls: false });
         const { createFindController } = await import(path + "find.js") as typeof import("../../src/browser/find.ts");
-        const { createFoldingController } = await import(path + "tools.js") as typeof import("../../src/browser/index.ts");
+        const { attachFolding } = await import(path + "tools.js") as typeof import("../../src/browser/index.ts");
         const editor = one.panes.baseline, old = workspace.resource(editor.view.documentId), oldLease = workspace.acquire(old.documentId);
         const distinct = old.documentId !== two.panes.baseline.view.documentId;
         const internal = old.metadata.getSnapshot().visibility === "internal";
         const initial = workspace.document(editor.view.documentId), find = createFindController(editor);
-        const folds = createFoldingController(editor, document => [{ from: 0, to: document.buffer.offsetAt(2) - 1 }], { delayMs: 0 });
+        const folds = attachFolding(editor, document => [{ from: 0, to: document.buffer.offsetAt(2) - 1 }], { delayMs: 0 });
         const wait = async (ready: () => boolean) => {
             const until = performance.now() + 5000;
             while (!ready()) {
@@ -77,7 +77,7 @@ test("independent comparison modules share workspace identity and release retain
         const afterDestroy = { children: host.childElementCount, controllers: [one.controller.getSnapshot().status, two.controller.getSnapshot().status],
             leases: workspace.metrics().leases, views: workspace.metrics().views, subscriptions: workspace.metrics().subscriptions,
             retained: [old.getSnapshot().state, current.getSnapshot().state] };
-        oldLease.release(); currentLease.release(); await Promise.resolve();
+        oldLease.dispose(); currentLease.dispose(); await Promise.resolve();
         const afterRelease = { documents: workspace.metrics().documents, retained: [old.getSnapshot().state, current.getSnapshot().state] };
         view.dispose(); workspace.release(source.documentId); host.remove(); secondHost.remove();
         return { distinct, internal, hiddenThroughout, afterRefresh, afterDestroy, afterRelease, leases: workspace.metrics().leases };

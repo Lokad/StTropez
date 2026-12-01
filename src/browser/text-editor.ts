@@ -1,6 +1,6 @@
 import { observeEditorResource } from "./captured-view.ts";
 import { attachLineTokenizer, type LineTokenizer, type TokenizerState } from "./line-tokenizer.ts";
-import { createFoldingController, type FoldDiscovery, type FoldingController } from "./folding-controller.ts";
+import { attachFolding, type FoldDiscovery, type FoldingController } from "./folding-controller.ts";
 import { discoverIndentationFolds, type IndentationFoldingOptions } from "../core/fold-discovery.ts";
 import type { NavigationDestination } from "./navigation-controller.ts";
 import { viewUnavailable, completed, done, refused, stale, type Outcome } from "../core/outcome.ts";
@@ -114,7 +114,7 @@ export type TextEditor = Observable<TextEditorSnapshot> & Readonly<{ element: HT
     captureInsertion: (kind?: "paste" | "replace") => CapturedInsertion | undefined;
     registerPasteHandler: (handler: EditorPasteHandler) => () => void;
     /** Observe native editing gestures on this pane before they reach its editing handlers. */
-    onEditIntent: (listener: (kind: EditorEditIntent) => void, signal?: AbortSignal) => { dispose(): void };
+    onEditIntent: (listener: (kind: EditorEditIntent) => void, signal?: AbortSignal) => () => void;
     /** One synchronous edit planner per view. Its result still passes Workspace validation/history. */
     registerEditTransform: (transform: TextEditorEditTransform) => () => void;
     configure: <State extends TokenizerState>(changes: EditorSettings<State>) => Outcome<void, "composition-active">;
@@ -162,11 +162,18 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     };
     const strings = resolveControlStrings(options.strings);
     let language: ResolvedLanguage = resolveLanguageConfiguration(initial?.language);
-    let tokenizer: ReturnType<typeof attachLineTokenizer> | undefined;
+    let tokenizer: (() => void) | undefined;
     let folding: FoldingController | undefined;
+    function attachConfiguredFolds(): FoldingController {
+        return attachFolding(editor, (doc, signal, tabSize) => {
+            const folds = language.folds;
+            return typeof folds === "function" ? folds(doc, signal, tabSize)
+                : discoverIndentationFolds(doc.buffer, { ...folds, tabSize });
+        });
+    }
     function updatePresentation(previous?: ResolvedLanguage): void {
         if (language.tokenizer !== previous?.tokenizer) {
-            tokenizer?.dispose();
+            tokenizer?.();
             tokenizer = language.tokenizer && attachLineTokenizer(editor, language.tokenizer);
         }
         const policy = language.folds;
@@ -175,11 +182,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
             folding = undefined;
             view.folding.setRanges(view.folding.getSnapshot(), []);
         } else if (!folding && policy) {
-            folding = createFoldingController(editor, (doc, signal, tabSize) => {
-                const folds = language.folds;
-                return typeof folds === "function" ? folds(doc, signal, tabSize)
-                    : discoverIndentationFolds(doc.buffer, { ...folds, tabSize });
-            });
+            folding = attachConfiguredFolds();
         } else if (policy !== previous?.folds || language.tabSize !== previous?.tabSize) folding?.refresh();
     }
     let pasteLineEndings: ResolvedEditorSettings["pasteLineEndings"] = pastePolicy(initial?.pasteLineEndings ?? "local");
@@ -1494,7 +1497,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
             const lifetime = signal ? AbortSignal.any([listeners.signal, signal]) : listeners.signal;
             const notify = (event: Event) => listener(event.type as EditorEditIntent);
             for (const kind of editIntents) input.addEventListener(kind, notify, { capture: true, signal: lifetime });
-            return { dispose() { for (const kind of editIntents) input.removeEventListener(kind, notify, true); } };
+            return () => { for (const kind of editIntents) input.removeEventListener(kind, notify, true); };
         },
         registerPasteHandler(handler: EditorPasteHandler) {
             notifications.assertWritable();
@@ -1512,11 +1515,16 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         configure: changes => {
             if (disposed) return stale;
             if (composing && changes.language !== undefined) return refused("composition-active");
-            const nextLanguage = changes.language === undefined ? language : resolveLanguageConfiguration({ ...language, ...changes.language });
+            const nextLanguage: ResolvedLanguage = changes.language === undefined ? language : resolveLanguageConfiguration({ ...language, ...changes.language });
             const nextPaste = changes.pasteLineEndings === undefined ? pasteLineEndings : pastePolicy(changes.pasteLineEndings);
             const nextBrackets = changes.bracketMatching === undefined ? bracketOptions : matching(changes.bracketMatching);
             const nextWarnings = changes.characterWarnings === undefined ? warningOptions : classifyWarnings(changes.characterWarnings);
-            if (!viewport.configure(changes)) return stale;
+            const addedFolds = !folding && nextLanguage.folds ? attachConfiguredFolds() : undefined;
+            let configured = false;
+            try { configured = viewport.configure(changes); }
+            finally { if (!configured) addedFolds?.dispose(); }
+            if (!configured) return stale;
+            folding ??= addedFolds;
             const languageChanged = nextLanguage !== language;
             if (languageChanged || nextPaste !== pasteLineEndings) hostInsertion?.cancel();
             if (languageChanged) {

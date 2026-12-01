@@ -214,7 +214,7 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
         release();
         stopClient();
         client.dispose();
-        intent.dispose();
+        intent();
         status("disposed", "");
         cell.clearSnapshotListeners();
     }

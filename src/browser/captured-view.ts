@@ -82,7 +82,7 @@ export function captureRequest({ workspace, view, signal }: CaptureOwner,
     const notifications = workspace.createNotificationScope();
     let active = true; const stops: (() => void)[] = [];
     const detach = () => { active = false; for (const stop of stops.splice(0)) stop(); };
-    const release = () => { try { lease.release(); } finally { abort.abort(); } };
+    const release = () => { try { lease.dispose(); } finally { abort.abort(); } };
     const cancel = (deferred = false) => {
         if (!active) return; detach();
         if (deferred) notifications.afterCommand(release);

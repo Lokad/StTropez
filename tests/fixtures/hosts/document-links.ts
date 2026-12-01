@@ -325,7 +325,7 @@ export class HostDocumentLinks {
             queueMicrotask(() => { release(); this.publish(); });
         };
         const stop = handle.subscribe(invalidate), stopMetadata = metadata.subscribe(invalidate);
-        function release() { stop(); stopMetadata(); lease.release(); }
+        function release() { stop(); stopMetadata(); lease.dispose(); }
         return release;
     }
     readonly returnToOrigin = () => {

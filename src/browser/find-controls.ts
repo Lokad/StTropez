@@ -15,14 +15,14 @@ export type FindCommandOptions = Readonly<{
 }>;
 
 /** Bind the shared Find shortcuts to one pane and the host fields that act on it. */
-export function bindFindCommands(editor: TextEditor, options: FindCommandOptions) {
+export function bindFindCommands(editor: TextEditor, options: FindCommandOptions): () => void {
     editor.signal.throwIfAborted();
-    const handles: { dispose(): void }[] = [];
+    const handles: (() => void)[] = [];
     const { text } = editor.strings;
     const keys = builtinKeyPriority;
     function dispose() {
         editor.signal.removeEventListener("abort", dispose);
-        for (const handle of handles.splice(0)) handle.dispose();
+        for (const handle of handles.splice(0)) handle();
     }
     function bind(id: string, label: string, key: string, action: Action | undefined, priority: number, repeat = false) {
         if (action) handles.push(editor.commands.register({ ...action, id: "find." + id, label, owner: "editor", category: text("Find") },
@@ -48,5 +48,5 @@ export function bindFindCommands(editor: TextEditor, options: FindCommandOptions
         }
         editor.signal.addEventListener("abort", dispose, { once: true });
     } catch (error) { dispose(); throw error; }
-    return { dispose };
+    return dispose;
 }

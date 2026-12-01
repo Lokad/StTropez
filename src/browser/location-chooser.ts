@@ -134,7 +134,7 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
     })];
     const register = (id: string, label: string, key: string, run: () => void, enabled = () => !!active?.result?.count && !panel.hidden) => {
         stops.push(editor.commands.register({ id: "navigation." + id, label, owner: "editor", enabled, run },
-            { keys: [key], priority: builtinKeyPriority.completion, shared: true }).dispose);
+            { keys: [key], priority: builtinKeyPriority.completion, shared: true }));
     };
     const blur = () => { if (active) cancel(); };
     doc.defaultView!.addEventListener("blur", blur);

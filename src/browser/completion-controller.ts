@@ -159,7 +159,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
         const old = job; job = undefined; if (!old) return; old.call?.cancel(); old.resolution?.call?.cancel(); old.resolution = undefined;
         if (!retain) completion.cancel();
         // Workspace observers run during commit delivery; retention cleanup must follow that delivery.
-        void Promise.resolve().then(() => old.lease.release());
+        void Promise.resolve().then(() => old.lease.dispose());
     };
     const cancelAuto = () => { inputIntent = undefined; if (autoFrame !== undefined) clock.cancelAnimationFrame(autoFrame); autoFrame = undefined; autoTurns = 0; };
     const cancelResolution = (captured: Job) => { const old = captured.resolution; captured.resolution = undefined; old?.call?.cancel(); };
@@ -555,7 +555,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
             closeList("idle");
         }
     });
-    const registrations: { dispose(): void }[] = [];
+    const registrations: (() => void)[] = [];
     const visible = () => !!job?.visible.length;
     const navigatingSnippet = () => !!snippet;
     function register(id: string, label: string, keys: string[], enabled: () => boolean, run: () => boolean | void, priority: number = builtinKeyPriority.completion) {
@@ -602,7 +602,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
     const dispose = () => {
         if (disposed || notifications.deferCleanup(dispose)) return;
         disposed = true; snippet = undefined;
-        for (const registration of registrations) registration.dispose();
+        for (const registration of registrations) registration();
         list?.dispose();
         stopTransform(); cancelAuto(); for (const stop of stops) stop();
         listeners.abort(); release(); completion.dispose();

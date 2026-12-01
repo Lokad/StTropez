@@ -37,7 +37,7 @@ export function retainDocuments(workspace: Workspace, available: (documentId: Do
         if (existing) return;
         documents.set(id, live);
         if (id === retainedByView) return;
-        stops.push(workspace.acquire(id).release);
+        stops.push(workspace.acquire(id).dispose);
         // A command can advance this snapshot with its first edit before reviewing its next one.
         observeProjectDocument(workspace, () => documents.get(id)!, expire, stops);
     }

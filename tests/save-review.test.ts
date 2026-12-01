@@ -173,7 +173,7 @@ test("reviewed documents adopt together, reject a stale participant and share Un
     const original = source.getSnapshot(), undo = workspace.observeHistory(source.documentId).getSnapshot();
     assert.deepEqual(workspace.adoptSavedDocuments([first, { ...second, expectedRevision: 1 }], options), { status: "stale" });
     const lease = workspace.acquire(helper.documentId, { preventReload: true });
-    assert.deepEqual(workspace.adoptSavedDocuments([first, second], options), { status: "refused", reason: "not-ready" }); lease.release();
+    assert.deepEqual(workspace.adoptSavedDocuments([first, second], options), { status: "refused", reason: "not-ready" }); lease.dispose();
     assert.equal(source.getSnapshot(), original); assert.equal(workspace.observeHistory(source.documentId).getSnapshot(), undo);
     const observed: string[][] = [];
     const stop = workspace.subscribe(() => observed.push([source, helper].map(file => workspace.document(file.documentId).text())));
@@ -209,7 +209,7 @@ test("saved text respects outstanding saves, reload reservations and dirty read-
     const state = source.getSnapshot(), ticket = requireCapture(workspace.captureSave(source.documentId));
     assert.notEqual(workspace.adoptSaved(source.documentId, next).status, "done"); await ticket.settle({ kind: "abandoned" });
     const lease = workspace.acquire(source.documentId, { preventReload: true });
-    assert.notEqual(workspace.adoptSaved(source.documentId, next).status, "done"); lease.release();
+    assert.notEqual(workspace.adoptSaved(source.documentId, next).status, "done"); lease.dispose();
     assert.equal(source.getSnapshot().revision, state.revision);
     workspace.setCapabilities(source.documentId, { edit: [], save: false });
     assert.deepEqual(workspace.adoptSaved(source.documentId, next), { status: "refused", reason: "read-only" });

@@ -377,6 +377,12 @@ test("disposing fold discovery releases its shortcuts and a conflicting remount 
     await expect.poll(() => page.evaluate(() => window.editingFixture.foldStatus()?.status)).toBe("ready");
     const result = await page.evaluate(() => {
         const f = window.editingFixture, id = "fold.collapse-all";
+        const editor = f.editors.primary;
+        const before = editor.settings();
+        let duplicate = "";
+        try { editor.configure({ minimap: !before.minimap, language: { folds: {} } }); }
+        catch (error) { duplicate = String(error); }
+        const settingsRetained = editor.settings() === before;
         const block = f.commands.get(id, "blocks"), unknown = f.commands.get(id, "other");
         const invalid = f.commands.run(id, {}); f.stopFoldDiscovery();
         let hostCalls = 0;
@@ -390,12 +396,13 @@ test("disposing fold discovery releases its shortcuts and a conflicting remount 
         const node = document.querySelector<HTMLTextAreaElement>("#primary textarea")!;
         node.dispatchEvent(new KeyboardEvent("keydown", { key: "Dead", code: "BracketLeft", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
         node.dispatchEvent(new KeyboardEvent("keydown", { key: "F8", code: "F8", bubbles: true, cancelable: true }));
-        host.dispose();
+        host();
         f.discoverFolds(() => [{ from: 0, to: 15, group: "blocks" }]);
-        return { block, unknown: unknown?.enabled, invalid, conflict, partial, retired, hostCalls };
+        return { block, unknown: unknown?.enabled, invalid, conflict, duplicate, settingsRetained, partial, retired, hostCalls };
     });
     expect(result).toEqual({ block: { id: "fold.collapse-all", label: "Collapse group", owner: "editor", category: "Folding", enabled: true }, unknown: false, invalid: false,
-        conflict: expect.stringContaining("Key binding conflicts"), partial: [], retired: false, hostCalls: 1 });
+        conflict: expect.stringContaining("Key binding conflicts"), duplicate: expect.stringContaining("fold.collapse"),
+        settingsRetained: true, partial: [], retired: false, hostCalls: 1 });
     await expect.poll(() => page.evaluate(() => window.editingFixture.foldStatus()?.status)).toBe("ready");
     await input(page).press("Control+Shift+[");
     await expect.poll(() => page.evaluate(() => window.editingFixture.foldStatus()?.collapsed)).toBe(1);

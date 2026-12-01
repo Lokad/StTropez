@@ -185,7 +185,7 @@ Show `provider.commandNames()` while `commandAvailable`. Discard choices on disc
 or a change to `registrationVersion("workspace/executeCommand")`: the new server registration may authorize a different set.
 
 `workspaceEdits: true` enables transactional text edits. `applyEdit: true` also receives edits during a
-command. Supply `reviewCommandEdit` on the editor language attachment. To review a raw command, release `scope.reserveCommand(handler)` in `finally` so the next command can run. Use an independent `scope.request` only for commands that cannot send workspace edits. The reservation associates an incoming edit with the approval for its initiating command.
+command. Supply `reviewCommandEdit` on the editor language attachment. To review a raw command, call the reservation’s `dispose()` in `finally` so the next command can run. Use an independent `scope.request` only for commands that cannot send workspace edits. The reservation associates an incoming edit with the approval for its initiating command.
 
 Moving the caret preserves standalone commands. Cancelling before send frees the reservation. After send,
 edits lack a command ID. StTropez declines them until the matching reply arrives. While

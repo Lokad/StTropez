@@ -20,7 +20,7 @@ export type FindBarOptions = Readonly<{
 export type FindBar = Observable<FindSnapshot | null> & Readonly<{
     element: HTMLElement;
     metrics(): FindDiagnostics | null;
-    attach(target: TextEditor | TextComparison): { dispose(): void };
+    attach(target: TextEditor | TextComparison): () => void;
     setTarget(editor: TextEditor): void;
     open(options?: Readonly<{ replace?: boolean }>): void;
     close(): void;
@@ -271,14 +271,14 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
             if (!control.disabled && focused() !== replacement) query.focus({ preventScroll: true });
         }
     };
-    function attach(target: TextEditor | TextComparison): { dispose(): void } {
+    function attach(target: TextEditor | TextComparison): () => void {
         if (!("panes" in target)) return attachPane(target);
         const first = attachPane(target.panes.working);
         try {
             const second = attachPane(target.panes.baseline);
-            return { dispose() { first.dispose(); second.dispose(); } };
+            return () => { first(); second(); };
         } catch (error) {
-            first.dispose();
+            first();
             throw error;
         }
     }
@@ -335,7 +335,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
                 close: { enabled: owns, run: close },
                 toolbarFocused: () => owns() && bar.matches(":focus-within"),
             });
-            onAbort(signal, bindings.dispose);
+            onAbort(signal, bindings);
             panes.set(editor, detach);
             overlaySize?.observe(editor.element);
             editor.element.addEventListener("focusin", () => setTarget(editor), { signal });
@@ -352,7 +352,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
             detach();
             throw error;
         }
-        return { dispose: detach };
+        return detach;
     }
     render();
     return Object.freeze({ element: bar, ...store.observable, metrics: () => find?.metrics() ?? null, attach, setTarget, open, close, dispose() {

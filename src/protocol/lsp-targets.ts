@@ -8,9 +8,9 @@ import type { TextBuffer } from "../core/text-buffer.ts";
 export type LspTargetContext = Readonly<{ purpose: "navigation" | "edit"; source: LspDocumentSnapshot | null;
     signal: CancelSignal }>;
 /** A project document, or read-only contents without a project resource. */
-export type LspTargetSource = Readonly<({ document: DocumentSnapshot } | { text: string | TextBuffer; languageId: string }) & { release?: () => void }>;
+export type LspTargetSource = Readonly<({ document: DocumentSnapshot } | { text: string | TextBuffer; languageId: string }) & { dispose?: () => void }>;
 export type LspTargetResolver = (uri: string, context: LspTargetContext) => Promise<LspTargetSource | undefined>;
-export type LspResolvedTarget = Readonly<{ target: LspEditTarget; release: () => void }>;
+export type LspResolvedTarget = Readonly<{ target: LspEditTarget; dispose: () => void }>;
 export type ResolveRetainedTarget = (uri: string, context: LspTargetContext) => Promise<LspResolvedTarget | undefined>;
 type Lifetime = Pick<LspTargetContext, "source"> & Readonly<{ isCurrent: () => boolean;
     onCancel: (listener: () => void) => () => void; reportError: (error: unknown) => void }>;
@@ -30,7 +30,7 @@ export function createLspTargets(captured: ReadonlyMap<string, LspEditTarget>, r
         return true;
     };
     // A host release may update Workspace retention, which cannot run inside commit observers.
-    const release = (lease: LspResolvedTarget) => { void Promise.resolve().then(lease.release).catch(lifetime.reportError); };
+    const release = (lease: LspResolvedTarget) => { void Promise.resolve().then(lease.dispose).catch(lifetime.reportError); };
     const dispose = () => {
         if (disposed) return; disposed = true; stop(); reject(cancelledRequest());
         for (const listener of listeners) { try { void Promise.resolve(listener()).catch(lifetime.reportError); } catch (error) { lifetime.reportError(error); } } listeners.clear();

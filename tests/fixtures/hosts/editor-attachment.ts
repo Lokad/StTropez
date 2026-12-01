@@ -36,7 +36,7 @@ export function scopedCommands(editor: TextEditor, signal: AbortSignal) {
     return (...args: Parameters<TextEditor["commands"]["register"]>): void => {
         signal.throwIfAborted();
         const command = editor.commands.register(...args);
-        signal.addEventListener("abort", command.dispose, { once: true, signal: editor.signal });
+        signal.addEventListener("abort", command, { once: true, signal: editor.signal });
     };
 }
 

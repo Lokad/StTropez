@@ -71,7 +71,7 @@ export type WorkspaceSnapshot = Readonly<{
 }>;
 /** Identifies a document in its originating workspace across a delayed operation. */
 export type ResourceTarget = Readonly<{ workspace: symbol; documentId: DocumentId }>;
-export type ResourceLease = Readonly<{ documentId: DocumentId; active: () => boolean; release: () => void }>;
+export type ResourceLease = Readonly<{ documentId: DocumentId; active: () => boolean; dispose: () => void }>;
 /** Accept or reject the result of one load while it owns the resource. */
 export type ResourceLoad = Readonly<{
     accept: (loaded: LoadedResource) => boolean; fail: (message: string) => boolean; dispose: () => void;
@@ -690,7 +690,7 @@ export class Workspace {
             if (preventReload) record.reloadReservations--;
             this.#scheduleRelease(record);
         };
-        return Object.freeze({ documentId, active: () => record.leases.has(lease), release });
+        return Object.freeze({ documentId, active: () => record.leases.has(lease), dispose: release });
     }
     /** @internal Current view, lease and save counts. */
     ownership(documentId: DocumentId): Readonly<{ leases: number; saves: number }> {
@@ -703,7 +703,7 @@ export class Workspace {
         if (record.metadata.get().dirty || record.metadata.get().inputPending || record.saveReservations || record.reloadReservations)
             throwError("Cannot refresh local or pending work.");
         const lease = this.acquire(documentId);
-        record.loading?.release();
+        record.loading?.dispose();
         record.loading = lease;
         const state = record.state.get();
         // Superseding refreshes share the last settled value, even while the resource shows loading.
@@ -713,7 +713,7 @@ export class Workspace {
             const before = record.beforeLoad!;
             delete record.beforeLoad;
             delete record.loading;
-            lease.release();
+            lease.dispose();
             const current = record.state.get();
             if (current.state !== "loading") return;
             const restored = before.state === "loading" ? { state: "failed" as const, revision: before.revision } : before;
@@ -907,7 +907,7 @@ export class Workspace {
             } finally {
                 record.saveReservations--;
                 if (record.saveTail === turn) delete record.saveTail;
-                lease.release();
+                lease.dispose();
                 if (!record.saveReservations && record.metadata.get().saveStatus === "saving") status("idle");
                 release();
             }

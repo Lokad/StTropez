@@ -705,7 +705,7 @@ test("command reservation blocks competing preparation before sync and preserves
     await f.provider.reconnect(); f.peers[1]!.rpc.onRequest("workspace/executeCommand", () => "done"); await second.run("test.edit", [], scope("B"));
     answer.resolve("late");
     const buffer = f.workspace.document(f.source.documentId).buffer; assert.equal(buffer.slice(0, buffer.length), "a😀\r\nsourceAB"); assert.equal(prepared, 2);
-    const reservation = b.reserveCommand(); assert.equal(reservation.isCurrent(), true); reservation.release(); assert.equal(f.provider.getSnapshot().commandAvailable, true);
+    const reservation = b.reserveCommand(); assert.equal(reservation.isCurrent(), true); reservation.dispose(); assert.equal(f.provider.getSnapshot().commandAvailable, true);
     assert.equal(f.provider.getSnapshot().commandRequiresReconnect, false); assert.ok(a.synchronized(doc)!.isCurrent()); assert.deepEqual(f.errors, []);
 });
 

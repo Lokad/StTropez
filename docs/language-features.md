@@ -147,7 +147,7 @@ Supply participating snapshots in `documents`. For other URIs, the provider firs
 workspace file. Only an unresolved URI reaches `resolveTarget(uri, context)`. Authorize it for the requested
 operation and honor cancellation. Return `{ document: workspace.document(id) }` for a
 matching workspace file, `{ text, languageId }` for a read-only string or `TextBuffer`, or `undefined` to
-decline. Edits require matching version and permission. Supply `release()` for retained targets. Navigation
+decline. Edits require matching version and permission. Supply `dispose()` for retained targets. Navigation
 shares duplicate loads, runs four concurrently and validates the batch before display.
 
 Create `createNavigationHistory(workspace)` and call `history.capture(editor)` before lookup. Pass the clicked

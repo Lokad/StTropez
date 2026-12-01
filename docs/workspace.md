@@ -177,7 +177,7 @@ Call `workspace.beginLoad(documentId)` before starting a read. Complete it with 
 or `fail(message)`. Call `dispose()` to abandon it and restore the previous state. A superseded read releases
 its lease immediately and ignores late replies. Acceptance resets selections, folds and linked history.
 
-Views and leases retain resources. `acquire(id, { preventReload: true })` blocks refresh.
+Views and leases retain resources. `acquire(id, { preventReload: true })` blocks refresh until the lease’s `dispose()`.
 Call `workspace.release(id)` after last use. The workspace releases the document when its final view or lease closes. A dirty edit cancels release when discard is forbidden.
 Pass `{ releaseLanguageUri: true }` to free the URI while existing views finish closing. Add `discard: true`
 only when the host has decided to discard unsaved work.

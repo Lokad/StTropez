@@ -80,7 +80,7 @@ history.
 by their zero-based header line. Markers keep their declared group. Both prefixes must be nonempty and single-line. They follow
 indentation and end at whitespace or line end. Unclosed markers yield no fold.
 
-`createFoldingController` supplies a captured document and `AbortSignal` after `delayMs` (default 100,
+`attachFolding` supplies a captured document and `AbortSignal` after `delayMs` (default 100,
 finite and nonnegative). Return ranges, `{ ranges, isCurrent }`, a cursor or a promise for any. The
 controller retains the outer range at a shared header and drops crossings. `initiallyCollapsed` affects new
 folds. Set `initiallyCollapseGroup` on the controller to collapse a group on its first successful

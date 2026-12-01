@@ -15,7 +15,7 @@ const cancelled = (error: unknown) => error instanceof RpcError && error.code ==
 function retained(f: ReturnType<typeof clientFixture>, addressed = uri) {
     f.workspace.setDocumentLanguage(f.other.documentId, { uri: addressed, languageId: "generic" });
     let released = 0;
-    const value = { document: f.workspace.document(f.other.documentId), release: () => { released++; } } satisfies LspTargetSource;
+    const value = { document: f.workspace.document(f.other.documentId), dispose: () => { released++; } } satisfies LspTargetSource;
     return { get released() { return released; }, value };
 }
 
@@ -26,7 +26,7 @@ test("cancelling a definition lookup releases an unopened target during indexing
     let loading = false, hold = false, clock = 0, cancelledTurn = false, releases = 0;
     const f = clientFixture(t, undefined, async () => {
         loading = true;
-        return { text, languageId: "generic", release: () => { releases++; } };
+        return { text, languageId: "generic", dispose: () => { releases++; } };
     }, { now: () => clock += 5, schedule(ms, run) {
         if (hold && loading && ms === 0) { parked.resolve(); return () => { cancelledTurn = true; }; }
         const timer = setTimeout(run, ms); return () => clearTimeout(timer);
@@ -53,7 +53,7 @@ test("reference loads overlap within a bound, preserve wire order and release si
         if (started.length === 4) firstFour.resolve();
         await gates[id]!.promise;
         if (decline && id === 1) return;
-        return { text: "const name", languageId: "generic", release: () => { released.push(id); } };
+        return { text: "const name", languageId: "generic", dispose: () => { released.push(id); } };
     });
     const client = navigationClient(f.provider); t.after(client.dispose);
     const order = [0, 1, 2, 3, 4, 5, 0];
@@ -77,7 +77,7 @@ test("reference loads overlap within a bound, preserve wire order and release si
 
 test("read-only target text survives an opened view and cannot supply editable workspace contents", async t => {
     let releases = 0;
-    const f = clientFixture(t, undefined, async () => ({ text: "first\rline 😀", languageId: "generic", release: () => { releases++; } }));
+    const f = clientFixture(t, undefined, async () => ({ text: "first\rline 😀", languageId: "generic", dispose: () => { releases++; } }));
     const navigation = navigationClient(f.provider), rename = renameClient(f.provider);
     t.after(() => { navigation.dispose(); rename.dispose(); });
     const source = f.document(), targetRange = { start: { line: 1, character: 5 }, end: { line: 1, character: 7 } };
@@ -96,7 +96,7 @@ test("read-only target text survives an opened view and cannot supply editable w
 
 test("target checks visit the captured project once per pass and retain independent target guards", async t => {
     const leases: ReturnType<typeof retained>[] = [];
-    const f = clientFixture(t, undefined, async () => { const lease = retained(f); leases.push(lease); return { text: lease.value.document.buffer, languageId: "generic", release: lease.value.release }; }),
+    const f = clientFixture(t, undefined, async () => { const lease = retained(f); leases.push(lease); return { text: lease.value.document.buffer, languageId: "generic", dispose: lease.value.dispose }; }),
         client = navigationClient(f.provider); t.after(client.dispose);
     const resources = [f.source, ...Array.from({ length: 19 }, (_, i) => f.workspace.createTextResource({
         title: `Source ${i}`,
@@ -149,7 +149,7 @@ test("target cancellation and deferred release failures are reported without sto
     let context!: LspTargetContext, lease!: ReturnType<typeof retained>;
     const f = clientFixture(t, undefined, async (_uri, captured) => {
         context = captured; context.signal.addEventListener("abort", async () => { throw new Error("Target cancellation failure"); }); lease = retained(f);
-        return { ...lease.value, release: async () => { lease.value.release(); throw new Error("Target release failure"); } };
+        return { ...lease.value, dispose: async () => { lease.value.dispose(); throw new Error("Target release failure"); } };
     });
     const client = navigationClient(f.provider); t.after(client.dispose);
     f.peer.onRequest("textDocument/definition", () => [{ uri, range }]); const source = f.document();

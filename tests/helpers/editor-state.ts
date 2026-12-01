@@ -12,7 +12,7 @@ export function editorState(initial: Partial<TextEditorSnapshot> = {}) {
     const onEditIntent: TextEditor["onEditIntent"] = (listener, signal) => {
         const start = () => listener("compositionstart");
         composition.addEventListener("compositionstart", start, signal ? { signal } : {});
-        return { dispose() { composition.removeEventListener("compositionstart", start); } };
+        return () => composition.removeEventListener("compositionstart", start);
     };
     return { ...state.observable, strings: resolveControlStrings(), onEditIntent,
         setReadOnly(value: boolean) { scope.publish(state, { ...state.get(), readOnlyReason: value ? "read-only" : null }); },

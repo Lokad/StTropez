@@ -121,7 +121,7 @@ export class ViewBindings {
         scope.defer(registerCommandPalette(editor));
         scope.defer(editor.commands.register({ id: "source.save", label: "Save source",
             enabled: () => pane.getSnapshot() === target && target.documentId === this.controller.source.documentId, run: () => this.controller.save() },
-            { keys: ["Mod+s"], shared: true, repeat: false }).dispose);
+            { keys: ["Mod+s"], shared: true, repeat: false }));
     }
     private beginReference(kind: "refresh" | "accept"): void {
         if (!this.review) return;

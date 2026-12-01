@@ -16,10 +16,10 @@ test("host shortcuts override Find and restore its bindings on disposal", async 
     });
     const source = page.getByRole("textbox", { name: "colors.ts" });
     for (const key of ["Control+f", "Escape", "F3"]) await source.press(key);
-    await bindings.evaluate(b => b.newest.dispose());
+    await bindings.evaluate(b => b.newest());
     await source.press("Control+f");
     expect(await bindings.evaluate(b => b.calls)).toEqual(["temporary", "host", "host", "host"]);
-    await bindings.evaluate(b => b.host.dispose());
+    await bindings.evaluate(b => b.host());
     await source.press("Control+f");
     await expect(page.getByRole("textbox", { name: "Find text" })).toBeFocused();
     await bindings.dispose();

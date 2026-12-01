@@ -20,7 +20,7 @@ export type LineTokenizer<State extends TokenizerState> = Readonly<{
 }>;
 
 /** Color one editor and reuse unchanged lines when their incoming lexer state agrees. */
-export function attachLineTokenizer<State extends TokenizerState>(editor: TextEditor, options: LineTokenizer<State>) {
+export function attachLineTokenizer<State extends TokenizerState>(editor: TextEditor, options: LineTokenizer<State>): () => void {
     const { workspace, view, signal } = editor;
     if (signal.aborted) throwDisposed("Editor");
     const observed = workspace.observeDocument(view.documentId);
@@ -137,5 +137,5 @@ export function attachLineTokenizer<State extends TokenizerState>(editor: TextEd
         document = undefined;
     }
     signal.addEventListener("abort", dispose, { once: true });
-    return Object.freeze({ dispose });
+    return dispose;
 }

@@ -1,7 +1,7 @@
 import { graphemeBoundaries } from "../../../src/core/graphemes.ts";
 import { discoverIndentationFolds, Workspace } from "../../../src/index.ts";
 import type { FoldRange, Selection, TextEdit } from "../../../src/index.ts";
-import { mountFindBar, mountTextEditor, createFoldingController } from "../../../src/browser/index.ts";
+import { mountFindBar, mountTextEditor, attachFolding } from "../../../src/browser/index.ts";
 import { inputConflictEvent } from "../../../src/browser/input-events.ts";
 import { mountAnchoredOverlay } from "../../../src/browser/anchored-overlay.ts";
 import { observePointerDwell } from "../../../src/browser/pointer-dwell.ts";
@@ -48,7 +48,7 @@ const fixture = { ready: true, graphemeBoundaries, setText, edit, select, histor
         setText(commandCorpus(tabs, reserveBytes, symbols));
         editors.secondary.dispose();
         editor.configure({ minimap: true, language: { tabSize: 2, lineComment: "//" } });
-        foldingController = createFoldingController(editor, doc => discoverIndentationFolds(doc.buffer, {
+        foldingController = attachFolding(editor, doc => discoverIndentationFolds(doc.buffer, {
             tabSize: 2, group: line => line < 14_400 && line % 360 === 1 ? "collapsed" : undefined,
         }), { delayMs: 0, initiallyCollapseGroup: "collapsed" });
         editor.focus();
@@ -58,7 +58,7 @@ const fixture = { ready: true, graphemeBoundaries, setText, edit, select, histor
     registerEditTransform: (transform: TextEditorEditTransform) => editors.primary.registerEditTransform(transform),
     discoverFolds: (discover: FoldDiscovery, initiallyCollapseGroup?: string) => {
         foldingController?.dispose();
-        foldingController = createFoldingController(editors.primary, discover, {
+        foldingController = attachFolding(editors.primary, discover, {
             delayMs: 0, ...(initiallyCollapseGroup && { initiallyCollapseGroup }),
         });
     },
