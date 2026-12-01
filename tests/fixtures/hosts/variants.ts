@@ -2,7 +2,7 @@ import type { HostPane } from "./layout.ts";
 import type { ComparisonBaseline, Observable, TextResourceHandle, Workspace } from "../../../src/index.ts";
 import { HostCell } from "../../../examples/shared/observable.ts";
 
-export type ReviewVariant = Readonly<{ id: string; kind: "saved" | "server" | "draft" | "history"; label: string; version: string }>;
+export type ReviewVariant = Readonly<{ id: string; kind: "saved" | "server" | "draft" | "history"; label: string; version: string | null }>;
 export type VariantReviewSnapshot = Readonly<{ generation: number; choices: readonly ReviewVariant[]; selected: ReviewVariant | null; requested: ReviewVariant | null;
     status: "idle" | "loading" | "ready" | "expired" | "failed" | "disposed"; pending: number; message: string }>;
 type ReferencePublication = Readonly<{ generation: number; baseline: ComparisonBaseline }>;

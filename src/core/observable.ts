@@ -1,4 +1,4 @@
-import { throwDisposed } from "./bounds.ts";
+import { throwError, throwDisposed } from "./bounds.ts";
 /** Queue work from the active listener for after the synchronous command and its notifications. */
 export type AfterDelivery = (work: () => void) => void;
 export type ObservableListener = (afterDelivery: AfterDelivery) => void;
@@ -24,7 +24,7 @@ export class NotificationScope {
         this.#delivery = (parent && parent.#delivery) ?? { depth: 0, batches: 0, pending: new Map(), following: [], draining: false, activeChain: undefined };
     }
     assertWritable(): void {
-        if (this.#delivery.depth) throw new Error("Reentrant mutation during a read-only callback. Queue the write with afterDelivery.");
+        if (this.#delivery.depth) throwError("Reentrant mutation during a read-only callback. Queue the write with afterDelivery.");
     }
     /** @internal Report a host callback failure without interrupting delivery or paint. */
     report(error: unknown): void {
@@ -105,7 +105,7 @@ export class NotificationScope {
                 let delivering = true, retiredSelf = false;
                 try {
                     listener(work => {
-                        if (!delivering) throw new Error("A follow-up must be requested by the active listener.");
+                        if (!delivering) throwError("A follow-up must be requested by the active listener.");
                         NotificationScope.#queueFollowUp(scope, () => {
                             if (retiredSelf || active()) work();
                         });
@@ -160,7 +160,7 @@ export class Store<T> {
     }
     subscribeChanges(listener: (value: T, afterDelivery: AfterDelivery) => void): () => void {
         const scope = this.#scope;
-        if (!scope) throw new Error("Change listeners require a notification scope.");
+        if (!scope) throwError("Change listeners require a notification scope.");
         const registrations = this.#changes ??= new Set();
         const registration = { active: true };
         const capture = (listeners: Deliveries) => {

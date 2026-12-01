@@ -586,7 +586,7 @@ presentationTest("fold labels describe the hidden imports and their changes in e
         const id = workspace.createDocument({ scope: "review", resource: "source", variant: "working" }, "source", "first\nnew\nshared\nlast");
         const host = document.body.appendChild(document.createElement("section"));
         host.style.height = "400px";
-        const review = mountTextComparison(host, workspace, id, { version: "1", buffer: TextBuffer.from("first\nold\nshared\nlast") }, {
+        const review = mountTextComparison(host, workspace, { working: id, baseline: { version: "1", buffer: TextBuffer.from("first\nold\nshared\nlast") } }, {
             settings: { foldLabels: {
                 action: region => region.group === "imports" ? `${region.collapsed ? "Ouvrir" : "Fermer"} les imports` : undefined,
                 summary: (region, changed) => `Lignes ${region.lineFrom + 2} à ${region.lineTo}${changed ? " · modifiées" : ""}`,

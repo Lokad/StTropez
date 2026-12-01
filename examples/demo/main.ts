@@ -585,14 +585,12 @@ function refusePendingEdit(pending = editorBusy()): boolean {
     scheduleMetadata();
     return true;
 }
-const savedViews = new WeakMap<DemoFile, ReturnType<TextEditor["captureView"]>>();
 const savedReviews = new WeakMap<DemoFile, ComparisonViewState>();
 
 function rememberView(): void {
     if (!active || !editor) return;
     const review = comparison?.captureView();
     if (review) savedReviews.set(active, review);
-    savedViews.set(active, review?.working ?? editor.captureView());
 }
 
 function mountFile(file: DemoFile, focus?: "working" | "reference"): void {
@@ -620,15 +618,19 @@ function mountFile(file: DemoFile, focus?: "working" | "reference"): void {
         project.sample.id === "host"
     );
     if (panel === "changes") {
-        const baseline = project.baseline(file);
-        comparison = mountTextComparison(surface, project.workspace, file.resource.id, baseline, {
-            settings,
-            view: file.view,
-            requestLine: linePrompt(document),
-            scrollLinked: true,
-            rowsAligned: true,
-            ariaLabel: `Changes in ${file.name}`
-        });
+        const baseline = project.reviewBaseline(file);
+        comparison = mountTextComparison(
+            surface,
+            project.workspace,
+            { working: file.view, baseline },
+            {
+                settings,
+                requestLine: linePrompt(document),
+                scrollLinked: true,
+                rowsAligned: true,
+                ariaLabel: `Changes in ${file.name}`
+            }
+        );
         const labels = document.createElement("div");
         labels.className = "demo-review-labels";
         const savedLabel = document.createElement("span"),
@@ -677,9 +679,8 @@ function mountFile(file: DemoFile, focus?: "working" | "reference"): void {
         referenceFolding = reference.folding!;
         stopReferenceFolding = foldMenu.bind(reference, referenceFolding, "Saved copy");
     } else {
-        editor = mountTextEditor(surface, project.workspace, file.resource.id, {
+        editor = mountTextEditor(surface, project.workspace, file.view, {
             settings,
-            view: file.view,
             ariaLabel: file.name,
             requestLine: linePrompt(document)
         });
@@ -691,14 +692,9 @@ function mountFile(file: DemoFile, focus?: "working" | "reference"): void {
     });
     diagnosticsLayer = editor.decorations.add({ order: 40 });
     element("character-warning-details").replaceChildren();
-    const saved = savedViews.get(file);
     const review = savedReviews.get(file);
-    if (
-        saved &&
-        (!review || comparison?.restoreView({ ...review, working: saved }, { selection: "current" }).status !== "done")
-    ) {
-        editor.restoreView(saved, { selection: "current" });
-    }
+    if (review && comparison)
+        comparison.restoreView({ ...review, working: editor.captureView() }, { selection: "current" });
     folding = editor.folding!;
     stopFolding = foldMenu.bind(editor, folding, comparison ? "Your changes" : "Source");
     viewListeners = new AbortController();
@@ -860,11 +856,9 @@ async function openSample(id: SampleId, openProvider: DemoProviderFactory): Prom
 }
 function refreshReviewBaseline(): void {
     if (!comparison || !project || !active) return;
-    const shown = comparison.controller.getSnapshot().baseline;
-    const saved = project.baseline(active);
-    if (shown && (shown.buffer !== saved.buffer || shown.version !== saved.version)) {
-        comparison.controller.replaceBaseline(saved);
-    }
+    const baseline = project.reviewBaseline(active);
+    if (baseline === "saved" || comparison.controller.getSnapshot().baseline?.buffer !== baseline.buffer)
+        comparison.controller.replaceBaseline(baseline);
 }
 function setPanel(next: DemoPanel): void {
     pendingPanel = undefined;

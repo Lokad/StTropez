@@ -22,8 +22,7 @@ export type DemoFile = Readonly<{ name: string; resource: TextResourceHandle; vi
 type StoredProject = Readonly<{ version: 1; files: Readonly<Record<string, string>> }>;
 type Conflict = Readonly<{ token: string; baselines: ReadonlyMap<string, ComparisonBaseline> }>;
 type Review = Readonly<{ copy: Conflict; revisions: ReadonlyMap<DemoFile, number> }>;
-type CapturedFile = Readonly<{ ticket: SaveTicket; buffer: TextBuffer }>;
-type PendingSave = Readonly<{ captured: ReadonlyMap<DemoFile, CapturedFile>; done: Promise<string | null> }>;
+type PendingSave = Readonly<{ captured: ReadonlyMap<DemoFile, SaveTicket>; done: Promise<string | null> }>;
 type ProjectStorage = Readonly<{
     createStore?: (name: string) => DraftStore;
     peerChanged?: (project: DemoProject) => void;
@@ -68,7 +67,6 @@ export class DemoProject {
     private readonly fileOwners = new CleanupScope();
     private readonly store: DraftStore;
     private token: string | null = null;
-    private readonly baselines = new Map<string, ComparisonBaseline>();
     private disposed = false;
     private languageDisposed = false;
     private conflict: Conflict | undefined;
@@ -179,10 +177,6 @@ export class DemoProject {
                 })
             );
             file = Object.freeze({ name, resource, view, readOnly });
-            this.baselines.set(name, {
-                buffer: this.workspace.document(resource.id).buffer,
-                version: this.token ?? "sample"
-            });
             this.loaded = Object.freeze([...this.loaded, file]);
             if (!readOnly) delete this.unloaded[name];
             this.fileOwners.defer(owners.dispose);
@@ -278,8 +272,8 @@ export class DemoProject {
             throw error;
         }
     }
-    baseline(file: DemoFile): ComparisonBaseline {
-        return this.review?.copy.baselines.get(file.name) ?? this.baselines.get(file.name)!;
+    reviewBaseline(file: DemoFile): ComparisonBaseline | "saved" {
+        return this.review?.copy.baselines.get(file.name) ?? "saved";
     }
     dirty(): boolean {
         return this.files.some((file) => file.resource.metadata.getSnapshot().dirty);
@@ -320,7 +314,7 @@ export class DemoProject {
                 const buffer =
                     side === "working"
                         ? this.workspace.document(file.resource.id).buffer
-                        : this.baselines.get(file.name)!.buffer;
+                        : this.workspace.savedBaseline(file.resource.id).buffer;
                 return matchesText(buffer, files[file.name]!);
             })
         );
@@ -378,7 +372,6 @@ export class DemoProject {
             };
         });
         if (this.workspace.adoptSavedDocuments(versions, { history: "record" }).status !== "done") return false;
-        for (const { name, text } of versions) this.baselines.set(name, { buffer: text, version: token });
         return true;
     }
     private queuePeerRead(): void {
@@ -444,7 +437,6 @@ export class DemoProject {
                 return;
             }
             this.token = conflict.token;
-            for (const [name, baseline] of conflict.baselines) this.baselines.set(name, baseline);
             this.conflict = undefined;
             this.review = undefined;
             this.message = "Using the reviewed saved files.";
@@ -508,8 +500,7 @@ export class DemoProject {
             !!last &&
             this.editable.some(
                 (file) =>
-                    this.workspace.document(file.resource.id).revision !==
-                    (last.captured.get(file)?.ticket.revision ?? 0)
+                    this.workspace.document(file.resource.id).revision !== (last.captured.get(file)?.revision ?? 0)
             )
         );
     }
@@ -522,7 +513,7 @@ export class DemoProject {
             return;
         }
         const reviewedToken = reviewed ? this.conflict!.token : undefined;
-        const captured = new Map<DemoFile, CapturedFile>();
+        const captured = new Map<DemoFile, SaveTicket>();
         const files = { ...this.unloaded };
         const initial = this.editable;
         const batch = this.workspace.captureSaves(initial.map((file) => file.resource.id));
@@ -533,25 +524,22 @@ export class DemoProject {
             changed();
             return;
         }
-        const remember = (file: DemoFile, ticket: SaveTicket) => {
-            captured.set(file, { ticket, buffer: this.workspace.document(file.resource.id).buffer });
-        };
         initial.forEach((file, i) => {
             const ticket = batch.value[i]!;
-            remember(file, ticket);
+            captured.set(file, ticket);
             files[file.name] = ticket.text;
         });
         // A newly opened file was already submitted in the project's stored snapshot.
         const capture = (file: DemoFile) => {
             const late = this.workspace.captureSave(file.resource.id);
-            if (late.status === "done") remember(file, late.value);
+            if (late.status === "done") captured.set(file, late.value);
         };
         this.captureOpenedFile.add(capture);
         this.beginStorage();
         const write = async (expected: string | null) => {
             if (this.disposed) {
                 this.captureOpenedFile.delete(capture);
-                await Promise.all([...captured.values()].map(({ ticket }) => ticket.settle({ kind: "abandoned" })));
+                await Promise.all([...captured.values()].map((ticket) => ticket.settle({ kind: "abandoned" })));
                 return;
             }
             let stored: string | StoredDraft | null | undefined;
@@ -576,17 +564,11 @@ export class DemoProject {
                 this.review = undefined;
             }
             // Files opened during the write share its acknowledgement and retain any later edits.
-            const entries = [...captured.entries()];
-            const late = entries.slice(initial.length).map(([, file]) => file.ticket);
+            const late = [...captured.values()].slice(initial.length);
             const ack = response ?? { kind: "failed" as const, error: new Error("The project save failed.") };
             const additional = await Promise.all(late.map((ticket) => ticket.settle(ack)));
             if (this.disposed) return;
             const results = [...outcomes, ...additional];
-            results.forEach((result, index) => {
-                if (result.kind !== "saved") return;
-                const [file, { buffer }] = entries[index]!;
-                this.baselines.set(file.name, { buffer, version: result.receipt.serverVersion });
-            });
             for (const result of results) if (result.kind === "failed") throw result.error;
             return stored;
         };

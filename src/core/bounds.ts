@@ -40,6 +40,9 @@ export function invalidState(subject: string): never {
     return invalid(subject, Error);
 }
 
+export function throwError(message: string): never {
+    throw new Error(message);
+}
 export function throwDisposed(owner: string): never {
-    throw new Error(owner + " is disposed.");
+    throwError(owner + " is disposed.");
 }

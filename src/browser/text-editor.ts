@@ -6,7 +6,7 @@ import type { NavigationDestination } from "./navigation-controller.ts";
 import { viewUnavailable, completed, done, refused, stale, type Outcome } from "../core/outcome.ts";
 import { resolveControlStrings, type ControlStrings } from "./control-strings.ts";
 import { listenUntil, onAbort } from "./listen.ts";
-import { throwDisposed, clamp, invalidType, invalidRange, isNonNegativeInteger, isPositiveInteger } from "../core/bounds.ts";
+import { throwError, throwDisposed, clamp, invalidType, invalidRange, isNonNegativeInteger, isPositiveInteger } from "../core/bounds.ts";
 import { mountInputCaret } from "./input-caret.ts";
 import { autoClosedPairs } from "./auto-closed-pairs.ts";
 import { automaticIndentation } from "./automatic-indentation.ts";
@@ -101,8 +101,8 @@ export type LocatedRange = Readonly<{ revision: number; from: number; to: number
 type RevealTarget = BufferPosition | LocatedRange | NavigationDestination | Readonly<{ start: BufferPosition; end: BufferPosition }>;
 /** Set scrolling, selection and focus behavior for a destination. */
 export type EditorRevealOptions = Readonly<{ align?: RevealAlignment; select?: boolean; focus?: boolean }>;
-/** Choose the retained view, initial settings, read-only mode and Go to Line prompt at mount. */
-export type TextEditorOptions<State extends TokenizerState = TokenizerState> = Readonly<{ strings?: ControlStrings; ariaLabel?: string; view?: DocumentView; readOnly?: boolean; requestLine?: LinePrompt; settings?: EditorSettings<State> }>;
+/** Choose initial settings, read-only mode and Go to Line prompt at mount. */
+export type TextEditorOptions<State extends TokenizerState = TokenizerState> = Readonly<{ strings?: ControlStrings; ariaLabel?: string; readOnly?: boolean; requestLine?: LinePrompt; settings?: EditorSettings<State> }>;
 /** Read custom formats during the paste event and return a converter for the captured insertion. */
 export type EditorPasteHandler = (data: DataTransfer) => ((insertion: CapturedInsertion) => void) | undefined;
 const editIntents = ["beforeinput", "compositionstart", "paste", "cut"] as const;
@@ -132,19 +132,23 @@ export type TextEditor = Observable<TextEditorSnapshot> & Readonly<{ element: HT
     dispose: () => void }>;
 export type MountedTextEditor = Readonly<{ editor: TextEditor; input: HTMLTextAreaElement; setComparisonRows: MountedViewport["setComparisonRows"] }>;
 
+const retainedViews = new WeakMap<DocumentView, ViewState>();
+
 /** Text editor with bounded native input and virtualized rendering. Native IME qualification is separate. */
-export function mountTextEditor<State extends TokenizerState>(host: HTMLElement, workspace: Workspace, documentId: DocumentId,
+export function mountTextEditor<State extends TokenizerState>(host: HTMLElement, workspace: Workspace, target: DocumentId | DocumentView,
     options: TextEditorOptions<State> = {}): TextEditor {
-    return mountEditor(host, workspace, documentId, options).editor;
+    return mountEditor(host, workspace, target, options).editor;
 }
 
 /** Private pane mount; the comparison capability belongs to this exact editor lifetime. */
-export function mountEditor(host: HTMLElement, workspace: Workspace, documentId: DocumentId,
+export function mountEditor(host: HTMLElement, workspace: Workspace, target: DocumentId | DocumentView,
     options: TextEditorOptions = {}, comparison?: ComparisonPresentation & {
         commands: ReadonlyMap<string, EditorCommand>;
         paneClosed: (editor: TextEditor) => void;
         epoch: () => number | undefined;
     }): MountedTextEditor & { commandScope: ReturnType<typeof createCommandRegistry>["scope"] } {
+    const retained = typeof target !== "string";
+    const documentId = retained ? target.documentId : target;
     const initial = options.settings;
     const matching = (value: boolean | BracketMatchOptions) => value === false ? false : bracketMatchLimits(value === true ? {} : value);
     const classifyWarnings = (value: boolean | CharacterWarningOptions) => value === false ? undefined : new CharacterWarnings(value === true ? {} : value);
@@ -182,7 +186,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
     const readOnly = options.readOnly === true;
     let readOnlyReason: EditRefusedDetail["reason"] | undefined;
     const resource = workspace.resource(documentId);
-    const view = options.view ?? workspace.createDocumentView(documentId);
+    const view = retained ? target : workspace.createDocumentView(documentId);
     const source = workspace.observeDocument(documentId);
     const currentView = view.getSnapshot;
     const currentFolding = view.folding.getSnapshot;
@@ -194,7 +198,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
     try {
         mounted = mountViewport(host, workspace, documentId, { ...options, view }, comparison);
     } catch (error) {
-        if (!options.view) view.dispose();
+        if (!retained) view.dispose();
         throw error;
     }
     const { viewport, bindInput, navigation, setComparisonRows } = mounted;
@@ -1491,7 +1495,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         registerPasteHandler(handler: EditorPasteHandler) {
             notifications.assertWritable();
             if (disposed) throwDisposed("Editor");
-            if (pasteOwner) throw new Error("Remove the existing paste handler before registering another.");
+            if (pasteOwner) throwError("Remove the existing paste handler before registering another.");
             const owner: PasteOwner = { handler }; pasteOwner = owner;
             return function remove() {
                 if (pasteOwner !== owner || notifications.deferCleanup(remove)) return;
@@ -1532,7 +1536,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         },
         registerEditTransform: transform => {
             if (disposed) throwDisposed("Editor");
-            if (editTransform) throw new Error("Remove the existing edit planner before registering another.");
+            if (editTransform) throwError("Remove the existing edit planner before registering another.");
             editTransform = transform; return () => { if (editTransform === transform) editTransform = undefined; };
         },
         reveal,
@@ -1542,6 +1546,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             conflicts }),
         dispose: () => {
             if (disposed || notifications.deferCleanup(editor.dispose)) return;
+            if (retained && live() && resource.getSnapshot().state === "ready") retainedViews.set(view, viewport.captureView());
             disposed = true; activitySnapshot = undefined; editTransform = undefined;
             cancelLineRequest();
             registry.dispose(); brackets!.dispose(); paired.clear(); automaticIndent.clear();
@@ -1571,10 +1576,17 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             inputBinding.dispose();
             viewport.dispose(); cachedSettings = undefined; language = resolveLanguageConfiguration();
             warningOptions = undefined; bracketOptions = false; pasteLineEndings = "local";
-            if (!options.view) view.dispose();
+            if (!retained) view.dispose();
             comparison?.paneClosed(editor);
         } });
-    try { updatePresentation(); }
+    try {
+        updatePresentation();
+        const saved = retained && retainedViews.get(view);
+        if (saved) {
+            editor.restoreView(saved, { selection: "current" });
+            retainedViews.delete(view);
+        }
+    }
     catch (error) { editor.dispose(); throw error; }
     return Object.freeze({ editor, input, setComparisonRows, commandScope: registry.scope });
 }

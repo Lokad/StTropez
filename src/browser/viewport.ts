@@ -1,7 +1,7 @@
 import { observeEditorResource } from "./captured-view.ts";
 import { listenUntil } from "./listen.ts";
 import { editorElement, requireEmptyMount } from "./editor-element.ts";
-import { throwDisposed, clamp, invalidType, invalidRange, isIndex, isNonNegativeInteger, isOffset, isPositiveInteger } from "../core/bounds.ts";
+import { throwError, throwDisposed, clamp, invalidType, invalidRange, isIndex, isNonNegativeInteger, isOffset, isPositiveInteger } from "../core/bounds.ts";
 import { clientBox, cssZoom, minimapWidth, watchViewportStyle } from "./dom-coordinates.ts";
 import { isFocused } from "./dom-focus.ts";
 import { Store, type Observable } from "../core/observable.ts";
@@ -237,7 +237,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
     let settings = viewportSettings(defaultSettings, options.settings);
     const resource = workspace.resource(documentId);
     const view = options.view ?? workspace.createDocumentView(documentId), owner = host.ownerDocument, browserWindow = owner.defaultView;
-    if (!browserWindow) { if (!options.view) view.dispose(); throw new Error("Viewport requires an attached browser document."); }
+    if (!browserWindow) { if (!options.view) view.dispose(); throwError("Viewport requires an attached browser document."); }
     const win = browserWindow;
     const source = workspace.observeDocument(documentId);
     const currentDocument = source.getSnapshot;
@@ -1045,7 +1045,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
     }
     schedule();
     function bindInput(focus: () => void): ViewportInputBinding {
-        if (disposed || !live() || inputOwner) throw new Error("Viewport requires one current input owner.");
+        if (disposed || !live() || inputOwner) throwError("Viewport requires one current input owner.");
         const binding = { composing: false, detach: observe("focus", focus) };
         inputOwner = binding; root.tabIndex = -1; layer.setAttribute("aria-hidden", "true");
         const setComposing = (value: boolean): boolean => {

@@ -258,20 +258,14 @@ import { TextBuffer } from "sttropez";
 
 /** @type {import("sttropez/browser").TextComparison | undefined} */
 let review;
-let baseline = { buffer: workspace.document(file.id).buffer, version: "opened" };
-/** @param {import("sttropez").ComparisonBaseline} next */
-function showSaved(next) {
-    if (baseline.buffer.equals(next.buffer)) return;
-    baseline = next;
-    review?.controller.replaceBaseline(next);
-}
+/** @type {import("sttropez").ComparisonBaseline | "saved"} */
+let baseline = "saved";
 button("Save", async () => {
     const capture = workspace.captureSave(file.id);
     if (capture.status !== "done") {
         output.textContent = capture.status === "refused" ? capture.reason : "Review the current version.";
         return;
     }
-    const buffer = workspace.document(file.id).buffer;
     try {
         const result = await capture.value.run(submission => {
             const stored = readSaved();
@@ -282,10 +276,12 @@ button("Save", async () => {
             return { kind: "saved", serverVersion: submission.text };
         });
         if (result.kind === "conflict") {
-            showSaved({ buffer: TextBuffer.from(result.serverVersion), version: "saved in this tab" });
+            baseline = { buffer: TextBuffer.from(result.serverVersion), version: result.serverVersion };
+            review?.controller.replaceBaseline(baseline);
             output.textContent = "Another view saved first. See Compare saved.";
         } else {
-            showSaved({ buffer, version: String(result.receipt.submission.revision) });
+            baseline = "saved";
+            review?.controller.replaceBaseline(baseline);
             output.textContent = "Saved";
         }
     } catch (error) {
@@ -321,7 +317,7 @@ if (!reviewHost) throw new Error("Missing review container.");
 button("Compare saved", () => {
     if (!checklistReady()) return;
     if (!review) {
-        review = mountTextComparison(reviewHost, workspace, file.id, baseline);
+        review = mountTextComparison(reviewHost, workspace, { working: file.id, baseline });
     }
     review.activePane().focus();
 });
@@ -404,7 +400,7 @@ export function createEditorRef(workspace: Workspace, view: DocumentView) {
     let editor: TextEditor | undefined;
     return (element: HTMLDivElement | null) => {
         editor?.dispose();
-        editor = element ? mountTextEditor(element, workspace, view.documentId, { view }) : undefined;
+        editor = element ? mountTextEditor(element, workspace, view) : undefined;
     };
 }
 

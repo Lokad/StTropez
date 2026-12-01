@@ -1,3 +1,4 @@
+import { throwError } from "../core/bounds.ts";
 import { viewUnavailable, completed, stale, type Outcome } from "../core/outcome.ts";
 import type { TokenizerState } from "./line-tokenizer.ts";
 import { resolveControlStrings, type ControlStrings } from "./control-strings.ts";
@@ -26,11 +27,10 @@ import { builtinKeyPriority, commandRegistration, type EditorCommand, type Edito
 import { createComparisonPanes } from "./comparison-panes.ts";
 import { createCooperativeRunner } from "./cooperative-runner.ts";
 
-/** Set the working view, pane settings, scroll linking and optional review controls. */
+/** Set pane settings, scroll linking and optional review controls. */
 export type TextComparisonOptions<State extends TokenizerState = TokenizerState> = Readonly<{
     ariaLabel?: string;
     workBudget?: number;
-    view?: DocumentView;
     controls?: boolean;
     strings?: ControlStrings;
     scrollLinked?: boolean;
@@ -89,18 +89,29 @@ function inlineChange(line: number, side: "working" | "baseline", hunk: DiffHunk
 }
 
 /** Two independently virtualized panes. Hosts own reference retrieval, acceptance, saving and execution. */
-export function mountTextComparison<State extends TokenizerState>(host: HTMLElement, workspace: Workspace, documentId: DocumentId, baseline: ComparisonBaseline | DocumentId,
+export function mountTextComparison<State extends TokenizerState>(host: HTMLElement, workspace: Workspace,
+    sides: Readonly<{ working: DocumentId | DocumentView; baseline: ComparisonBaseline | DocumentId | "saved" }>,
     options: TextComparisonOptions<State> = {}): TextComparison {
+    const { working: source, baseline } = sides;
+    const view = typeof source === "string" ? undefined : source;
+    const documentId = typeof source === "string" ? source : source.documentId;
     const requestedBudget = options.workBudget ?? 4096;
     validateWorkBudget(requestedBudget, "Comparison");
     requireEmptyMount(host);
     const budget = Math.min(requestedBudget, 4096);
     const strings = resolveControlStrings(options.strings);
     const owner = host.ownerDocument, win = owner.defaultView;
-    if (!win) throw new Error("Comparison requires an attached browser document.");
+    if (!win) throwError("Comparison requires an attached browser document.");
     let display: TextResourceHandle | undefined;
-    const controller = compareText(workspace, documentId, baseline, options, typeof baseline === "string" ? undefined : next =>
-        !!display && workspace.adoptSaved(display.id, { expectedRevision: "latest", text: next.buffer, serverVersion: next.version, history: "reset" }).status === "done");
+    const referenceId = typeof baseline === "string" && baseline !== "saved" ? baseline : null;
+    function projectBaseline(next: ComparisonBaseline): boolean {
+        if (!display) return false;
+        const shown = workspace.savedBaseline(display.id);
+        return shown.buffer === next.buffer && shown.version === next.version
+            || workspace.adoptSaved(display.id, { expectedRevision: "latest", text: next.buffer,
+                serverVersion: next.version, history: "reset" }).status === "done";
+    }
+    const controller = compareText(workspace, documentId, baseline, view ? { view } : {}, referenceId ? undefined : projectBaseline);
     const runner = createCooperativeRunner(win);
     const root = editorElement(owner, "div", "comparison");
     const panes = editorElement(owner, "div", "comparison-panes");
@@ -162,8 +173,8 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
     });
     let workingMount: ReturnType<typeof mountEditor>;
     try {
-        workingMount = mountEditor(workingPane.content, workspace, documentId, {
-            view: controller.view, ...paneOptions, ariaLabel: strings.text("Comparison working source"),
+        workingMount = mountEditor(workingPane.content, workspace, controller.view, {
+            ...paneOptions, ariaLabel: strings.text("Comparison working source"),
         }, presentation("working"));
     }
     catch (error) { root.remove(); host.removeAttribute("data-st-mounted"); controller.dispose(); throw error; }
@@ -237,15 +248,14 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
     function render(): void {
         if (disposed) return; state = comparisonState();
         if (state.baseline && !referenceEditor()) {
-            if (typeof baseline !== "string") display = workspace.createTextResource(workspace.createResourceKey("comparison", "baseline"), "Comparison baseline",
+            if (!referenceId) display = workspace.createTextResource(workspace.createResourceKey("comparison", "baseline"), "Comparison baseline",
                 {
                     value: state.baseline.buffer,
                     serverVersion: state.baseline.version,
                     capabilities: { edit: [], save: false },
                     visibility: "internal",
                 });
-            const referenceId = typeof baseline === "string" ? baseline : display!.id;
-            const mounted = mountEditor(referencePane.content, workspace, referenceId, {
+            const mounted = mountEditor(referencePane.content, workspace, referenceId ?? display!.id, {
                 ariaLabel: strings.text("Comparison baseline source"), readOnly: true, ...paneOptions,
             }, presentation("baseline"));
             commandScopes[1] = mounted.commandScope;
@@ -255,6 +265,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
         } else if (!state.baseline && referenceViewport()) clearReference();
         const nextEpoch = state.baseline?.epoch ?? -1;
         if (epoch !== nextEpoch) {
+            if (display && state.baseline) projectBaseline(state.baseline);
             // An equal saved reference keeps the editor's existing document buffer.
             referenceBuffer = display ? workspace.document(display.id).buffer : state.baseline?.buffer;
             epoch = nextEpoch;
@@ -362,10 +373,9 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
     try {
         render(); setRowsAligned(options.rowsAligned ?? false); setScrollLinked(options.scrollLinked ?? options.rowsAligned ?? false);
         const reference = referenceEditor();
-        if (!reference) throw new Error("Comparison reference expired during mount.");
+        if (!reference) throwError("Comparison reference expired during mount.");
         mounted = true;
         const editors = Object.freeze({ working, reference });
-        const referenceId = typeof baseline === "string" ? baseline : null;
         for (const editor of Object.values(editors)) {
             const stop = editor.view.subscribe(() => { if (activePane() === editor && !disposed) publishState(); });
             onAbort(editor.signal, stop);

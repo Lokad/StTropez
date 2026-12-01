@@ -85,8 +85,7 @@ export class ViewBindings {
             this.referenceGeneration = publication.generation;
             const view = this.retainedView("comparison", this.controller.source.id);
             const presentation = new EditingPresentation(), referencePresentation = new EditingPresentation();
-            const review = mountTextComparison(host, this.controller.workspace, view.documentId,
-                baseline, { ariaLabel: "Source review", view, requestLine: linePrompt(host.ownerDocument) });
+            const review = mountTextComparison(host, this.controller.workspace, { working: view, baseline }, { ariaLabel: "Source review", requestLine: linePrompt(host.ownerDocument) });
             this.review = review;
             scope.defer(() => { if (this.review === review) this.review = undefined; review.dispose(); });
             host.addEventListener(editRefusedEvent, event => {
@@ -283,7 +282,7 @@ export class ViewBindings {
             try {
                 const listeners = new AbortController(); scope.defer(() => listeners.abort());
                 const presentation = new EditingPresentation();
-                const editor = mountTextEditor(host, workspace, documentId, { ariaLabel, view, requestLine: linePrompt(host.ownerDocument) });
+                const editor = mountTextEditor(host, workspace, view, { ariaLabel, requestLine: linePrompt(host.ownerDocument) });
                 scope.defer(editor.dispose);
                 this.attachTools(scope, id, editor, presentation);
                 const original = this.controller.source.id;

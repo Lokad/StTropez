@@ -26,7 +26,7 @@ export function showChanges(
                 ? undefined : `Différence ${selectedHunk + 1} sur ${comparison.hunks.length}`,
         },
     };
-    return mountTextComparison(host, workspace, documentId, baseline, options); // Call dispose() when the review attachment ends.
+    return mountTextComparison(host, workspace, { working: documentId, baseline }, options); // Call dispose() when the review attachment ends.
 }
 ```
 
@@ -40,7 +40,9 @@ previews. A formatter returning `undefined` selects English. Use `controls: fals
 ### Identity and comparison state
 
 Mount by working document ID. Dispose the comparison when its host pane closes or switches documents. A `{ buffer, version }` baseline creates a private read-only document. A `DocumentId` baseline
-follows that workspace document and uses its decimal revision as version.
+follows that workspace document and uses its decimal revision as version. Use `baseline: "saved"` to follow
+what the workspace last loaded, saved or adopted. A pending storage conflict keeps the last acknowledged baseline.
+Use `replaceBaseline(peerCopy)` to review competing text and `replaceBaseline("saved")` to resume following saves.
 
 Read `getSnapshot()` or `subscribe()`. A `ready` result has exact hunks for its `generation`. During a new
 diff, both panes show mapped provisional markers when history permits. A new baseline clears them.

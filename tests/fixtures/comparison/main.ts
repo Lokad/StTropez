@@ -18,9 +18,8 @@ const resource = workspace.createTextResource({ scope: "fixture", resource: "wor
     });
 const customControls = options.get("controls") === "host";
 function mount() {
-    return mountTextComparison(document.querySelector<HTMLElement>("#comparison")!, workspace, resource.id,
-        { buffer: TextBuffer.from("const title = 'Baseline';\r\n// shared separator\r\nconst count = 1;\r\n// shared boundary\r\n  return title;\r\n"),
-            version: fixedRevisions ? "saved-1" : "reference-1" }, { controls: !customControls });
+    return mountTextComparison(document.querySelector<HTMLElement>("#comparison")!, workspace, { working: resource.id, baseline: { buffer: TextBuffer.from("const title = 'Baseline';\r\n// shared separator\r\nconst count = 1;\r\n// shared boundary\r\n  return title;\r\n"),
+            version: fixedRevisions ? "saved-1" : "reference-1" } }, { controls: !customControls });
 }
 const comparison = mount();
 if (fixedRevisions) {

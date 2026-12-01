@@ -33,7 +33,7 @@ const saved = document.querySelector<HTMLOutputElement>("#saved")!;
 const saveReviewed = document.querySelector<HTMLButtonElement>("#save-reviewed")!;
 const adopt = document.querySelector<HTMLButtonElement>("#adopt")!;
 const compareVersions = document.querySelector<HTMLInputElement>("#compare-versions")!;
-let competing: SavedCopy | undefined;
+let competing: (SavedCopy & { buffer: TextBuffer }) | undefined;
 let pending = 0;
 const loseReply = document.querySelector<HTMLInputElement>("#lose-reply")!;
 let closed = false;
@@ -52,7 +52,6 @@ const file = workspace.createTextResource({ scope: "quote", resource: name, vari
 });
 const view = workspace.createDocumentView(file.id);
 const settings = { minimap: true, bracketMatching: true, language: { tabSize: 4, lineComment: "//", folds: {} } };
-let baseline = { buffer: workspace.document(file.id).buffer, version: opened.version };
 const provider = new BrowserLspWorkspace(workspace, {
     workspaceEdits: true,
     connect(signal) {
@@ -68,10 +67,14 @@ let savedReview: ComparisonViewState | undefined;
 function mount(review: boolean) {
     let comparison: TextComparison | undefined;
     if (review) {
-        comparison = mountTextComparison(pane, workspace, file.id, baseline, { view, settings });
+        comparison = mountTextComparison(
+            pane,
+            workspace,
+            { working: view, baseline: competing ?? "saved" },
+            { settings }
+        );
     }
-    const editor =
-        comparison?.panes.working ?? mountTextEditor(pane, workspace, file.id, { ariaLabel: name, view, settings });
+    const editor = comparison?.panes.working ?? mountTextEditor(pane, workspace, view, { ariaLabel: name, settings });
     (comparison ?? editor).commands.register(
         {
             id: "source.save",
@@ -154,27 +157,24 @@ function switchView(review: boolean) {
     if (Boolean(current.comparison) !== review) {
         if (!readyForHostAction()) return;
         const captured = current.comparison?.captureView();
-        const working = captured?.working ?? current.editor.captureView();
         if (captured) savedReview = captured;
         current.dispose();
         current = mount(review);
-        if (!savedReview || current.comparison?.restoreView({ ...savedReview, working }).status !== "done") {
-            current.editor.restoreView(working);
-        }
+        if (savedReview && current.comparison)
+            current.comparison.restoreView(
+                { ...savedReview, working: current.editor.captureView() },
+                { selection: "current" }
+            );
     }
     document.querySelector("#source")!.setAttribute("aria-pressed", String(!review));
     document.querySelector("#changes")!.setAttribute("aria-pressed", String(review));
     focusActivePane();
 }
-function refreshBaseline() {
-    current.comparison?.controller.replaceBaseline(baseline);
-}
 const stopDirty = workspace.onDocumentChange(file.id, showSaveState);
 function presentPeer(copy: SavedCopy) {
     if (competing?.version !== copy.version) {
-        competing = copy;
-        baseline = { buffer: TextBuffer.from(copy.text), version: copy.version };
-        refreshBaseline();
+        competing = { ...copy, buffer: TextBuffer.from(copy.text) };
+        current.comparison?.controller.replaceBaseline(competing);
     }
     current.showReviewSave();
     showSaveState();
@@ -189,7 +189,6 @@ function poll() {
     }
 }
 function save(review?: SaveReview): boolean {
-    const buffer = workspace.document(file.id).buffer;
     const capture = workspace.captureSave(file.id, review);
     if (capture.status !== "done") {
         saved.value =
@@ -227,12 +226,9 @@ function save(review?: SaveReview): boolean {
                 presentPeer(storage.read());
                 if (issuer === current.editor && !current.comparison && !editPending()) switchView(true);
             } else {
-                const { savedValue, serverVersion } = result.receipt;
-                const savedBuffer = savedValue === ticket.text ? buffer : TextBuffer.from(savedValue);
-                competing = undefined;
-                if (!baseline.buffer.equals(savedBuffer)) {
-                    baseline = { buffer: savedBuffer, version: serverVersion };
-                    refreshBaseline();
+                if (competing) {
+                    competing = undefined;
+                    current.comparison?.controller.replaceBaseline("saved");
                 }
                 saved.value = file.metadata.getSnapshot().dirty ? "Saved. Later edits are unsaved." : "Saved";
             }
@@ -257,7 +253,7 @@ function reviewed() {
         !competing ||
         state?.status !== "ready" ||
         !state.working ||
-        state.baseline?.buffer !== baseline.buffer ||
+        state.baseline?.buffer !== competing.buffer ||
         !readyForHostAction()
     )
         return;
@@ -285,13 +281,14 @@ adopt.addEventListener("click", () => {
     const review = reviewed();
     if (!review) return;
     const result = workspace.adoptSaved(file.id, {
-        text: baseline.buffer,
+        text: review.copy.buffer,
         serverVersion: review.copy.version,
         expectedRevision: review.revision,
         history: "record"
     });
     if (result.status === "done") {
         competing = undefined;
+        current.comparison?.controller.replaceBaseline("saved");
         saved.value = "Using saved copy";
         current.showReviewSave();
         current.editor.focus();

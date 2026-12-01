@@ -4,20 +4,20 @@ Editors on the same document share text and Undo. Each view has its own carets, 
 
 ## Use
 
-Load the stylesheet, size the container and supply a `DocumentView` to retain selections and folds.
+Load the stylesheet, size the container and pass a document id or a retained view. The view keeps its selection, folds and scroll when remounted.
 [First editor](getting-started.md#open-the-first-editor)
 
 ```ts
-import type { DocumentId, DocumentView, Workspace } from "sttropez";
+import type { DocumentView, Workspace } from "sttropez";
 import { mountTextEditor } from "sttropez/browser";
 import type { ViewState } from "sttropez/browser";
 
 export function attachSource(
-    host: HTMLElement, workspace: Workspace, documentId: DocumentId,
+    host: HTMLElement, workspace: Workspace,
     view: DocumentView, saved?: ViewState
 ) {
-    const editor = mountTextEditor(host, workspace, documentId, {
-        view, ariaLabel: "Source",
+    const editor = mountTextEditor(host, workspace, view, {
+        ariaLabel: "Source",
         settings: {
             language: { tabSize: 4, insertSpaces: true, lineComment: "//",
                 blockComment: { open: "/*", close: "*/" }, enter: "keep" },

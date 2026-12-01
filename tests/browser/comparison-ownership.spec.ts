@@ -31,18 +31,18 @@ test("independent comparison modules share workspace identity and release retain
             hiddenThroughout &&= state.resources.length === 1 && state.resources[0]!.id === source.id
                 && state.documents.length === 1 && state.documents[0]!.id === source.id;
         });
-        const one = first.mountTextComparison(host, workspace, source.id, baseline, { view, workBudget: 256 });
+        const one = first.mountTextComparison(host, workspace, { working: view, baseline }, { workBudget: 256 });
         const secondHost = document.createElement("section");
         document.body.append(secondHost);
         for (const [occupied, reason] of [[host, "host"], [secondHost, "view"]] as const) {
             try {
-                second.mountTextComparison(occupied, workspace, source.id, baseline, { view });
+                second.mountTextComparison(occupied, workspace, { working: view, baseline });
                 throw new Error("Duplicate mount succeeded");
             } catch (error) {
                 if (!(error instanceof Error && error.message.includes(reason) && error.message.includes("Dispose"))) throw error;
             }
         }
-        const two = second.mountTextComparison(secondHost, workspace, source.id, baseline, { controls: false });
+        const two = second.mountTextComparison(secondHost, workspace, { working: source.id, baseline }, { controls: false });
         const { createFindController } = await import(path + "find.js") as typeof import("../../src/browser/find.ts");
         const { createFoldingController } = await import(path + "tools.js") as typeof import("../../src/browser/index.ts");
         const editor = one.panes.reference, old = workspace.resource(editor.view.documentId), oldLease = workspace.acquire(old.id);
@@ -97,7 +97,7 @@ test("a translated review toolbar shares navigation labels with both panes", asy
         const host = document.body.appendChild(document.createElement("section"));
         host.id = "translated-review";
         let commandLabels: Record<string, string> = { "select-all": "Tout sélectionner" };
-        const review = mountTextComparison(host, workspace, id, { buffer: TextBuffer.from("a\nB\nc"), version: "1" }, {
+        const review = mountTextComparison(host, workspace, { working: id, baseline: { buffer: TextBuffer.from("a\nB\nc"), version: "1" } }, {
             strings: {
                 commandLabel: id => commandLabels[id],
                 text: label => new Map([
@@ -164,7 +164,7 @@ test("a document reference follows edits in its source editor and stays read-onl
         const host = document.createElement("section"); host.id = "follow-document"; document.body.append(host);
         const pane = () => host.appendChild(document.createElement("div"));
         const source = mountTextEditor(pane(), workspace, baseline, { ariaLabel: "Reference source editor" });
-        const review = mountTextComparison(pane(), workspace, working, baseline);
+        const review = mountTextComparison(pane(), workspace, { working, baseline });
         review.setRowsAligned(true);
         review.setScrollLinked(false);
         for (const pane of Object.values(review.panes)) {
@@ -172,10 +172,10 @@ test("a document reference follows edits in its source editor and stays read-onl
         }
         const captured = review.captureView();
         const temporary = pane();
-        const other = mountTextComparison(temporary, workspace, baseline, baseline);
+        const other = mountTextComparison(temporary, workspace, { working: baseline, baseline });
         const restoredToOther = other.restoreView(captured);
         other.dispose();
-        const differentBaseline = mountTextComparison(temporary, workspace, working, working);
+        const differentBaseline = mountTextComparison(temporary, workspace, { working, baseline: working });
         const restored = differentBaseline.restoreView(captured);
         const state = differentBaseline.getSnapshot();
         const partial = { restored, aligned: state.alignment.enabled, linked: state.scrollLinked,
@@ -237,10 +237,10 @@ test("browser comparison work yields with large requested budgets and cancels it
                 const baseline = { buffer: TextBuffer.from("baseline"), version: "one" }, before = workspace.diagnostics();
                 // Clamping must not make invalid public input acceptable or leak a mount.
                 for (const invalid of [255, 256.5, Infinity, NaN]) {
-                    let rejected = false; try { mountTextComparison(host, workspace, source.id, baseline, { workBudget: invalid }); } catch (error) { rejected = error instanceof RangeError; }
+                    let rejected = false; try { mountTextComparison(host, workspace, { working: source.id, baseline }, { workBudget: invalid }); } catch (error) { rejected = error instanceof RangeError; }
                     if (!rejected || host.childElementCount || workspace.diagnostics().leases !== before.leases) throw new Error("Invalid mount budget was accepted or leaked ownership.");
                 }
-                const mounted = mountTextComparison(host, workspace, source.id, baseline, requested === undefined ? {} : { workBudget: requested });
+                const mounted = mountTextComparison(host, workspace, { working: source.id, baseline }, requested === undefined ? {} : { workBudget: requested });
                 try {
                     now = calls = work = 0;
                     const queued = tasks.entries().next().value; if (!queued) throw new Error("Missing comparison work.");
@@ -280,8 +280,7 @@ test("typing below an aligned gap keeps the scrolled row in place on every paint
         const host = document.createElement("section");
         host.style.cssText = "height:300px;width:800px;position:fixed;inset:0";
         document.body.append(host);
-        const comparison = mountTextComparison(host, workspace, source.id,
-            { buffer: TextBuffer.from(rows.join("\n")), version: "saved" }, { rowsAligned: true, controls: false });
+        const comparison = mountTextComparison(host, workspace, { working: source.id, baseline: { buffer: TextBuffer.from(rows.join("\n")), version: "saved" } }, { rowsAligned: true, controls: false });
         const editor = comparison.panes.working, viewport = editor.viewport, line = 40;
         const settle = async () => {
             for (let frame = 0; frame < 120; frame++) {
@@ -341,7 +340,7 @@ test("review highlights survive every typing paint while exact comparison work i
         const workspace = new Workspace(), source = workspace.createTextResource({ scope: "test", resource: "paint", variant: "working" }, "Working", { value: "old\n" + "unchanged\n".repeat(4000) });
         const host = document.createElement("section");
         host.id = "held-comparison"; host.style.height = "540px"; document.body.append(host);
-        const mounted = mountTextComparison(host, workspace, source.id, { buffer: TextBuffer.from("new\n" + "unchanged\n".repeat(4000)), version: "one" });
+        const mounted = mountTextComparison(host, workspace, { working: source.id, baseline: { buffer: TextBuffer.from("new\n" + "unchanged\n".repeat(4000)), version: "one" } });
         await new Promise<void>(resolve => { const stop = mounted.controller.subscribe(() => { if (mounted.controller.getSnapshot().status === "ready") { stop(); resolve(); } }); });
         const exact = mounted.hunkAt(0)!; exact.select();
         mounted.panes.working.view.setSelection({ expectedRevision: 0, selection: { anchor: 1, head: 1 } }); mounted.panes.working.focus();
@@ -392,4 +391,44 @@ test("review highlights survive every typing paint while exact comparison work i
         await expect(preview).toContainText("oZld"); await expect(status.locator("span")).toBeVisible();
         expect(await preview.evaluate(node => window.comparisonPresentation.refresh() && (node as HTMLElement).hidden)).toBe(true);
     } finally { await page.evaluate(() => window.comparisonPresentation.dispose()); }
+});
+
+
+test("saved review follows canonical acknowledgements and adoptions without replacing the pane", async ({ page }) => {
+    const fixture = await page.evaluateHandle(async () => {
+        const path = "/comparison-ownership/";
+        const { Workspace, TextBuffer } = await import(path + "core.js") as typeof import("../../src/index.ts");
+        const { mountTextComparison } = await import(path + "tools.js") as typeof import("../../src/browser/index.ts");
+        const workspace = new Workspace();
+        const file = workspace.createTextResource(workspace.createResourceKey("review", "note"), "Note", { value: "before" });
+        const host = document.body.appendChild(document.createElement("section"));
+        const review = mountTextComparison(host, workspace, { working: file.id, baseline: "saved" });
+        const pane = review.panes.reference;
+        workspace.replaceText(file.id, "draft", { expectedRevision: 0, origin: "human", history: "record" });
+        return {
+            ready: () => review.getSnapshot().canRevert,
+            save: async () => {
+                const shown = review.hunkAt(0)!;
+                const ticket = workspace.captureSave(file.id);
+                if (ticket.status !== "done") throw new Error("Save unavailable.");
+                await ticket.value.run(() => ({ kind: "saved", serverVersion: "1", canonical: "canonical", applyCanonical: false }));
+                return { expired: !shown.revert(), working: workspace.document(file.id).text() };
+            },
+            baseline: () => workspace.document(pane.view.documentId).text(),
+            adopt() {
+                review.controller.replaceBaseline({ buffer: TextBuffer.from("peer"), version: "2" });
+                workspace.adoptSaved(file.id, { expectedRevision: "latest", text: "accepted", serverVersion: "2", history: "record" });
+                const peer = workspace.document(pane.view.documentId).text();
+                review.controller.replaceBaseline("saved");
+                return { peer, stable: pane === review.panes.reference };
+            },
+            dispose() { review.dispose(); workspace.release(file.id); host.remove(); return workspace.diagnostics().views; },
+        };
+    });
+    await expect.poll(() => fixture.evaluate(f => f.ready())).toBe(true);
+    expect(await fixture.evaluate(f => f.save())).toEqual({ expired: true, working: "draft" });
+    await expect.poll(() => fixture.evaluate(f => f.baseline())).toBe("canonical");
+    expect(await fixture.evaluate(f => f.adopt())).toEqual({ peer: "peer", stable: true });
+    await expect.poll(() => fixture.evaluate(f => f.baseline())).toBe("accepted");
+    expect(await fixture.evaluate(f => f.dispose())).toBe(0);
 });

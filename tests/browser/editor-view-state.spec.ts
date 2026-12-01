@@ -12,7 +12,7 @@ test("document mounts own Find, fold discovery and pending insertions across a r
         const view = workspace.createDocumentView(source.id);
         const host = document.createElement("main");
         host.style.height = "240px"; document.body.append(host);
-        const mount = () => mountTextEditor(host, workspace, source.id, { view });
+        const mount = () => mountTextEditor(host, workspace, view);
         const editor = mount(), find = createFindController(editor);
         let reply: (() => void) | undefined, discoverySignal: AbortSignal | undefined;
         editor.configure({ language: { tabSize: 2, folds: (_document, signal, tabSize) => {
@@ -77,11 +77,12 @@ test("a narrower pane keeps a previously visible caret in view and preserves del
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace();
-        const id = workspace.createDocument({ scope: "test", resource: "wide", variant: "working" }, "line", "a".repeat(800));
+        const id = workspace.createDocument({ scope: "test", resource: "wide", variant: "working" }, "line", ("a".repeat(800) + "\n").repeat(60));
         const host = document.createElement("div");
         host.style.cssText = "width:800px;height:180px";
         document.body.append(host);
-        const editor = mountTextEditor(host, workspace, id);
+        const view = workspace.createDocumentView(id);
+        let editor = mountTextEditor(host, workspace, view);
         try {
             const viewport = editor.viewport;
             editor.view.setSelection({ expectedRevision: 0, selection: { anchor: 310, head: 300 } });
@@ -97,21 +98,32 @@ test("a narrower pane keeps a previously visible caret in view and preserves del
             viewport.flush();
             const edge = viewport.element.getBoundingClientRect().right;
             const caret = viewport.coordsAt(300)!.left;
+            const inside = caret < edge && caret > viewport.element.querySelector(".st-viewport-gutter")!.getBoundingClientRect().right;
             const fitted = editor.captureView();
             editor.restoreView(away);
             viewport.flush();
+            const browse = editor.captureView().scrollLeft === away.scrollLeft;
+            viewport.scrollTo({ top: 640 });
+            viewport.flush();
+            const before = editor.captureView();
+            editor.dispose();
+            editor = mountTextEditor(host, workspace, view);
+            editor.viewport.flush();
+            const after = editor.captureView();
             return {
-                inside: caret < edge && caret > viewport.element.querySelector(".st-viewport-gutter")!.getBoundingClientRect().right,
+                inside,
                 moved: fitted.scrollLeft > visible.scrollLeft,
                 stable: fitted.scrollTop === visible.scrollTop && fitted.head === visible.head && fitted.anchor === visible.anchor,
-                browse: editor.captureView().scrollLeft === away.scrollLeft,
+                browse, remount: before.scrollTop > 0 && after.scrollTop === before.scrollTop
+                    && after.scrollLeft === before.scrollLeft && after.head === before.head,
             };
         } finally {
             editor.dispose();
+            view.dispose();
             host.remove();
         }
     });
-    expect(result).toEqual({ inside: true, moved: true, stable: true, browse: true });
+    expect(result).toEqual({ inside: true, moved: true, stable: true, browse: true, remount: true });
 });
 
 test("remounting after edits uses the retained selection, maps a fresh view or clamps older captures", async ({ page }) => {
@@ -123,7 +135,7 @@ test("remounting after edits uses the retained selection, maps a fresh view or c
         const file = workspace.createTextResource({ scope: "test", resource: "restore", variant: "working" }, "Source", { value: "left\nmiddle\nright" });
         const id = file.id, view = workspace.createDocumentView(id);
         const host = document.createElement("main"); host.style.height = "160px"; document.body.append(host);
-        let editor = mountTextEditor(host, workspace, id, { view });
+        let editor = mountTextEditor(host, workspace, view);
         try {
             view.setSelections({ expectedRevision: 0, ranges: [{ anchor: 1, head: 1 }, { anchor: 16, head: 13 }], primary: 1 });
             editor.viewport.flush();
@@ -144,7 +156,7 @@ test("remounting after edits uses the retained selection, maps a fresh view or c
                 { scope: "test", resource: "other", variant: "working" }, "Other", { value: "" }).id } };
             const foreign = editor.restoreView(wrong);
             editor.dispose();
-            editor = mountTextEditor(host, workspace, id, { view });
+            editor = mountTextEditor(host, workspace, view);
             const live = view.getSnapshot().selectionSet, kept = editor.restoreView(saved);
             const retained = live === view.getSnapshot().selectionSet;
             const here = editor.captureView(); view.setSelection({ expectedRevision: 2, selection: { anchor: 1, head: 1 } });

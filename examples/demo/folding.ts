@@ -10,7 +10,12 @@ export const outlineFolds = {
 export function initializeDemoFolds(project: DemoProject, file: DemoFile): void {
     const ranges = project.sample.initialFolds?.[file.name],
         state = file.view.folding.getSnapshot();
-    if (ranges && state.revision === 0 && state.generation === 0 && project.baseline(file).version === "sample")
+    if (
+        ranges &&
+        state.revision === 0 &&
+        state.generation === 0 &&
+        file.resource.metadata.getSnapshot().serverVersion === null
+    )
         file.view.folding.setRanges(state, ranges);
 }
 export function demoFolds(project: DemoProject): FoldDiscovery | typeof outlineFolds {

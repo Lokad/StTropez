@@ -61,9 +61,9 @@ export function readDefaultShortcuts() {
     const folding = createFoldingController(editor, () => []);
     let comparison: ReturnType<typeof mountTextComparison> | undefined;
     try {
-        comparison = mountTextComparison(container, workspace, file.id, {
+        comparison = mountTextComparison(container, workspace, { working: file.id, baseline: {
             buffer: workspace.document(file.id).buffer, version: "saved",
-        });
+        } });
         const rows = new Map<string, { id: string; category: string; keys: readonly string[] }>();
         for (const pane of [editor, comparison.panes.working]) {
             for (const { id, owner, category } of pane.commands.list()) {

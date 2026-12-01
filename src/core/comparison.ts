@@ -1,3 +1,4 @@
+import { throwError } from "./bounds.ts";
 import { emptyList } from "./empty-list.ts";
 import { TextBuffer } from "./text-buffer.ts";
 import { TextDiff } from "./diff.ts";
@@ -6,10 +7,10 @@ import { Store } from "./observable.ts";
 import { validateWorkBudget } from "./kernel-cursor.ts";
 import { mapComparisonHunks } from "./comparison-presentation.ts";
 import type { Observable } from "./observable.ts";
-import type { DocumentId, DocumentSnapshot, DocumentView, ResourceLease, Workspace } from "./workspace.ts";
+import type { DocumentId, DocumentSnapshot, DocumentView, Workspace } from "./workspace.ts";
 import type { SelectionSet } from "./selections.ts";
 
-export type ComparisonBaseline = Readonly<{ buffer: TextBuffer; version: string }>;
+export type ComparisonBaseline = Readonly<{ buffer: TextBuffer; version: string | null }>;
 export type ComparisonSnapshot = Readonly<{
     status: "running" | "ready" | "failed" | "expired" | "disposed";
     generation: number; baseline: (ComparisonBaseline & Readonly<{ epoch: number }>) | null;
@@ -18,7 +19,7 @@ export type ComparisonSnapshot = Readonly<{
     hunks: readonly DiffHunk[]; progress: DiffProgress | null; failure: string | null;
 }>;
 export type ComparisonCapture = Readonly<{
-    baselineEpoch: number; baselineVersion: string; working: DocumentSnapshot; serverVersion: string | null;
+    baselineEpoch: number; baselineVersion: string | null; working: DocumentSnapshot; serverVersion: string | null;
 }>;
 export type ComparisonTicket = Readonly<{
     kind: "refresh" | "accept"; capture: ComparisonCapture; isCurrent: () => boolean;
@@ -33,7 +34,7 @@ export type ComparisonHunk = DiffHunk & Readonly<{ revert: () => boolean }>;
 export type ComparisonController = Observable<ComparisonSnapshot> & Readonly<{
     view: DocumentView; advance: (workBudget?: number) => ComparisonSnapshot;
     hunkAt: (index: number) => ComparisonHunk | undefined;
-    replaceBaseline: (baseline: ComparisonBaseline) => boolean;
+    replaceBaseline: (baseline: ComparisonBaseline | "saved") => boolean;
     beginRefresh: () => ComparisonTicket; beginAcceptance: () => ComparisonTicket; beginReversion: () => ComparisonReversion;
     dispose: () => void;
 }>;
@@ -42,14 +43,15 @@ function baseline(value: ComparisonBaseline, epoch: number): ComparisonBaseline 
 }
 
 /** The browser can project an external reference into a retained document in the same publication. */
-export function compareText(workspace: Workspace, documentId: DocumentId, initial: ComparisonBaseline | DocumentId,
+export function compareText(workspace: Workspace, documentId: DocumentId, initial: ComparisonBaseline | DocumentId | "saved",
     options: Readonly<{ view?: DocumentView; onListenerError?: (error: unknown) => void }> = {},
     projectReference?: (next: ComparisonBaseline) => boolean): ComparisonController {
     const resource = workspace.resource(documentId);
     const document = workspace.document(documentId);
-    const referenceDocument = typeof initial === "string" ? workspace.observeDocument(initial) : undefined;
+    let followSaved = initial === "saved";
+    const referenceDocument = typeof initial === "string" && initial !== "saved" ? workspace.observeDocument(initial) : undefined;
     const fromDocument = (value: DocumentSnapshot, epoch: number) => baseline({ buffer: value.buffer, version: String(value.revision) }, epoch);
-    const initialBaseline = typeof initial === "string" ? fromDocument(workspace.document(initial), 0) : baseline(initial, 0);
+    const initialBaseline = initial === "saved" ? baseline(workspace.savedBaseline(documentId), 0) : typeof initial === "string" ? fromDocument(workspace.document(initial), 0) : baseline(initial, 0);
     if (options.view) workspace.requireView(documentId, options.view);
     const retention = workspace.acquire(documentId);
     let view: DocumentView;
@@ -85,58 +87,63 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
         if (!live()) expire();
         else {
             const current = workspace.document(documentId), previous = state.get(), base = previous.baseline!, followed = referenceDocument?.getSnapshot();
-            if (followed && base.version !== String(followed.revision)) restart(fromDocument(followed, base.epoch + 1), current);
+            const saved = followSaved && workspace.savedBaseline(documentId);
+            if (saved && (base.buffer !== saved.buffer || base.version !== saved.version)) restart(baseline(saved, base.epoch + 1), current);
+            else if (followed && base.version !== String(followed.revision)) restart(fromDocument(followed, base.epoch + 1), current);
             else if (previous.working?.revision !== current.revision) restart(base, current);
         }
     };
-    const stopDocument = workspace.observeDocument(documentId).subscribe(update), stopMetadata = resource.metadata.subscribe(update);
+    const stopDocument = resource.subscribe(update);
     const stopReference = referenceDocument?.subscribe(update);
+    function install(reference: ComparisonBaseline, follow = false): boolean {
+        const next = baseline(reference, state.get().baseline!.epoch + 1);
+        return scope.batch(() => {
+            if (projectReference && !projectReference(next)) return false;
+            followSaved = follow;
+            restart(next, workspace.document(documentId));
+            return true;
+        });
+    }
+    function reserve() {
+        const lease = workspace.acquire(documentId);
+        const finish = () => {
+            if (scope.deferCleanup(finish) || !pending.delete(finish)) return;
+            lease.release();
+        };
+        pending.add(finish);
+        return finish;
+    }
     function begin(kind: "refresh" | "accept"): ComparisonTicket {
         scope.assertWritable();
-        if (referenceDocument) throw new Error("A followed reference changes through its workspace document.");
-        if (!(kind === "accept" ? canAccept() : live())) throw new Error("Comparison command is unavailable.");
+        if (referenceDocument || followSaved) throwError("A followed reference changes through its workspace document.");
+        if (!(kind === "accept" ? canAccept() : live())) throwError("Comparison command is unavailable.");
         const previous = state.get(), reference = previous.baseline!, working = workspace.document(documentId);
         const capture: ComparisonCapture = Object.freeze({ baselineEpoch: reference.epoch, baselineVersion: reference.version,
             working, serverVersion: resource.metadata.getSnapshot().serverVersion });
         const generation = kind === "refresh" ? ++refreshGeneration : ++acceptanceGeneration;
-        const lease: ResourceLease = workspace.acquire(documentId); let finished = false;
-        const finish = () => {
-            if (finished || scope.deferCleanup(finish)) return;
-            lease.release(); finished = true; pending.delete(finish);
-        };
-        pending.add(finish);
-        const isCurrent = () => !finished && live() && state.get().baseline!.epoch === capture.baselineEpoch
+        const finish = reserve();
+        const isCurrent = () => pending.has(finish) && live() && state.get().baseline!.epoch === capture.baselineEpoch
             && generation === (kind === "refresh" ? refreshGeneration : acceptanceGeneration);
         return Object.freeze({ kind, capture, isCurrent, complete: (value: ComparisonBaseline) => {
             scope.assertWritable();
             try {
                 if (!isCurrent() || (kind === "accept" && !canAccept())) return false;
                 // Acceptance always advances to the captured revision, even if more human edits arrived.
-                const next = baseline(kind === "accept" ? { buffer: capture.working.buffer, version: value.version } : value, capture.baselineEpoch + 1);
-                if (kind === "accept" && value.buffer !== capture.working.buffer) throw new Error("Acceptance must use its captured working buffer.");
-                if (!projectReference) { restart(next, workspace.document(documentId)); return true; }
-                return scope.batch(() => {
-                    if (!projectReference(next)) return false;
-                    restart(next, workspace.document(documentId)); return true;
-                });
+                if (kind === "accept" && value.buffer !== capture.working.buffer) throwError("Acceptance must use its captured working buffer.");
+                return install(value);
             } finally { finish(); }
         }, cancel: finish, finish });
     }
     function beginReversion(): ComparisonReversion {
         scope.assertWritable(); const current = state.get();
-        if (!canAccept() || current.status !== "ready" || !current.baseline || !current.working) throw new Error("Comparison reversion is unavailable.");
+        if (!canAccept() || current.status !== "ready" || !current.baseline || !current.working) throwError("Comparison reversion is unavailable.");
         const capture = Object.freeze({ baselineEpoch: current.baseline.epoch, baselineVersion: current.baseline.version,
             working: current.working, serverVersion: resource.metadata.getSnapshot().serverVersion,
             generation: current.generation, selectionSet: view.getSnapshot().selectionSet });
         const refresh = refreshGeneration, acceptance = acceptanceGeneration,
             policy = reversionPolicyGeneration, generation = ++reversionGeneration;
-        const lease = workspace.acquire(documentId); let finished = false;
-        const finish = () => {
-            if (finished || scope.deferCleanup(finish)) return;
-            finished = true; pending.delete(finish); lease.release();
-        };
-        pending.add(finish);
-        const isCurrent = () => !finished && canAccept() && policy === reversionPolicyGeneration && generation === reversionGeneration && refresh === refreshGeneration && acceptance === acceptanceGeneration
+        const finish = reserve();
+        const isCurrent = () => pending.has(finish) && canAccept() && policy === reversionPolicyGeneration && generation === reversionGeneration && refresh === refreshGeneration && acceptance === acceptanceGeneration
             && state.get().generation === capture.generation && workspace.document(documentId).revision === capture.working.revision
             && view.getSnapshot().selectionSet === capture.selectionSet && resource.metadata.getSnapshot().serverVersion === capture.serverVersion;
         return Object.freeze({ kind: "revert", capture, isCurrent, complete: () => {
@@ -179,12 +186,18 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
                 history: { kind: "replace" }, edits: [{ from: hunk.working.from, to: hunk.working.to, insert }],
                 selection: { anchor: hunk.working.from, head: hunk.working.from } }).status === "done";
         } });
-    }, replaceBaseline: value => begin("refresh").complete(value),
+    }, replaceBaseline: value => {
+        scope.assertWritable();
+        if (referenceDocument) throwError("A followed reference changes through its workspace document.");
+        if (!live()) return false;
+        if (value === "saved" && followSaved) return true;
+        return install(value === "saved" ? workspace.savedBaseline(documentId) : value, value === "saved");
+    },
     beginRefresh: () => begin("refresh"), beginAcceptance: () => begin("accept"), beginReversion, dispose: function dispose() {
         if (disposed || scope.deferCleanup(dispose)) return;
         retention.release();
         for (const finish of [...pending]) finish();
-        disposed = true; stopDocument(); stopMetadata(); stopReference?.(); referenceLease?.release(); job?.dispose(); job = undefined;
+        disposed = true; stopDocument(); stopReference?.(); referenceLease?.release(); job?.dispose(); job = undefined;
         if (!options.view) view.dispose();
         publish({ status: "disposed", generation: state.get().generation + 1, baseline: null, working: null, hunks: emptyList, progress: null, failure: null });
         state.close("Comparison");

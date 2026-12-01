@@ -267,7 +267,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`TextComparison`](../src/browser/comparison.ts) | type | Two review panes with hunk navigation and guarded reversion against the captured baseline. |
 | [`TextComparisonDiagnostics`](../src/browser/comparison.ts) | type | Diff step durations and the current scroll and row-alignment state. |
 | [`TextComparisonHunk`](../src/browser/comparison.ts) | type |  |
-| [`TextComparisonOptions`](../src/browser/comparison.ts) | type | Set the working view, pane settings, scroll linking and optional review controls. |
+| [`TextComparisonOptions`](../src/browser/comparison.ts) | type | Set pane settings, scroll linking and optional review controls. |
 | [`TextComparisonSnapshot`](../src/browser/comparison.ts) | type |  |
 | [`TextEditor`](../src/browser/text-editor.ts) | type | One mounted editor with its own input, viewport, commands and lifetime signal. |
 | [`TextEditorActivity`](../src/browser/text-editor.ts) | type |  |
@@ -275,7 +275,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`TextEditorDiagnostics`](../src/browser/text-editor.ts) | type | Input-handler measurements and activity captured when diagnostics are read. |
 | [`TextEditorEdit`](../src/browser/text-editor.ts) | type |  |
 | [`TextEditorEditTransform`](../src/browser/text-editor.ts) | type |  |
-| [`TextEditorOptions`](../src/browser/text-editor.ts) | type | Choose the retained view, initial settings, read-only mode and Go to Line prompt at mount. |
+| [`TextEditorOptions`](../src/browser/text-editor.ts) | type | Choose initial settings, read-only mode and Go to Line prompt at mount. |
 | [`TextEditorSnapshot`](../src/browser/text-editor.ts) | type | The mount’s focus, composition and edit availability. |
 | [`TextViewport`](../src/browser/viewport.ts) | type | The mounted document surface for scrolling, decoration layers and text geometry. |
 | [`TextViewportOptions`](../src/browser/viewport.ts) | type |  |
