@@ -28,7 +28,7 @@ export type { SignatureController, SignatureControllerOptions, SignatureSnapshot
 export type { SignaturePopupOptions } from "./signature-popup.ts";
 export type { HoverPopupAction, HoverPopupOptions } from "./hover-popup.ts";
 export type { NavigationControlOptions } from "./location-chooser.ts";
-export type { NavigationRequest, NavigationKind, NavigationController, NavigationControllerOptions, NavigationPointerLink, NavigationSnapshot, NavigationResult, NavigationChoice, NavigationDestination } from "./navigation-controller.ts";
+export type { NavigationRequest, NavigationKind, NavigationController, NavigationControllerOptions, NavigationPointerLink, NavigationSnapshot, NavigationResult, NavigationChoice, NavigationDestination, NavigationPresentation } from "./navigation-controller.ts";
 export type { HoverController, HoverControllerOptions, HoverDiagnostics, HoverSnapshot } from "./hover-controller.ts";
 export type { CodeActionPopupOptions } from "./code-action-popup.ts";
 export type { CodeActionController, CodeActionControllerOptions, CodeActionSnapshot, CodeActionChoice, CodeActionPreview } from "./code-action-controller.ts";

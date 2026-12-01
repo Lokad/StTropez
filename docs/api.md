@@ -236,6 +236,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`NavigationKind`](../src/browser/navigation-controller.ts) | type |  |
 | [`NavigationOrigin`](../src/browser/navigation-history.ts) | interface |  |
 | [`NavigationPointerLink`](../src/browser/navigation-controller.ts) | interface |  |
+| [`NavigationPresentation`](../src/browser/navigation-controller.ts) | type | A mounted destination, a jump presented by the host, or an unavailable pane. |
 | [`NavigationRequest`](../src/browser/navigation-controller.ts) | interface |  |
 | [`NavigationResult`](../src/browser/navigation-controller.ts) | interface |  |
 | [`NavigationSnapshot`](../src/browser/navigation-controller.ts) | interface |  |

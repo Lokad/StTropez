@@ -76,10 +76,8 @@ export class HostNavigationTools {
                 },
                 openDocument: at => {
                     const id = at.document.documentId, captured = targets.get(id);
-                    const pane = this.host.canCapture(id) && (!captured || this.available(captured))
+                    return this.host.canCapture(id) && (!captured || this.available(captured))
                         ? presentDocument(this.host, id, captured ? [captured] : []) : undefined;
-                    if (!pane) this.publish({ message: "The destination pane is unavailable." });
-                    return pane;
                 },
                 control: {
                     fileLabel: at => workspace.observeDocument(at.document.documentId as DocumentId).getSnapshot()?.title ?? at.document.uri,

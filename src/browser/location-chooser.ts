@@ -6,7 +6,7 @@ import { builtinKeyPriority } from "./command-registry.ts";
 import { choiceRows, moveChoice } from "./choice-rows.ts";
 import { editorElement } from "./editor-element.ts";
 import { viewUnavailable, failed, refused, stale } from "../core/outcome.ts";
-import type { NavigationController, NavigationControllerOptions, NavigationKind, NavigationDestination, NavigationResult } from "./navigation-controller.ts";
+import type { NavigationController, NavigationControllerOptions, NavigationKind, NavigationDestination, NavigationPresentation, NavigationResult } from "./navigation-controller.ts";
 import type { NavigationOrigin } from "./navigation-history.ts";
 import type { TextEditor } from "./text-editor.ts";
 
@@ -47,16 +47,22 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
                 if (navigation.getSnapshot().result === search.result) navigation.cancel();
             };
             const visit = (open: () => boolean) => search.origin ? search.origin.visit(open) : open();
-            const place = (pane: TextEditor | undefined) => {
-                if (!pane) { notice("The destination pane is unavailable."); return false; }
-                return pane.workspace === editor.workspace && pane.reveal({ ...target, to: target.from },
-                    { select: true, focus: true, align: "center-if-outside" }).status === "done";
+            const place = (pane: NavigationPresentation) => {
+                if (pane === "presented") return true;
+                if (pane && !pane.signal.aborted && pane.workspace === editor.workspace) {
+                    const point = pane.view.documentId === target.document.documentId ? { ...target, to: target.from }
+                        : pane.document().language?.uri === target.document.uri ? target.document.buffer.positionAt(target.from) : undefined;
+                    if (point && pane.reveal(point, { select: true, focus: true, align: "center-if-outside" }).status === "done") return true;
+                }
+                const reporter = editor.signal.aborted && pane?.workspace === editor.workspace ? pane : editor;
+                showControlNotice(reporter, strings.text("The destination pane is unavailable."));
+                return false;
             };
             let pending = false;
             try {
                 visit(() => {
                     const pane = editor.view.documentId === target.document.documentId ? editor : options.openDocument?.(target);
-                    if (!pane || !("then" in pane)) return place(pane);
+                    if (!pane || pane === "presented" || !("then" in pane)) return place(pane);
                     pending = true;
                     void pane.then(destination => choice.open(() => visit(() => place(destination)))).catch(error => { if (!disposed && navigation.getSnapshot().result === search.result) notice(error); }).finally(finish);
                     return false;

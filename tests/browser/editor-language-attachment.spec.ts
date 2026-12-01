@@ -134,7 +134,7 @@ test("location jumps stay in the issuing split and recheck a delayed cross-file 
         client.onMessage(message => {
             const packet = JSON.parse(message.toString());
             if (packet.method !== "textDocument/definition") return server.send(message);
-            const position = { line: 0, character: 4 };
+            const position = { line: target.endsWith("unopened") ? 1 : 0, character: 4 };
             client.send(JSON.stringify({ jsonrpc: "2.0", id: packet.id,
                 result: [{ uri: target, range: { start: position, end: { ...position, character: 7 } } }] }));
         });
@@ -155,32 +155,60 @@ test("location jumps stay in the issuing split and recheck a delayed cross-file 
             });
         }
         const local = file("local"), other = file("other");
-        function pane(id: typeof local.documentId) {
+        function pane(id: Parameters<typeof mountTextEditor>[2]) {
             const host = document.body.appendChild(document.createElement("main"));
             host.style.height = "160px";
             return mountTextEditor(host, workspace, id);
         }
-        const sibling = pane(local.documentId), source = pane(local.documentId), destination = pane(other.documentId);
+        const originView = workspace.createDocumentView(local.documentId);
+        const sibling = pane(local.documentId), source = pane(originView), destination = pane(other.documentId);
         const provider = new BrowserLspWorkspace(workspace, {
             connect: signal => openWebSocketTransport("ws://" + location.host + "/lsp-fixture", { signal }),
+            resolveTarget: async uri => uri === "fixture:/unopened" ? { text: "short\nlet foo = 1", languageId: "generic" } : undefined,
         });
         const history = createNavigationHistory(workspace);
         let release: (() => void) | undefined, calls = 0;
+        type Open = "pending" | "replace" | "unavailable" | "wrong" | "present" | "retire";
+        let mode: Open = "pending", replacement: typeof source | undefined;
         const attachment = attachEditorLanguage(source, provider, {
             ...disabled, documents: () => [workspace.document(local.documentId), workspace.document(other.documentId)],
-            navigation: { history, openDocument() {
+            navigation: { history, openDocument(target) {
                 calls++;
+                if (mode === "present" || mode === "retire") {
+                    if (mode === "retire") source.dispose();
+                    return "presented";
+                }
+                if (mode === "wrong") return sibling;
+                if (mode === "unavailable") return undefined;
+                if (mode === "replace") {
+                    replacement = pane(workspace.createTextResource({
+                        key: { scope: "jump", resource: "tab", variant: "working" }, title: "Tab",
+                        text: "a much longer prefix\nnew text", uri: target.document.uri, languageId: "generic",
+                    }).documentId);
+                    return replacement;
+                }
                 return new Promise<typeof source>(resolve => { release = () => resolve(destination); });
             } },
         });
         await provider.connect();
         return {
-            jump: async () => { await attachment.navigation.request({ kind: "definition" }); },
+            jump: async (open: Open = "pending") => { mode = open; await attachment.navigation.request({ kind: "definition" }); },
+            replacementCaret: () => replacement?.caret().offset,
             status: () => ({ calls, back: history.getSnapshot().back,
                 heads: [sibling, source, destination].map(editor => editor.view.getSnapshot().selection.head) }),
             release: () => release?.(),
             cancel: attachment.navigation.cancel,
-            dispose() { source.dispose(); sibling.dispose(); destination.dispose(); provider.dispose(); history.dispose(); },
+            back() {
+                let mounted: typeof source | undefined;
+                const outcome = history.back(destination, view => mounted = pane(view));
+                const offset = mounted?.caret().offset;
+                mounted?.dispose();
+                return { outcome, offset };
+            },
+            dispose() {
+                source.dispose(); sibling.dispose(); destination.dispose(); replacement?.dispose();
+                provider.dispose(); history.dispose(); originView.dispose();
+            },
         };
     }, disabledLanguageFeatures);
     try {
@@ -193,6 +221,22 @@ test("location jumps stay in the issuing split and recheck a delayed cross-file 
         await fixture.evaluate(f => f.jump());
         await fixture.evaluate(f => f.release());
         await expect.poll(() => fixture.evaluate(f => f.status())).toEqual({ calls: 2, back: 2, heads: [0, 4, 4] });
+        target = "fixture:/unopened";
+        await fixture.evaluate(f => f.jump("replace"));
+        expect.soft(await fixture.evaluate(f => f.replacementCaret())).toBe("a much longer prefix\n".length + 4);
+        target = "fixture:/other";
+        await fixture.evaluate(f => f.jump("present"));
+        const notice = page.locator(".st-control-notice");
+        expect.soft(await notice.allTextContents()).toEqual([]);
+        await expect(page.locator(".st-navigation:visible")).toHaveCount(0);
+        expect.soft(await fixture.evaluate(f => f.status().back)).toBe(4);
+        await fixture.evaluate(f => f.jump("wrong"));
+        await expect.soft(notice).toHaveText("The destination pane is unavailable.", { timeout: 800 });
+        await fixture.evaluate(f => f.jump("unavailable"));
+        await expect(notice).toHaveText("The destination pane is unavailable.");
+        await fixture.evaluate(f => f.jump("retire"));
+        expect.soft(await fixture.evaluate(f => f.status().back)).toBe(5);
+        expect(await fixture.evaluate(f => f.back())).toEqual({ outcome: "restored", offset: 4 });
     } finally { await fixture.evaluate(f => f.dispose()); }
 });
 

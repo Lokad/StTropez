@@ -130,15 +130,18 @@ lookup. `request("references", offset, false)` excludes declarations. Use the [l
 
 F12 and Shift+F12 put the caret at a single result and offer a list for several.
 Local results stay in the issuing pane, including when two panes show the same file.
-For other files, return the destination editor from `openDocument`. An asynchronous open rechecks
-the captured choice before moving the caret. Supply `history` to record successful jumps for Back.
+For other files, return the destination editor from `openDocument`. If its document has a different ID
+and the same URI, the chooser uses the line and column from the captured text. An unavailable pane,
+a different URI or a refused reveal displays a notice. A promise rechecks the choice when it settles.
+If the host places the caret itself, return `"presented"` as soon as it accepts the jump, even if the
+tab mounts later. This closes the chooser and records the origin for Back when `history` is supplied.
 
 ```ts
-import { attachEditorLanguage, type TextEditor, type NavigationDestination, type NavigationHistory } from "sttropez/browser";
+import { attachEditorLanguage, type TextEditor, type NavigationControllerOptions, type NavigationHistory } from "sttropez/browser";
 import type { LspWorkspace } from "sttropez/protocol";
 
 export function attachNavigation(editor: TextEditor, provider: LspWorkspace, history: NavigationHistory,
-    openDocument: (destination: NavigationDestination) => Promise<TextEditor | undefined>) {
+    openDocument: NonNullable<NavigationControllerOptions["openDocument"]>) {
     return attachEditorLanguage(editor, provider, { navigation: { history, openDocument } });
 }
 ```

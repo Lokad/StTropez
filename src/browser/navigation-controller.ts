@@ -35,6 +35,8 @@ export interface NavigationResult {
     readonly locationAt: (index: number) => NavigationChoice | undefined;
 }
 export type NavigationKind = "definition" | "references";
+/** A mounted destination, a jump presented by the host, or an unavailable pane. */
+export type NavigationPresentation = TextEditor | "presented" | undefined;
 export interface NavigationRequest {
     readonly kind?: NavigationKind;
     readonly offset?: number;
@@ -53,8 +55,8 @@ export interface NavigationControllerOptions {
     readonly resultLifetime?: "document" | "view";
     /** Enable the built-in control or configure its behavior. */
     readonly control?: boolean | NavigationControlOptions;
-    /** Open another document and return its mounted editor. Local jumps always use the issuing pane. */
-    readonly openDocument?: (target: NavigationDestination) => TextEditor | undefined | Promise<TextEditor | undefined>;
+    /** Return a pane to reveal in, or "presented" when the host handles the jump itself. */
+    readonly openDocument?: (target: NavigationDestination) => NavigationPresentation | Promise<NavigationPresentation>;
     /** Capture the issuing position for Back before looking up the destination. */
     readonly history?: Pick<NavigationHistory, "capture">;
     /** Handle a modifier click through the host's usual definition command. Call request synchronously to reuse its lookup. */
