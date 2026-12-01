@@ -23,7 +23,8 @@ import { graphemeBoundaries, pointAtBoundaries } from "../core/graphemes.ts";
 import { createSelectionSet, normalizeSelectionSet, planSelectionEdits, sameSelectionSet } from "../core/selections.ts";
 import { selectionOccurrences } from "../core/selection-occurrences.ts";
 import type { Affinity } from "../core/positions.ts";
-import type { DocumentId, DocumentSnapshot, DocumentView, DocumentViewSnapshot, EditRequest, PendingInput, Workspace } from "../core/workspace.ts";
+import { paneInput, type DocumentId, type DocumentSnapshot, type DocumentView, type DocumentViewSnapshot,
+    type PendingInput, type Workspace } from "../core/workspace.ts";
 import type { EditKind, Selection } from "../core/history.ts";
 import type { SelectionSet } from "../core/selections.ts";
 import type { BufferPosition, TextBuffer } from "../core/text-buffer.ts";
@@ -510,10 +511,10 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         }
         viewport.revealOffset(offset, { horizontal: "nearest", vertical, affinity: selected.headAffinity ?? "after" });
     }
-    type ApplyOptions = { inputOwner?: PendingInput | undefined; type?: string | undefined; expectedRevision?: number; recoveryText?: string | undefined; commandText?: string;
+    type ApplyOptions = { type?: string | undefined; expectedRevision?: number; recoveryText?: string | undefined; commandText?: string;
         adjustNewlines?: boolean; accepted?: ((edits: readonly TextEdit[]) => void) | undefined; typedText?: string | undefined };
     function apply(edits: readonly TextEdit[], selection: Selection | SelectionSet, kind: EditKind,
-        { inputOwner, type, expectedRevision = revision, recoveryText, adjustNewlines, accepted, typedText,
+        { type, expectedRevision = revision, recoveryText, adjustNewlines, accepted, typedText,
             commandText = recoveryText ?? typedText ?? "" }: ApplyOptions = {}): boolean {
         if (disposed) return false;
         hostInsertion?.cancel();
@@ -550,10 +551,10 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         } else group = undefined;
         committing = true; let applied = false, typedAt: DocumentViewSnapshot | undefined;
         try {
-            const request: EditRequest = { documentId, expectedRevision, origin: "human", edits, view,
+            const request = { documentId, expectedRevision, origin: "human" as const, edits, view, [paneInput]: view,
                 ...("ranges" in selection ? { selectionSet: selection } : { selection }),
                 kind, ...(key ? { group: key } : {}) };
-            const result = inputOwner ? inputOwner.edit(request) : workspace.edit(request);
+            const result = workspace.edit(request);
             applied = result.status === "done";
             if (result.status === "done") {
                 if (accepted && currentDocument().revision === result.value) accepted(edits);
@@ -596,8 +597,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         const to = exactTarget ? Math.max(selected.anchor, selected.head) : edit.from === edit.to ? from : projection.toModel(edit.to);
         const typing = type === "insertText" && !edit.insert.includes("\n"), deleting = type === "deleteContentBackward" || type === "deleteContentForward";
         const kind = typing ? "typing" : deleting ? "delete" : type === "insertCompositionText" ? "composition" : type === "insertFromPaste" ? "paste" : "replace";
-        const options = { inputOwner: kind === "composition" ? compositionInput : undefined,
-            type: typing || deleting ? type : undefined, expectedRevision: captured.revision, commandText: edit.insert,
+        const options = { type: typing || deleting ? type : undefined, expectedRevision: captured.revision, commandText: edit.insert,
             typedText: type === "insertText" || type === "insertCompositionText" ? edit.insert : undefined };
         if (captured.selectionSet.ranges.length > 1 || kind === "paste" && captured.wholeLines && exactTarget) {
             // A native textarea describes one primary target. Replicate only an exact captured
@@ -623,7 +623,8 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         if (disposed) return false; hostInsertion?.cancel(); group = undefined; syncSelection();
         if (input.readOnly) { refresh(); return false; }
         if (!live()) { conflict("expired-view"); refresh(); return false; }
-        const result = workspace[direction]({ documentId, expectedRevision: revision });
+        const request = { documentId, expectedRevision: revision, [paneInput]: view };
+        const result = workspace[direction](request);
         if (result.status === "stale") conflict("stale-revision");
         else if (result.status === "refused" && result.reason !== "history-empty") conflict(result.reason);
         else if (result.status === "done") revealCaret(currentView().selection, "center-if-outside");
@@ -1569,13 +1570,12 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
             if (!canCaptureInsertion()) return;
             syncSelection(); view.folding.revealSelection(currentFolding());
             let captured: CapturedInsertion | undefined;
-            let inputOwner: PendingInput | undefined;
-            captured = captureInsertion(editor, canCaptureInsertion, (plan, expected) => apply(plan.edits, plan.selectionSet, kind, { expectedRevision: expected, inputOwner }),
+            captured = captureInsertion(editor, canCaptureInsertion, (plan, expected) => apply(plan.edits, plan.selectionSet, kind, { expectedRevision: expected }),
                 () => { if (hostInsertion === captured) hostInsertion = undefined;
                     if (pasteOwner && pasteOwner.pending === captured) delete pasteOwner.pending; });
             hostInsertion = captured;
             if (captured) {
-                inputOwner = workspace.beginInput(view);
+                const inputOwner = workspace.beginInput(view);
                 if (!inputOwner) { captured.cancel(); return; }
                 onAbort(captured.signal, inputOwner.dispose);
             }

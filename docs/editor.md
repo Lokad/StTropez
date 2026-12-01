@@ -69,8 +69,9 @@ Select and focus are opt-in, including in read-only panes. `align` accepts `"nea
 ### Input and host commands
 
 Keyboard moves and column selections finish before the next input. A following paste has its own Undo step.
-While a pane holds composition, a captured insertion or Replace All, only that operation can commit to
-the document. Forward user edits and Undo directly to the workspace and handle `input-pending` on refusal.
+While a pane holds composition, a captured insertion or Replace All, it owns input for the document.
+Typing in that pane can interrupt its own replacement. Forward user edits and Undo directly to
+the workspace and handle `input-pending` on refusal.
 Save capture checks the same hold. Use `isEditorIdle(editor)` for a command on one pane.
 Listen for `inputConflictEvent` to recover text rejected by an edit or host transform.
 [Host example](getting-started.md#add-features-to-a-browser-ide)

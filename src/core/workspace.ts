@@ -302,9 +302,11 @@ function replaceDocumentBuffer(before: TextBuffer, text: string | TextBuffer) {
 
 export interface PendingInput {
     readonly view: DocumentView;
-    readonly edit: (request: EditRequest) => EditResult;
     readonly dispose: () => void;
 }
+/** @internal Marks writes from a pane's native input path. Never exposed on public requests. */
+export const paneInput = Symbol();
+type PaneRequest = { readonly [paneInput]?: DocumentView | undefined };
 type ViewRecord = { handle: DocumentView; state: Store<DocumentViewSnapshot>; folds: Store<FoldingSnapshot>; mounted?: boolean;
     deleted?: WeakMap<PositionMapping, readonly FoldRegion[]> };
 type PreparedView = Readonly<{ view: ViewRecord; state: DocumentViewSnapshot; folds: FoldingSnapshot }>;
@@ -525,8 +527,6 @@ export class Workspace {
         if (record.input) return;
         const input: PendingInput = {
             view,
-            edit: request => record.input === input && request.view === view && request.documentId === view.documentId
-                ? singleRevision(this.#applyDocuments([request], undefined, input)) : stale,
             dispose: () => {
                 if (record.input !== input || this.#scope.deferCleanup(input.dispose)) return;
                 delete record.input;
@@ -648,7 +648,7 @@ export class Workspace {
     editDocuments(requests: readonly DocumentEditRequest[]): BatchEditResult {
         return this.#applyDocuments(requests);
     }
-    #applyDocuments(requests: readonly DocumentEditRequest[], action?: (tx: TextTransaction) => void, input?: PendingInput): BatchEditResult {
+    #applyDocuments(requests: readonly (DocumentEditRequest & PaneRequest)[], action?: (tx: TextTransaction) => void): BatchEditResult {
         this.#scope.assertWritable();
         if (!requests.length) invalidRange("transaction documents");
         const ids = new Set<DocumentId>(), first = requests[0]!;
@@ -665,7 +665,7 @@ export class Workspace {
                 || (request.history ?? "record") !== history) throwError("A text transaction has one origin and history policy.");
             const record = this.#records.get(request.documentId);
             if (!record) return refused("missing-document");
-            const refusal = this.#validateEdit(record, request.expectedRevision, request.origin, input); if (refusal) return refusal;
+            const refusal = this.#validateEdit(record, request.expectedRevision, request.origin, request[paneInput]); if (refusal) return refusal;
             const view = request.view === undefined ? undefined : record.views.get(request.view.id);
             if ((request.view && view?.handle !== request.view) || ((request.selection || request.selectionSet) && !view)) throwError("Selection target must be a live view of this document.");
             if (request.selection && request.selectionSet) throwError("Choose a single selection or a selection set.");
@@ -707,19 +707,19 @@ export class Workspace {
     undo(request: HistoryRequest): BatchEditResult { return this.#moveHistory(request, "undo"); }
     /** Reapply an undone history group at the supplied document revision. */
     redo(request: HistoryRequest): BatchEditResult { return this.#moveHistory(request, "redo"); }
-    #moveHistory(request: HistoryRequest, direction: "undo" | "redo"): BatchEditResult {
+    #moveHistory(request: HistoryRequest & PaneRequest, direction: "undo" | "redo"): BatchEditResult {
         this.#scope.assertWritable();
         if (request.source !== undefined && typeof request.source !== "string") invalidType("edit source");
         const record = this.#records.get(request.documentId), origin = request.origin ?? "human";
         if (!record) return refused("missing-document");
-        const refusal = this.#validateEdit(record, request.expectedRevision, origin); if (refusal) return refusal;
+        const refusal = this.#validateEdit(record, request.expectedRevision, origin, request[paneInput]); if (refusal) return refusal;
         const entry = this.#history.peek(request.documentId, direction);
         if (!entry) return refused("history-empty");
         if (!this.#history.available(entry, direction)) return refused("history-blocked");
         for (const change of entry.changes) {
             const participant = this.#records.get(change.documentId as DocumentId);
             if (!participant || participant.buffer !== (direction === "undo" ? change.after : change.before)) return refused("history-blocked");
-            const denied = this.#validateEdit(participant, participant.state.get().revision, origin); if (denied) return denied;
+            const denied = this.#validateEdit(participant, participant.state.get().revision, origin, request[paneInput]); if (denied) return denied;
         }
         const prepared = entry.changes.map(change => {
             const participant = this.#records.get(change.documentId as DocumentId)!, forward = change.mapping;
@@ -787,10 +787,10 @@ export class Workspace {
             if (previous.undoDepth !== next.undoDepth || previous.redoDepth !== next.redoDepth) record.history.set(next, changed);
         }
     }
-    #validateEdit(record: ResourceRecord, revision: number, origin: EditOrigin, input?: PendingInput): EditRefusal | undefined {
+    #validateEdit(record: ResourceRecord, revision: number, origin: EditOrigin, pane?: DocumentView): EditRefusal | undefined {
         const state = record.state.get();
         if (state.state !== "ready") return refused("not-ready");
-        if (record.input && record.input !== input) return refused("input-pending");
+        if (record.input && record.input.view !== pane) return refused("input-pending");
         if (!state.metadata.capabilities.edit.includes(origin)) return readOnlyRefusal;
         if (state.revision !== revision) return stale;
         return undefined;

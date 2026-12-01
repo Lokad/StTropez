@@ -891,26 +891,27 @@ test("moving or typing during Replace all cancels it and leaves the source ready
     await page.locator(".st-find-regex").click();
     await page.locator(".st-find-query").fill("old");
     await page.locator(".st-replacement").fill("new");
-    for (const interruption of ["selection", "typing"]) {
+    for (const interruption of ["selection", "typing", "undo"]) {
         await replace.click();
         await expect.poll(gate.waiting).toBe(1);
         await page.locator("#compare").click();
         if (interruption === "selection") await source.press("End");
         else {
             await source.focus();
-            await page.keyboard.type("x");
+            if (interruption === "typing") await page.keyboard.type("x");
+            else await source.press("Control+z");
         }
         await expect(outcome).toHaveText("main.ts · Replacement cancelled.");
         await expect(outcome).toBeVisible();
         await expect(source).toBeFocused();
         await expect(replace).toBeEnabled();
         await gate.release();
-        await expect(source).toHaveValue(interruption === "selection" ? "old old" : "old oldx");
+        await expect(source).toHaveValue(interruption === "typing" ? "old oldx" : "old old");
         await gate.setHolding(true);
     }
     await gate.setHolding(false);
     await replace.click();
-    await expect(source).toHaveValue("new newx");
+    await expect(source).toHaveValue("new new");
     await expect(outcome).toHaveText("main.ts · Replaced 2 matches.");
 });
 

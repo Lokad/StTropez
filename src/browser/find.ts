@@ -6,7 +6,7 @@ import { emptyList } from "../core/empty-list.ts";
 import { invalidRange, isOffsetRange } from "../core/bounds.ts";
 import { LiteralSearch } from "../core/search.ts";
 import type { TextEditor, TextEditorActivity } from "./text-editor.ts";
-import type { DocumentSnapshot, DocumentView, EditRequest, PendingInput, Workspace } from "../core/workspace.ts";
+import { paneInput, type DocumentSnapshot, type DocumentView, type PendingInput, type Workspace } from "../core/workspace.ts";
 import { unchangedPositionEdges } from "../core/positions.ts";
 import { FindIndex } from "../core/find-index.ts";
 import { LiteralFindRepair } from "./find-index.ts";
@@ -511,9 +511,10 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
                 return refused("no-change");
             }
             const head = range ? range.from + edits[0]!.insert.length : undefined, started = win.performance.now();
-            const edit: EditRequest = { documentId, expectedRevision: state.revision, origin: "human", edits, view: editor.view,
-                ...(head === undefined ? {} : { selection: { anchor: head, head } }), kind: "replace" };
-            const applied = replacementInput ? replacementInput.edit(edit) : workspace.edit(edit);
+            const edit = { documentId, expectedRevision: state.revision, origin: "human" as const, edits, view: editor.view,
+                [paneInput]: replacementInput?.view, ...(head === undefined ? {} : { selection: { anchor: head, head } }),
+                kind: "replace" as const };
+            const applied = workspace.edit(edit);
             stopPlanAuthority?.(); stopPlanAuthority = undefined;
             if (!valid()) return applied.status === "done" ? replaced : stale;
             replaceTransactionMs = win.performance.now() - started;
