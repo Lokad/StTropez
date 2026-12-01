@@ -25,8 +25,10 @@ test("host shortcuts override Find and restore its bindings on disposal", async 
     await bindings.dispose();
 });
 
-async function contrast(element: Locator, property = "color") {
-    return element.evaluate((node, property) => {
+async function contrast(element: Locator, property = "color", descendant = "") {
+    return element.evaluate((root, { property, descendant }) => {
+        const node = descendant ? root.querySelector(descendant) : root;
+        if (!node) throw new Error("Missing contrast sample: " + descendant);
         const ctx = document.createElement("canvas").getContext("2d")!;
         const layers = [];
         for (let el: Element | null = node; el; el = el.parentElement) layers.push(getComputedStyle(el).backgroundColor);
@@ -48,7 +50,7 @@ async function contrast(element: Locator, property = "color") {
         paint(getComputedStyle(node).getPropertyValue(property));
         const text = luminance();
         return (Math.max(text, background) + .05) / (Math.min(text, background) + .05);
-    }, property);
+    }, { property, descendant });
 }
 
 test("a host palette keeps Find, completion and review text legible", async ({ page }) => {
@@ -103,7 +105,8 @@ test("a host palette keeps Find, completion and review text legible", async ({ p
         });
         const summary = page.locator(".st-fold-summary");
         await expect(summary).toBeVisible();
-        expect(await contrast(summary)).toBeGreaterThanOrEqual(4.5);
+        // A repaint can retire the summary between resolving a locator and reading its computed color.
+        expect(await contrast(page.locator("main"), "color", ".st-fold-summary")).toBeGreaterThanOrEqual(4.5);
         await page.goto("/comparison/");
         await page.addStyleTag({ content });
         for (const selector of [".st-comparison h3", ".st-line-numbers span:not([data-current])",
