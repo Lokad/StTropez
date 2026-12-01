@@ -8,7 +8,8 @@ function ownsEditorView(editor: TextEditor) {
 }
 
 export function requireLanguageView(editor: TextEditor): void {
-    if (!ownsEditorView(editor)) throw new Error("Language features require a live document view.");
+    if (editor.signal.aborted) throw new Error("Editor is disposed.");
+    if (!editor.workspace.ownsDocumentView(editor.view)) throw new Error("Language features require a live document view.");
 }
 
 export function isMountedEditor(editor: TextEditor, workspace = editor.workspace): boolean {
@@ -76,13 +77,14 @@ export function captureRequest({ workspace, view, signal }: CaptureOwner,
     if (permission.state !== "ready" || editOrigin !== undefined && !permission.capabilities.edit.includes(editOrigin)) return;
     const selectionSet = view.getSnapshot().selectionSet, folding = view.folding.getSnapshot();
     const lease = workspace.acquire(document.id), abort = new AbortController();
+    const notifications = workspace.createNotificationScope();
     let active = true; const stops: (() => void)[] = [];
     const detach = () => { active = false; for (const stop of stops.splice(0)) stop(); };
     const release = () => { try { lease.release(); } finally { abort.abort(); } };
     const cancel = (deferred = false) => {
         if (!active) return; detach();
-        // Core observer delivery forbids writes, including retention release and host abort handlers.
-        if (deferred) queueMicrotask(release); else release();
+        if (deferred) notifications.afterCommand(release);
+        else if (!notifications.deferCleanup(release)) release();
     };
     const matches = () => {
         return !signal.aborted && lease.active() && workspace.ownsDocumentView(view)

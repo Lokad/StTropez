@@ -273,7 +273,8 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
     const events = new win.EventTarget(), observationStops = new Set<() => void>();
     let inputOwner: { composing: boolean; detach: () => void } | undefined;
     const observe = (type: "render" | "focus", listener: () => void): (() => void) => {
-        if (disposed || !live()) return () => {};
+        if (disposed) throw new Error("Viewport is disposed.");
+        if (!live()) return () => {};
         const invoke = () => { if (!disposed && live()) listener(); };
         const stop = () => { events.removeEventListener(type, invoke); observationStops.delete(stop); };
         events.addEventListener(type, invoke); observationStops.add(stop);
@@ -1180,8 +1181,9 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             visualRows: previous ? renderedIndex.visibleLineCount : 0, paddingRows: paddingRows.size, naturalLineHeight, lastRenderMs,
             scrollTop: top, scrollLeft: left, width, height, gutterWidth, lineHeight, columnWidth, verticalExtent: y.extent, horizontalExtent: x.extent,
             physicalHeight: y.physicalExtent, physicalWidth: x.physicalExtent }),
-        dispose: () => {
-            if (disposed) return; disposed = true; activitySnapshot = undefined; if (frame !== undefined) win.cancelAnimationFrame(frame); frame = undefined;
+        dispose: function dispose() {
+            if (disposed || notifications.deferCleanup(dispose)) return;
+            disposed = true; activitySnapshot = undefined; if (frame !== undefined) win.cancelAnimationFrame(frame); frame = undefined;
             releaseScrollbar(); pressedSummary = undefined;
             decorations.dispose();
             inputOwner?.detach(); inputOwner = undefined;

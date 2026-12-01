@@ -8,7 +8,7 @@ import { automaticIndentation } from "./automatic-indentation.ts";
 import { createVerticalMovement, moved, type VisualColumns } from "./caret-navigation.ts";
 import { clientBox, cssZoom } from "./dom-coordinates.ts";
 import { isFocused } from "./dom-focus.ts";
-import { Store, type Observable, type ObservableListener } from "../core/observable.ts";
+import { Store, type Observable } from "../core/observable.ts";
 import { textDifference } from "../core/changes.ts";
 import { copyCaretLines, planClipboardPaste } from "../core/clipboard-edits.ts";
 import { collapsedLineBlock } from "../core/folding.ts";
@@ -185,7 +185,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
     let disposed = false, composing = false, selecting = false, committing = false;
     const notifications = workspace.createNotificationScope();
     const editorState = new Store<TextEditorSnapshot>(Object.freeze({ focused: false, disabled: false, composing: false, readOnlyReason: null }), notifications);
-    const stateSubscriptions = new Set<() => void>();
+
     function publishState(): void {
         const prior = editorState.get(), focused = !disposed && isFocused(input), disabled = disposed || input.disabled;
         const reason = readOnlyReason ?? null;
@@ -1419,13 +1419,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             characterWarnings: warningOptions?.configuration ?? false });
     };
     const editor: TextEditor = Object.freeze({ element: root, strings, workspace, signal: listeners.signal, view, viewport, decorations: viewport.decorations, focus, activity, bracketMatching: brackets.handle, characterWarnings: warnings.handle,
-        getSnapshot: editorState.observable.getSnapshot,
-        subscribe(listener: ObservableListener) {
-            if (disposed) throw new Error("Editor is disposed.");
-            const unsubscribe = editorState.observable.subscribe(listener);
-            const stop = () => { unsubscribe(); stateSubscriptions.delete(stop); };
-            stateSubscriptions.add(stop); return stop;
-        },
+        ...editorState.observable,
         captureInsertion: (kind = "paste") => {
             hostInsertion?.cancel();
             if (!canCaptureInsertion()) return;
@@ -1437,6 +1431,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             hostInsertion = captured; return captured;
         },
         onEditIntent(listener, signal) {
+            if (disposed) throw new Error("Editor is disposed.");
             const lifetime = signal ? AbortSignal.any([listeners.signal, signal]) : listeners.signal;
             const notify = (event: Event) => listener(event.type as EditorEditIntent);
             for (const kind of editIntents) input.addEventListener(kind, notify, { capture: true, signal: lifetime });
@@ -1444,11 +1439,12 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         },
         registerPasteHandler(handler: EditorPasteHandler) {
             notifications.assertWritable();
-            if (disposed || pasteOwner) throw new Error("Editor is disposed or already owns a paste handler.");
+            if (disposed) throw new Error("Editor is disposed.");
+            if (pasteOwner) throw new Error("Remove the existing paste handler before registering another.");
             const owner: PasteOwner = { handler }; pasteOwner = owner;
-            return () => {
-                if (pasteOwner !== owner) return;
-                notifications.assertWritable(); pasteOwner = undefined;
+            return function remove() {
+                if (pasteOwner !== owner || notifications.deferCleanup(remove)) return;
+                pasteOwner = undefined;
                 const capture = owner.pending; delete owner.pending; capture?.cancel();
             };
         },
@@ -1481,7 +1477,8 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             return true;
         },
         registerEditTransform: transform => {
-            if (disposed || editTransform) throw new Error("Editor is disposed or already owns an edit planner.");
+            if (disposed) throw new Error("Editor is disposed.");
+            if (editTransform) throw new Error("Remove the existing edit planner before registering another.");
             editTransform = transform; return () => { if (editTransform === transform) editTransform = undefined; };
         },
         reveal,
@@ -1490,8 +1487,8 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         getDiagnostics: () => Object.freeze({ ...activity(), inputUnits: input.value.length, inputEvents, lastInputMs, beforeInputEvents, lastBeforeInputMs, keydownEvents, lastKeydownMs,
             conflicts }),
         dispose: () => {
-            if (disposed) return;
-            notifications.assertWritable(); disposed = true; activitySnapshot = undefined; editTransform = undefined;
+            if (disposed || notifications.deferCleanup(editor.dispose)) return;
+            disposed = true; activitySnapshot = undefined; editTransform = undefined;
             cancelLineRequest();
             registry.dispose(); brackets!.dispose(); paired.clear(); automaticIndent.clear();
             caretHistory.length = 0;
@@ -1506,7 +1503,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             if (composing && input.value !== context.text) conflict("composition-detached");
             composing = false;
             publishState();
-            for (const stop of stateSubscriptions) stop();
+            editorState.close("Editor");
             stopDrag();
             textDrag.dispose();
             caretLayer.dispose();

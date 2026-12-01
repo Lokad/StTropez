@@ -11,12 +11,19 @@ export class HostCell<T> {
         this.observable = Object.freeze({
             getSnapshot: () => this.value,
             subscribe: (listener: ObservableListener) => {
-                const subscription = () =>
-                    listener((work) =>
-                        queueMicrotask(() => {
-                            if (this.listeners.has(subscription)) work();
-                        })
-                    );
+                const subscription = () => {
+                    if (!this.listeners.has(subscription)) return;
+                    let retiredSelf = false;
+                    try {
+                        listener((work) =>
+                            queueMicrotask(() => {
+                                if (retiredSelf || this.listeners.has(subscription)) work();
+                            })
+                        );
+                    } finally {
+                        retiredSelf = !this.listeners.has(subscription);
+                    }
+                };
                 this.listeners.add(subscription);
                 return () => {
                     this.listeners.delete(subscription);

@@ -32,7 +32,8 @@ export type FoldingController = Observable<FoldingStatus> & Readonly<{
 export function createFoldingController(editor: TextEditor, discover: FoldDiscovery,
     options: Readonly<{ delayMs?: number; initiallyCollapseGroup?: string }> = {}): FoldingController {
     const { workspace, view } = editor, win = editor.element.ownerDocument.defaultView!;
-    if (editor.signal.aborted || !workspace.ownsDocumentView(view)) throw new Error("Invalid fold discovery view.");
+    if (editor.signal.aborted) throw new Error("Editor is disposed.");
+    if (!workspace.ownsDocumentView(view)) throw new Error("Folding requires a live document view.");
     const delay = options.delayMs ?? 100;
     let initialGroup = options.initiallyCollapseGroup;
     if (!Number.isFinite(delay) || delay < 0) invalidRange("fold discovery delay");
@@ -155,8 +156,7 @@ export function createFoldingController(editor: TextEditor, discover: FoldDiscov
 
     const stopFolds = view.folding.subscribe(() => { if (!disposed) publish(cell.get().status, cell.get().message); });
     const dispose = () => {
-        if (disposed) return;
-        notifications.assertWritable();
+        if (disposed || notifications.deferCleanup(dispose)) return;
         disposed = true;
         for (const registration of registrations) registration.dispose();
         cancel();

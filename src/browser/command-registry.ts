@@ -126,7 +126,10 @@ export function createCommandRegistry(apple: boolean, available: () => boolean, 
         }
     }
     const scope: CommandScope = {
-        conflicts: id => disposed || !!lookup(id),
+        conflicts: id => {
+            if (disposed) throw new Error("Editor is disposed.");
+            return !!lookup(id);
+        },
         bind: (...args) => keymap.bind(...args),
         removeBindings(id) {
             reset();
@@ -215,6 +218,7 @@ export function createCommandRegistry(apple: boolean, available: () => boolean, 
     }
     const keymap: EditorKeymap = Object.freeze({
         bind(keys, id, options) {
+            if (disposed) throw new Error("Editor is disposed.");
             const [first, last] = sequence(keys);
             if (!lookup(id)) throw new Error(`Unknown command: ${id}`);
             const group: Strokes = bindings.get(first) ?? new Map(), choices = group.get(last) ?? [], priority = options?.priority ?? 0;

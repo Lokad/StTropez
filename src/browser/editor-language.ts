@@ -142,8 +142,7 @@ export function attachEditorLanguage<O extends EditorLanguageOptions>(editor: Te
         features[key] = mounts[key](editor, binding.owner, configured, features, options);
     }
     function dispose() {
-        if (disposed) return;
-        scope.assertWritable();
+        if (disposed || scope.deferCleanup(dispose)) return;
         disposed = true;
         for (const command of commands) command.dispose();
         for (const feature of Object.values(features).reverse()) feature.dispose();

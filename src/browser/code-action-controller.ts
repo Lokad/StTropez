@@ -213,7 +213,8 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
         });
     }
     function cancel(): void {
-        scope.assertWritable(); if (disposed) return;
+        const captured = job;
+        if (disposed || scope.deferCancel(() => { if (captured === job) cancel(); })) return;
         const applied = job?.changes?.size;
         finish("idle", applied ? afterEdits("Action command cancelled.", applied) : "");
     }
@@ -260,8 +261,8 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
     });
     editor.onEditIntent(() => { if (job) cancel(); }, events.signal);
     function dispose(): void {
-        if (disposed) return;
-        scope.assertWritable(); cancel(); disposed = true; events.abort(); stopClient(); client.dispose();
+        if (disposed || scope.deferCleanup(dispose)) return;
+        cancel(); disposed = true; events.abort(); stopClient(); client.dispose();
         cell.clearSnapshotListeners();
     }
     const controller = Object.freeze({ request, cancel, dispose, ...controllerObservable(cell, "Code action", () => disposed, scope) });

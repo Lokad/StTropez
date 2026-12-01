@@ -198,14 +198,14 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
         }
     }
     const cancel = () => {
-        notifications.assertWritable(); if (disposed) return;
+        const captured = inspection;
+        if (disposed || notifications.deferCancel(() => { if (captured === inspection) cancel(); })) return;
         release(); publish(idle);
     };
     const stopClient = client.subscribe(changed);
     const intent = editor.onEditIntent(kind => { if (kind === "compositionstart") cancel(); });
     function dispose(): void {
-        if (disposed) return;
-        notifications.assertWritable();
+        if (disposed || notifications.deferCleanup(dispose)) return;
         disposed = true;
         release();
         stopClient();
@@ -219,9 +219,8 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
     if (!options.popup) return controller;
     try {
         const popup = mountHoverPopup(editor, controller, options.popup === true ? {} : options.popup);
-        return Object.freeze({ ...controller, request: popup.request, cancel: popup.cancel, dispose() {
-            if (disposed) return;
-            notifications.assertWritable();
+        return Object.freeze({ ...controller, request: popup.request, cancel: popup.cancel, dispose: function disposePopup() {
+            if (disposed || notifications.deferCleanup(disposePopup)) return;
             popup.dispose();
             dispose();
         } });

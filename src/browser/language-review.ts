@@ -47,7 +47,8 @@ export function languageReview<J extends Job, S>(editor: TextEditor, name: strin
         });
     }
     function cancel() {
-        scope.assertWritable();
+        const captured = active.job;
+        if (scope.deferCancel(() => { if (active.job === captured) cancel(); })) return;
         if (!events.signal.aborted) {
             release();
             reset("idle");
@@ -55,8 +56,7 @@ export function languageReview<J extends Job, S>(editor: TextEditor, name: strin
     }
     function mount(stop: () => void) {
         function dispose() {
-            if (events.signal.aborted) return;
-            scope.assertWritable();
+            if (events.signal.aborted || scope.deferCleanup(dispose)) return;
             events.abort();
             stop();
             release();

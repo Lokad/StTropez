@@ -111,8 +111,7 @@ export function mountOccurrences(editor: TextEditor, owner: LspDocumentOwner,
 
     stops.push(editor.subscribe(refresh));
     const dispose = () => {
-        if (disposed) return;
-        notifications.assertWritable();
+        if (disposed || notifications.deferCleanup(dispose)) return;
         disposed = true;
         cancel();
         layer.dispose();

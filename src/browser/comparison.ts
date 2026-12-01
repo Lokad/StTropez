@@ -338,13 +338,16 @@ export function mountTextComparison(host: HTMLElement, workspace: Workspace, doc
     const unsubscribe = controller.subscribe(() => { state = comparisonState(); changed(); }),
         stopMetadata = workspace.resource(controller.view.documentId).metadata.subscribe(changed);
     function dispose(): void {
-        if (disposed) return; stateScope.assertWritable(); disposed = true; runner.cancel(); scheduled = false;
+        if (disposed || stateScope.deferCleanup(dispose)) return;
+        disposed = true; runner.cancel(); scheduled = false;
         try {
             sharedCommands.clear();
             unsubscribe(); stopMetadata(); scroll.dispose(); alignment.dispose();
             try { clearReference(); } finally { pair.dispose(); working.dispose(); }
         } finally {
-            try { controller.dispose(); } finally { state = comparisonState(); publishState(); stopControls?.(); root.remove(); }
+            try { controller.dispose(); } finally {
+                state = comparisonState(); publishState(); stateStore.close("Comparison"); stopControls?.(); root.remove();
+            }
         }
     }
     try {

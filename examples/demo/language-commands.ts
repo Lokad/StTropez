@@ -40,8 +40,7 @@ export function mountLanguageCommands(
         resume = undefined;
         receive = undefined;
         show("");
-        // Feedback can finish inside a controller notification. Release the lease after delivery.
-        queueMicrotask(source.cancel);
+        source.cancel();
     }
     scope.defer(cancel);
     function capture(signal?: AbortSignal) {

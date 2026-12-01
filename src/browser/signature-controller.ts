@@ -84,7 +84,10 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
         end(afterBlur);
         if (!signal.aborted && cell.get() !== idle) publish(idle);
     }
-    function cancel() { notifications.assertWritable(); dismiss(); }
+    function cancel() {
+        const captured = job;
+        if (!notifications.deferCancel(() => { if (captured === job) cancel(); })) dismiss();
+    }
     function schedule(context: LspSignatureContext, afterTyping?: DocumentViewSnapshot) {
         stopTimer();
         const deadline = win.performance.now() + 5000;
@@ -300,8 +303,7 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
         else if (job) job.typing = liveHelp(job);
     }, signal);
     function dispose() {
-        if (signal.aborted) return;
-        notifications.assertWritable();
+        if (signal.aborted || notifications.deferCleanup(dispose)) return;
         events.abort();
         dismiss();
         client.dispose();

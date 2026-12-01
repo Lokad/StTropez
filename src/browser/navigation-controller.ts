@@ -89,7 +89,13 @@ export function mountNavigation(editor: TextEditor, owner: LspDocumentOwner, opt
         // A document observer cannot release the request's resource leases during delivery.
         queueMicrotask(() => { if (explicit === job) { clearExplicit(); publish("expired"); } });
     };
-    const cancel = () => { if (!events.signal.aborted) { notifications.assertWritable(); leave(); clearExplicit(); publish("idle"); } };
+    const cancel = () => {
+        const captured = explicit, pointer = hover, link = markedLink;
+        if (events.signal.aborted || notifications.deferCancel(() => {
+            if (captured === explicit && pointer === hover && link === markedLink) cancel();
+        })) return;
+        leave(); clearExplicit(); publish("idle");
+    };
     const project = (source: Source) => options.documents?.() ?? [source.document];
     const inside = (offset: number, range: Readonly<{ from: number; to: number }>) => offset >= range.from && offset < range.to;
     const matches = (job: Hover | undefined, hit: DefinitionHit) => job && job.hit.revision === hit.revision && job.source.isCurrent()
@@ -228,7 +234,7 @@ export function mountNavigation(editor: TextEditor, owner: LspDocumentOwner, opt
     }, events.signal, options.linkAt);
     editor.onEditIntent(kind => { if (kind === "compositionstart") cancel(); else if (markedLink) leave(); }, events.signal);
     function dispose() {
-        if (events.signal.aborted) return;
+        if (events.signal.aborted || notifications.deferCleanup(dispose)) return;
         chooser?.dispose();
         events.abort(); stop(); leave(); clearExplicit(); layer.dispose();
         publish("disposed");

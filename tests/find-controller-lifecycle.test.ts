@@ -6,7 +6,7 @@ import { TextBuffer, Workspace } from "../src/index.ts";
 import { findForView } from "../src/browser/find.ts";
 import type { FindHost } from "../src/browser/find.ts";
 
-test("controller and workspace notifications reject cross-owner writes through nested delivery", t => {
+test("controller and workspace notifications reject writes and defer cancellation through nested delivery", async t => {
     const errors: unknown[] = [], workspace = new Workspace({ onListenerError: error => errors.push(error) });
     const documentId = workspace.createDocument({ scope: "find", resource: "notifications", variant: "working" }, "Source", "cat");
     const view = workspace.createDocumentView(documentId), tasks = new Map<number, () => void>();
@@ -30,16 +30,17 @@ test("controller and workspace notifications reject cross-owner writes through n
         other.edit({ documentId: independent, expectedRevision: 0, origin: "human", edits: [{ from: 0, to: 1, insert: "b" }] });
     })];
     try {
-        find.setQuery("cat"); assert.deepEqual(rejected, ["workspace", "comparison", "find"]);
+        find.setQuery("cat"); assert.deepEqual(rejected, ["workspace", "comparison"]);
         assert.equal(workspace.document(documentId).revision, 0); assert.equal(other.document(independent).text(), "b");
         const seen: number[] = [];
         stops.push(workspace.subscribe(() => { seen.push(workspace.document(documentId).revision);
             attempt("after nested workspace", write); attempt("after nested find", () => find.cancel());
         }));
         write(); assert.deepEqual(seen, [1]); assert.equal(find.getSnapshot().revision, 1);
-        assert.deepEqual(rejected, ["workspace", "comparison", "find", "after nested workspace", "after nested find"]);
+        assert.deepEqual(rejected, ["workspace", "comparison", "after nested workspace"]);
         assert.equal(find.getSnapshot().status, "searching"); assert.equal(workspace.document(documentId).text(), "xcat");
-        find.cancel(); assert.equal(find.getSnapshot().status, "cancelled"); assert.equal(comparison.advance().status, "ready");
+        await Promise.resolve();
+        assert.equal(find.getSnapshot().status, "cancelled"); assert.equal(comparison.advance().status, "ready");
         assert.deepEqual(errors, []);
         find.dispose();
         assert.equal(scope.subscriptionCount(), 0);

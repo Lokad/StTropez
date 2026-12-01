@@ -111,7 +111,8 @@ export function createDecorationLayers(current: () => DocumentSnapshot | undefin
     const entries: Entry[] = [];
     let disposed = false;
     function register(options: DecorationLayerOptions): Entry {
-        if (disposed || !live()) throw new Error("Decoration layers require a live view.");
+        if (disposed) throw new Error("Decorations owner is disposed.");
+        if (!live()) throw new Error("Decoration layers require a live view.");
         if (!Number.isFinite(options.order)) invalidRange("decoration order");
         const entry: Entry = { order: options.order, minimap: options.minimap !== false };
         const at = partitionPoint(entries.length, i => entries[i]!.order <= entry.order);

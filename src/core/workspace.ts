@@ -414,7 +414,10 @@ export class Workspace {
         const handle: DocumentView = Object.freeze({ ...state.observable, id: viewId, documentId: id, folding,
             setSelection: (expectedRevision: number, value: Selection) => setSelections(expectedRevision, [value]), setSelections,
             dispose: () => {
-                if (record.views.delete(viewId)) this.#scheduleRelease(record.handle.id);
+                if (this.#scope.deferCleanup(handle.dispose) || !record.views.delete(viewId)) return;
+                state.close("View");
+                folds.close("View");
+                this.#scheduleRelease(id);
             } });
         record.views.set(viewId, { handle, state, folds });
         return handle;
@@ -614,11 +617,12 @@ export class Workspace {
         const record = this.#requireDocument(id), lease = Symbol("resource-lease");
         const preventReload = options.preventReload ?? false;
         record.leases.add(lease); if (preventReload) record.reloadReservations++;
-        return Object.freeze({ resourceId: id, active: () => record.leases.has(lease), release: () => {
-            this.#scope.assertWritable();
-            if (record.leases.delete(lease) && preventReload) record.reloadReservations--;
+        const release = () => {
+            if (this.#scope.deferCleanup(release) || !record.leases.delete(lease)) return;
+            if (preventReload) record.reloadReservations--;
             this.#scheduleRelease(id);
-        } });
+        };
+        return Object.freeze({ resourceId: id, active: () => record.leases.has(lease), release });
     }
     ownership(id: DocumentId): Readonly<{ leases: number; saves: number }> {
         const record = this.#requireDocument(id);
@@ -636,8 +640,7 @@ export class Workspace {
         // Superseding refreshes share the last settled value, even while the resource shows loading.
         record.beforeLoad ??= state;
         const dispose = () => {
-            this.#scope.assertWritable();
-            if (record.loading !== lease) return;
+            if (record.loading !== lease || this.#scope.deferCleanup(dispose)) return;
             const before = record.beforeLoad!;
             delete record.beforeLoad;
             delete record.loading;
@@ -839,9 +842,8 @@ export class Workspace {
     #scheduleRelease(id: DocumentId): void {
         if (!this.#deferredReleases.has(id) || this.#queuedReleases.has(id)) return;
         this.#queuedReleases.add(id);
-        // View disposal can occur during notification. Release after the complete delivery,
-        // and recheck ownership in case a host attached another view before this microtask.
-        void Promise.resolve().then(() => {
+        // A host can acquire another lease before the command finishes.
+        this.#scope.afterCommand(() => {
             this.#queuedReleases.delete(id);
             const discard = this.#deferredReleases.get(id), record = this.#records.get(id);
             if (discard === undefined || !record) return;

@@ -688,7 +688,10 @@ export class LspSession {
         this.#publish(dispose ? "disposed" : "disconnected", error.message);
         if (dispose) for (const stop of [...this.#subscriptions]) this.#release(stop);
     }
-    dispose(): void { if (this.#phase === "disposed") return; this.#scope.assertWritable(); this.#drop(new Error("LSP session disposed."), true); }
+    dispose(): void {
+        if (this.#phase === "disposed" || this.#scope.deferCleanup(() => this.dispose())) return;
+        this.#drop(new Error("LSP session disposed."), true);
+    }
     snapshotOwnership(): Readonly<{ documents: number; remoteDocuments: number; registrations: number; subscriptions: number; scheduledTasks: number; pendingDocumentRequests: number; pendingRequests: number; incomingRequests: number }> {
         const rpc = this.#rpc?.snapshot(); return Object.freeze({ documents: this.#documents.size, remoteDocuments: this.#remote.size, registrations: this.#registrations.size, subscriptions: this.#scope.subscriptionCount(),
             scheduledTasks: this.#pauses.size + Number(!!this.#scheduled), pendingDocumentRequests: this.#documentCalls.size, pendingRequests: rpc?.pendingRequests ?? 0, incomingRequests: rpc?.incomingRequests ?? 0 });

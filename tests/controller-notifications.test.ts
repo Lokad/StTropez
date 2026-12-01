@@ -24,13 +24,14 @@ for (const kind of ["folding", "highlights"] as const) test(`${kind} commands re
         activity: () => ({ disposed: false, input: "idle" }), viewport: { revealRange: () => {} }, focus: () => {} } as unknown as TextEditor;
     const controller = kind === "folding" ? createFoldingController(editor, () => [])
         : attachEditorLanguage(editor, f.provider, { occurrences: {} }).occurrences;
-    const commands = [controller.refresh, controller.dispose];
+    const commands = [controller.refresh];
     if (kind === "folding") commands.push(() => { editor.commands.run("fold.collapse-all"); });
     let attempted = false, rejected = 0, closed = 0;
     const unexpected: unknown[] = [];
     const stop = controller.subscribe(() => {
         if (controller.getSnapshot().status === "disposed") closed++;
         if (attempted) return; attempted = true;
+        controller.dispose();
         for (const command of commands) try { command(); } catch (error) {
             if (error instanceof Error && /Reentrant mutation/.test(error.message)) rejected++; else unexpected.push(error);
         }
@@ -40,6 +41,8 @@ for (const kind of ["folding", "highlights"] as const) test(`${kind} commands re
         const before = controller.getSnapshot(); assert.notEqual(before.status, "disposed");
         f.edit(); assert.notEqual(controller.getSnapshot(), before);
         assert.notEqual(controller.getSnapshot().status, "disposed");
+        await Promise.resolve();
+        assert.equal(controller.getSnapshot().status, "disposed");
     } finally { lifetime.abort(); stop(); layers.dispose(); view.dispose(); }
     assert.equal(controller.getSnapshot().status, "disposed");
     assert.equal(closed, 1);

@@ -37,6 +37,25 @@ test("a coalesced snapshot follow-up can write after delivery while any captured
     replacement();
 });
 
+test("one-shot listeners can schedule work before or after their own unsubscribe", async () => {
+    const errors: unknown[] = [];
+    const scope = new NotificationScope(error => errors.push(error));
+    const store = new Store(0, scope);
+    const seen: string[] = [];
+    const stop = store.observable.subscribe(afterDelivery => {
+        afterDelivery(() => seen.push("first"));
+        stop();
+        afterDelivery(() => seen.push("second"));
+        scope.assertWritable();
+    });
+    scope.publish(store, 1);
+    scope.publish(store, 2);
+    assert.deepEqual(seen, []);
+    await Promise.resolve();
+    assert.deepEqual(seen, ["first", "second"]);
+    assert.match(String(errors[0]), /afterDelivery/);
+});
+
 test("a workspace reports listener exceptions by default and finishes delivery", t => {
     const report = t.mock.method(console, "error", () => {});
     const scope = new Workspace().createNotificationScope(), store = new Store(0, scope);

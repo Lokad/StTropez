@@ -1,7 +1,11 @@
 /** Queue work from the active listener for after the synchronous command and its notifications. */
 export type AfterDelivery = (work: () => void) => void;
 export type ObservableListener = (afterDelivery: AfterDelivery) => void;
-export type Observable<T> = Readonly<{ getSnapshot: () => T; subscribe: (listener: ObservableListener) => () => void }>;
+export type Observable<T> = Readonly<{
+    getSnapshot: () => T;
+    /** The listener can queue writes with afterDelivery, including when it unsubscribes itself. */
+    subscribe: (listener: ObservableListener) => () => void;
+}>;
 type Registration = { active: boolean };
 type Deliveries = Map<ObservableListener, { scope: NotificationScope; registrations: Registration[] }>;
 // Browsers and headless hosts both provide a console without importing platform types.
@@ -26,7 +30,19 @@ export class NotificationScope {
         this.#delivery = (parent && parent.#delivery) ?? { depth: 0, batches: 0, pending: new Map(), following: [], draining: false, activeChain: undefined };
     }
     assertWritable(): void {
-        if (this.#delivery.depth) throw new Error("Reentrant mutation during a read-only callback.");
+        if (this.#delivery.depth) throw new Error("Reentrant mutation during a read-only callback. Queue the write with afterDelivery.");
+    }
+    /** @internal Run teardown after the current command if a read-only callback is active. */
+    deferCleanup(work: () => void): boolean {
+        if (!this.#delivery.depth) return false;
+        this.afterCommand(work);
+        return true;
+    }
+    /** @internal A cancel action can publish again, so it shares the follow-up loop limit. */
+    deferCancel(work: () => void): boolean {
+        if (!this.#delivery.depth) return false;
+        NotificationScope.#queueFollowUp(this, work);
+        return true;
     }
     read<T>(action: () => T): T {
         this.#delivery.depth++;
@@ -44,9 +60,14 @@ export class NotificationScope {
             return;
         }
         chain.scheduled++;
+        scope.afterCommand(work, chain);
+    }
+    /** @internal Queue an ownership check after the command and its notifications. */
+    afterCommand(work: () => void, chain?: FollowUpChain): void {
+        const state = this.#delivery;
         state.following.push(() => {
             state.activeChain = chain;
-            deliver(work, scope.#onListenerError);
+            deliver(work, this.#onListenerError);
         });
         if (state.draining) return;
         state.draining = true;
@@ -81,18 +102,21 @@ export class NotificationScope {
         this.#delivery.depth++;
         try {
             for (const [listener, { scope, registrations }] of listeners) {
-                let delivering = true;
+                const active = () => registrations.some(registration => registration.active);
+                const enteredActive = active();
+                let delivering = true, retiredSelf = false;
                 try {
                     listener(work => {
                         if (!delivering) throw new Error("A follow-up must be requested by the active listener.");
                         NotificationScope.#queueFollowUp(scope, () => {
-                            if (registrations.some(registration => registration.active)) work();
+                            if (retiredSelf || active()) work();
                         });
                     });
                 } catch (error) {
                     reportError(scope.#onListenerError, error);
                 } finally {
                     delivering = false;
+                    retiredSelf = enteredActive && !active();
                 }
             }
         } finally { this.#delivery.depth--; }
@@ -104,11 +128,13 @@ export class Store<T> {
     readonly #subscriptions = new Map<Registration, ObservableListener>();
     #changes?: Set<(listeners: Deliveries) => void>;
     #value: T;
+    #closed?: string;
     readonly #scope: NotificationScope | undefined;
     readonly observable: Observable<T>;
     constructor(value: T, scope?: NotificationScope) {
         this.#value = value; this.#scope = scope;
         this.observable = Object.freeze({ getSnapshot: () => this.#value, subscribe: (listener: ObservableListener) => {
+            if (this.#closed) throw new Error(this.#closed + " is disposed.");
             // Registrations have independent lifetimes even when they share a callback.
             const subscription = { active: true };
             this.#subscriptions.set(subscription, listener);
@@ -118,6 +144,10 @@ export class Store<T> {
                 if (this.#subscriptions.delete(subscription)) this.#scope?.subscriptionChanged(-1);
             };
         } });
+    }
+    close(owner: string): void {
+        this.#closed = owner;
+        this.clearSnapshotListeners();
     }
     clearSnapshotListeners(): void {
         this.#scope?.subscriptionChanged(-this.#subscriptions.size);

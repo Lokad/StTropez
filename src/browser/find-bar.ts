@@ -270,7 +270,9 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         }
     };
     function attach(editor: TextEditor) {
-        if (disposed || editor.signal.aborted || panes.has(editor)) throw new Error("Find bar cannot attach this editor.");
+        if (disposed) throw new Error("Find bar is disposed.");
+        if (editor.signal.aborted) throw new Error("Editor is disposed.");
+        if (panes.has(editor)) throw new Error("This editor is already attached to the Find bar.");
         const events = new AbortController();
         const { signal } = events;
         const owns = () => target === editor && !bar.hidden;
@@ -345,7 +347,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         overlaySize?.disconnect();
         if (placementFrame !== undefined) win.cancelAnimationFrame(placementFrame);
         for (const detach of panes.values()) detach();
-        store.clearSnapshotListeners();
+        store.close("Find bar");
         bar.remove();
     } });
 }

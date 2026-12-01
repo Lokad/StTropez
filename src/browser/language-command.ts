@@ -130,8 +130,7 @@ export function mountLanguageCommands(editor: TextEditor, owner: LspDocumentOwne
     const runner = commandRunner(owner.scope, undefined, snapshots => bindings = owner.replace(bindings, snapshots));
     function cancel() {
         const captured = active;
-        if (!captured) return;
-        scope.assertWritable();
+        if (!captured || scope.deferCancel(() => { if (active === captured) cancel(); })) return;
         active = undefined;
         runner.cancel();
         captured.dispose();
@@ -164,9 +163,8 @@ export function mountLanguageCommands(editor: TextEditor, owner: LspDocumentOwne
         }
     }
     editor.onEditIntent(cancel, events.signal);
-    return Object.freeze({ ...controllerObservable(changes, "Command", () => events.signal.aborted, scope), run, cancel, dispose() {
-        if (events.signal.aborted) return;
-        scope.assertWritable();
+    return Object.freeze({ ...controllerObservable(changes, "Command", () => events.signal.aborted, scope), run, cancel, dispose: function dispose() {
+        if (events.signal.aborted || scope.deferCleanup(dispose)) return;
         events.abort();
         cancel();
         runner.dispose();

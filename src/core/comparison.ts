@@ -100,7 +100,10 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
             working, serverVersion: resource.metadata.getSnapshot().serverVersion });
         const generation = kind === "refresh" ? ++refreshGeneration : ++acceptanceGeneration;
         const lease: ResourceLease = workspace.acquire(documentId); let finished = false;
-        const finish = () => { scope.assertWritable(); if (finished) return; lease.release(); finished = true; pending.delete(finish); };
+        const finish = () => {
+            if (finished || scope.deferCleanup(finish)) return;
+            lease.release(); finished = true; pending.delete(finish);
+        };
         pending.add(finish);
         const isCurrent = () => !finished && live() && state.get().baseline!.epoch === capture.baselineEpoch
             && generation === (kind === "refresh" ? refreshGeneration : acceptanceGeneration);
@@ -128,7 +131,10 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
         const refresh = refreshGeneration, acceptance = acceptanceGeneration,
             policy = reversionPolicyGeneration, generation = ++reversionGeneration;
         const lease = workspace.acquire(documentId); let finished = false;
-        const finish = () => { scope.assertWritable(); if (finished) return; finished = true; pending.delete(finish); lease.release(); };
+        const finish = () => {
+            if (finished || scope.deferCleanup(finish)) return;
+            finished = true; pending.delete(finish); lease.release();
+        };
         pending.add(finish);
         const isCurrent = () => !finished && canAccept() && policy === reversionPolicyGeneration && generation === reversionGeneration && refresh === refreshGeneration && acceptance === acceptanceGeneration
             && state.get().generation === capture.generation && workspace.document(documentId).revision === capture.working.revision
@@ -174,12 +180,13 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
                 selection: { anchor: hunk.working.from, head: hunk.working.from } }).status === "done";
         } });
     }, replaceBaseline: value => begin("refresh").complete(value),
-    beginRefresh: () => begin("refresh"), beginAcceptance: () => begin("accept"), beginReversion, dispose: () => {
-        scope.assertWritable(); if (disposed) return;
+    beginRefresh: () => begin("refresh"), beginAcceptance: () => begin("accept"), beginReversion, dispose: function dispose() {
+        if (disposed || scope.deferCleanup(dispose)) return;
         retention.release();
         for (const finish of [...pending]) finish();
         disposed = true; stopDocument(); stopMetadata(); stopReference?.(); referenceLease?.release(); job?.dispose(); job = undefined;
         if (!options.view) view.dispose();
         publish({ status: "disposed", generation: state.get().generation + 1, baseline: null, working: null, hunks: emptyList, progress: null, failure: null });
+        state.close("Comparison");
     } });
 }

@@ -646,8 +646,7 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
     })];
 
     const dispose = () => {
-        if (disposed) return;
-        scope.assertWritable();
+        if (disposed || scope.deferCleanup(dispose)) return;
         disposed = true;
         editor.signal?.removeEventListener("abort", dispose);
         const notice = planCursor ? cancelledReplacement : noNotice;
@@ -689,9 +688,9 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
             restart(state.query, { wholeWord, matchCase, regularExpression });
             if (refresh) capturePreview();
         },
-        acceptPreview, next, replaceCurrent, replaceAll, cancel: () => {
-            scope.assertWritable();
-            if (disposed) return;
+        acceptPreview, next, replaceCurrent, replaceAll, cancel: function cancel() {
+            const captured = generation;
+            if (disposed || scope.deferCancel(() => { if (generation === captured) cancel(); })) return;
             stop();
             reset({ status: "cancelled", ...notice("cancelled", "Search cancelled.") });
         },

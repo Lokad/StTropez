@@ -607,8 +607,8 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
     }
     let list: ReturnType<typeof mountCompletionList> | undefined;
     const dispose = () => {
-        if (disposed) return;
-        notifications.assertWritable(); disposed = true; snippet = undefined;
+        if (disposed || notifications.deferCleanup(dispose)) return;
+        disposed = true; snippet = undefined;
         for (const registration of registrations) registration.dispose();
         list?.dispose();
         stopTransform(); cancelAuto(); for (const stop of stops) stop();
@@ -645,7 +645,14 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
     } catch (error) { dispose(); throw error; }
     if (autoConnect) connect();
     return Object.freeze({ ...controllerObservable(cell, "Completion", () => disposed, notifications), request: () => request(),
-        cancel: () => { notifications.assertWritable(); if (!disposed) cancel(); }, connect: () => { notifications.assertWritable(); connect(); },
+        cancel: function dismiss() {
+            const captured = job, fields = snippet, intent = inputIntent;
+            if (disposed || notifications.deferCancel(() => {
+                if (captured === job && fields === snippet && intent === inputIntent) dismiss();
+            })) return;
+            cancel();
+        },
+        connect: () => { notifications.assertWritable(); connect(); },
         getDiagnostics: () => Object.freeze({ lastCompletionBeforeInputMs, lastCompletionCommandMs }),
         dispose });
 }

@@ -130,12 +130,13 @@ export function createNavigationHistory(workspace: Workspace): NavigationHistory
     }
     return Object.freeze({
         ...depths.observable, capture, back: travel(back, forward), forward: travel(forward, back),
-        dispose() {
-            scope.assertWritable();
+        dispose: function dispose() {
+            if (disposed || scope.deferCleanup(dispose)) return;
             disposed = true;
             clear(back);
             clear(forward);
             publish();
+            depths.close("Navigation history");
         },
     });
 }

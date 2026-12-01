@@ -575,7 +575,7 @@ export class LspWorkspace {
                 return attach(live.id);
             },
             ensureConnected: async () => { writable(); const generation = scope.generation; await this.connect(); if (!current(generation)) throw cancelledRequest(); },
-            cancel, dispose: () => { if (!scope.active) return; this.#notifications.assertWritable(); scope.close(); },
+            cancel, dispose: () => { if (scope.active && !this.#notifications.deferCleanup(scope.close)) scope.close(); },
             flush: async selected => { writable(); const generation = scope.generation, captured = selected && [...selected];
                 if (captured) {
                     const bindings = captured.map(document => { const entry = handles.get(document); if (!entry) throw staleRequest(); this.#synchronize(entry); return unwrap(document); });
@@ -627,7 +627,8 @@ export class LspWorkspace {
             commandPending: !!this.#command, commandQuarantined: this.getSnapshot().commandRequiresReconnect, protocol: this.#session.snapshotOwnership() });
     }
     dispose(): void {
-        if (this.#disposed) return; this.#notifications.assertWritable(); this.#disposed = true;
+        if (this.#disposed || this.#notifications.deferCleanup(() => this.dispose())) return;
+        this.#disposed = true;
         for (const scope of [...this.#scopes]) scope.close(); for (const entry of [...this.#documents.values()]) this.#closeDocument(entry);
         this.#stopApply?.(); this.#stopDiagnostics?.(); this.#session.dispose(); this.#stopState(); this.#deliver(); for (const stop of [...this.#observers]) stop();
     }

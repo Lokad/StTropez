@@ -83,13 +83,14 @@ export function mountDiagnostic(editor: TextEditor, { scope, binding }: LspDocum
         if (autoConnect) void scope.ensureConnected().catch(error => { if (!disposed) options.onError?.(error); });
     };
     const cancel = () => {
-        notifications.assertWritable();
+        const captured = stop;
+        if (notifications.deferCancel(() => { if (captured === stop) cancel(); })) return;
         stop?.(); stop = undefined; clear();
     };
 
     const dispose = () => {
-        if (disposed) return;
-        notifications.assertWritable(); disposed = true;
+        if (disposed || notifications.deferCleanup(dispose)) return;
+        disposed = true;
         cancel();
 
         layer.dispose();

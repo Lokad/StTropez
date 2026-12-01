@@ -179,8 +179,9 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
                 ...controls, submit: async (name, review) => (await prepare(name, review)).status === "done",
             }, capture, signal, options.popup === true ? {} : options.popup);
         }
-        return Object.freeze({ ...controls, request, cancel() {
-            scope.assertWritable();
+        return Object.freeze({ ...controls, request, cancel: function cancel() {
+            const captured = active.job;
+            if (scope.deferCancel(() => { if (active.job === captured) cancel(); })) return;
             hidePopup?.();
             controls.cancel();
         } });

@@ -325,9 +325,10 @@ export function forwardEdits(workspace: Workspace, uri: string,
 }
 ```
 
-`subscribe(after => …)` and document change and release listeners can call `after(work)` to write after
-delivery. A synchronous write inside a listener throws `Reentrant mutation during a read-only callback.`
-Unsubscribe to cancel queued work. Follow-up chains allow 256 callbacks.
+Snapshot, document change and release listeners receive `afterDelivery(work)`. Use it to write after
+the current command finishes. A one-shot listener can unsubscribe itself and queue work in the same callback.
+Unsubscribing outside the listener cancels its pending work. Follow-up chains allow 256 callbacks.
+Closing a view or releasing a lease inside a listener takes effect after the current command.
 
 `createNotificationScope().batch(action)` groups notifications. Writes survive exceptions. Captured
 callbacks run once in order. For atomic writes use `editDocuments`.
