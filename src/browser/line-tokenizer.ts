@@ -6,7 +6,7 @@ import { createCooperativeRunner } from "./cooperative-runner.ts";
 import type { TextEditor } from "./text-editor.ts";
 import type { InlineDecoration } from "./viewport.ts";
 
-export type TokenizerState = string | number | boolean | null | object;
+export type TokenizerState = string | number | boolean | null;
 export interface LineTokens<State> {
     readonly endState: State;
     readonly decorations: readonly InlineDecoration[];
@@ -14,12 +14,17 @@ export interface LineTokens<State> {
 type CachedRow<State> = LineTokens<State> & { from: number; incoming: State };
 type RowEntry<State> = CachedRow<State> | { incoming: State };
 
-/** A synchronous line lexer with document offsets and immutable state. */
+function checkedState<T extends TokenizerState>(state: T): T {
+    if (state !== null && typeof state !== "string" && typeof state !== "number" && typeof state !== "boolean") {
+        invalidType("tokenizer state");
+    }
+    return state;
+}
+
+/** A synchronous line lexer with document offsets. Return identical immutable states when lexing converges. */
 export interface LineTokenizer<State extends TokenizerState> extends Readonly<{
     /** Return document-offset spans and the state to pass to the next line. */
     tokenize(line: BufferLine, state: State): LineTokens<NoInfer<State>>;
-    /** Required for object states. Return true when both states tokenize subsequent lines identically. */
-    sameState?(a: State, b: State): boolean;
 }> {
     /** Return the incoming lexer state for the first line. */
     readonly initialState: () => State;
@@ -41,40 +46,14 @@ export function attachLineTokenizer<State extends TokenizerState>(editor: TextEd
     let next = 0;
     let requested = -1;
     let scheduled = false;
-    const frozen = typeof options.sameState === "function" && new WeakSet<object>();
-
-    function checkedState(state: State): State {
-        if (state === null || typeof state === "string" || typeof state === "number" || typeof state === "boolean") return state;
-        if (typeof state !== "object") invalidType("tokenizer state");
-        if (!frozen) throw new TypeError("Invalid tokenizer state. Supply sameState for object states.");
-        if (frozen.has(state)) return state;
-        // A persistent stack shares its tail. Visit each new data object once, including shallow-frozen roots.
-        const graph = new Set<object>([state]);
-        for (const node of graph) {
-            Object.freeze(node);
-            for (const key of Reflect.ownKeys(node)) {
-                const child: unknown = Object.getOwnPropertyDescriptor(node, key)?.value;
-                if (child !== null && typeof child === "object" && !frozen.has(child)) graph.add(child);
-            }
-        }
-        for (const node of graph) frozen.add(node);
-        return state;
-    }
-
-    function equivalent(a: State, b: State): boolean {
-        if (Object.is(a, b)) return true;
-        if (!(a !== null && typeof a === "object" || b !== null && typeof b === "object")) return false;
-        try { return options.sameState!(a, b); }
-        catch (error) { notifications.report(error); return false; }
-    }
 
     function lex(index: number, state: State) {
         const source = document!;
         const line = source.buffer.line(index);
         let tokenized: LineTokens<State>;
         try {
-            const { endState, decorations } = options.tokenize(line, state);
-            tokenized = { endState: checkedState(endState), decorations };
+            tokenized = options.tokenize(line, state);
+            checkedState(tokenized.endState);
         }
         catch (error) {
             notifications.report(error);
@@ -93,9 +72,8 @@ export function attachLineTokenizer<State extends TokenizerState>(editor: TextEd
             notifications.report(error);
             return;
         }
-        const cached = rows[next], source = document;
-        const reuse = cached && "endState" in cached && equivalent(state, cached.incoming);
-        if (source === document && (reuse || lex(next, state))) next++;
+        const cached = rows[next];
+        if (cached && "endState" in cached && Object.is(state, cached.incoming) || lex(next, state)) next++;
     }
 
     function schedule() {

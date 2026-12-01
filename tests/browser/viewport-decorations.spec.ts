@@ -207,31 +207,15 @@ test("a failed tokenizer seed retries on edit and an offscreen lexer exception p
             } } });
             editor.reveal({ line: 0, column: 0 });
             editor.viewport.flush();
-            const missingEquality = errors.pop();
-            for (const nested of [false, true]) {
-                editor.configure({ language: { tokenizer: {
-                    initialState: () => ({ depth: 0, stack: [0] }),
-                    sameState: (a, b) => a.depth === b.depth,
-                    tokenize(line, state) {
-                        "use strict";
-                        if (line.from === 0) {
-                            if (nested) state.stack.push(1);
-                            else state.depth++;
-                        }
-                        return { endState: state, decorations: [] };
-                    },
-                } } });
-                editor.viewport.flush();
-            }
-            return { plain, painted, missingEquality, errors };
+            return { plain, painted, errors };
         } finally {
             editor.dispose();
             host.remove();
         }
     });
-    expect(result).toMatchObject({ plain: "body", painted: "body", missingEquality: expect.stringContaining("sameState") });
-    expect(result.errors).toEqual(["Error: seed", "Error: row",
-        expect.stringMatching(/TypeError:.*read only/i), expect.stringMatching(/TypeError:.*extensible/i)]);
+    expect(result).toEqual({ plain: "body", painted: "body", errors: [
+        "Error: seed", "Error: row", "TypeError: Invalid tokenizer state.",
+    ] });
 });
 
 test("a distant pane receives the correct incoming lexical state after editing or reloading its document", async ({ page }) => {
@@ -247,13 +231,12 @@ test("a distant pane receives the correct incoming lexical state after editing o
         document.body.append(host);
         const editor = mountTextEditor(host, workspace, file.documentId);
         const reads: number[] = [];
-        editor.configure({ language: { tokenizer: {
-            initialState: () => ({ inside: false }),
-            sameState: (a, b) => a.inside === b.inside,
-            tokenize(line, state) {
+        editor.configure<boolean>({ language: { tokenizer: {
+            initialState: () => false,
+            tokenize(line, inside) {
                 reads.push(line.from);
-                const inside = line.text.startsWith("/*") || state.inside && !line.text.startsWith("*/");
-                return { endState: { inside }, decorations: [{ from: line.from, to: line.to, className: inside ? "block" : "plain" }] };
+                const endState = line.text.startsWith("/*") || inside && !line.text.startsWith("*/");
+                return { endState, decorations: [{ from: line.from, to: line.to, className: endState ? "block" : "plain" }] };
             },
         } } });
         async function waitForPaint(className: string) {

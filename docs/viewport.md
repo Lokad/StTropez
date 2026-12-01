@@ -86,23 +86,34 @@ order. Later layers can override custom properties. CSS determines class precede
 
 ### Color lines with a stateful lexer
 
-Set `settings.language.tokenizer` to color every pane using the language. String, number, boolean and
-null states compare with `Object.is`. For object states, supply `sameState(a, b)`. Identity matches
-immediately. Equal states let the editor reuse unchanged tokens after an edit.
-The editor freezes received objects and their nested data properties. Return a fresh state when it changes.
-Keep Map and Set contents and private fields immutable yourself. [Structured tokenizer example](getting-started.md#plug-in-a-standalone-tokenizer)
+Set `settings.language.tokenizer` to color every pane using the language. Return a string, number,
+boolean or null as the next line’s state. Equal states let the editor reuse unchanged tokens.
 The editor advances toward a distant viewport or minimap in small tasks. Each lexer call is synchronous.
+
+This lexer marks mismatched closing brackets. It carries the expected closers across lines as a string.
+Reading `([` produces the key `)]`. A later `]` pops the stack back to `)`.
 
 ```ts
 import type { LanguageConfiguration } from "sttropez/browser";
 
-export const fencedBlocks: LanguageConfiguration<boolean> = {
+export const brackets: LanguageConfiguration<string> = {
     tokenizer: {
-        initialState: () => false,
-        tokenize(line, inside) {
-            const fence = line.text.startsWith("~~~");
-            return { endState: fence ? !inside : inside, decorations: inside || fence
-                ? [{ from: line.from, to: line.to, className: "host-code-block" }] : [] };
+        initialState: () => "",
+        tokenize(line, closers) {
+            const decorations = [];
+            for (let i = 0; i < line.text.length; i++) {
+                const ch = line.text[i];
+                if (ch === "(") closers += ")";
+                if (ch === "[") closers += "]";
+                if (ch !== ")" && ch !== "]") continue;
+                if (closers.endsWith(ch)) {
+                    closers = closers.slice(0, -1);
+                } else {
+                    const from = line.from + i;
+                    decorations.push({ from, to: from + 1, className: "host-mismatched-bracket" });
+                }
+            }
+            return { endState: closers, decorations };
         },
     },
 };

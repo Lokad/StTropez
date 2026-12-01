@@ -218,7 +218,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`LineClass`](../src/browser/viewport.ts) | type |  |
 | [`LineDecorator`](../src/browser/viewport.ts) | type | Return decorations for one requested fragment using absolute document offsets. |
 | [`LinePrompt`](../src/browser/text-editor.ts) | type | Ask the host for a one-based line number and cancel the prompt if its target expires. |
-| [`LineTokenizer`](../src/browser/line-tokenizer.ts) | interface | A synchronous line lexer with document offsets and immutable state. |
+| [`LineTokenizer`](../src/browser/line-tokenizer.ts) | interface | A synchronous line lexer with document offsets. |
 | [`LineTokens`](../src/browser/line-tokenizer.ts) | interface |  |
 | [`LocatedRange`](../src/browser/text-editor.ts) | interface |  |
 | [`LspHighlightSnapshot`](../src/browser/lsp-highlights.ts) | interface |  |
