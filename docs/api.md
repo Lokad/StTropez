@@ -219,15 +219,12 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`InlineDecoration`](../src/browser/viewport.ts) | type |  |
 | [`InputConflictDetail`](../src/browser/input-events.ts) | type | A recovery notification, not permission to apply an edit. |
 | [`isEditorIdle`](../src/browser/captured-view.ts) | function | A mounted, enabled editor with no composition, insertion or replacement in progress. |
-| [`LanguageCommands`](../src/browser/language-command.ts) | type |  |
 | [`LanguageConfiguration`](../src/browser/text-editor.ts) | type | Editing rules, line coloring and fold discovery shared by the panes that display a language. |
 | [`LineClass`](../src/browser/viewport.ts) | type |  |
 | [`LineDecorator`](../src/browser/viewport.ts) | type | Return decorations for one requested fragment using absolute document offsets. |
 | [`LinePrompt`](../src/browser/text-editor.ts) | type | Ask the host for a one-based line number and cancel the prompt if its target expires. |
 | [`LineTokenizer`](../src/browser/line-tokenizer.ts) | type | A synchronous line lexer with document offsets. |
 | [`LocatedRange`](../src/browser/text-editor.ts) | type |  |
-| [`LocationChooserOptions`](../src/browser/location-chooser.ts) | type |  |
-| [`LspHighlightController`](../src/browser/lsp-highlights.ts) | type |  |
 | [`LspHighlightSnapshot`](../src/browser/lsp-highlights.ts) | type |  |
 | [`mountFindBar`](../src/browser/find-bar.ts) | function | Mount outside the editor subtree. |
 | [`mountTextComparison`](../src/browser/comparison.ts) | function | Two independently virtualized panes. |
@@ -235,12 +232,14 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`NavigationChoice`](../src/browser/navigation-controller.ts) | type |  |
 | [`NavigationController`](../src/browser/navigation-controller.ts) | type |  |
 | [`NavigationControllerOptions`](../src/browser/navigation-controller.ts) | type |  |
+| [`NavigationControlOptions`](../src/browser/location-chooser.ts) | type |  |
 | [`NavigationDestination`](../src/browser/navigation-controller.ts) | type |  |
 | [`NavigationHistory`](../src/browser/navigation-history.ts) | type |  |
 | [`NavigationOrigin`](../src/browser/navigation-history.ts) | type |  |
 | [`NavigationPointerLink`](../src/browser/navigation-controller.ts) | type |  |
 | [`NavigationResult`](../src/browser/navigation-controller.ts) | type |  |
 | [`NavigationSnapshot`](../src/browser/navigation-controller.ts) | type |  |
+| [`OccurrencesController`](../src/browser/lsp-highlights.ts) | type |  |
 | [`openWebSocketTransport`](../src/browser/lsp-websocket.ts) | function | Host-owned, text-message JSON-RPC framing. |
 | [`Outcome`](../src/core/outcome.ts) | type | Result of a command or request against a captured workspace or view. |
 | [`OverlayAnchor`](../src/browser/anchored-overlay.ts) | type |  |
@@ -260,6 +259,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`ResolvedEditorSettings`](../src/browser/text-editor.ts) | type |  |
 | [`RevealAlignment`](../src/browser/viewport.ts) | type |  |
 | [`RevealOptions`](../src/browser/viewport.ts) | type |  |
+| [`ServerCommands`](../src/browser/language-command.ts) | type |  |
 | [`SignatureController`](../src/browser/signature-controller.ts) | type |  |
 | [`SignatureControllerOptions`](../src/browser/signature-controller.ts) | type |  |
 | [`SignaturePopupOptions`](../src/browser/signature-popup.ts) | type |  |

@@ -142,7 +142,7 @@ for (const custom of [false, true]) test(`${custom ? "host" : "built-in"} review
         expect(reserved).toBe(true); await expect(status).toContainText(/change 2 of 3/i);
         await page.evaluate(() => {
             const keys = window.comparisonFixture.review.panes.reference.keymap;
-            keys.unbind("F7"); keys.bind("Alt+j", "comparison.nextChange");
+            keys.unbind("F7"); keys.bind("Alt+j", "comparison.next-change");
         });
         await next.hover(); await expect(next).toHaveAttribute("title", /Alt\+j/);
         await reference.press("F7"); await expect(status).toContainText(/change 2 of 3/i);
@@ -150,7 +150,7 @@ for (const custom of [false, true]) test(`${custom ? "host" : "built-in"} review
         await reference.press("Shift+F7"); await expect(status).toContainText(/change 2 of 3/i);
         await expect(reference).toBeFocused();
         await working.press("Control+Home");
-        expect(await page.evaluate(() => window.comparisonFixture.review.panes.reference.commands.run("comparison.nextChange"))).toBe(true);
+        expect(await page.evaluate(() => window.comparisonFixture.review.panes.reference.commands.run("comparison.next-change"))).toBe(true);
         await expect(working).toBeFocused(); await expect(status).toContainText(/change 3 of 3/i);
         await rows("baseline").nth(1).click({ position: { x: 6, y: 8 } });
     }

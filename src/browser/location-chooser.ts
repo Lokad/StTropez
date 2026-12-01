@@ -11,7 +11,7 @@ import type { NavigationOrigin } from "./navigation-history.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 type Kind = "definition" | "references";
-export type LocationChooserOptions = Readonly<{
+export type NavigationControlOptions = Readonly<{
     fileLabel?: (target: NavigationDestination) => string;
 }>;
 
@@ -21,11 +21,11 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
     const label = typeof options.control === "object" ? options.control.fileLabel : undefined;
     const notice = (error: unknown) => showControlNotice(editor, strings.text(asError(error).message));
     const doc = editor.element.ownerDocument;
-    const panel = editorElement(doc, "section", "locations");
+    const panel = editorElement(doc, "section", "navigation");
     panel.setAttribute("aria-label", strings.text("Symbol locations"));
-    const status = editorElement(doc, "div", "locations-count");
+    const status = editorElement(doc, "div", "navigation-count");
     panel.append(status);
-    const rows = choiceRows(panel, 50, "locations-choices");
+    const rows = choiceRows(panel, 50, "navigation-choices");
     const overlay = mountAnchoredOverlay(editor, panel, {
         transient: true, dismissOn: ["focus-leave", "outside-pointerdown"],
         onHide(reason, focused) {
@@ -133,7 +133,7 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
         }
     })];
     const register = (id: string, label: string, key: string, run: () => void, enabled = () => !!active?.result?.count && !panel.hidden) => {
-        stops.push(editor.commands.register({ id: "locations." + id, label, owner: "editor", enabled, run },
+        stops.push(editor.commands.register({ id: "navigation." + id, label, owner: "editor", enabled, run },
             { keys: [key], priority: builtinKeyPriority.completion, shared: true }).dispose);
     };
     const blur = () => { if (active) cancel(); };
@@ -151,7 +151,7 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
         register("references", "Find references", "Shift+F12", () => { void request("references"); }, () => !disposed && !refusal("references"));
         for (const [id, label, key, direction, page] of [
             ["previous", "Previous location", "ArrowUp", -1, false], ["next", "Next location", "ArrowDown", 1, false],
-            ["pageUp", "Previous locations page", "PageUp", -1, true], ["pageDown", "Next locations page", "PageDown", 1, true],
+            ["page-up", "Previous locations page", "PageUp", -1, true], ["page-down", "Next locations page", "PageDown", 1, true],
         ] as const) register(id, label, key, () => {
             const search = active;
             if (!search?.result?.count) return;

@@ -111,13 +111,13 @@ test("a delayed definition leaves output focus, Back history and the next typing
     const output = page.getByRole("region", { name: "JavaScript output", exact: true }).getByRole("textbox");
     await output.focus(); await expect.poll(() => cancelled).toBe(true); release!(); release = undefined;
     await expect(output).toBeFocused(); await expect(source).toBeVisible();
-    await expect(page.locator("#navigate-back")).toBeDisabled(); await expect(page.locator(".st-locations")).toBeHidden();
+    await expect(page.locator("#navigate-back")).toBeDisabled(); await expect(page.locator(".st-navigation")).toBeHidden();
 
     await source.press("F12"); await expect.poll(() => !!release).toBe(true);
     await page.locator('[data-file="pricing.ts"]').click(); const pricing = page.getByRole("textbox", { name: "pricing.ts", exact: true });
     await pricing.press("Control+Home"); await pricing.pressSequentially("// Keep my current helper\n"); release!();
     await expect(pricing).toBeFocused(); await expect(page.locator("#editor")).toContainText("// Keep my current helper");
-    await expect(page.locator(".st-locations")).toBeHidden();
+    await expect(page.locator(".st-navigation")).toBeHidden();
 });
 
 test("symbol commands keep an already visible declaration on the same screen row", async ({ page }) => {

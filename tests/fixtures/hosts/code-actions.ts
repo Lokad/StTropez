@@ -91,7 +91,7 @@ export class HostActionsTools {
             return panel.settings;
         };
         const commandsPanel = attachEditorLanguage(editor, provider, {
-            ...disabledLanguageFeatures, commands: {},
+            ...disabledLanguageFeatures, serverCommands: {},
             documents: () => this.documents().filter(doc => doc.key.variant === "working"),
             ...(review && { reviewCommandEdit: review.reviewActionEdit }),
         });
@@ -113,7 +113,7 @@ export class HostActionsTools {
         let actionsPanel;
         try { actionsPanel = attachActions(); } catch (error) { commandsPanel.dispose(); throw error; }
         const { codeActions: controller } = actionsPanel;
-        const stopAction = review?.observeActions(editor, controller, commandsPanel.commands);
+        const stopAction = review?.observeActions(editor, controller, commandsPanel.serverCommands);
         const s = { id, editor, controller };
         const ownsModule = () => this.moduleField.focused && this.moduleSource === s;
         return attachPanelSession(this.sessions, s, (signal, register) => {

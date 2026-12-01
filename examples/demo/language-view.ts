@@ -74,7 +74,7 @@ export function mountDemoLanguage(
                         void navigation?.request("references");
                         break;
                     case "quickfix":
-                        editor.commands.run("quickfix.show");
+                        editor.commands.run("code-actions.show");
                         break;
                 }
             },

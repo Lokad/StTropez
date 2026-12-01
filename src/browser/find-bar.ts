@@ -82,9 +82,9 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
     const replacement = field(row, "replacement", "Replacement text", "Replace with");
     const replace = button(row, "replace-current", "Replace", () => {
         replacement.focus({ preventScroll: true });
-        target?.commands.run("find.replaceCurrent", "button");
+        target?.commands.run("find.replace-current", "button");
     });
-    const all = button(row, "replace-all", "Replace all", () => target?.commands.run("find.replaceAll", "button"));
+    const all = button(row, "replace-all", "Replace all", () => target?.commands.run("find.replace-all", "button"));
     const flags = node("span", "find-options", bar);
     flags.setAttribute("role", "group");
     flags.setAttribute("aria-label", text("Search options"));

@@ -8,7 +8,7 @@ export const disabledLanguageFeatures = {
     codeActions: false,
     rename: false,
     diagnostics: false,
-    commands: false,
+    serverCommands: false,
     occurrences: false,
     links: false,
 } as const;

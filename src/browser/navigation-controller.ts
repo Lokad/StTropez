@@ -1,5 +1,5 @@
 import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
-import { mountLocationChooser, type LocationChooserOptions } from "./location-chooser.ts";
+import { mountLocationChooser, type NavigationControlOptions } from "./location-chooser.ts";
 import { onAbort } from "./listen.ts";
 import { controllerObservable } from "./controller-observable.ts";
 import { Store } from "../core/observable.ts";
@@ -27,7 +27,7 @@ export type NavigationPointerLink = Readonly<{ from: number; to: number; open: (
 export type NavigationControllerOptions = Readonly<{
     /** A view-bound chooser expires when its source caret or folded projection changes. */
     resultLifetime?: "document" | "view";
-    control?: boolean | LocationChooserOptions;
+    control?: boolean | NavigationControlOptions;
     /** Open another document and return its mounted editor. Local jumps always use the issuing pane. */
     openDocument?: (target: NavigationDestination) => TextEditor | undefined | Promise<TextEditor | undefined>;
     /** Capture the issuing position for Back before looking up the destination. */

@@ -71,7 +71,7 @@ export function readDefaultShortcuts() {
             for (const { id, owner, category } of pane.commands.list()) {
                 if (owner !== "editor" || rows.has(id)) continue;
                 const keys = pane.keymap.getShortcuts(id);
-                if (keys.length) rows.set(id, { id, category, keys });
+                rows.set(id, { id, category, keys });
             }
         }
         return [...rows.values()];

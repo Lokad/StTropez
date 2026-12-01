@@ -22,7 +22,7 @@ export function changedDocument(doc: DocumentSnapshot): ChangedDocument {
 }
 
 export type CommandEditReviewer = (request: LspApplyEdit, context: LspRequestContext) => boolean | Promise<boolean>;
-export type LanguageCommands = Observable<readonly ChangedDocument[]> & Readonly<{
+export type ServerCommands = Observable<readonly ChangedDocument[]> & Readonly<{
     run: (name: string, args?: readonly JsonValue[]) => Promise<Outcome<readonly ChangedDocument[], "read-only" | "command-unavailable" | "view-unavailable" | "declined">>;
     cancel: () => void;
     dispose: () => void;
@@ -114,7 +114,7 @@ export function commandTransaction(editor: TextEditor, captured: CapturedCommand
 }
 
 export function mountLanguageCommands(editor: TextEditor, owner: LspDocumentOwner, options: LanguageServices,
-    reviewEdit?: CommandEditReviewer): LanguageCommands {
+    reviewEdit?: CommandEditReviewer): ServerCommands {
     const events = new AbortController();
     const scope = editor.workspace.createNotificationScope(options.onError);
     const changes = new Store<readonly ChangedDocument[]>(emptyList, scope);

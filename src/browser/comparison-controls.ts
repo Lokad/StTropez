@@ -28,8 +28,8 @@ export function mountComparisonControls(
         controls.append(result);
         return result;
     };
-    const previous = navigationButton("comparison.previousChange");
-    const next = navigationButton("comparison.nextChange");
+    const previous = navigationButton("comparison.previous-change");
+    const next = navigationButton("comparison.next-change");
     const revert = button(strings.text("Use baseline"));
     listen(controls, "pointerdown", event => {
         if (event.pointerType === "mouse" && event.button === 0

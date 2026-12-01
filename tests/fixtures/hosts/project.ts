@@ -4,7 +4,7 @@ import { isMountedEditor } from "../../../examples/shared/language-host.ts";
 import { openChangedFile, type ChangedFile, type LanguageHost } from "./language-host.ts";
 import type { DocumentId, DocumentSnapshot, ResourceLease } from "../../../src/index.ts";
 import { captureViewRequest } from "../../../src/browser/index.ts";
-import type { CapturedViewRequest, CodeActionController, LanguageCommands, TextEditor } from "../../../src/browser/index.ts";
+import type { CapturedViewRequest, CodeActionController, ServerCommands, TextEditor } from "../../../src/browser/index.ts";
 import { ProviderLane } from "../provider-lane.ts";
 import { validateProjectCommand } from "../language/project-commands.ts";
 import type { ProjectCommand, ProjectCommandKind } from "../language/project-commands.ts";
@@ -35,7 +35,7 @@ export class HostProjectTools {
     private readonly createClient: LspProjectFactory | undefined;
     private readonly provider: LspWorkspace | undefined;
     private action: { editor: TextEditor; controller: Pick<CodeActionController, "cancel"> } | undefined;
-    private readonly commands = new Map<TextEditor, LanguageCommands>();
+    private readonly commands = new Map<TextEditor, ServerCommands>();
     private review: Review | undefined;
     private registered = false;
     private disconnected = false;
@@ -187,7 +187,7 @@ export class HostProjectTools {
     }
     readonly reviewActionEdit = (request: LspApplyEdit, context: LspRequestContext, writable = true) =>
         !request.edit.documents.some(part => part.edits.length) || this.prompt(request, context, () => writable && context.isCurrent() && request.edit.isCurrent());
-    observeActions(editor: TextEditor, controller: CodeActionController, commands?: LanguageCommands) {
+    observeActions(editor: TextEditor, controller: CodeActionController, commands?: ServerCommands) {
         const action = { editor, controller };
         if (commands) this.commands.set(editor, commands);
         const stopChanges = commands?.subscribe(() => {
@@ -221,7 +221,7 @@ export class HostProjectTools {
         if (this.disposed || this.job || !this.changes.some(c => c.document === document)) return;
         this.publish({ message: openChangedFile(this.host, document, this.sessions.values()) });
     }
-    private async runReview(editor: TextEditor, commands: LanguageCommands, name: string, input: ProjectCommand) {
+    private async runReview(editor: TextEditor, commands: ServerCommands, name: string, input: ProjectCommand) {
         const action = { editor, controller: commands };
         this.action = action;
         this.metrics.requested++;

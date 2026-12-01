@@ -300,13 +300,13 @@ install their bindings when attached. Popup commands act while their control is 
 
 | Category | Command | Keys | Platform |
 | --- | --- | --- | --- |
-| Code actions | `quickfix.apply` | `Enter` | All |
-| Code actions | `quickfix.dismiss` | `Escape` | All |
-| Code actions | `quickfix.next` | `ArrowDown` | All |
-| Code actions | `quickfix.previous` | `ArrowUp` | All |
-| Code actions | `quickfix.show` | `Mod+.` | All |
-| Comparison | `comparison.nextChange` | `F7` | All |
-| Comparison | `comparison.previousChange` | `Shift+F7` | All |
+| Code actions | `code-actions.apply` | `Enter` | All |
+| Code actions | `code-actions.dismiss` | `Escape` | All |
+| Code actions | `code-actions.next` | `ArrowDown` | All |
+| Code actions | `code-actions.previous` | `ArrowUp` | All |
+| Code actions | `code-actions.show` | `Mod+.` | All |
+| Comparison | `comparison.next-change` | `F7` | All |
+| Comparison | `comparison.previous-change` | `Shift+F7` | All |
 | Completion | `completion.dismiss` | `Escape` | All |
 | Completion | `completion.insert` | `Tab` | All |
 | Completion | `completion.move-left` | `ArrowLeft` | All |
@@ -395,26 +395,26 @@ install their bindings when attached. Popup commands act while their control is 
 | Editing | `undo` | `Mod+z` | All |
 | Editing | `undo-caret` | `Mod+u` | All |
 | Find | `find.close` | `Escape` | All |
-| Find | `find.insertLineBreak` | `Mod+Enter` | All |
+| Find | `find.insert-line-break` | `Mod+Enter` | All |
 | Find | `find.next` | `F3` | All |
 | Find | `find.open` | `Mod+f` | All |
 | Find | `find.previous` | `Shift+F3` | All |
-| Find | `find.query.next` | `Enter` | All |
-| Find | `find.query.previous` | `Shift+Enter` | All |
+| Find | `find.query-next` | `Enter` | All |
+| Find | `find.query-previous` | `Shift+Enter` | All |
 | Find | `find.replace` | `Mod+h` | All |
-| Find | `find.replaceAll` | `Ctrl+Alt+Enter` | All |
-| Find | `find.replaceCurrent` | `Enter` | All |
-| Find | `find.toolbar.close` | `Escape` | All |
+| Find | `find.replace-all` | `Ctrl+Alt+Enter` | All |
+| Find | `find.replace-current` | `Enter` | All |
+| Find | `find.toolbar-close` | `Escape` | All |
 | Folding | `fold.collapse` | `Mod+Shift+[` | All |
 | Folding | `fold.expand` | `Mod+Shift+]` | All |
-| General | `locations.definition` | `F12` | All |
-| General | `locations.dismiss` | `Escape` | All |
-| General | `locations.next` | `ArrowDown` | All |
-| General | `locations.open` | `Enter` | All |
-| General | `locations.pageDown` | `PageDown` | All |
-| General | `locations.pageUp` | `PageUp` | All |
-| General | `locations.previous` | `ArrowUp` | All |
-| General | `locations.references` | `Shift+F12` | All |
+| General | `navigation.definition` | `F12` | All |
+| General | `navigation.dismiss` | `Escape` | All |
+| General | `navigation.next` | `ArrowDown` | All |
+| General | `navigation.open` | `Enter` | All |
+| General | `navigation.page-down` | `PageDown` | All |
+| General | `navigation.page-up` | `PageUp` | All |
+| General | `navigation.previous` | `ArrowUp` | All |
+| General | `navigation.references` | `Shift+F12` | All |
 | Hover | `hover.dismiss` | `Escape` | All |
 | Hover | `hover.inspect` | `Mod+k Mod+i` | All |
 | Rename | `rename.dismiss` | `Escape` | All |

@@ -71,7 +71,7 @@ test("language mounting releases partial owners, preserves failures and rejects 
             const { documents, views, leases, subscriptions } = project.workspace.diagnostics();
             return { documents, views, leases, subscriptions };
         };
-        const panels = [".st-completion", ".st-signature", ".demo-snippet", ".st-hover", ".st-locations", ".st-rename", ".st-code-actions"];
+        const panels = [".st-completion", ".st-signature", ".demo-snippet", ".st-hover", ".st-navigation", ".st-rename", ".st-code-actions"];
         const panelCounts = () => panels.map(selector => ({ selector, count: document.querySelectorAll(selector).length }));
         const results = [], feedback = document.createElement("output");
         try {

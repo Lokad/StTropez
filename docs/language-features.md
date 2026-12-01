@@ -191,7 +191,7 @@ A read-only pane refuses server commands and code-action requests. Set `codeActi
 to show available fixes on that pane. Applying a fix requires a writable pane.
 
 `codeActions: { control: true }` binds Ctrl/Cmd+. to selection fixes. Arrows choose, Enter previews or
-applies, Escape closes. `quickfix.show` reuses a diagnostic’s choices. A delayed fix edits its source while
+applies, Escape closes. `code-actions.show` reuses a diagnostic’s choices. A delayed fix edits its source while
 typing stays in the newly focused field.
 
 ```ts
@@ -217,7 +217,7 @@ Supply `documents()` for cross-file edits. Edits commit in one Undo before the c
 `reviewCommandEdit(request, context)` for writable targets. Close approval on `context.onCancel`.
 Earlier edits stay undoable on later failure.
 
-For a pane menu, attach `commands: {}` and call `attachment.commands.run(name, args)` with an advertised
+For a pane menu, attach `serverCommands: {}` and call `attachment.serverCommands.run(name, args)` with an advertised
 name. A `done` outcome lists the changed documents. Build menus from `provider.commandNames()`. `codeActions.commandPolicy` receives the exact command and
 arguments. Return a revocable server or local route, or `null`. After cancelling a sent command check
 `commandRequiresReconnect`. [Command review](language-server.md#commands-and-edit-decisions)
@@ -274,9 +274,9 @@ the result. Edits, blur or provider changes clear it. Query with `intersect(from
 To list writes in a selected range, query the current occurrence index.
 
 ```ts
-import type { LspHighlightController } from "sttropez/browser";
+import type { OccurrencesController } from "sttropez/browser";
 
-export function writesInRange(occurrences: LspHighlightController, from: number, to: number) {
+export function writesInRange(occurrences: OccurrencesController, from: number, to: number) {
     return occurrences.intersect(from, to).filter(item => item.kind === "write");
 }
 ```

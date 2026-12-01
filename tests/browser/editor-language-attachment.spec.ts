@@ -282,14 +282,14 @@ isolatedTest("a read-only pane can inspect links and refuses completion on the s
         const second = mountTextEditor(host, workspace, source.id, { readOnly: true });
         try {
             const language = attachEditorLanguage(second, provider!, { ...disabled,
-                links: { paint: false }, completion: { control: true }, codeActions: { control: true }, commands: {},
+                links: { paint: false }, completion: { control: true }, codeActions: { control: true }, serverCommands: {},
             });
-            const { links, completion, codeActions, commands } = language;
+            const { links, completion, codeActions, serverCommands: commands } = language;
             editor.dispose();
             await links.request();
             const result = { status: links.getSnapshot().status, sameConnection: provider!.getSnapshot().epoch === epoch,
                 offered: second.commands.get("completion.request")?.enabled, completion: await completion.request(),
-                fixesOffered: second.commands.get("quickfix.show")?.enabled, fixes: await codeActions.request(),
+                fixesOffered: second.commands.get("code-actions.show")?.enabled, fixes: await codeActions.request(),
                 command: await commands.run("edit") };
             language.dispose();
             const inspection = attachEditorLanguage(second, provider!, { ...disabled, codeActions: { control: false, listWhenReadOnly: true } });

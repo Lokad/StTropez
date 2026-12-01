@@ -123,7 +123,7 @@ test("a translated review toolbar shares navigation labels with both panes", asy
         const commands = (pane: typeof review.panes.working) => ({
             stock: pane.commands.get("select-all")?.label,
             undo: pane.commands.get("undo")?.label,
-            navigation: ["comparison.previousChange", "comparison.nextChange"].map(id =>
+            navigation: ["comparison.previous-change", "comparison.next-change"].map(id =>
                 pane.commands.list().find(item => item.category === "Révision" && item.id === id)?.label),
             keys: pane.keymap.getShortcuts("select-all"),
         });

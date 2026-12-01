@@ -406,10 +406,10 @@ test("hover actions use the inspected position and expire with the card", async 
         editor.commands.run(command);
         return true;
     }, { command: id, offset: at });
-    expect(await runAt("link.open", 6)).toBe(true);
+    expect(await runAt("links.open", 6)).toBe(true);
     await expect(root).toHaveAttribute("data-opened-link", "file:///guide");
-    expect(await runAt("color.edit", 6)).toBe(false);
-    expect(await runAt("color.edit", 18)).toBe(true);
+    expect(await runAt("colors.edit", 6)).toBe(false);
+    expect(await runAt("colors.edit", 18)).toBe(true);
     await expect(page.getByRole("dialog", { name: "Color picker" })).toBeVisible();
 });
 
@@ -491,12 +491,12 @@ test("empty, pending and failed language requests leave Enter with the editor", 
         ["Shift+F12", /no references/i]] as const) {
         await source.press(key);
         await expect(page.locator(".st-control-notice")).toHaveText(message);
-        await expect(page.locator(".st-locations, .st-code-actions").filter({ visible: true })).toHaveCount(0);
+        await expect(page.locator(".st-navigation, .st-code-actions").filter({ visible: true })).toHaveCount(0);
         await page.keyboard.press("Enter");
     }
     await expect(source).toHaveValue('const accent = "#5fae99";\nuse(accent);\n\n\n');
     for (mode of ["pending", "failed"]) {
-        for (const [key, panel] of [["F12", ".st-locations"], ["Control+.", ".st-code-actions"]]) {
+        for (const [key, panel] of [["F12", ".st-navigation"], ["Control+.", ".st-code-actions"]]) {
             await source.press(key!);
             if (mode === "pending") await expect(page.locator(panel!)).toBeVisible();
             else await expect(page.locator(".st-control-notice")).toHaveText("Provider offline");

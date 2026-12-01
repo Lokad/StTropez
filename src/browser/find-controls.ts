@@ -35,15 +35,15 @@ export function bindFindCommands(editor: TextEditor, options: FindCommandOptions
             ["next", 1, "F3", "Enter", "Next match"], ["previous", -1, "Shift+F3", "Shift+Enter", "Previous match"],
         ] as const) {
             bind(id, label, shortcut, { run: () => options.navigate(direction) }, keys.editor, true);
-            bind("query." + id, "Select " + id + " match", enter,
+            bind("query-" + id, "Select " + id + " match", enter,
                 { enabled: options.queryFocused, run: () => { editor.commands.run("find." + id); } }, keys.field);
         }
-        bind("replaceCurrent", "Replace current match", "Enter", options.replaceCurrent, keys.replacement);
-        bind("replaceAll", "Replace all matches", "Ctrl+Alt+Enter", options.replaceAll, keys.editor);
-        bind("insertLineBreak", "Insert a line break in Find or Replace", "Mod+Enter", options.insertLineBreak, keys.field);
+        bind("replace-current", "Replace current match", "Enter", options.replaceCurrent, keys.replacement);
+        bind("replace-all", "Replace all matches", "Ctrl+Alt+Enter", options.replaceAll, keys.editor);
+        bind("insert-line-break", "Insert a line break in Find or Replace", "Mod+Enter", options.insertLineBreak, keys.field);
         bind("close", "Close Find", "Escape", options.close, keys.editor);
         if (options.close && options.toolbarFocused) {
-            bind("toolbar.close", "Close Find", "Escape",
+            bind("toolbar-close", "Close Find", "Escape",
                 { enabled: options.toolbarFocused, run: () => editor.commands.run("find.close") }, keys.field);
         }
         editor.signal.addEventListener("abort", dispose, { once: true });

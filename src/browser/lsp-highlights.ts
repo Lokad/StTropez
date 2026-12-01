@@ -14,7 +14,7 @@ import type { TextEditor } from "./text-editor.ts";
 export type LspHighlightSnapshot = Readonly<{ status: "idle" | "pending" | "ready" | "unavailable" | "disposed";
     documentId: DocumentId; revision: number; caret: number | null; items: readonly LspDocumentHighlight[] }>;
 
-export type LspHighlightController = Observable<LspHighlightSnapshot> & Readonly<{
+export type OccurrencesController = Observable<LspHighlightSnapshot> & Readonly<{
     refresh: () => void; intersect: (from: number, to: number) => readonly LspDocumentHighlight[]; dispose: () => void;
 }>;
 
@@ -22,7 +22,7 @@ const identifier = new RegExp(`^(?:\\$|${codeWordConstituentPattern})+$`, "u");
 
 /** Advisory occurrences for one captured view. Never changes text, selection, focus or connection policy. */
 export function mountOccurrences(editor: TextEditor, owner: LspDocumentOwner,
-    { delayMs: delay = 150, onError }: Readonly<{ delayMs?: number }> & LanguageServices): LspHighlightController {
+    { delayMs: delay = 150, onError }: Readonly<{ delayMs?: number }> & LanguageServices): OccurrencesController {
     const { workspace, view } = editor, documentId = view.documentId, win = editor.element.ownerDocument.defaultView!;
     if (!Number.isFinite(delay) || delay < 0) invalidRange("highlight delay");
     const { provider } = owner;

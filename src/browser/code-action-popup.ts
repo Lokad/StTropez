@@ -170,11 +170,11 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
         onAbort(signal, editor.commands.register({ id, label, category: text("Code actions"), owner: "editor", enabled, run },
             { keys: [key], priority: opening ? builtinKeyPriority.open : builtinKeyPriority.quickFix, shared: key !== "Enter", repeat: key !== "Enter" }).dispose);
     }
-    bind("quickfix.show", "Show quick fixes", "Mod+.", show, true);
-    bind("quickfix.dismiss", "Dismiss quick fixes", "Escape", close);
-    bind("quickfix.previous", "Previous quick fix", "ArrowUp", () => move(-1));
-    bind("quickfix.next", "Next quick fix", "ArrowDown", () => move(1));
-    bind("quickfix.apply", "Apply selected fix", "Enter", () => {
+    bind("code-actions.show", "Show quick fixes", "Mod+.", show, true);
+    bind("code-actions.dismiss", "Dismiss quick fixes", "Escape", close);
+    bind("code-actions.previous", "Previous quick fix", "ArrowUp", () => move(-1));
+    bind("code-actions.next", "Next quick fix", "ArrowDown", () => move(1));
+    bind("code-actions.apply", "Apply selected fix", "Enter", () => {
         const state = actions.getSnapshot();
         if (state.preview) {
             if (apply.disabled) return false;

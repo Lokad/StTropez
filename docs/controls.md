@@ -3,7 +3,7 @@
 Find, completion, hover, signature help, rename, quick fixes, locations and the color picker share the editor palette.
 
 Pass `linkPolicy: { canOpenLink, openLink }` to `attachEditorLanguage`. Both callbacks receive the URI string. The first authorizes the destination and the second opens it. The policy handles links in hover, signature help and document navigation.
-The `link.open` and `color.edit` commands act on the item under the caret when its control is available.
+The `links.open` and `colors.edit` commands act on the item under the caret when its control is available.
 Each control is optional. Set the palette on a common ancestor of the editor, comparison and Find bar.
 The comparison fills a container with a definite height. For a floating Find bar, pass
 `placement: "overlay"` to `mountFindBar` and position a common ancestor of its host and the editor
@@ -82,12 +82,12 @@ toggle use the system highlight and an outline.
 | All | Set on the surrounding host | `--st-background`, `--st-foreground`, `--st-selection`, `--st-font`, `--st-focus-ring` |
 | Find | `.st-find-bar`, `.st-find-options [aria-pressed="true"]`, `.st-find-status` | `--st-find-background`, `--st-find-border` |
 | Completion | `.st-completion`, `[role="option"][aria-selected="true"]` | `--st-completion-background`, `--st-completion-selected` |
-| Locations | `.st-locations`, `[role="option"][aria-selected="true"]` | Completion colors |
+| Locations | `.st-navigation`, `[role="option"][aria-selected="true"]` | Completion colors |
 | Hover | `.st-hover`, `.st-documentation` | `--st-hover-background` |
 | Signature help | `.st-signature`, `mark` | `--st-signature-background`, `--st-signature-parameter-background`, `--st-signature-parameter-text` |
 | Rename | `.st-rename`, `del`, `ins` | `--st-rename-removed`, `--st-rename-added` |
-| Quick fixes | `.st-code-actions`, `[data-chosen="true"]` | `--st-actions-background`, `--st-actions-selected`, rename excerpt colors |
-| Color picker | `.st-color-picker`, `del`, `ins` | `--st-actions-background`, rename excerpt colors |
+| Quick fixes | `.st-code-actions`, `[data-chosen="true"]` | `--st-code-actions-background`, `--st-code-actions-selected`, rename excerpt colors |
+| Color picker | `.st-color-picker`, `del`, `ins` | `--st-code-actions-background`, rename excerpt colors |
 | Find matches | `.st-search-match`, `.st-search-current` | `--st-search-match`, `--st-search-border`, `--st-search-current`, `--st-search-current-border` |
 | Comparison | `.st-comparison`, `.st-comparison-removed`, `.st-comparison-added` | `--st-comparison-baseline-line`, `--st-comparison-working-line`, `--st-comparison-baseline-bar`, `--st-comparison-working-bar`, `--st-comparison-removed`, `--st-comparison-added`, `--st-padding-mark` |
 | Gutter, folds and active line | `.st-viewport-gutter`, `.st-fold-summary` | `--st-gutter-foreground`, `--st-fold-summary`, `--st-fold-summary-background`, `--st-current-line`, `--st-current-line-border` |

@@ -75,7 +75,7 @@ test("an advertised direct command leaves a pending action preview usable when i
     f.peer.onRequest("textDocument/codeAction", () => [{ title: "Insert", edit: {
         changes: { [uri]: [{ range: { start: at, end: at }, newText: "inserted " }] }
     } }]);
-    const language = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, commands: {}, codeActions: { control: false } });
+    const language = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, serverCommands: {}, codeActions: { control: false } });
     try {
         await f.provider.connect();
         const list = await language.codeActions.request();
@@ -83,7 +83,7 @@ test("an advertised direct command leaves a pending action preview usable when i
         const review = await list.value[0]!.select({ review: true });
         assert.equal(review.status, "done");
         const preview = review.value;
-        assert.deepEqual(await language.commands.run("fixture.command"), { status: "done", value: [] });
+        assert.deepEqual(await language.serverCommands.run("fixture.command"), { status: "done", value: [] });
         assert.equal(language.codeActions.getSnapshot().preview, preview);
         assert.equal((await preview.apply()).status, "done");
         assert.equal(f.document().buffer.slice(0, 9), "inserted ");

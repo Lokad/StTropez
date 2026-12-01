@@ -4,6 +4,21 @@ import { openHarness } from "./browser-harness.mjs";
 const file = new URL("../docs/editor.md", import.meta.url);
 const begin = "<!-- default shortcuts -->";
 const end = "<!-- end default shortcuts -->";
+const registry = new URL("../src/browser/command-registry.ts", import.meta.url);
+const typeBegin = "// Built-in commands from the mounted controls.";
+const typeEnd = "// End built-in commands.";
+/** @param {URL} target @param {string} first @param {string} last @param {string[]} lines */
+async function update(target, first, last, lines) {
+    const source = (await readFile(target, "utf8")).replaceAll("\r\n", "\n");
+    const from = source.indexOf(first);
+    const to = source.indexOf(last, from);
+    if (from < 0 || to < from) throw new Error(`Missing generated section in ${target.pathname}.`);
+    const next = source.slice(0, from) + [first, ...lines, last].join("\n") + source.slice(to + last.length);
+    if (next === source) return;
+    if (!process.argv.includes("--write"))
+        throw new Error(`Refresh ${target.pathname} with node scripts/editor-shortcuts.mjs --write.`);
+    await writeFile(target, next);
+}
 const harness = await openHarness();
 try {
     const { page } = harness;
@@ -25,7 +40,7 @@ try {
     const commands = new Map([...standard, ...apple].map((row) => [row.id, row.category]));
     const standardKeys = new Map(standard.map((row) => [row.id, row.keys]));
     const appleKeys = new Map(apple.map((row) => [row.id, row.keys]));
-    const lines = [begin, "", "| Category | Command | Keys | Platform |", "| --- | --- | --- | --- |"];
+    const lines = ["", "| Category | Command | Keys | Platform |", "| --- | --- | --- | --- |"];
     const ordered = [...commands].sort(([a, x], [b, y]) => x.localeCompare(y, "en") || a.localeCompare(b, "en"));
     for (const [id, category] of ordered) {
         const keys = standardKeys.get(id) ?? [];
@@ -41,14 +56,19 @@ try {
             lines.push(`| ${category} | \`${id}\` | ${keys} | ${binding.platform} |`);
         }
     }
-    const markdown = (await readFile(file, "utf8")).replaceAll("\r\n", "\n");
-    const first = markdown.indexOf(begin);
-    const last = markdown.indexOf(end, first);
-    if (first < 0 || last < first) throw new Error("Missing default shortcut markers in docs/editor.md.");
-    const next = markdown.slice(0, first) + [...lines, "", end].join("\n") + markdown.slice(last + end.length);
-    if (process.argv.includes("--write")) await writeFile(file, next);
-    else if (next !== markdown)
-        throw new Error("Refresh docs/editor.md with node scripts/editor-shortcuts.mjs --write.");
+    await update(file, begin, end, [...lines, ""]);
+    const ids = [...commands.keys()].filter((id) => id.includes(".")).sort();
+    const declaration = ["export type BuiltinCommandId = BaseCommandId"];
+    let line = "";
+    for (const id of ids) {
+        const member = ` | "${id}"`;
+        if (line && line.length + member.length > 118) {
+            declaration.push(line);
+            line = "";
+        }
+        line = (line || "   ") + member;
+    }
+    await update(registry, typeBegin, typeEnd, [...declaration, line + ";"]);
     console.log(`Read default shortcuts for ${commands.size} commands.`);
 } finally {
     await harness.close();

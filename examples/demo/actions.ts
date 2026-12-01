@@ -20,7 +20,7 @@ export function demoActionPolicy(workspace: Workspace, file: DemoFile, language:
             control: {
                 beforeOpen: valid,
                 quickApply(choice, preview) {
-                    if (preview.command || (choice.kind !== "quickfix" && !choice.kind?.startsWith("quickfix.")))
+                    if (preview.command || (choice.kind !== "quickfix" && !choice.kind?.startsWith("code-actions.")))
                         return false;
                     const edits = preview.readEdits(0, 4);
                     return (
@@ -87,7 +87,7 @@ export function mountDemoActions(
                 tools.getSnapshot().choices !== reply.value
             )
                 return;
-            editor.commands.run("quickfix.show", reply.value);
+            editor.commands.run("code-actions.show", reply.value);
         };
         offered = { button, choices: reply.value };
         host.append(button);

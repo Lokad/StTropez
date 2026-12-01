@@ -12,16 +12,16 @@ import { mountDocumentColors, type DocumentColorController, type DocumentColorCo
 import { mountDocumentLinks, type DocumentLinkController, type DocumentLinkControllerOptions } from "./document-link-controller.ts";
 import type { TextEditor } from "./text-editor.ts";
 import { mountSignature, type SignatureController, type SignatureControllerOptions } from "./signature-controller.ts";
-import { mountOccurrences, type LspHighlightController } from "./lsp-highlights.ts";
+import { mountOccurrences, type OccurrencesController } from "./lsp-highlights.ts";
 import { mountCodeActions, type CodeActionController, type CodeActionControllerOptions } from "./code-action-controller.ts";
-import { mountLanguageCommands, type CommandEditReviewer, type LanguageCommands } from "./language-command.ts";
+import { mountLanguageCommands, type CommandEditReviewer, type ServerCommands } from "./language-command.ts";
 import { mountNavigation, type NavigationController, type NavigationControllerOptions } from "./navigation-controller.ts";
 import { mountRename, type RenameController, type RenameControllerOptions } from "./rename-controller.ts";
 
 type FeatureOptions = {
     navigation: NavigationControllerOptions;
     rename: RenameControllerOptions;
-    commands: object;
+    serverCommands: object;
     codeActions: CodeActionControllerOptions;
     completion: CompletionControllerOptions;
     diagnostics: DiagnosticControllerOptions;
@@ -39,20 +39,20 @@ export type LanguageServices = Readonly<{
 /** Features and their controls are enabled unless the host disables them. */
 export type EditorLanguageOptions = LanguageServices & {
     prepare?: LspDocumentOwner["prepare"];
-    commands?: false | Record<string, never>;
+    serverCommands?: false | Record<string, never>;
     linkPolicy?: DocumentationOptions;
     reviewCommandEdit?: CommandEditReviewer;
-} & { [K in Exclude<keyof FeatureOptions, "commands">]?: false | FeatureOptions[K] | undefined };
+} & { [K in Exclude<keyof FeatureOptions, "serverCommands">]?: false | FeatureOptions[K] | undefined };
 type Features = {
     navigation: NavigationController;
     rename: RenameController;
-    commands: LanguageCommands;
+    serverCommands: ServerCommands;
     codeActions: CodeActionController;
     completion: CompletionController;
     diagnostics: DiagnosticController;
     hover: HoverController;
     signature: SignatureController;
-    occurrences: LspHighlightController;
+    occurrences: OccurrencesController;
     colors: DocumentColorController;
     links: DocumentLinkController;
 };
@@ -78,7 +78,7 @@ function linkAction(features: Partial<Features>, policy: DocumentationOptions | 
     } };
 }
 const mounts: Mounts = {
-    commands: (editor, owner, settings, _, host) => mountLanguageCommands(editor, owner, settings, host.reviewCommandEdit),
+    serverCommands: (editor, owner, settings, _, host) => mountLanguageCommands(editor, owner, settings, host.reviewCommandEdit),
     codeActions: (editor, owner, settings, _, host) => mountCodeActions(editor, owner, settings, host.reviewCommandEdit),
     navigation: (editor, owner, settings, features, host) => mountNavigation(editor, owner, {
         ...settings, linkAt: settings.linkAt ?? (at => linkAction(features, host.linkPolicy, at)),
@@ -96,11 +96,11 @@ const mounts: Mounts = {
                 const inSelection = point.offset >= Math.min(anchor, head) && point.offset <= Math.max(anchor, head);
                 const hasFix = state.diagnostics.length || inSelection
                     && features.codeActions?.getSnapshot().choices.some(choice => choice.disabled === null);
-                if (hasFix && features.codeActions && editor.commands.get("quickfix.show")?.enabled) {
+                if (hasFix && features.codeActions && editor.commands.get("code-actions.show")?.enabled) {
                     actions.push({ label: editor.strings.text("Code actions"), run() {
                         if (!inSelection && editor.reveal({ from: point.offset, to: point.offset, revision: point.revision },
                             { select: true }).status !== "done") return;
-                        editor.commands.run("quickfix.show");
+                        editor.commands.run("code-actions.show");
                     } });
                 }
                 const mark = options.colors !== false && options.colors?.control !== false && features.colors?.colorAt(point.offset);
@@ -174,9 +174,9 @@ export function attachEditorLanguage(editor: TextEditor, provider: LspWorkspace,
     try {
         for (const key of Object.keys(mounts) as (keyof Features)[]) mount(key);
         if (features.links && options.linkPolicy?.openLink) {
-            atCaret("link.open", "Open link", at => linkAction(features, options.linkPolicy, at)?.open);
+            atCaret("links.open", "Open link", at => linkAction(features, options.linkPolicy, at)?.open);
         }
-        if (features.colors && options.colors !== false && options.colors?.control !== false) atCaret("color.edit", "Edit color", at => {
+        if (features.colors && options.colors !== false && options.colors?.control !== false) atCaret("colors.edit", "Edit color", at => {
             const mark = !editor.getSnapshot().readOnlyReason && features.colors?.colorAt(at);
             if (mark) return () => { features.colors?.openPicker(mark); };
         });

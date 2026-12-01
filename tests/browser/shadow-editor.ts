@@ -3,7 +3,7 @@ import { fixtureModules } from "../helpers/fixture-modules.ts";
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import type { Workspace, TextResourceHandle } from "../../src/index.ts";
-import type { TextEditor, CompletionController, LspHighlightController } from "../../src/browser/index.ts";
+import type { TextEditor, CompletionController, OccurrencesController } from "../../src/browser/index.ts";
 import type { LspWorkspace } from "../../src/protocol/index.ts";
 
 const serveModules = fixtureModules({
@@ -13,7 +13,7 @@ const serveModules = fixtureModules({
 });
 
 type Fixture = { workspace: Workspace; source: TextResourceHandle; editor: TextEditor;
-    provider?: LspWorkspace; completion?: CompletionController; highlights?: LspHighlightController;
+    provider?: LspWorkspace; completion?: CompletionController; highlights?: OccurrencesController;
     errors: string[]; cancellations: string[]; dispose: () => Promise<void> };
 declare global { interface Window { shadowFocus: Fixture } }
 export async function mountShadowEditor(page: Page, language: boolean) {
