@@ -451,7 +451,7 @@ test("pasting at mixed line endings respects each caret and the host's literal o
     }
 });
 
-test("synthetic composition holds host writes and preserves pending text after another user edit or permission change", async ({ page }) => {
+test("the composing pane owns its pending edit and undo group across forwarded writes and history", async ({ page }) => {
     const events = await recordTypedText(page);
     await page.evaluate(() => { window.editingFixture.setText("alpha omega"); window.editingFixture.select("primary", { anchor: 6, head: 11 }); window.editingFixture.focus("primary"); }); await ready(page);
     const input = page.getByRole("textbox", { name: "Primary source" });
@@ -473,32 +473,52 @@ test("synthetic composition holds host writes and preserves pending text after a
         return { captured: !!paste, hostWrite, save, stillPending: metadata.getSnapshot().inputPending };
     });
     const pending = { status: "refused", reason: "input-pending" };
-    expect(guarded).toEqual({ captured: true, hostWrite: pending, save: pending, stillPending: true });
+    expect.soft(guarded).toEqual({ captured: false, hostWrite: pending, save: pending, stillPending: true });
     expect((await state(page)).document!.revision).toBe(before);
     expect(await events.jsonValue()).toHaveLength(0);
     await expect(page.locator("#primary .st-input-caret")).toHaveText("ê");
     await end(""); await ready(page);
     expect(await page.evaluate(() => window.editingFixture.range(0, 7))).toBe("alpha ê");
     expect((await state(page)).document!.revision).toBe(before + 1);
-    for (const reason of ["stale-revision", "read-only"]) {
+    for (const operation of ["edit", "transact", "replaceText", "undo", "redo"] as const) {
+        await page.evaluate(() => {
+            const f = window.editingFixture;
+            f.setText("alpha omega");
+            f.edit([{ from: 0, to: 0, insert: "!" }]);
+            f.history("undo");
+            f.select("primary", { anchor: 6, head: 11 });
+        });
         await start();
-        await page.evaluate(reason => {
-            if (reason === "stale-revision") {
-                const { view, workspace } = window.editingFixture.editors.secondary;
-                workspace.edit({ documentId: view.documentId, expectedRevision: view.getSnapshot().revision,
-                    origin: "human", edits: [{ from: 0, to: 0, insert: "peer " }] });
-            }
-            if (reason === "read-only") window.editingFixture.readOnly(true);
-        }, reason);
-        const revision = (await state(page)).document!.revision;
+        const probe = await page.evaluate(operation => {
+            const { primary, secondary } = window.editingFixture.editors;
+            const { workspace, view } = secondary, documentId = view.documentId;
+            const options = { origin: "human" as const, expectedRevision: secondary.document().revision };
+            const edits = [{ from: 0, to: 0, insert: "peer " }];
+            const snapshot = () => ({ text: primary.document().text(), selection: primary.view.getSnapshot().selection,
+                history: workspace.observeHistory(documentId).getSnapshot() });
+            const before = snapshot();
+            const result = operation === "edit" ? workspace.edit({ ...options, documentId, view, edits })
+                : operation === "transact" ? workspace.transact(documentId, tx => tx.edit(edits), options)
+                : operation === "replaceText" ? workspace.replaceText(documentId, "changed", { ...options, history: "reset" })
+                : workspace[operation]({ ...options, documentId });
+            return { before, result, after: snapshot() };
+        }, operation);
+        expect.soft(probe.result, operation).toEqual(pending);
+        expect.soft(probe.after, operation).toEqual(probe.before);
         await end();
-        const rejected = await state(page);
-        expect(rejected.document!.revision).toBe(revision);
-        expect(rejected.conflicts.at(-1)).toMatchObject({ reason });
-        expect(await page.evaluate(() => window.editingFixture.conflictText())).toContain("ê");
-        if (reason === "read-only") await page.evaluate(() => window.editingFixture.readOnly(false));
+        expect.soft(await page.evaluate(() => window.editingFixture.editors.primary.document().text()), operation).toBe("alpha ê");
+        await page.evaluate(() => window.editingFixture.history("undo"));
+        expect.soft(await page.evaluate(() => window.editingFixture.editors.primary.document().text()), operation).toBe("alpha omega");
+        expect.soft((await state(page)).primary.selection, operation).toMatchObject({ anchor: 6, head: 11 });
     }
-    expect(await events.evaluate(list => list.map(event => event.text))).toEqual(["ê"]);
+    await start();
+    await page.evaluate(() => window.editingFixture.readOnly(true));
+    const revision = (await state(page)).document!.revision;
+    await end();
+    expect((await state(page)).document!.revision).toBe(revision);
+    expect((await state(page)).conflicts.at(-1)).toMatchObject({ reason: "read-only" });
+    expect(await page.evaluate(() => window.editingFixture.conflictText())).toContain("ê");
+    expect(await events.evaluate(list => list.map(event => event.text))).toEqual(Array(6).fill("ê"));
     expect((await state(page)).secondary.viewport.revision).toBe((await state(page)).document!.revision);
 });
 

@@ -6,7 +6,7 @@ import { emptyList } from "../core/empty-list.ts";
 import { invalidRange, isOffsetRange } from "../core/bounds.ts";
 import { LiteralSearch } from "../core/search.ts";
 import type { TextEditor, TextEditorActivity } from "./text-editor.ts";
-import type { DocumentSnapshot, DocumentView, Workspace } from "../core/workspace.ts";
+import type { DocumentSnapshot, DocumentView, EditRequest, PendingInput, Workspace } from "../core/workspace.ts";
 import { unchangedPositionEdges } from "../core/positions.ts";
 import { FindIndex } from "../core/find-index.ts";
 import { LiteralFindRepair } from "./find-index.ts";
@@ -144,13 +144,12 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
     const sameOwner = (a: DocumentSnapshot, b: DocumentSnapshot) => a.documentId === b.documentId && a.key === b.key;
     const valid = () => !disposed && lease.active() && workspace.ownsDocumentView(editor.view)
         && documentChanges.getSnapshot() !== undefined && !editor.activity().disposed;
-    let releaseReplacement: (() => void) | undefined;
+    let replacementInput: PendingInput | undefined;
     const publish = (patch: FindPatch) => {
         const previous = store.get(), next = Object.freeze({ ...previous, ...patch });
-        if (next.status === "replacing" && previous.status !== "replacing") releaseReplacement = workspace.beginInput(editor.view);
-        if (next.status !== "replacing" && releaseReplacement) {
-            releaseReplacement();
-            releaseReplacement = undefined;
+        if (next.status !== "replacing" && replacementInput) {
+            replacementInput.dispose();
+            replacementInput = undefined;
         }
         scope.publish(store, next);
         if (next.matchesVersion !== previous.matchesVersion || next.revision !== previous.revision) layer?.invalidate();
@@ -512,8 +511,9 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
                 return refused("no-change");
             }
             const head = range ? range.from + edits[0]!.insert.length : undefined, started = win.performance.now();
-            const applied = workspace.edit({ documentId, expectedRevision: state.revision, origin: "human", edits, view: editor.view,
-                ...(head === undefined ? {} : { selection: { anchor: head, head } }), kind: "replace" });
+            const edit: EditRequest = { documentId, expectedRevision: state.revision, origin: "human", edits, view: editor.view,
+                ...(head === undefined ? {} : { selection: { anchor: head, head } }), kind: "replace" };
+            const applied = replacementInput ? replacementInput.edit(edit) : workspace.edit(edit);
             stopPlanAuthority?.(); stopPlanAuthority = undefined;
             if (!valid()) return applied.status === "done" ? replaced : stale;
             replaceTransactionMs = win.performance.now() - started;
@@ -545,6 +545,10 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
         }
         const unindexed = !!range && !matchesRange(matches, matches.lowerBound(range.from), range.from, range.to);
         const acceptPlan = createFindReplacementPlan(positions, total, range, unindexed);
+        const input = workspace.beginInput(editor.view);
+        if (!input) return refuseReplacement("input-pending", true);
+        if (token !== generation) { input.dispose(); return stale; }
+        replacementInput = input;
         observePlanAuthority(token);
         publish({ status: "replacing", ...noNotice });
         if (token !== generation) return stale;

@@ -162,25 +162,29 @@ button("Close notes", () => {
 **Apply task** checks the revision captured by **Propose task**.
 
 ```js file=app.js
-/** @type {(() => boolean) | undefined} */
+/** @type {(() => import("sttropez").EditResult) | undefined} */
 let proposal;
 button("Propose task", () => {
-    if (!checklistReady()) return;
     const before = workspace.document(file.documentId);
     const end = before.buffer.length;
     const newline = end > 0 && before.buffer.slice(end - 1, end) !== "\n" ? "\n" : "";
     proposal = () => workspace.edit({ documentId: before.documentId, expectedRevision: before.revision,
-        origin: "host", edits: [{ from: end, to: end, insert: newline + "- [ ] New task\n" }] }).status === "done";
+        origin: "host", edits: [{ from: end, to: end, insert: newline + "- [ ] New task\n" }] });
     output.textContent = "Append an unchecked task?";
 });
 button("Apply task", () => {
-    if (!proposal || !checklistReady()) return;
-    output.textContent = proposal() ? "Task added." : "File changed. Propose again.";
+    if (!proposal) return;
+    const result = proposal();
+    if (result.status === "refused" && result.reason === "input-pending") {
+        output.textContent = "Finish typing and try again.";
+        return;
+    }
+    output.textContent = result.status === "done" ? "Task added." : "File changed. Propose again.";
     proposal = undefined;
 });
 button("Undo", () => {
-    if (!checklistReady()) return;
-    workspace.undo({ documentId: file.documentId, expectedRevision: workspace.document(file.documentId).revision });
+    const result = workspace.undo({ documentId: file.documentId, expectedRevision: workspace.document(file.documentId).revision });
+    if (result.status === "refused" && result.reason === "input-pending") output.textContent = "Finish typing and try again.";
 });
 ```
 

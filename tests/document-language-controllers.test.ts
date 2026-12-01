@@ -142,10 +142,10 @@ test("a direct selection supersedes a pending review and applies the single reso
 
 test("code action discovery settles before a cancelled or superseded provider replies", { timeout: 5000 }, async t => {
     const f = await fixture(t);
-    const releaseInput = f.workspace.beginInput(f.editor.view);
+    const input = f.workspace.beginInput(f.editor.view)!;
     const actions = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, codeActions: { control: false } }).codeActions;
     assert.deepEqual(await actions.request(), { status: "refused", reason: "view-unavailable" });
-    releaseInput();
+    input.dispose();
     const held = holdReply(f, "textDocument/codeAction", [{ title: "Retired" }]);
     const previous = actions.request();
     await held.received;

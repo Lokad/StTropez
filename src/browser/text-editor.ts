@@ -23,7 +23,7 @@ import { graphemeBoundaries, pointAtBoundaries } from "../core/graphemes.ts";
 import { createSelectionSet, normalizeSelectionSet, planSelectionEdits, sameSelectionSet } from "../core/selections.ts";
 import { selectionOccurrences } from "../core/selection-occurrences.ts";
 import type { Affinity } from "../core/positions.ts";
-import type { DocumentId, DocumentSnapshot, DocumentView, DocumentViewSnapshot, Workspace } from "../core/workspace.ts";
+import type { DocumentId, DocumentSnapshot, DocumentView, DocumentViewSnapshot, EditRequest, PendingInput, Workspace } from "../core/workspace.ts";
 import type { EditKind, Selection } from "../core/history.ts";
 import type { SelectionSet } from "../core/selections.ts";
 import type { BufferPosition, TextBuffer } from "../core/text-buffer.ts";
@@ -348,7 +348,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     type InputCapture = Readonly<{ revision: number; selectionSet: SelectionSet; context: InputContext; target?: NativeInsertionTarget; wholeLines?: boolean }>;
     let pendingDeletion: Readonly<{ revision: number; selectionSet: SelectionSet; command: DeletionCommand }> | undefined;
     let insertion: InputCapture | undefined, composition: InputCapture | undefined;
-    let releaseComposition: (() => void) | undefined;
+    let compositionInput: PendingInput | undefined;
     let projectedSet = currentSelections();
     const apple = /Mac|iPhone|iPad|iPod/.test(win.navigator.platform);
     const registry = createCommandRegistry(apple,
@@ -507,10 +507,10 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         }
         viewport.revealOffset(offset, { horizontal: "nearest", vertical, affinity: selected.headAffinity ?? "after" });
     }
-    type ApplyOptions = { type?: string | undefined; expectedRevision?: number; recoveryText?: string | undefined; commandText?: string;
+    type ApplyOptions = { inputOwner?: PendingInput | undefined; type?: string | undefined; expectedRevision?: number; recoveryText?: string | undefined; commandText?: string;
         adjustNewlines?: boolean; accepted?: ((edits: readonly TextEdit[]) => void) | undefined; typedText?: string | undefined };
     function apply(edits: readonly TextEdit[], selection: Selection | SelectionSet, kind: EditKind,
-        { type, expectedRevision = revision, recoveryText, adjustNewlines, accepted, typedText,
+        { inputOwner, type, expectedRevision = revision, recoveryText, adjustNewlines, accepted, typedText,
             commandText = recoveryText ?? typedText ?? "" }: ApplyOptions = {}): boolean {
         if (disposed) return false;
         hostInsertion?.cancel();
@@ -547,9 +547,10 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         } else group = undefined;
         committing = true; let applied = false, typedAt: DocumentViewSnapshot | undefined;
         try {
-            const result = workspace.edit({ documentId, expectedRevision, origin: "human", edits, view,
+            const request: EditRequest = { documentId, expectedRevision, origin: "human", edits, view,
                 ...("ranges" in selection ? { selectionSet: selection } : { selection }),
-                kind, ...(key ? { group: key } : {}) });
+                kind, ...(key ? { group: key } : {}) };
+            const result = inputOwner ? inputOwner.edit(request) : workspace.edit(request);
             applied = result.status === "done";
             if (result.status === "done") {
                 if (accepted && currentDocument().revision === result.value) accepted(edits);
@@ -592,7 +593,8 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         const to = exactTarget ? Math.max(selected.anchor, selected.head) : edit.from === edit.to ? from : projection.toModel(edit.to);
         const typing = type === "insertText" && !edit.insert.includes("\n"), deleting = type === "deleteContentBackward" || type === "deleteContentForward";
         const kind = typing ? "typing" : deleting ? "delete" : type === "insertCompositionText" ? "composition" : type === "insertFromPaste" ? "paste" : "replace";
-        const options = { type: typing || deleting ? type : undefined, expectedRevision: captured.revision, commandText: edit.insert,
+        const options = { inputOwner: kind === "composition" ? compositionInput : undefined,
+            type: typing || deleting ? type : undefined, expectedRevision: captured.revision, commandText: edit.insert,
             typedText: type === "insertText" || type === "insertCompositionText" ? edit.insert : undefined };
         if (captured.selectionSet.ranges.length > 1 || kind === "paste" && captured.wholeLines && exactTarget) {
             // A native textarea describes one primary target. Replicate only an exact captured
@@ -1115,7 +1117,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         view.folding.revealSelection(currentFolding());
         composition = captureInput("insertCompositionText", null);
         composing = true;
-        releaseComposition ??= workspace.beginInput(view);
+        compositionInput ??= workspace.beginInput(view);
         group = undefined;
         inputBinding.setComposing(true);
         publishState();
@@ -1132,10 +1134,11 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         const target = captured?.target;
         try {
             if (event.data === "" && target && (input.value === target.before || resolveNativeInsertion(target, input, target.type)?.insert === "")) refresh();
+            else if (captured && !compositionInput) { conflict("input-pending", undefined, captured.revision); refresh(); }
             else commit("insertCompositionText", captured);
         } finally {
-            releaseComposition?.();
-            releaseComposition = undefined;
+            compositionInput?.dispose();
+            compositionInput = undefined;
         }
     }
     listen(input, "compositionstart", startComposition);
@@ -1563,11 +1566,16 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
             if (!canCaptureInsertion()) return;
             syncSelection(); view.folding.revealSelection(currentFolding());
             let captured: CapturedInsertion | undefined;
-            captured = captureInsertion(editor, canCaptureInsertion, (plan, expected) => apply(plan.edits, plan.selectionSet, kind, { expectedRevision: expected }),
+            let inputOwner: PendingInput | undefined;
+            captured = captureInsertion(editor, canCaptureInsertion, (plan, expected) => apply(plan.edits, plan.selectionSet, kind, { expectedRevision: expected, inputOwner }),
                 () => { if (hostInsertion === captured) hostInsertion = undefined;
                     if (pasteOwner && pasteOwner.pending === captured) delete pasteOwner.pending; });
             hostInsertion = captured;
-            if (captured) onAbort(captured.signal, workspace.beginInput(view));
+            if (captured) {
+                inputOwner = workspace.beginInput(view);
+                if (!inputOwner) { captured.cancel(); return; }
+                onAbort(captured.signal, inputOwner.dispose);
+            }
             return captured;
         },
         onEditIntent(listener, signal) {
@@ -1656,7 +1664,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
             graphemeCache = undefined; preferred = undefined; contextBuffer = undefined;
             if (composing && input.value !== context.text) conflict("composition-detached");
             composing = false;
-            releaseComposition?.();
+            compositionInput?.dispose();
             publishState();
             editorState.close("Editor");
             stopDrag();

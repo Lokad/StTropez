@@ -183,7 +183,7 @@ test("regex replacement keeps the configured flags and starts with the revealed 
 });
 
 test("partial async regex plans respect selection, revision, composition, authority, option and view lifetime changes", async () => {
-    for (const change of ["selection", "revision", "composition", "authority", "options", "view", "focus"] as const) {
+    for (const change of ["selection", "forwarded edit", "composition", "authority", "options", "view", "focus"] as const) {
         const f = fixture("cat cat");
         try {
             f.find.setFlags({ regularExpression: true }); f.find.setQuery("cat"); await f.drain(); f.view.setSelections({ expectedRevision: 0, ranges: [{ anchor: 0, head: 0 }, { anchor: 7, head: 7 }] });
@@ -194,7 +194,10 @@ test("partial async regex plans respect selection, revision, composition, author
                     edits: [{ from: 0, to: 1, insert: "x" }] }), { status: "refused", reason: "input-pending" });
             }
             if (change === "selection") f.view.setSelections({ expectedRevision: 0, ranges: [{ anchor: 0, head: 0 }, { anchor: 6, head: 6 }] });
-            if (change === "revision") f.workspace.edit({ documentId: f.source.documentId, expectedRevision: 0, origin: "human", edits: [{ from: 7, to: 7, insert: " human" }] });
+            if (change === "forwarded edit") {
+                assert.deepEqual(f.workspace.edit({ documentId: f.source.documentId, expectedRevision: 0, origin: "human",
+                    view: f.view, edits: [{ from: 7, to: 7, insert: " human" }] }), { status: "refused", reason: "input-pending" });
+            }
             if (change === "composition") f.compose();
             if (change === "authority") f.workspace.setCapabilities(f.source.documentId, { edit: ["host"], save: true });
             if (change === "options") f.find.setFlags({ regularExpression: false });
@@ -202,10 +205,11 @@ test("partial async regex plans respect selection, revision, composition, author
             if (change === "focus") f.owner.dispatchEvent(new Event("focusin"));
             f.release(); await Promise.resolve(); await f.drain();
             assert.equal(f.source.metadata.getSnapshot().inputPending, false, change);
-            assert.equal(f.text(), change === "revision" ? "cat cat human" : change === "focus" ? "dog dog" : "cat cat", change);
-            assert.equal(f.workspace.observeHistory(f.source.documentId).getSnapshot().undoDepth, change === "revision" || change === "focus" ? 1 : 0, change);
+            const replaced = change === "forwarded edit" || change === "focus";
+            assert.equal(f.text(), replaced ? "dog dog" : "cat cat", change);
+            assert.equal(f.workspace.observeHistory(f.source.documentId).getSnapshot().undoDepth, replaced ? 1 : 0, change);
             assert.equal(f.focused(), beforeFocus, change); assert.equal(f.plans[0]!.disposed, true, change);
-            assert.equal(f.find.getSnapshot().reason, { selection: "cancelled", revision: "cancelled", composition: "composition-active",
+            assert.equal(f.find.getSnapshot().reason, { selection: "cancelled", "forwarded edit": "replaced", composition: "composition-active",
                 authority: "read-only", options: "cancelled", view: "view-unavailable", focus: "replaced" }[change], change);
             if (change === "composition") {
                 assert.deepEqual(f.find.next(), { status: "refused", reason: "composition-active" }); assert.equal(f.find.getSnapshot().reason, "composition-active");

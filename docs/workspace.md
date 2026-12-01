@@ -87,7 +87,7 @@ includes one of the following reasons.
 | `missing-document` | The target has no live text document. |
 | `not-ready` | Loading or failure prevents editing, or a pending save or protected load prevents adopting saved text. |
 | `read-only` | The resource denies the requested edit origin. |
-| `input-pending` | A pane has captured human input. Retry host or agent edits after it settles. |
+| `input-pending` | A pane owns an unfinished input operation. Edits, transactions, replacements and history requests from every origin can retry after it settles. |
 | `history-empty` | There is no entry in the requested Undo or Redo direction. |
 | `history-blocked` | A participating document has a different history entry or buffer. |
 

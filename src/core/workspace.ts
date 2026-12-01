@@ -300,7 +300,12 @@ function replaceDocumentBuffer(before: TextBuffer, text: string | TextBuffer) {
     return { buffer: changedUnits ? text : before, mapping: replacementMap(before.length, span), changedUnits };
 }
 
-type ViewRecord = { handle: DocumentView; state: Store<DocumentViewSnapshot>; folds: Store<FoldingSnapshot>; mounted?: boolean; inputs: number;
+export interface PendingInput {
+    readonly view: DocumentView;
+    readonly edit: (request: EditRequest) => EditResult;
+    readonly dispose: () => void;
+}
+type ViewRecord = { handle: DocumentView; state: Store<DocumentViewSnapshot>; folds: Store<FoldingSnapshot>; mounted?: boolean;
     deleted?: WeakMap<PositionMapping, readonly FoldRegion[]> };
 type PreparedView = Readonly<{ view: ViewRecord; state: DocumentViewSnapshot; folds: FoldingSnapshot }>;
 type PreparedText = Readonly<{ record: ResourceRecord; buffer: TextBuffer; mapping: PositionMapping; parts?: HistoryChange["parts"];
@@ -317,7 +322,7 @@ type ResourceRecord = {
     state: Store<ResourceSnapshot>; metadata: Store<ResourceMetadata>;
     document: Store<DocumentSnapshot | undefined>;
     buffer: TextBuffer | null; saved: ComparisonBaseline | null; change: DocumentChange | null; history: Store<HistorySnapshot>;
-    views: Map<ViewId, ViewRecord>; loading?: ResourceLease; beforeLoad?: ResourceSnapshot;
+    views: Map<ViewId, ViewRecord>; input?: PendingInput; loading?: ResourceLease; beforeLoad?: ResourceSnapshot;
     leases: Set<symbol>; discardOnRelease?: boolean; releaseQueued?: boolean;
     saveReservations: number; reloadReservations: number; saveTail?: Promise<void>;
 };
@@ -510,29 +515,27 @@ export class Workspace {
     }
     /** @internal Input captures belong to their issuing pane, including a comparison's working pane. */
     viewInputPending(view: DocumentView): boolean {
-        return !!this.#records.get(view.documentId)?.views.get(view.id)?.inputs;
+        return this.#records.get(view.documentId)?.input?.view === view;
     }
     /** @internal Hold external writes until the captured human input commits or is cancelled. */
-    beginInput(view: DocumentView): () => void {
+    beginInput(view: DocumentView): PendingInput | undefined {
         this.#scope.assertWritable();
-        const record = this.#requireDocument(view.documentId), pane = record.views.get(view.id);
-        if (pane?.handle !== view) throwDisposed("View");
-        pane.inputs++;
-        this.#publishInput(record);
-        let held = true;
-        const release = () => {
-            if (!held || this.#scope.deferCleanup(release)) return;
-            held = false;
-            pane.inputs--;
-            if (record.views.has(view.id)) this.#publishInput(record);
+        const record = this.#requireDocument(view.documentId);
+        if (record.views.get(view.id)?.handle !== view) throwDisposed("View");
+        if (record.input) return;
+        const input: PendingInput = {
+            view,
+            edit: request => record.input === input && request.view === view && request.documentId === view.documentId
+                ? singleRevision(this.#applyDocuments([request], undefined, input)) : stale,
+            dispose: () => {
+                if (record.input !== input || this.#scope.deferCleanup(input.dispose)) return;
+                delete record.input;
+                this.#updateMetadata(record, { inputPending: false });
+            },
         };
-        return release;
-    }
-    #publishInput(record: ResourceRecord): void {
-        const state = record.state.get();
-        const inputPending = [...record.views.values()].some(pane => pane.inputs > 0);
-        if (inputPending !== state.metadata.inputPending)
-            this.#updateMetadata(record, { inputPending });
+        record.input = input;
+        this.#updateMetadata(record, { inputPending: true });
+        return input;
     }
     /** @internal Validate a retained view before acquiring a lease or mounting a pane. */
     requireView(documentId: DocumentId, view: DocumentView): void {
@@ -613,13 +616,13 @@ export class Workspace {
             setSelection: ({ expectedRevision, selection }) => setSelections({ expectedRevision, ranges: [selection] }), setSelections,
             dispose: () => {
                 if (this.#scope.deferCleanup(handle.dispose) || !record.views.delete(viewId)) return;
-                if (record.metadata.get().inputPending) this.#publishInput(record);
+                if (record.input?.view === handle) record.input.dispose();
                 this.#scope.deliver([state]);
                 state.close("View", true);
                 folds.close("View");
                 this.#scheduleRelease(record);
             } });
-        record.views.set(viewId, { handle, state, folds, inputs: 0 });
+        record.views.set(viewId, { handle, state, folds });
         return handle;
     }
     /** Apply edits to the captured document revision. */
@@ -645,7 +648,7 @@ export class Workspace {
     editDocuments(requests: readonly DocumentEditRequest[]): BatchEditResult {
         return this.#applyDocuments(requests);
     }
-    #applyDocuments(requests: readonly DocumentEditRequest[], action?: (tx: TextTransaction) => void): BatchEditResult {
+    #applyDocuments(requests: readonly DocumentEditRequest[], action?: (tx: TextTransaction) => void, input?: PendingInput): BatchEditResult {
         this.#scope.assertWritable();
         if (!requests.length) invalidRange("transaction documents");
         const ids = new Set<DocumentId>(), first = requests[0]!;
@@ -662,7 +665,7 @@ export class Workspace {
                 || (request.history ?? "record") !== history) throwError("A text transaction has one origin and history policy.");
             const record = this.#records.get(request.documentId);
             if (!record) return refused("missing-document");
-            const refusal = this.#validateEdit(record, request.expectedRevision, request.origin); if (refusal) return refusal;
+            const refusal = this.#validateEdit(record, request.expectedRevision, request.origin, input); if (refusal) return refusal;
             const view = request.view === undefined ? undefined : record.views.get(request.view.id);
             if ((request.view && view?.handle !== request.view) || ((request.selection || request.selectionSet) && !view)) throwError("Selection target must be a live view of this document.");
             if (request.selection && request.selectionSet) throwError("Choose a single selection or a selection set.");
@@ -784,11 +787,11 @@ export class Workspace {
             if (previous.undoDepth !== next.undoDepth || previous.redoDepth !== next.redoDepth) record.history.set(next, changed);
         }
     }
-    #validateEdit(record: ResourceRecord, revision: number, origin: EditOrigin): EditRefusal | undefined {
+    #validateEdit(record: ResourceRecord, revision: number, origin: EditOrigin, input?: PendingInput): EditRefusal | undefined {
         const state = record.state.get();
         if (state.state !== "ready") return refused("not-ready");
+        if (record.input && record.input !== input) return refused("input-pending");
         if (!state.metadata.capabilities.edit.includes(origin)) return readOnlyRefusal;
-        if (origin !== "human" && state.metadata.inputPending) return refused("input-pending");
         if (state.revision !== revision) return stale;
         return undefined;
     }
