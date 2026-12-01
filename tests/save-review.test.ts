@@ -8,7 +8,7 @@ test("a failed write in a multi-file save leaves only the unacknowledged file di
     const workspace = new Workspace();
     const files = ["first", "second"].map(name => workspace.createTextResource(
         { scope: "project", resource: name, variant: "working" }, name, { value: "", serverVersion: "v0" }));
-    for (const file of files) workspace.replaceText(file.id, "edit", { origin: "human", history: "record" });
+    for (const file of files) workspace.replaceText(file.id, "edit", { expectedRevision: "latest", origin: "human", history: "record" });
     const results = await Promise.allSettled(files.map((file, index) => requireCapture(workspace.captureSave(file.id)).run(() => {
         if (index === 1) throw new Error("write failed");
         return { kind: "saved", serverVersion: "v1" };
@@ -34,13 +34,13 @@ test("successive edits publish one revision, map other views and undo together",
     const changes: number[] = [];
     const stop = workspace.onDocumentChange(id, change => changes.push(change.revision));
     let captured: TextTransaction | undefined;
-    const result = workspace.transact(id, 0, tx => {
+    const result = workspace.transact(id, tx => {
         captured = tx;
         tx.edit([{ from: 0, to: 0, insert: "!" }]);
         assert.equal(tx.buffer.slice(0, 2), "!b");
         tx.edit([{ from: 2, to: 4, insert: "XY" }]);
         assert.equal(workspace.document(id).text(), "base");
-    }, options);
+    }, { ...options, expectedRevision: 0 });
     assert.deepEqual(result, { status: "done", value: 1 });
     assert.deepEqual(changes, [1]);
     const change = workspace.document(id).change!;
@@ -53,7 +53,7 @@ test("successive edits publish one revision, map other views and undo together",
     assert.equal(workspace.document(id).text(), "base"); assert.equal(view.getSnapshot().selection.head, 4);
     assert.equal(workspace.redo({ documentId: id, expectedRevision: 2 }).status, "done");
     assert.equal(workspace.document(id).text(), "!bXYe");
-    assert.deepEqual(workspace.transact(id, 0, () => assert.fail("stale callback ran"), options), { status: "stale", reason: "stale-revision" });
+    assert.deepEqual(workspace.transact(id, () => assert.fail("stale callback ran"), { ...options, expectedRevision: 0 }), { status: "stale", reason: "stale-revision" });
     stop(); view.dispose();
 });
 
@@ -63,12 +63,12 @@ test("an invalid second step, async callback or reentrant write cannot partially
     const insert = [{ from: 0, to: 0, insert: "first" }];
     let notifications = 0;
     const stop = workspace.subscribe(() => { notifications++; });
-    assert.throws(() => workspace.transact(id, 0, tx => {
+    assert.throws(() => workspace.transact(id, tx => {
         tx.edit(insert);
         assert.throws(() => tx.edit([{ from: 1000, to: 1000, insert: "x" }]), RangeError);
-    }, options), /failed text transaction/);
-    assert.throws(() => workspace.transact(id, 0, tx => { tx.edit(insert); edit("outside"); }, options), /Reentrant/);
-    assert.throws(() => workspace.transact(id, 0, async tx => { tx.edit(insert); await Promise.resolve(); tx.edit(insert); }, options), /synchronous/);
+    }, { ...options, expectedRevision: 0 }), /failed text transaction/);
+    assert.throws(() => workspace.transact(id, tx => { tx.edit(insert); edit("outside"); }, { ...options, expectedRevision: 0 }), /Reentrant/);
+    assert.throws(() => workspace.transact(id, async tx => { tx.edit(insert); await Promise.resolve(); tx.edit(insert); }, { ...options, expectedRevision: 0 }), /synchronous/);
     await Promise.resolve();
     assert.equal(workspace.document(id), before); assert.equal(notifications, 0);
     assert.deepEqual(workspace.observeHistory(id).getSnapshot(), { undoDepth: 0, redoDepth: 0 }); stop();
@@ -76,8 +76,10 @@ test("an invalid second step, async callback or reentrant write cannot partially
 
 test("whole-text writes retain unchanged ranges, report no-ops and guard the captured revision", () => {
     const { workspace, source } = fixture();
-    const id = source.id, options = { origin: "host", history: "record", source: "draft" } as const;
+    const id = source.id, options = { expectedRevision: "latest", origin: "host", history: "record", source: "draft" } as const;
     const view = workspace.createDocumentView(id, { anchor: 4, head: 4 });
+    // @ts-expect-error Untyped callers must also supply a revision before overwriting text.
+    assert.throws(() => workspace.replaceText(id, "discarded", { origin: "host", history: "reset" }), /expectedRevision/);
     const changed = workspace.replaceText(id, "new base", options);
     assert.deepEqual(changed, { status: "done", value: { changed: true, revision: 1 } });
     assert.equal(view.getSnapshot().selection.head, 8);
@@ -96,7 +98,7 @@ test("whole-text writes retain unchanged ranges, report no-ops and guard the cap
 
 test("whole-file replacement and saved adoption retain each pane's directed selection through undo and redo", () => {
     const { workspace, source } = fixture(), id = source.id;
-    const options = { origin: "host", history: "record" } as const;
+    const options = { expectedRevision: "latest", origin: "host", history: "record" } as const;
     workspace.replaceText(id, "x = 1\n", options);
     const first = workspace.createDocumentView(id, { anchor: 0, head: 0 });
     const second = workspace.createDocumentView(id, { anchor: 6, head: 0 });
@@ -110,7 +112,7 @@ test("whole-file replacement and saved adoption retain each pane's directed sele
     assert.deepEqual(endpoints(), [[0, 0], [6, 0], [4, 2]]);
     assert.ok(workspace.redo({ documentId: id, expectedRevision: 3 }).status === "done");
     assert.deepEqual(endpoints(), [[0, 0], [5, 0], [4, 2]]);
-    assert.ok(workspace.adoptSaved(source.id, { text: TextBuffer.from("y😀!2"), serverVersion: "v2", history: "record" }).status === "done");
+    assert.ok(workspace.adoptSaved(source.id, { expectedRevision: "latest", text: TextBuffer.from("y😀!2"), serverVersion: "v2", history: "record" }).status === "done");
     assert.deepEqual(endpoints(), [[0, 0], [5, 0], [4, 1]]);
     assert.ok(workspace.undo({ documentId: id, expectedRevision: 5 }).status === "done");
     assert.deepEqual(endpoints(), [[0, 0], [5, 0], [4, 2]]);
@@ -134,7 +136,7 @@ test("adopting a saved buffer publishes the revision, authority and mapped view 
         dirty: source.metadata.getSnapshot().dirty, selection: view.getSnapshot().selection,
         folded: view.folding.getSnapshot().index.collapsedCount
     }));
-    const adopted = workspace.adoptSaved(source.id, { text: saved, serverVersion: "v2", history: "record", source: "review" });
+    const adopted = workspace.adoptSaved(source.id, { expectedRevision: "latest", text: saved, serverVersion: "v2", history: "record", source: "review" });
     stop();
     assert.deepEqual(adopted, { status: "done", value: 2 });
     assert.deepEqual(observed, [{ edits: [{ from: 0, to: 0, insert: "note\n" }], source: "review", saved: "v2",
@@ -153,7 +155,7 @@ test("adopting a saved buffer publishes the revision, authority and mapped view 
     assert.equal(workspace.document(source.id).buffer, old.buffer); assert.equal(source.metadata.getSnapshot().serverVersion, "v3");
     assert.equal(workspace.redo({ documentId: source.id, expectedRevision: 3 }).status, "done");
     assert.equal(source.metadata.getSnapshot().dirty, false);
-    workspace.adoptSaved(source.id, { text: saved, serverVersion: "v4", history: "reset" });
+    workspace.adoptSaved(source.id, { expectedRevision: "latest", text: saved, serverVersion: "v4", history: "reset" });
     assert.equal(workspace.observeHistory(source.id).getSnapshot().undoDepth, 0);
     view.dispose();
 });
@@ -198,7 +200,7 @@ test("a reviewed batch can mark local text saved while changing another document
 
 test("saved text respects outstanding saves, reload reservations and dirty read-only work", async () => {
     const { workspace, source, edit } = fixture();
-    const next = { text: "replacement", serverVersion: "v2", history: "reset" as const };
+    const next = { expectedRevision: "latest" as const, text: "replacement", serverVersion: "v2", history: "reset" as const };
     edit("local");
     const state = source.getSnapshot(), ticket = requireCapture(workspace.captureSave(source.id));
     assert.notEqual(workspace.adoptSaved(source.id, next).status, "done"); await ticket.settle({ kind: "abandoned" });

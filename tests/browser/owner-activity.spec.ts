@@ -55,7 +55,7 @@ test("owner activity retains immutable captures without collecting metrics and f
             const polling = { metricCaptures: metricCaptures.size, metricValueReads, activityCaptures: activityCaptures.size, valueReads, layoutReads,
                 inputStable: editor.activity() === idleInput, viewportStable: viewport.activity() === idleViewport,
                 frozen: Object.isFrozen(idleInput) && Object.isFrozen(idleViewport) && Object.isFrozen(idleViewport.selectionSet) };
-            editor.view.setSelection(0, { anchor: 6, head: 6 }); state("selection queued");
+            editor.view.setSelection({ expectedRevision: 0, selection: { anchor: 6, head: 6 } }); state("selection queued");
             const selectionStale = viewport.activity().selectionSet !== editor.view.getSnapshot().selectionSet;
             await settle(); state("selection painted");
             host.remove();
@@ -83,7 +83,7 @@ test("owner activity retains immutable captures without collecting metrics and f
             return { comparisonSetterExposed: "setComparisonRows" in viewport, polling, states, selectionStale, foldStale, insertionAborted: held.signal.aborted,
                 oldCapturesUnchanged: !idleInput.disposed && !idleViewport.disposed && idleViewport.revision === 0 && idleViewport.alignmentId === null,
                 disposedStable: editor.activity() === editor.activity() && viewport.activity() === viewport.activity() };
-        } finally { editor.dispose(); workspace.releaseResource(source.id, true); host.remove(); }
+        } finally { editor.dispose(); workspace.release(source.id, { discard: true }); host.remove(); }
     });
     await testInfo.attach("owner-activity", { body: JSON.stringify(result), contentType: "application/json" });
     expect(result.polling).toEqual({ metricCaptures: 2000, metricValueReads: 1000, activityCaptures: 2, valueReads: 0, layoutReads: 0,

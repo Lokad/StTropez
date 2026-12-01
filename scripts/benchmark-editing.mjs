@@ -57,14 +57,15 @@ async function commandBudgets(page) {
                             const at = buffer.offsetAt(line) + Math.min(8, buffer.line(line).text.length);
                             return { anchor: at, head: at };
                         });
-                        editor.view.setSelections(doc.revision, ranges, 0);
+                        editor.view.setSelections({ expectedRevision: doc.revision, ranges, primary: 0 });
                     } else {
-                        editor.view.setSelection(
-                            doc.revision,
-                            selection === "block"
-                                ? { anchor: buffer.offsetAt(1), head: buffer.offsetAt(buffer.lineCount - 3) }
-                                : { anchor: 0, head: buffer.length }
-                        );
+                        editor.view.setSelection({
+                            expectedRevision: doc.revision,
+                            selection:
+                                selection === "block"
+                                    ? { anchor: buffer.offsetAt(1), head: buffer.offsetAt(buffer.lineCount - 3) }
+                                    : { anchor: 0, head: buffer.length }
+                        });
                     }
                 }, selection);
                 for (const prior of setup) await page.keyboard.press(prior);

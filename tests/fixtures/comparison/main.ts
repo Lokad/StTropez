@@ -40,7 +40,7 @@ function finish(kind: "refresh" | "accept", newest = false) {
 function history(direction: "undo" | "redo") { const current = workspace.document(resource.id); workspace[direction]({ documentId: current.id, expectedRevision: current.revision }); }
 function dispose() {
     if (disposed) return; comparison.dispose(); stopControls?.(); disposed = true;
-    if (fixedRevisions) workspace.releaseResource(resource.id);
+    if (fixedRevisions) workspace.release(resource.id);
     refreshes.length = acceptances.length = 0;
     for (const button of document.querySelectorAll<HTMLButtonElement>("nav button")) button.disabled = true;
     result = "Disposed"; status();
@@ -62,7 +62,7 @@ function snapshot() {
 }
 const fixture = Object.freeze({ snapshot, setText, begin, finish, dispose, review: comparison, focus: () => comparison.panes.working.focus(),
     get settled() { return !disposed && comparisonSettled(comparison); },
-    select: (selection: Selection) => comparison.controller.view.setSelection(workspace.document(resource.id).revision, selection),
+    select: (selection: Selection) => comparison.controller.view.setSelection({ expectedRevision: workspace.document(resource.id).revision, selection }),
     range: (from: number, to: number) => workspace.document(resource.id).buffer.slice(from, to),
     baselineRange: (from: number, to: number) => comparison.controller.getSnapshot().baseline?.buffer.slice(from, to),
     readOnly: (value: boolean) => workspace.setCapabilities(resource.id, { edit: value ? [] : ["human", "agent", "host"], save: true }),

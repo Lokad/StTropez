@@ -8,7 +8,7 @@ function fixture(t: TestContext) {
     const workspace = new Workspace(), source = workspace.createTextResource({ scope: "capture", resource: "source", variant: "working" }, "Source", { value: "alpha\nbeta\ngamma" });
     const view = workspace.createDocumentView(source.id);
     t.after(async () => {
-        await Promise.resolve(); view.dispose(); workspace.releaseResource(source.id, true);
+        await Promise.resolve(); view.dispose(); workspace.release(source.id, { discard: true });
         assert.deepEqual({ leases: workspace.diagnostics().leases, subscriptions: workspace.diagnostics().subscriptions }, { leases: 0, subscriptions: 0 });
     });
     const mount = new AbortController();

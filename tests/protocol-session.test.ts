@@ -120,10 +120,10 @@ test("document synchronization waits exclude unrelated work and expire changed c
     void session.flush().then(() => { flushed = true; }, () => {});
     await request.result;
     assert.equal(read, true, "A synchronized document must not wait for an unrelated queued open."); assert.equal(flushed, false);
-    small.update(40, 41, TextBuffer.from("changed"));
+    small.update({ expectedRevision: 40, revision: 41, buffer: TextBuffer.from("changed") });
     const waiting = session.requestDocument("textDocument/hover", small, () => ({}));
     const expired = assert.rejects(waiting.result, error => error instanceof RpcError && error.code === -32801);
-    small.update(41, 42, TextBuffer.from("newer")); await expired;
+    small.update({ expectedRevision: 41, revision: 42, buffer: TextBuffer.from("newer") }); await expired;
     blocked = false; for (const callback of queued) callback(); queued.clear(); await session.flush();
     assert.equal(flushed, true); assert.equal(session.snapshotOwnership().pendingDocumentRequests, 0);
 });
@@ -135,7 +135,7 @@ test("indexing batches checkpoints, makes progress during edits and reuses its i
         schedule: (ms, callback) => host.schedule(ms, () => {
             if (document && ms === 0 && ++turns > 1 && edits < 20) {
                 const previous = buffers.at(-1)!, next = previous.replace(previous.length, previous.length, "x"); buffers.push(next);
-                document.update(40 + edits, 41 + edits, next); edits++;
+                document.update({ expectedRevision: 40 + edits, revision: 41 + edits, buffer: next }); edits++;
             }
             callback();
         }) }); t.after(() => session.dispose());
@@ -158,9 +158,9 @@ test("an encoded document failure is isolated, reported once and retried after a
     peer.rpc.onRequest("textDocument/hover", () => ({ contents: "healthy" }));
     assert.deepEqual(await session.requestDocument("textDocument/hover", small, () => ({})).result, { contents: "healthy" });
     await assert.rejects(session.requestDocument("textDocument/hover", tooLarge, () => ({})).result, /RPC message size/);
-    small.update(40, 41, TextBuffer.from("still small")); await session.flush(); assert.equal(errors.length, 1);
-    tooLarge.update(40, 41, TextBuffer.from("repaired")); await session.flush(); await settled(); assert.equal(peer.documents.get("fixture:large")!.getText(), "repaired");
-    tooLarge.update(41, 42, TextBuffer.from("\u0000".repeat(1000))); await session.flush(); await settled();
+    small.update({ expectedRevision: 40, revision: 41, buffer: TextBuffer.from("still small") }); await session.flush(); assert.equal(errors.length, 1);
+    tooLarge.update({ expectedRevision: 40, revision: 41, buffer: TextBuffer.from("repaired") }); await session.flush(); await settled(); assert.equal(peer.documents.get("fixture:large")!.getText(), "repaired");
+    tooLarge.update({ expectedRevision: 41, revision: 42, buffer: TextBuffer.from("\u0000".repeat(1000)) }); await session.flush(); await settled();
     assert.equal(peer.documents.has("fixture:large"), false); assert.equal(errors.length, 2); assert.ok(session.synchronized(small));
 });
 
@@ -170,7 +170,7 @@ test("batch range overhead falls back before sending when the host message or JS
         const initial = input("abcdefghij\n".repeat(100)), document = session.bindDocument(initial); await session.connect();
         const edits = Array.from({ length: 60 }, (_, i) => ({ from: i * 11 + 2, to: i * 11 + 2, insert: "!" }));
         const edit = initial.buffer.apply(edits);
-        document.update(40, 41, edit.buffer, edits); await session.flush(); await settled();
+        document.update({ expectedRevision: 40, revision: 41, buffer: edit.buffer, edits }); await session.flush(); await settled();
         const peer = host.peers[0]!, changes = (peer.wire.messages[0] as { method: string; params: DidChangeTextDocumentParams }[]).filter(message => message.method === "textDocument/didChange");
         assert.equal(changes.length, 1); assert.equal(changes[0]!.params.contentChanges.length, 1);
         assert.equal(peer.documents.get(initial.uri)!.getText(), edit.buffer.slice(0, edit.buffer.length));
@@ -195,10 +195,10 @@ test("bulk updates and undo use one range unless the escaped text exceeds the wi
         const host = fixture(t), session = new LspSession({ ...host, rpc: { maxMessageUnits } }); t.after(() => session.dispose());
         const initial = input(half), document = session.bindDocument(initial); await session.connect();
         const before = initial.buffer.replace(half.length, half.length, half), after = before.apply(edits).buffer;
-        document.update(40, 41, before); await session.flush();
+        document.update({ expectedRevision: 40, revision: 41, buffer: before }); await session.flush();
         const peer = host.peers[0]!, inverse = edits.map(edit => ({ ...edit, insert: "x" }));
         for (const [revision, buffer, changes, expected] of [[42, after, edits, text.replaceAll("xxx", "xyx")], [43, before, inverse, text]] as const) {
-            document.update(revision - 1, revision, buffer, changes); await session.flush(); await settled();
+            document.update({ expectedRevision: revision - 1, revision, buffer, edits: changes }); await session.flush(); await settled();
             const last = peer.wire.messages[0]!.at(-1) as { method: string; params: DidChangeTextDocumentParams };
             assert.equal(last.method, "textDocument/didChange");
             assert.equal(last.params.contentChanges.length, expectedRanges);
@@ -222,7 +222,7 @@ test("an edit queued at pump completion schedules another synchronization turn",
     const session = new LspSession({ ...host, connect: async context => { const port = await host.connect(context);
         return { ...port, send: text => { port.send(text); if (hook && text.includes('"textDocument/didChange"')) { const work = hook; hook = undefined; queueMicrotask(work); } } }; } });
     t.after(() => session.dispose()); const document = session.bindDocument(input("initial")); await session.connect();
-    hook = () => document.update(41, 42, TextBuffer.from("second")); document.update(40, 41, TextBuffer.from("first"));
+    hook = () => document.update({ expectedRevision: 41, revision: 42, buffer: TextBuffer.from("second") }); document.update({ expectedRevision: 40, revision: 41, buffer: TextBuffer.from("first") });
     await session.flush(); await settled();
     assert.equal(session.synchronized(document)?.document.revision, 42);
     assert.equal(host.peers[0]!.documents.get(document.getSnapshot().uri)!.getText(), "second");
@@ -246,12 +246,12 @@ test("reference peer receives ordered initialization and exact coalesced UTF-16 
     assert.equal(firstCapture.document, document.getSnapshot()); assert.equal(firstCapture.version, 1); assert.equal(firstCapture.isCurrent(), true);
     assert.deepEqual(peer.initialize()?.capabilities.general?.positionEncodings, ["utf-16"]); assert.equal(peer.initialize()?.capabilities.textDocument?.synchronization?.dynamicRegistration, true);
     assert.deepEqual(peer.events, ["initialize", "initialized", "open"]); assert.equal(peer.documents.get(initial.uri)?.getText(), "a😀\r\nb\rc\n");
-    const next = initial.buffer.replace(4, 5, ""), latest = next.replace(1, 1, "prefix\r\n"); document.update(40, 45, next); document.update(45, 51, latest);
+    const next = initial.buffer.replace(4, 5, ""), latest = next.replace(1, 1, "prefix\r\n"); document.update({ expectedRevision: 40, revision: 45, buffer: next }); document.update({ expectedRevision: 45, revision: 51, buffer: latest });
     assert.equal(firstCapture.isCurrent(), false); assert.equal(session.synchronized(document), undefined);
     await session.flush(); await settled(); assert.equal(peer.documents.get(initial.uri)?.getText(), latest.slice(0, latest.length)); assert.equal(peer.documents.get(initial.uri)?.version, 2);
-    document.update(51, 52, latest); await session.flush(); await settled(); assert.equal(peer.documents.get(initial.uri)?.version, 3);
+    document.update({ expectedRevision: 51, revision: 52, buffer: latest }); await session.flush(); await settled(); assert.equal(peer.documents.get(initial.uri)?.version, 3);
     assert.equal(bufferReads(initial.buffer).textExports + bufferReads(latest).textExports, 0);
-    document.dispose(); const replacement = session.bindDocument(input("replacement", initial.uri, "resource:two", 0)); document.dispose(); assert.throws(() => document.update(52, 53, latest), error => error instanceof RpcError && error.code === -32801);
+    document.dispose(); const replacement = session.bindDocument(input("replacement", initial.uri, "resource:two", 0)); document.dispose(); assert.throws(() => document.update({ expectedRevision: 52, revision: 53, buffer: latest }), error => error instanceof RpcError && error.code === -32801);
     await session.flush(); await settled(); assert.equal(peer.documents.get(initial.uri)?.getText(), "replacement"); assert.deepEqual(peer.events.slice(-2), ["close", "open"]); replacement.dispose(); await session.flush(); await settled();
     session.dispose(); replacement.dispose(); assert.deepEqual(session.snapshotOwnership(), { documents: 0, remoteDocuments: 0, registrations: 0, subscriptions: 0, scheduledTasks: 0, pendingDocumentRequests: 0, pendingRequests: 0, incomingRequests: 0 }); assert.equal(host.timers.size, 0);
 });
@@ -304,7 +304,7 @@ test("ordinary edits visit one binding and reuse selector results until registra
     const syncs = Reflect.get(session, "syncs") as (...args: unknown[]) => boolean;
     Reflect.set(session, "syncs", (...args: unknown[]) => { visits++; return syncs.apply(session, args); });
     try {
-        const doc = documents[0]!; doc.update(40, 41, doc.getSnapshot().buffer.replace(0, 0, "edited "));
+        const doc = documents[0]!; doc.update({ expectedRevision: 40, revision: 41, buffer: doc.getSnapshot().buffer.replace(0, 0, "edited ") });
         await drain(); const editPolicyVisits = visits;
         assert.ok(visits <= 3, `An ordinary edit visited synchronization policy ${visits} times.`);
         for (const doc of documents) { session.canRequest("textDocument/foldingRange", doc); session.featureOptions("textDocument/completion", doc); }
@@ -315,7 +315,7 @@ test("ordinary edits visit one binding and reuse selector results until registra
     const old = documents[0]!, uri = old.getSnapshot().uri; old.dispose();
     const replacement = session.bindDocument({ ...input("replacement", uri, "new-resource", 0), languageId: "plain" });
     await drain(); assert.equal(peer.documents.has(uri), false); assert.equal(session.canRequest("textDocument/completion", replacement), false);
-    assert.throws(() => old.update(41, 42, TextBuffer.from("stale")), RpcError);
+    assert.throws(() => old.update({ expectedRevision: 41, revision: 42, buffer: TextBuffer.from("stale") }), RpcError);
     await peer.rpc.sendRequest("client/unregisterCapability", { unregisterations: registrations("typescript").map(({ id, method }) => ({ id, method })) });
     await peer.rpc.sendRequest("client/registerCapability", { registrations: registrations("plain") }); await drain();
     assert.equal(peer.documents.size, 1); assert.equal(peer.documents.get(uri)!.getText(), "replacement");
@@ -334,7 +334,7 @@ test("registration changes during indexing reconcile the latest snapshot without
     const change = { id: "change", method: "textDocument/didChange", registerOptions: { documentSelector: null, syncKind: 2 } };
     await peer.rpc.sendRequest("client/registerCapability", { registrations: [{ id: "open", method: "textDocument/didOpen", registerOptions: { documentSelector: null } }, change] });
     await session.flush(); await session.request("fixture/barrier").result; assert.equal(peer.documents.get(initial.uri)!.getText(), "small");
-    blocked = true; const large = TextBuffer.from("line\r\n".repeat(40_000)); document.update(40, 41, large);
+    blocked = true; const large = TextBuffer.from("line\r\n".repeat(40_000)); document.update({ expectedRevision: 40, revision: 41, buffer: large });
     const start = queued.values().next().value!; queued.delete(start); start(); await settled(); assert.equal(queued.size, 1);
     await peer.rpc.sendRequest("client/unregisterCapability", { unregisterations: [{ id: change.id, method: change.method }] });
     blocked = false; for (const callback of queued) callback(); queued.clear(); await session.flush(); await session.request("fixture/barrier").result;
@@ -400,7 +400,7 @@ test("document requests reject stale revisions, capability withdrawal, URI reuse
     peer.rpc.onRequest("textDocument/hover", (_params, token) => new Promise(resolve => { requests++; token.onCancellationRequested(() => { cancellations++; resolve(null); }); releases.push(resolve); received?.(); received = undefined; }));
     const request = () => session.requestDocument("textDocument/hover", document, index => ({ position: index.at(1) }));
     const firstReceived = receipt(), first = request(), firstRejected = assert.rejects(first.result, error => error instanceof RpcError && error.code === -32801); await firstReceived;
-    const old = document.getSnapshot(); document.update(old.revision, old.revision + 1, old.buffer.replace(0, 0, "new")); releases.shift()!({ contents: "old" }); await firstRejected;
+    const old = document.getSnapshot(); document.update({ expectedRevision: old.revision, revision: old.revision + 1, buffer: old.buffer.replace(0, 0, "new") }); releases.shift()!({ contents: "old" }); await firstRejected;
     const secondReceived = receipt(), second = request(), secondRejected = assert.rejects(second.result, error => error instanceof RpcError && error.code === -32801); await secondReceived;
     await peer.rpc.sendRequest(RegistrationRequest.type, { registrations: [{ id: "hover-extra", method: "textDocument/hover", registerOptions: { documentSelector: null } }] }); releases.shift()!(null); await secondRejected;
     const third = request(), cancelled = assert.rejects(third.result, error => error instanceof RpcError && error.code === -32800); third.cancel(); await cancelled; assert.equal(requests, 2);
@@ -416,7 +416,7 @@ test("reconnect reopens current captures, clears registrations and never replays
     const call = session.request("fixture/command", { captured: initial.documentId });
     const rejected = assert.rejects(call.result, error => error instanceof RpcError && error.code === -32801);
     await settled();
-    session.disconnect(); await rejected; const latest = initial.buffer.replace(0, 0, "offline"); document.update(initial.revision, 99, latest); await session.connect(); await settled();
+    session.disconnect(); await rejected; const latest = initial.buffer.replace(0, 0, "offline"); document.update({ expectedRevision: initial.revision, revision: 99, buffer: latest }); await session.connect(); await settled();
     const second = host.peers[1]!; assert.equal(second.documents.get(initial.uri)?.getText(), latest.slice(0, latest.length)); assert.equal(second.documents.get(initial.uri)?.version, 1); assert.equal(session.getSnapshot().registrations.length, 0);
     assert.equal(second.wire.messages[0]!.some(value => (value as { method?: string }).method === "fixture/command"), false);
     assert.deepEqual(await second.rpc.sendRequest("host/custom", {}), { ok: true }); assert.equal(handled, 1); remove();
@@ -488,7 +488,7 @@ test("opening a project yields between small files and sends an intervening edit
         const open = session.snapshotOwnership().remoteDocuments;
         if (ms === 0 && !openAtEdit && open > 0 && open < count) {
             openAtEdit = open;
-            last.update(40, 41, TextBuffer.from("edited while opening"));
+            last.update({ expectedRevision: 40, revision: 41, buffer: TextBuffer.from("edited while opening") });
         }
         callback();
     }) });
@@ -512,10 +512,10 @@ test("large opening plans cancel at a cooperative boundary and limits refuse cha
         schedule: (ms, callback) => { if (watching && ms === 0 && ++zeros === 2) planned(); return host.schedule(ms, callback); } }); t.after(() => session.dispose());
     await session.connect(); const initial = input("x\r\n".repeat(50_000)), document = session.bindDocument(initial); watching = true;
     session.bindDocument(input("tiny", "fixture:small", "small")); assert.throws(() => session.bindDocument(input("third", "fixture:extra", "extra")), /limit/);
-    assert.throws(() => document.update(40, 41, TextBuffer.from("x".repeat(200_001))), /limit/); assert.equal(document.getSnapshot().revision, 40);
+    assert.throws(() => document.update({ expectedRevision: 40, revision: 41, buffer: TextBuffer.from("x".repeat(200_001)) }), /limit/); assert.equal(document.getSnapshot().revision, 40);
     const syncing = session.flush(), rejected = assert.rejects(syncing, error => error instanceof RpcError && error.code === -32097); await paused; session.disconnect(); await rejected;
     assert.equal(host.peers[0]!.events.includes("open"), false); assert.equal(session.snapshotOwnership().scheduledTasks, 0);
-    watching = false; document.update(40, 42, initial.buffer.replace(0, 1, "current")); await session.connect(); await settled();
+    watching = false; document.update({ expectedRevision: 40, revision: 42, buffer: initial.buffer.replace(0, 1, "current") }); await session.connect(); await settled();
     assert.equal(session.synchronized(document)!.maxDocumentUnits, 200_000);
     assert.equal(host.peers[1]!.documents.get(initial.uri)?.getText().startsWith("current\r\n"), true); assert.equal(session.snapshotOwnership().remoteDocuments, 2);
 });
@@ -527,8 +527,8 @@ test("local edits retain useful indexing while URI replacement cancels obsolete 
         const initial = input("small"), original = session.bindDocument(initial); await session.connect(); await settled();
         const large = TextBuffer.from("line\r\n".repeat(40_000)), edits = [{ from: 0, to: 4, insert: "current" }], latest = large.apply(edits).buffer; let current = original;
         change = () => { if (replacement) { original.dispose(); current = session.bindDocument(input("replacement", initial.uri, "other-resource", 0)); }
-            else original.update(41, 42, latest, edits); };
-        original.update(40, 41, large); await session.flush(); await settled(); const peer = host.peers[0]!;
+            else original.update({ expectedRevision: 41, revision: 42, buffer: latest, edits }); };
+        original.update({ expectedRevision: 40, revision: 41, buffer: large }); await session.flush(); await settled(); const peer = host.peers[0]!;
         if (replacement) assert.ok(bufferReads(large).sliceUnits < 16500, "A replaced binding stops after its first bounded chunk.");
         else assert.ok(bufferReads(latest).sliceUnits < latest.length + 128, "A newer revision reuses completed indexing and exports only its final wire delta.");
         assert.equal(session.synchronized(current)?.document, current.getSnapshot());

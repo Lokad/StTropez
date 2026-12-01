@@ -130,7 +130,7 @@ test("signature help can release focus to a host field and recover from a refuse
         const host = document.createElement("main"), field = document.createElement("input");
         host.style.height = "240px"; field.setAttribute("aria-label", "Host field"); document.body.append(host, field);
         const editor = mountTextEditor(host, workspace, source.id, { ariaLabel: "Source" });
-        const caret = text.indexOf(")"); editor.view.setSelection(0, { anchor: caret, head: caret }); editor.focus();
+        const caret = text.indexOf(")"); editor.view.setSelection({ expectedRevision: 0, selection: { anchor: caret, head: caret } }); editor.focus();
         const connect = (signal: AbortSignal) => openWebSocketTransport("ws://" + location.host + "/lsp-fixture", { signal });
         const provider = new BrowserLspWorkspace(workspace, { connect, maxScopes: 1 });
         const mount = () => attachEditorLanguage(editor, provider, { autoConnect: false, signature: {}, hover: {} });

@@ -38,7 +38,7 @@ for (const shadow of [false, true]) test(`${shadow ? "shadow" : "document"} care
             if (!callback || !layer.pending()) throw new Error("Caret frame was not scheduled");
             callback(performance.now()); if (layer.pending()) throw new Error("Caret frame did not finish");
         };
-        const select = (heads: number[]) => { viewport.view.setSelections(0, heads.map(head => ({ anchor: head, head }))); viewport.flush(); };
+        const select = (heads: number[]) => { viewport.view.setSelections({ expectedRevision: 0, ranges: heads.map(head => ({ anchor: head, head })) }); viewport.flush(); };
         const nativePoint = (offset: number) => {
             const row = [...root.querySelectorAll<HTMLElement>(".st-viewport-row")].find(row => offset >= Number(row.dataset.from) && offset < Number(row.dataset.to))!;
             let remaining = offset - Number(row.dataset.from); const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
@@ -98,7 +98,7 @@ for (const shadow of [false, true]) test(`${shadow ? "shadow" : "document"} care
             const offscreen = { hidden: primary.hidden, height: parseFloat(input.style.height), expectedHeight: viewport.getSnapshot().lineHeight, reveals };
             layer.dispose(); layer.schedule();
             return { work, composition, beforeResize, revealed, blurred, offscreen, disposed: !layer.pending() && !root.contains(primary) };
-        } finally { layer.dispose(); viewport.dispose(); workspace.releaseResource(source.id, true); container.remove(); }
+        } finally { layer.dispose(); viewport.dispose(); workspace.release(source.id, { discard: true }); container.remove(); }
     }, { shadow, css: await readFile("src/browser/editor.css", "utf8") });
     await testInfo.attach("caret-placement", { body: JSON.stringify(result), contentType: "application/json" });
     for (const work of result.work) {

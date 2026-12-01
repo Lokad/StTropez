@@ -63,7 +63,7 @@ test("changing whole-word mode excludes selected substring matches", () => {
     const find = findForView(workspace, editor);
     const drain = () => { for (let turns = 0; tasks.size; turns++) { assert.ok(turns < 100); const [id, work] = tasks.entries().next().value!; tasks.delete(id); work(); } };
     try {
-        view.setSelection(0, { anchor: original.length, head: original.lastIndexOf("cat") });
+        view.setSelection({ expectedRevision: 0, selection: { anchor: original.length, head: original.lastIndexOf("cat") } });
         const selected = view.getSnapshot().selectionSet;
         find.setQuery("cat"); drain(); assert.equal(find.getSnapshot().count, 4);
         assert.equal(find.getSnapshot().current, 3);
@@ -72,7 +72,7 @@ test("changing whole-word mode excludes selected substring matches", () => {
         assert.equal(find.getSnapshot().wholeWord, true); assert.equal(find.getSnapshot().count, 2);
         assert.equal(find.getSnapshot().current, 1); assert.equal(view.getSnapshot().selectionSet, selected);
         assert.equal(workspace.document(documentId).revision, before.revision); assert.deepEqual(workspace.observeHistory(documentId).getSnapshot(), history); assert.equal(focused, 0);
-        view.setSelection(before.revision, { anchor: 5, head: 8 });
+        view.setSelection({ expectedRevision: before.revision, selection: { anchor: 5, head: 8 } });
         assert.equal(find.replaceCurrent("dog").status, "done");
         assert.equal(workspace.document(documentId), before);
         assert.equal(view.getSnapshot().selection.anchor, original.lastIndexOf("cat"));
@@ -140,11 +140,11 @@ test("case options retain raw Unicode matches and literal Replace All commits in
         const before = workspace.document(documentId), history = workspace.observeHistory(documentId).getSnapshot();
         find.setFlags({ matchCase: false, wholeWord: true }); drain();
         assert.equal(find.getSnapshot().count, 2); assert.equal(workspace.document(documentId), before); assert.deepEqual(workspace.observeHistory(documentId).getSnapshot(), history);
-        view.setSelections(before.revision, [{ anchor: 0, head: 1 }, { anchor: original.length, head: original.length }]);
+        view.setSelections({ expectedRevision: before.revision, ranges: [{ anchor: 0, head: 1 }, { anchor: original.length, head: original.length }] });
         const set = view.getSnapshot().selectionSet;
         assert.equal(find.replaceCurrent("x").status, "done");
         // A caret move while the updated match index is pending takes precedence.
-        view.setSelection(workspace.document(documentId).revision, { anchor: 3, head: 3 });
+        view.setSelection({ expectedRevision: workspace.document(documentId).revision, selection: { anchor: 3, head: 3 } });
         const moved = view.getSnapshot().selectionSet;
         drain(); assert.equal(text(), "x" + original.slice(1));
         assert.strictEqual(view.getSnapshot().selectionSet, moved);
@@ -158,10 +158,10 @@ test("case options retain raw Unicode matches and literal Replace All commits in
         const many = "K k K_\n".repeat(1100);
         workspace.edit({ documentId, expectedRevision: workspace.document(documentId).revision, origin: "human", edits: [{ from: 0, to: original.length, insert: many }] });
         find.setFlags({ matchCase: false, wholeWord: false }); find.setQuery("k"); drain(); assert.equal(find.getSnapshot().count, 3300);
-        view.setSelection(workspace.document(documentId).revision, { anchor: 0, head: 0 });
+        view.setSelection({ expectedRevision: workspace.document(documentId).revision, selection: { anchor: 0, head: 0 } });
         find.next(-1); assert.equal(view.getSnapshot().selection.anchor, many.lastIndexOf("K"));
         const revision = workspace.document(documentId).revision;
-        view.setSelections(revision, [view.getSnapshot().selection, { anchor: many.length, head: many.length }]);
+        view.setSelections({ expectedRevision: revision, ranges: [view.getSnapshot().selection, { anchor: many.length, head: many.length }] });
         const complete = view.getSnapshot().selectionSet, depth = workspace.observeHistory(documentId).getSnapshot().undoDepth;
         find.replaceAll("x");
         assert.equal(workspace.document(documentId).revision, revision + 1);

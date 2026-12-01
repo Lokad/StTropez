@@ -1,3 +1,4 @@
+import { clamp } from "../core/bounds.ts";
 import { clientBox } from "./dom-coordinates.ts";
 import { isFocused, revealInPage } from "./dom-focus.ts";
 import { partitionPoint } from "../core/bound-search.ts";
@@ -97,8 +98,8 @@ export function mountInputCaret(root: HTMLDivElement, input: HTMLTextAreaElement
         // All geometry, including secondary heads and any post-reveal layout, is captured above.
         // Bound the native input anchor while the display caret follows the text, including clipped rows.
         caret.hidden = !visible || !active || composing && !caret.textContent;
-        input.style.left = `${scrollLeft + Math.max(0, Math.min(width - 2, left))}px`;
-        input.style.top = `${scrollTop + Math.max(0, Math.min(height - 24, top))}px`;
+        input.style.left = `${scrollLeft + clamp(left, 0, width - 2)}px`;
+        input.style.top = `${scrollTop + clamp(top, 0, height - 24)}px`;
         caret.style.left = `${scrollLeft + left}px`;
         caret.style.top = `${scrollTop + (row ? (row.top - rectangle.top) / rectangle.zoom : top)}px`;
         caret.style.height = `${row ? row.height / rectangle.zoom : caretHeight}px`;

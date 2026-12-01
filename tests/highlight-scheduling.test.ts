@@ -40,7 +40,7 @@ test("occurrences coalesce refreshes and bound busy retries from the actual debo
             assert.equal(f.sent("textDocument/documentHighlight").length, 1);
             assert.equal(controller.getSnapshot().status, "ready");
             assert.deepEqual(controller.getSnapshot().items, [{ from: 0, to: 5, kind: "text" }]);
-            const painted = controller.getSnapshot().items, move = (head: number) => view.setSelection(f.document().revision, { anchor: head, head });
+            const painted = controller.getSnapshot().items, move = (head: number) => view.setSelection({ expectedRevision: f.document().revision, selection: { anchor: head, head } });
             move(2); move(4);
             assert.equal(controller.getSnapshot().items, painted);
             assert.equal(controller.getSnapshot().caret, 4);

@@ -379,12 +379,12 @@ test("large comment and indentation edits form one shared undo transaction", () 
     const spaces = plan(" ".repeat(20000) + "x", selection(20000), "newline");
     assert.equal(spaces.text, " ".repeat(20000) + "\n" + " ".repeat(20000) + "x");
     const workspace = new Workspace(), resource = workspace.createTextResource({ scope: "test", resource: "comments", variant: "working" }, "Comments", { value: text });
-    const view = workspace.createDocumentView(resource.id); view.setSelection(0, { anchor: 0, head: text.length });
+    const view = workspace.createDocumentView(resource.id); view.setSelection({ expectedRevision: 0, selection: { anchor: 0, head: text.length } });
     assert.equal(workspace.edit({ documentId: resource.id, expectedRevision: 0, origin: "human", view, ...result.value, history: { kind: "replace" } }).status, "done");
     assert.equal(workspace.observeHistory(resource.id).getSnapshot().undoDepth, 1);
     assert.equal(workspace.undo({ documentId: resource.id, expectedRevision: 1 }).status, "done");
     assert.equal(workspace.document(resource.id).text(), text);
-    view.dispose(); workspace.releaseResource(resource.id, true);
+    view.dispose(); workspace.release(resource.id, { discard: true });
 });
 
 test("a no-op language plan owns its raw selections", () => {

@@ -115,6 +115,6 @@ test("the handbook's scripted provider opens a document and serves hover", async
     } finally {
         provider.dispose();
         peer.dispose();
-        workspace.releaseResourceWhenUnowned(file.id);
+        workspace.release(file.id);
     }
 });

@@ -79,7 +79,7 @@ test("independent comparison modules share workspace identity and release retain
             retained: [old.getSnapshot().state, current.getSnapshot().state] };
         oldLease.release(); currentLease.release(); await Promise.resolve();
         const afterRelease = { documents: workspace.diagnostics().documents, retained: [old.getSnapshot().state, current.getSnapshot().state] };
-        view.dispose(); workspace.releaseResource(source.id); host.remove(); secondHost.remove();
+        view.dispose(); workspace.release(source.id); host.remove(); secondHost.remove();
         return { distinct, internal, hiddenThroughout, afterRefresh, afterDestroy, afterRelease, leases: workspace.diagnostics().leases };
     });
     expect(result).toEqual({ distinct: true, internal: true, hiddenThroughout: true, afterRefresh: { stable: true, oldText: "head\n  needle\nend", text: "head\n  needle\nend\nneedle", retiredRejected: true, rulers: [72], query: "needle", folded: true, collapsed: 1, defaultWorking: true, activeReference: true },
@@ -168,7 +168,7 @@ test("a document reference follows edits in its source editor and stays read-onl
         review.setRowsAligned(true);
         review.setScrollLinked(false);
         for (const pane of Object.values(review.panes)) {
-            pane.view.setSelection(pane.view.getSnapshot().revision, { anchor: 1, head: 1 });
+            pane.view.setSelection({ expectedRevision: pane.view.getSnapshot().revision, selection: { anchor: 1, head: 1 } });
         }
         const captured = review.captureView();
         const temporary = pane();
@@ -252,7 +252,7 @@ test("browser comparison work yields with large requested budgets and cancels it
                     for (const run of tasks.values()) run();
                     results.push({ requested: requested ?? null, clockRate, calls, elapsed: measured.maxStepMs, work, pending,
                         cancelled: tasks.size === 0 && calls === prior && workspace.diagnostics().leases === 0 && workspace.diagnostics().subscriptions === 0 });
-                } finally { mounted.dispose(); workspace.releaseResource(source.id, true); host.remove(); }
+                } finally { mounted.dispose(); workspace.release(source.id, { discard: true }); host.remove(); }
             }
         } finally {
             window.setTimeout = timeout; window.clearTimeout = clear; TextDiff.prototype.next = next;
@@ -320,7 +320,7 @@ test("typing below an aligned gap keeps the scrolled row in place on every paint
             return { before, frames, lengths, text: workspace.document(source.id).buffer.line(line).text };
         } finally {
             comparison.dispose();
-            workspace.releaseResource(source.id, true);
+            workspace.release(source.id, { discard: true });
             host.remove();
         }
     });
@@ -344,7 +344,7 @@ test("review highlights survive every typing paint while exact comparison work i
         const mounted = mountTextComparison(host, workspace, source.id, { buffer: TextBuffer.from("new\n" + "unchanged\n".repeat(4000)), version: "one" });
         await new Promise<void>(resolve => { const stop = mounted.controller.subscribe(() => { if (mounted.controller.getSnapshot().status === "ready") { stop(); resolve(); } }); });
         const exact = mounted.hunkAt(0)!; exact.select();
-        mounted.panes.working.view.setSelection(0, { anchor: 1, head: 1 }); mounted.panes.working.focus();
+        mounted.panes.working.view.setSelection({ expectedRevision: 0, selection: { anchor: 1, head: 1 } }); mounted.panes.working.focus();
         const next = TextDiff.prototype.next;
         TextDiff.prototype.next = function() { return Object.freeze({ status: "running", work: 0, readUnits: 0, lineEdits: 0, hunks: Object.freeze([]), failure: null }); };
         const paints: { revision: number; text: string; color: string }[] = [];
@@ -362,7 +362,7 @@ test("review highlights survive every typing paint while exact comparison work i
                 try { return ticket.complete({ buffer: TextBuffer.from("replacement reference"), version: "two" }); }
                 finally { ticket.finish(); }
             },
-            dispose: () => { TextDiff.prototype.next = next; mounted.dispose(); workspace.releaseResource(source.id, true); host.remove(); },
+            dispose: () => { TextDiff.prototype.next = next; mounted.dispose(); workspace.release(source.id, { discard: true }); host.remove(); },
         };
     });
     try {

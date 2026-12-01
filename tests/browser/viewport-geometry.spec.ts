@@ -34,10 +34,10 @@ test("viewport retains valid native geometry and expires changed captures withou
         try {
             viewport.flush(); const initial = measure("initial"), originalRow = row(), child = originalRow.firstChild;
             viewport.flush(); measure("unchanged flush");
-            viewport.view.setSelection(0, { anchor: 1, head: 3 }); viewport.flush(); measure("other row selection");
+            viewport.view.setSelection({ expectedRevision: 0, selection: { anchor: 1, head: 3 } }); viewport.flush(); measure("other row selection");
             const from = buffer().offsetAt(2);
-            viewport.view.setSelection(0, { anchor: from + 20, head: from + 30 }); viewport.flush(); measure("changed children");
-            viewport.view.setSelection(0, { anchor: 1, head: 1 }); viewport.flush(); measure("restored children");
+            viewport.view.setSelection({ expectedRevision: 0, selection: { anchor: from + 20, head: from + 30 } }); viewport.flush(); measure("changed children");
+            viewport.view.setSelection({ expectedRevision: 0, selection: { anchor: 1, head: 1 } }); viewport.flush(); measure("restored children");
             const unchangedChild = row().firstChild;
             workspace.edit({ documentId: source.id, expectedRevision: 0, edits: [{ from: 0, to: 0, insert: "q" }], origin: "host" });
             const stale = viewport.coordsAt(from + 50) === undefined;
@@ -65,7 +65,7 @@ test("viewport retains valid native geometry and expires changed captures withou
                 staleFold, folded: folded.offset === 4 && folded.left === header.left && folded.top === header.top, disposed };
         } finally {
             document.createRange = createRange; Range.prototype.getClientRects = getClientRects;
-            viewport.dispose(); workspace.releaseResource(source.id, true); host.remove(); style.remove();
+            viewport.dispose(); workspace.release(source.id, { discard: true }); host.remove(); style.remove();
         }
     });
     expect(result).toMatchObject({ stale: true, retainedNodes: true, movedBy: 12, sameWidth: true, removed: true, staleFold: true, folded: true, disposed: true });

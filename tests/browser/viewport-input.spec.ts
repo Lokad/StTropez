@@ -59,7 +59,7 @@ test("viewport input ownership and render delivery survive removal, reentrancy a
             return { firstOrder, secondOrder, revision: workspace.document(source.id).revision, errors, afterError, duplicate,
                 guarded, existingEscaped, newEscaped, markersIgnored, escapedFocus, removedFocus, detached, expired, inactive, afterDestroy, closedRender,
                 destroyed: { disposed: destroyed.disposed, revision: destroyed.revision, rows: destroyed.rows, pending: destroyed.pending } };
-        } finally { window.removeEventListener("error", error); viewport.dispose(); workspace.releaseResource(source.id, true); host.remove(); }
+        } finally { window.removeEventListener("error", error); viewport.dispose(); workspace.release(source.id, { discard: true }); host.remove(); }
     });
     expect(result).toEqual({ firstOrder: ["first", "last"], secondOrder: ["first", "last", "last", "later"], revision: 1,
         errors: 1, afterError: 1, duplicate: true, guarded: true, existingEscaped: true, newEscaped: true, markersIgnored: true,

@@ -35,7 +35,7 @@ async function fixture(page: Page, shadow = false) {
                 const result = workspace.edit({ documentId: resource.id, expectedRevision: document.revision, origin: "host", view: editor.view,
                     edits: [{ from: 0, to: document.buffer.length, insert: text }], selection: { anchor: caret, head: caret } });
                 if (result.status !== "done") throw new Error("Fixture edit rejected."); },
-            select: caret => { if (!editor.view.setSelection(workspace.document(resource.id).revision, { anchor: caret, head: caret })) throw new Error("Fixture selection rejected."); } };
+            select: caret => { if (!editor.view.setSelection({ expectedRevision: workspace.document(resource.id).revision, selection: { anchor: caret, head: caret } })) throw new Error("Fixture selection rejected."); } };
         window.bracketFixture = f;
     }, { shadow, css });
 }
@@ -56,10 +56,9 @@ for (const shadow of [false, true]) test(`${shadow ? "shadow" : "document"} brac
     await input(page).press("Backspace"); await settled(page); await expect(marks(page)).toHaveCount(0);
     await input(page).press("Control+z"); await settled(page); await expect(marks(page)).toHaveText(["[", "]"]);
     await page.evaluate(() => { const f = window.bracketFixture, revision = f.workspace.document(f.editor.view.documentId).revision;
-        f.editor.view.setSelections(revision, [{ anchor: 0, head: 0 }, { anchor: 7, head: 7 }], 0); });
+        f.editor.view.setSelections({ expectedRevision: revision, ranges: [{ anchor: 0, head: 0 }, { anchor: 7, head: 7 }], primary: 0 }); });
     await settled(page); await expect(marks(page)).toHaveText(["(", ")"]);
-    await page.evaluate(() => { const f = window.bracketFixture; f.editor.view.setSelections(f.workspace.document(f.editor.view.documentId).revision,
-        [{ anchor: 0, head: 0 }, { anchor: 2, head: 3 }], 0); }); await settled(page);
+    await page.evaluate(() => { const f = window.bracketFixture; f.editor.view.setSelections({ expectedRevision: f.workspace.document(f.editor.view.documentId).revision, ranges: [{ anchor: 0, head: 0 }, { anchor: 2, head: 3 }], primary: 0 }); }); await settled(page);
     expect(await page.locator(".st-matching-bracket.st-viewport-selected").evaluate(node => getComputedStyle(node).backgroundColor)).toBe("rgb(36, 73, 107)");
     await page.getByRole("button", { name: "Outside" }).click(); await settled(page); await expect(marks(page)).toHaveCount(0);
     await input(page).focus(); await settled(page); await expect(marks(page)).toHaveText(["(", ")"]);
@@ -88,7 +87,7 @@ test("bracket jumps update the selection before the following edit, including wi
         f.set(row.repeat(2000), 0);
         const ranges = Array.from({ length: 2000 }, (_, i) => ({ anchor: i * row.length, head: i * row.length }));
         const view = f.editor.view;
-        view.setSelections(view.getSnapshot().revision, ranges, 0);
+        view.setSelections({ expectedRevision: view.getSnapshot().revision, ranges, primary: 0 });
         f.editor.commands.run("jump-to-bracket");
         return view.getSnapshot().selectionSet.ranges.map(range => range.head);
     });
@@ -129,7 +128,7 @@ test("bracket budgets, syntax refresh and reentrant cancellation never publish s
         f.editor.configure({ bracketMatching: true }); f.set("(" + "x\n".repeat(100000) + ")", 0);
         const pending = f.editor.bracketMatching.getSnapshot().status;
         f.editor.dispose(); f.stop?.(); const state = f.editor.bracketMatching.getSnapshot();
-        f.workspace.releaseResource(f.resource, true);
+        f.workspace.release(f.resource, { discard: true });
         await new Promise(resolve => setTimeout(resolve, 30));
         return { disabled, pending, status: state.status, result: state.result, views: f.workspace.diagnostics().views, subscriptions: f.workspace.diagnostics().subscriptions,
             markers: f.host.querySelectorAll(".st-matching-bracket").length, states: f.states };

@@ -1,7 +1,8 @@
+import type { NavigationDestination } from "./navigation-controller.ts";
 import { done, refused, stale, type Outcome } from "../core/outcome.ts";
 import { resolveControlStrings, type ControlStrings } from "./control-strings.ts";
 import { listenUntil, onAbort } from "./listen.ts";
-import { invalidType, invalidRange, isNonNegativeInteger, isPositiveInteger } from "../core/bounds.ts";
+import { clamp, invalidType, invalidRange, isNonNegativeInteger, isPositiveInteger } from "../core/bounds.ts";
 import { mountInputCaret } from "./input-caret.ts";
 import { autoClosedPairs } from "./auto-closed-pairs.ts";
 import { automaticIndentation } from "./automatic-indentation.ts";
@@ -85,10 +86,10 @@ export type EditorSettings = Partial<ViewportSettings> & Readonly<{ language?: L
     pasteLineEndings?: "local" | "preserve"; bracketMatching?: boolean | BracketMatchOptions; characterWarnings?: boolean | CharacterWarningOptions }>;
 export type ResolvedEditorSettings = ViewportSettings & Readonly<{ language: ResolvedLanguageConfiguration;
     pasteLineEndings: "local" | "preserve"; bracketMatching: false | Required<BracketMatchOptions>; characterWarnings: false | CharacterWarningConfiguration }>;
-export type EditorRevealRange = Readonly<{ from: number; to: number }>;
-type RevealTarget = BufferPosition | EditorRevealRange | Readonly<{ start: BufferPosition; end: BufferPosition }>;
-/** Set scrolling, selection and focus behavior and optionally require a specific revision. */
-export type EditorRevealOptions = Readonly<{ align?: RevealAlignment; select?: boolean; focus?: boolean; expectedRevision?: number }>;
+export type LocatedRange = Readonly<{ revision: number; from: number; to: number }>;
+type RevealTarget = BufferPosition | LocatedRange | NavigationDestination | Readonly<{ start: BufferPosition; end: BufferPosition }>;
+/** Set scrolling, selection and focus behavior for a destination. */
+export type EditorRevealOptions = Readonly<{ align?: RevealAlignment; select?: boolean; focus?: boolean }>;
 /** Choose the retained view, initial settings, read-only mode and Go to Line prompt at mount. */
 export type TextEditorOptions = Readonly<{ strings?: ControlStrings; ariaLabel?: string; view?: DocumentView; readOnly?: boolean; requestLine?: LinePrompt; settings?: EditorSettings }>;
 /** Read custom formats during the paste event and return a converter for the captured insertion. */
@@ -111,7 +112,7 @@ export type TextEditor = Observable<TextEditorSnapshot> & Readonly<{ element: HT
     characterWarnings: CharacterWarningHighlights;
     /** Runs registered commands on this mount and reports whether they were accepted. */
     commands: EditorCommands; keymap: EditorKeymap;
-    reveal: (target: RevealTarget, options?: EditorRevealOptions) => Outcome<EditorRevealRange>;
+    reveal: (target: RevealTarget, options?: EditorRevealOptions) => Outcome<LocatedRange>;
     focus: () => void; captureView: () => ViewState; restoreView: TextViewport["restoreView"];
     /** Immutable activity capture, reused while its fields are unchanged. Does not collect metrics. */
     activity: () => TextEditorActivity;
@@ -300,7 +301,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         const anchor = context.toModel(backward ? input.selectionEnd : input.selectionStart), head = context.toModel(backward ? input.selectionStart : input.selectionEnd);
         const current = currentView(); if (current.revision === revision && current.selection.anchor === anchor && current.selection.head === head) return;
         selecting = true;
-        try { if (view.setSelection(revision, { anchor, head })) projectedSet = currentSelections(); }
+        try { if (selectRange({ anchor, head })) projectedSet = currentSelections(); }
         finally { selecting = false; }
         scheduleCaret();
     }
@@ -329,23 +330,20 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         }
     }
     const revealScope = workspace.createNotificationScope();
-    function reveal(target: RevealTarget, options: EditorRevealOptions = {}): Outcome<EditorRevealRange> {
-        const { align = "nearest", select = false, focus: takeFocus = false, expectedRevision } = options;
+    function reveal(target: RevealTarget, options: EditorRevealOptions = {}): Outcome<LocatedRange> {
+        const { align = "nearest", select = false, focus: takeFocus = false } = options;
         validateRevealAlignment(align);
         if (typeof select !== "boolean" || typeof takeFocus !== "boolean") invalidType("reveal flags");
-        if (expectedRevision !== undefined && !isNonNegativeInteger(expectedRevision))
-            invalidRange("reveal revision");
         if (disposed || !live()) return stale;
         if (input.disabled || resource.getSnapshot().state !== "ready" || composing || hostInsertion) {
             return refused("unavailable-view");
         }
         const { revision, buffer } = currentDocument();
-        if (expectedRevision !== undefined && revision !== expectedRevision) return stale;
         function offset(position: BufferPosition): number {
             if (!Number.isSafeInteger(position.line) || !Number.isSafeInteger(position.column)) {
                 invalidRange("reveal position");
             }
-            const line = Math.max(0, Math.min(position.line, buffer.lineCount - 1));
+            const line = clamp(position.line, 0, buffer.lineCount - 1);
             return buffer.offsetAt({ line, column: Math.max(0, position.column) });
         }
         let from: number, to: number;
@@ -357,19 +355,24 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             from = Math.min(first, last);
             to = Math.max(first, last);
         } else {
+            const destination = "document" in target ? target.document : undefined;
+            if (destination && destination.documentId !== documentId) return stale;
+            const expected = "revision" in target ? target.revision : destination?.revision;
+            if (!isNonNegativeInteger(expected)) invalidRange("reveal revision");
+            if (expected !== revision) return stale;
             if (!Number.isSafeInteger(target.from) || !Number.isSafeInteger(target.to) || target.from > target.to)
                 invalidRange("reveal range");
-            from = Math.max(0, Math.min(target.from, buffer.length));
-            to = Math.max(0, Math.min(target.to, buffer.length));
+            from = clamp(target.from, 0, buffer.length);
+            to = clamp(target.to, 0, buffer.length);
         }
         const applied = revealScope.batch(() => {
-            if (select && !view.setSelection(revision, { anchor: from, head: to })) return false;
+            if (select && !selectRange({ anchor: from, head: to }, revision)) return false;
             viewport.revealRange(from, to, align);
             return true;
         });
         if (!applied || disposed || !live() || currentDocument().revision !== revision) return stale;
         if (takeFocus) focus();
-        return done(Object.freeze({ from, to }));
+        return done(Object.freeze({ revision, from, to }));
     }
     function revealCaret(selected = currentView().selection, vertical: NonNullable<RevealOptions["vertical"]> = "nearest"): void {
         let offset = selected.head;
@@ -540,8 +543,14 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         if (!validCommand(capture)) return false;
         return work();
     }
+    function selectRange(selection: Selection, expectedRevision = revision): boolean {
+        return view.setSelection({ expectedRevision, selection });
+    }
+    function selectRanges(ranges: readonly Selection[], primary: number, expectedRevision = revision): boolean {
+        return view.setSelections({ expectedRevision, ranges, primary });
+    }
     function setSelectionSet(revision: number, { ranges, primary }: SelectionSet): boolean {
-        return view.setSelections(revision, ranges, primary);
+        return selectRanges(ranges, primary, revision);
     }
     function finishRanges(capture: CommandCapture, ranges: readonly Selection[], type?: string,
         primary = capture.selectionSet.primary, owners?: number[]): SelectionSet | undefined {
@@ -637,8 +646,8 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         commandTurn(() => {
             const range = wordRange(capture.buffer, offset);
             if (!range || !validCommand(capture)) return;
-            if (add) view.setSelections(capture.revision, [...capture.selectionSet.ranges, range], capture.selectionSet.ranges.length);
-            else view.setSelection(capture.revision, range);
+            if (add) selectRanges([...capture.selectionSet.ranges, range], capture.selectionSet.ranges.length, capture.revision);
+            else selectRange(range, capture.revision);
             pointerOrigin = range;
             refresh();
         });
@@ -822,7 +831,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             case "select-all":
                 hostInsertion?.cancel(); group = undefined; preferred = undefined;
                 view.folding.revealSelection(currentFolding());
-                view.setSelection(revision, { anchor: 0, head: currentDocument().buffer.length });
+                selectRange({ anchor: 0, head: currentDocument().buffer.length });
                 refresh(); return true;
             case "go-to-line": {
                 const prompt = options.requestLine;
@@ -838,7 +847,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
                         if (request !== lineRequest || !validCommand(capture) || !root.isConnected || !workspace.ownsDocumentView(view)) return;
                         if (line === undefined || !isPositiveInteger(line) || line > buffer.lineCount) return;
                         lineRequest = undefined;
-                        reveal({ line: line - 1, column: 0 }, { align: "center-if-outside", select: true, focus: true, expectedRevision: capture.revision });
+                        reveal({ line: line - 1, column: 0 }, { align: "center-if-outside", select: true, focus: true });
                     } catch (error) {
                         if (!request.abort.signal.aborted) conflict("command-failed", undefined, capture.revision, 0, "", error);
                     } finally { if (request === lineRequest) lineRequest = undefined; }
@@ -1052,7 +1061,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         if (binding === "escape") {
             preferred = undefined;
             const state = currentView();
-            if (state.selectionSet.ranges.length > 1) { event.preventDefault(); view.setSelection(revision, state.selection); refresh(); }
+            if (state.selectionSet.ranges.length > 1) { event.preventDefault(); selectRange(state.selection); refresh(); }
             else if (!event.repeat) escapeState(true);
             return;
         }
@@ -1145,7 +1154,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             keepSelection = state.selectionSet.ranges.some(({ anchor, head }) =>
                 point.offset >= Math.min(anchor, head) && point.offset <= Math.max(anchor, head));
             if (!columns && !keepSelection) {
-                view.setSelection(revision, { anchor: point.offset, head: point.offset, anchorAffinity: point.affinity, headAffinity: point.affinity });
+                selectRange({ anchor: point.offset, head: point.offset, anchorAffinity: point.affinity, headAffinity: point.affinity });
                 refresh();
             }
             if (!columns) return;
@@ -1159,7 +1168,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
                 if (ranges.length > 1) {
                     const remaining = ranges.filter((_, i) => i !== hit);
                     const next = hit < primary ? primary - 1 : Math.min(primary, remaining.length - 1);
-                    view.setSelections(revision, remaining, next); refresh();
+                    selectRanges(remaining, next); refresh();
                 }
                 return;
             }
@@ -1180,7 +1189,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             unit = { kind: "column", middle: event.button === 1, originRow: currentFolds().rowAt(line),
                 anchorColumn: dragColumn(event.clientX, dragBounds()), anchorOffset: point.offset, anchorAffinity: point.affinity };
         } else if (clicks >= 4) {
-            view.setSelection(revision, { anchor: 0, head: currentDocument().buffer.length }); refresh(); return;
+            selectRange({ anchor: 0, head: currentDocument().buffer.length }); refresh(); return;
         } else if (gutter || clicks === 3) {
             const buffer = currentDocument().buffer, target = wholeLine(buffer, point.offset);
             origin = gutter && extending ? origin ?? { anchor, head: anchor } : target;
@@ -1188,7 +1197,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             unit = { kind: "line", range: origin, lineStart };
             ({ anchor, head } = extendPointerUnit(origin, target, lineStart));
         } else if (clicks === 2) unit = { kind: "word", origin: point.offset };
-        if (!keepSelection) view.setSelections(revision, [...baseRanges, { anchor, head, anchorAffinity, headAffinity: point.affinity }], baseRanges.length);
+        if (!keepSelection) selectRanges([...baseRanges, { anchor, head, anchorAffinity, headAffinity: point.affinity }], baseRanges.length);
         refresh();
         pointerOrigin = origin;
         dragCaretRecorded = state.selectionSet !== currentSelections();
@@ -1212,7 +1221,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         return clientBox(root, viewport.settings().minimap, viewport.getSnapshot().gutterWidth);
     }
     function dragColumn(x: number, bounds: ReturnType<typeof dragBounds>): number {
-        return viewport.getSnapshot().scrollLeft + (Math.max(bounds.left, Math.min(bounds.right - 1, x)) - bounds.left) / bounds.zoom;
+        return viewport.getSnapshot().scrollLeft + (clamp(x, bounds.left, bounds.right - 1) - bounds.left) / bounds.zoom;
     }
     function updateColumnDrag(unit: ColumnDrag, localY: number, column: number, released: boolean): void {
         const capture = commandCapture(false), folds = currentFolds();
@@ -1259,7 +1268,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
                 const crossed = ranges.slice(0, count);
                 const reached = crossed.filter(range => range.reaches);
                 const selected = reached.length ? reached : crossed;
-                try { view.setSelections(capture.revision, selected, selected.length - 1); }
+                try { selectRanges(selected, selected.length - 1, capture.revision); }
                 finally { skipCaretHistory = false; }
                 columnAnchor = { selections: currentSelections(), revision: capture.revision, offset: unit.anchorOffset,
                     affinity: unit.anchorAffinity, column: unit.anchorColumn, layout };
@@ -1271,19 +1280,19 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
     }
     function updateDragHead(released = false): void {
         const current = drag; if (!current) return; const bounds = dragBounds();
-        const unit = current.unit, y = Math.max(bounds.top, Math.min(bounds.bottom - 1, current.y));
+        const unit = current.unit, y = clamp(current.y, bounds.top, bounds.bottom - 1);
         if (unit?.kind === "column") {
             updateColumnDrag(unit, (y - bounds.top) / bounds.zoom, dragColumn(current.x, bounds), released);
             return;
         }
-        const point = viewport.hitTest(Math.max(bounds.left, Math.min(bounds.right - 1, current.x)), y);
+        const point = viewport.hitTest(clamp(current.x, bounds.left, bounds.right - 1), y);
         if (!point || drag !== current) return;
         if (unit) {
             if (unit.lastHit === point.offset) return;
             unit.lastHit = point.offset;
             const applyUnits = (origin: Selection, target: Selection) => {
                 const range = extendPointerUnit(origin, target, unit.kind === "line" ? unit.lineStart : undefined);
-                view.setSelections(current.revision, [...current.baseRanges, range], current.baseRanges.length);
+                selectRanges([...current.baseRanges, range], current.baseRanges.length, current.revision);
                 if (drag?.unit === unit) drag = { ...drag, selectionSet: currentSelections(), padding: point.padding === true };
                 pointerOrigin = origin;
                 refresh();
@@ -1301,7 +1310,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
             });
             return;
         }
-        view.setSelections(current.revision, [...current.baseRanges, { anchor: current.anchor, head: point.offset, anchorAffinity: current.anchorAffinity, headAffinity: point.affinity }], current.baseRanges.length);
+        selectRanges([...current.baseRanges, { anchor: current.anchor, head: point.offset, anchorAffinity: current.anchorAffinity, headAffinity: point.affinity }], current.baseRanges.length, current.revision);
         if (drag === current) drag = { ...current, selectionSet: currentSelections(), padding: point.padding === true }; refresh();
     }
     const dragScrolling = createEdgeAutoscroll(win, viewport, {

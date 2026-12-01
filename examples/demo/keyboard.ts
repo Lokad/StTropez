@@ -61,7 +61,7 @@ function mount(step: KeyboardStep) {
         }
     });
     const [anchor, head] = step.selection ?? [0, 0];
-    editor.view.setSelection(workspace.document(file.id).revision, { anchor, head });
+    editor.view.setSelection({ expectedRevision: workspace.document(file.id).revision, selection: { anchor, head } });
     plain.value = step.plain === "compare" ? (step.seed ?? "") : "";
     plain.setSelectionRange(anchor, head);
     element("plain-label").hidden = element("focus-controls").hidden = !step.plain;

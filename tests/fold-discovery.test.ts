@@ -65,7 +65,7 @@ test("rediscovery follows mapped headers, keeps view choices through edit/undo a
         const buffer = workspace.document(resource.id).buffer;
         const ranges = reconcileFoldRanges(buffer, [{ from: 0, to: buffer.offsetAt(3) }, { from: buffer.offsetAt(1), to: buffer.length }, { from: 0, to: buffer.offsetAt(2) }], []);
         assert.equal(ranges.length, 1); assert.equal(ranges[0]!.to, buffer.offsetAt(3));
-    } finally { a.dispose(); b.dispose(); workspace.releaseResource(resource.id, true); }
+    } finally { a.dispose(); b.dispose(); workspace.release(resource.id, { discard: true }); }
 });
 test("rediscovery keeps the moved block collapsed through repeated moves, Undo and Redo", () => {
     const original = "steps\n  prepare\n    check\n    build\n  publish\n    report\nend\n";
@@ -92,7 +92,7 @@ test("rediscovery keeps the moved block collapsed through repeated moves, Undo a
     const peer = workspace.createDocumentView(id);
     const publish = folds.getSnapshot().index.headerAt(4)!;
     peer.folding.setRanges(peer.folding.getSnapshot(), [{ ...publish, collapsed: true }]);
-    view.setSelection(0, { anchor: header.from, head: header.from });
+    view.setSelection({ expectedRevision: 0, selection: { anchor: header.from, head: header.from } });
     folds.setCollapsed(folds.getSnapshot(), header.id, true);
     function check(line: number) {
         discover();
@@ -191,5 +191,5 @@ test("expanded discovery metadata does not split an otherwise continuous typing 
         view.folding.setRanges(view.folding.getSnapshot(), reconcileFoldRanges(doc.buffer, finish(discoverIndentationFolds(doc.buffer)), []));
         type("b"); workspace.undo({ documentId: resource.id, expectedRevision: 2 });
         const buffer = workspace.document(resource.id).buffer; assert.equal(buffer.slice(0, buffer.length), "root\n  child");
-    } finally { view.dispose(); workspace.releaseResource(resource.id, true); }
+    } finally { view.dispose(); workspace.release(resource.id, { discard: true }); }
 });

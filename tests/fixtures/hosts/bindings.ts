@@ -179,11 +179,11 @@ export class ViewBindings {
         return editor.viewport.onRender(listener);
     }
     selectSource(id: "primary" | "secondary", revision: number, selection: Selection): boolean {
-        return this.mounted.get(id)?.editor.view.setSelection(revision, selection) ?? false;
+        return this.mounted.get(id)?.editor.view.setSelection({ expectedRevision: revision, selection }) ?? false;
     }
     selectSourceSet(id: "primary" | "secondary" | "comparison", revision: number, ranges: readonly Selection[], primary = 0): boolean {
         const view = id === "comparison" ? this.review?.panes.working.view : this.mounted.get(id)?.editor.view;
-        return view?.setSelections(revision, ranges, primary) ?? false;
+        return view?.setSelections({ expectedRevision: revision, ranges, primary }) ?? false;
     }
     configureSource(id: "primary" | "secondary" | "comparison", configuration: import("../../../src/index.ts").LanguageConfiguration): boolean {
         const editor = id === "comparison" ? this.review?.panes.working : this.mounted.get(id)?.editor;

@@ -40,12 +40,12 @@ test("internal resources keep captured ownership while workspace inventories con
     // Inventory visibility is independent of edit permissions.
     assert.equal(workspace.edit({ documentId: scratch.id, expectedRevision: 0, edits: [{ from: 0, to: 1, insert: "y" }], origin: "human" }).status, "done");
     const view = workspace.createDocumentView(reference.id), lease = workspace.acquire(reference.id);
-    workspace.releaseResourceWhenUnowned(reference.id);
+    workspace.release(reference.id);
     await Promise.resolve(); assert.equal(reference.getSnapshot().state, "ready");
     lease.release(); await Promise.resolve(); assert.equal(reference.getSnapshot().state, "ready");
     view.dispose(); await Promise.resolve(); assert.equal(reference.getSnapshot().state, "released");
     assert.equal(workspace.resolveResource(resourceTarget), undefined);
-    workspace.releaseResource(scratch.id, true);
+    workspace.release(scratch.id, { discard: true });
     assert.deepEqual(workspace.getSnapshot().resources.map(resource => resource.id), [source.id]);
     assert.equal(workspace.diagnostics().documents, 1);
 });
@@ -72,11 +72,13 @@ test("resource keys retain exact component identity through failed creation and 
     key.resource = "mutated";
     assert.deepEqual(handle.metadata.getSnapshot().key, capturedKey); assert.ok(Object.isFrozen(handle.metadata.getSnapshot().key));
     const lease = workspace.acquire(handle.id);
-    assert.throws(() => workspace.releaseResource(handle.id), /leases/); lease.release();
+    workspace.release(handle.id);
+    assert.equal(workspace.resolveResource(target), handle);
+    lease.release();
     workspace.replaceText(handle.id, "1", { expectedRevision: 0, history: "record", origin: "human" });
-    assert.throws(() => workspace.releaseResource(handle.id), /discard/);
+    assert.throws(() => workspace.release(handle.id), /discard/);
     assert.throws(() => workspace.createTextResource(capturedKey, "Still owned"), /already exists/);
-    workspace.releaseResource(handle.id, true);
+    workspace.release(handle.id, { discard: true });
     const replacement = workspace.createTextResource(capturedKey, "Replacement", { value: "new" });
     assert.notEqual(replacement.id, handle.id); assert.equal(workspace.resolveResource(target), undefined);
     assert.equal(handle.getSnapshot().state, "released");
@@ -120,7 +122,6 @@ test("loads distinguish readiness, ignore superseded responses and release owner
     const first = workspace.beginLoad(handle), second = workspace.beginLoad(handle);
 
     assert.equal(workspace.ownership(handle.id).leases, 1);
-    assert.throws(() => workspace.releaseResource(handle.id));
     assert.equal(second.fail("Synthetic failure"), true);
     assert.equal(handle.getSnapshot().state, "failed");
     const retry = workspace.beginLoad(handle);
@@ -135,7 +136,7 @@ test("loads distinguish readiness, ignore superseded responses and release owner
     assert.equal(workspace.document(handle.id).text(), "ready");
     assert.equal(workspace.ownership(handle.id).leases, 0);
     const target = workspace.captureResource(handle.id);
-    workspace.releaseResource(handle.id);
+    workspace.release(handle.id);
     assert.equal(handle.getSnapshot().state, "released");
     assert.equal(workspace.resolveResource(target), undefined);
     const fresh = workspace.createTextResource({ scope: "probe", resource: "loading", variant: "working" }, "Fresh", { value: "new" });
@@ -162,7 +163,7 @@ test("text reload resets every view's folds and selection at the accepted docume
     const resource = workspace.createTextResource({ scope: "load", resource: "source", variant: "working" }, "Source", { value: initial });
     const views = [workspace.createDocumentView(resource.id), workspace.createDocumentView(resource.id)];
     const old = views.map(view => {
-        view.setSelection(0, { anchor: initial.length, head: initial.length });
+        view.setSelection({ expectedRevision: 0, selection: { anchor: initial.length, head: initial.length } });
         view.folding.setRanges(view.folding.getSnapshot(), [{ id: "old", from: 0, to: initial.length, collapsed: true }]);
         return view.folding.getSnapshot();
     });
@@ -189,7 +190,7 @@ test("text reload resets every view's folds and selection at the accepted docume
         }
     }
     assert.equal(publications, 3); assert.deepEqual(errors, []);
-    stop(); views.forEach(view => view.dispose()); workspace.releaseResource(resource.id);
+    stop(); views.forEach(view => view.dispose()); workspace.release(resource.id);
 });
 
 test("scoped subscriptions keep unrelated handles and metadata stable, deliver despite errors and reject reentrant writes", () => {
@@ -220,7 +221,7 @@ test("deferred resource release follows final ownership and preserves later unsa
     assert.notDeepEqual(keys[0], keys[1]); assert.ok(Object.isFrozen(keys[0]));
     const source = workspace.createTextResource(keys[0]!, "Reference", { value: "base" }), target = workspace.captureResource(source.id);
     const view = workspace.createDocumentView(source.id), lease = workspace.acquire(source.id);
-    workspace.releaseResourceWhenUnowned(source.id); view.dispose(); await Promise.resolve();
+    workspace.release(source.id); view.dispose(); await Promise.resolve();
     assert.equal(workspace.resolveResource(target), source); assert.equal(workspace.document(source.id).text(), "base");
     lease.release(); const replacementLease = workspace.acquire(source.id); await Promise.resolve();
     assert.equal(workspace.resolveResource(target), source); replacementLease.release(); await Promise.resolve();
@@ -228,17 +229,17 @@ test("deferred resource release follows final ownership and preserves later unsa
 
     const observed = workspace.createTextResource(workspace.createResourceKey("test", "display"), "Observed", { value: "read" });
     const observedView = workspace.createDocumentView(observed.id);
-    workspace.releaseResourceWhenUnowned(observed.id);
+    workspace.release(observed.id);
     const stop = workspace.subscribe(() => observedView.dispose());
     const trigger = workspace.createTextResource(workspace.createResourceKey("test", "trigger"), "Trigger", { value: "change" });
-    stop(); await Promise.resolve(); assert.equal(observed.getSnapshot().state, "released"); workspace.releaseResource(trigger.id);
+    stop(); await Promise.resolve(); assert.equal(observed.getSnapshot().state, "released"); workspace.release(trigger.id);
 
     const edited = workspace.createTextResource(keys[1]!, "Edited", { value: "base" }), held = workspace.acquire(edited.id), editedTarget = workspace.captureResource(edited.id);
-    workspace.releaseResourceWhenUnowned(edited.id);
+    workspace.release(edited.id);
     workspace.edit({ documentId: edited.id, expectedRevision: 0, origin: "human", edits: [{ from: 0, to: 0, insert: "keep " }] });
     held.release(); await Promise.resolve(); assert.equal(workspace.resolveResource(editedTarget), edited);
-    assert.equal(workspace.document(edited.id).text(), "keep base"); assert.throws(() => workspace.releaseResourceWhenUnowned(edited.id), /Explicit discard/);
-    workspace.releaseResourceWhenUnowned(edited.id, { discard: true });
+    assert.equal(workspace.document(edited.id).text(), "keep base"); assert.throws(() => workspace.release(edited.id), /Explicit discard/);
+    workspace.release(edited.id, { discard: true });
     assert.equal(edited.getSnapshot().state, "released");
     assert.equal(workspace.diagnostics().documents, 0); assert.equal(workspace.diagnostics().leases, 0);
 });
@@ -287,7 +288,7 @@ test("two queued saves capture exact contents; canonical replies preserve later 
     edit("first"); const first = commands.save(workspace.captureSave(source.id), port);
     edit("second"); const second = commands.save(workspace.captureSave(source.id), port);
     edit("human correction");
-    assert.throws(() => workspace.releaseResource(source.id, true));
+    assert.equal(workspace.ownership(source.id).saves, 2);
     assert.throws(() => workspace.beginLoad(source));
     await Promise.resolve(); assert.equal(calls.length, 1); assert.equal(calls[0]!.text, "first");
     responses[0]!.resolve({ kind: "saved", serverVersion: "v1", canonical: "FIRST" });
@@ -433,7 +434,7 @@ test("subscription diagnostics count independent registrations even after a reso
     first(); first(); assert.equal(workspace.diagnostics().subscriptions, 1);
     assert.equal(workspace.replaceText(other.id, "z", { expectedRevision: 1, origin: "human", history: "record" }).status, "done");
     assert.equal(calls, 2); const third = other.subscribe(listener);
-    workspace.releaseResource(other.id, true); assert.equal(calls, 3); assert.equal(workspace.diagnostics().subscriptions, 2);
+    workspace.release(other.id, { discard: true }); assert.equal(calls, 3); assert.equal(workspace.diagnostics().subscriptions, 2);
     second(); second(); assert.equal(workspace.diagnostics().subscriptions, 1);
     third(); assert.equal(workspace.diagnostics().subscriptions, 0);
 });

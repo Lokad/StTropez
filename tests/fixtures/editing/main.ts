@@ -29,10 +29,10 @@ pane("primary").addEventListener(inputConflictEvent, event => { conflicts.push((
 function edit(edits: readonly TextEdit[]) { return workspace.edit({ documentId: source.id, expectedRevision: workspace.document(source.id).revision, edits, origin: "host", history: { kind: "live" } }); }
 function setText(text: string) {
     const current = workspace.document(source.id); edit([{ from: 0, to: current.buffer.length, insert: text }]);
-    for (const editor of Object.values(editors)) { editor.view.setSelection(workspace.document(source.id).revision, { anchor: 0, head: 0 }); editor.viewport.scrollTo({ top: 0, left: 0 }); }
+    for (const editor of Object.values(editors)) { editor.view.setSelection({ expectedRevision: workspace.document(source.id).revision, selection: { anchor: 0, head: 0 } }); editor.viewport.scrollTo({ top: 0, left: 0 }); }
 }
 function select(which: "primary" | "secondary", selection: Selection) {
-    editors[which].view.setSelection(workspace.document(source.id).revision, selection); editors[which].viewport.revealOffset(selection.head);
+    editors[which].view.setSelection({ expectedRevision: workspace.document(source.id).revision, selection }); editors[which].viewport.revealOffset(selection.head);
 }
 const history = (direction: "undo" | "redo") => workspace[direction]({ documentId: source.id, expectedRevision: workspace.document(source.id).revision });
 pane("workload").addEventListener("change", event => { const id = (event.target as HTMLSelectElement).value as CorpusId; if (corpusIds.includes(id)) setText(corpus(id)); }, { signal: listeners.signal });
@@ -71,7 +71,7 @@ const fixture = { ready: true, graphemeBoundaries, setText, edit, select, histor
     commands: editors.primary.commands, keymap: editors.primary.keymap,
     command: (command: TextEditorCommand) => editors.primary.commands.run(command),
     selectionSet: () => editors.primary.view.getSnapshot().selectionSet,
-    selections: (ranges: readonly Selection[], primary = 0) => editors.primary.view.setSelections(workspace.document(source.id).revision, ranges, primary),
+    selections: (ranges: readonly Selection[], primary = 0) => editors.primary.view.setSelections({ expectedRevision: workspace.document(source.id).revision, ranges, primary }),
     folds: (ranges: readonly FoldRange[], which: "primary" | "secondary" = "primary") => { const f = editors[which].view.folding; return f.setRanges(f.getSnapshot(), ranges); },
     folding: (which: "primary" | "secondary" = "primary") => editors[which].view.folding.getSnapshot(),
     conflictText: (index = conflicts.length - 1) => conflicts[index]?.attemptedText,
@@ -98,7 +98,7 @@ const fixture = { ready: true, graphemeBoundaries, setText, edit, select, histor
     dispose: () => {
         if (disposed) return; disposed = true; foldingController?.dispose(); listeners.abort(); unsubscribe(); find.dispose();
         Object.values(editors).forEach(editor => editor.dispose()); Object.values(presentation).forEach(value => value.clear());
-        workspace.releaseResource(source.id, true);
+        workspace.release(source.id, { discard: true });
     } };
 window.editingFixture = fixture;
 window.addEventListener("pagehide", event => { if (!event.persisted) fixture.dispose(); }, { signal: listeners.signal });

@@ -23,8 +23,12 @@ export function mountDemoOutput(host: HTMLElement, text: string, settings: Edito
         update: (next: string) => {
             if (disposed || next === text) return;
             if (
-                workspace.adoptSaved(resource.id, { text: next, serverVersion: null, history: "reset" }).status ===
-                "done"
+                workspace.adoptSaved(resource.id, {
+                    expectedRevision: "latest",
+                    text: next,
+                    serverVersion: null,
+                    history: "reset"
+                }).status === "done"
             )
                 text = next;
         },
@@ -32,7 +36,7 @@ export function mountDemoOutput(host: HTMLElement, text: string, settings: Edito
             if (disposed) return;
             disposed = true;
             editor.dispose();
-            workspace.releaseResource(resource.id);
+            workspace.release(resource.id);
         }
     });
 }

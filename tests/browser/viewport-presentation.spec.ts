@@ -43,7 +43,7 @@ test.describe("scrolling beyond the last line", () => {
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); viewport.flush();
             const s = viewport.getDiagnostics();
             const current = f.workspace.document(doc.id), end = current.buffer.length;
-            f.editor.view.setSelection(current.revision, { anchor: end, head: end }); viewport.flush();
+            f.editor.view.setSelection({ expectedRevision: current.revision, selection: { anchor: end, head: end } }); viewport.flush();
             const caret = viewport.coordsAt(end)!, layer = f.host.querySelector(".st-viewport-layer")!.getBoundingClientRect();
             const below = viewport.hitTest(caret.left, layer.bottom - 20);
             return { s, topError: Math.abs((viewport.rowBounds(110000)!.top - layer.top) / 1.25 - 12), hit: below?.offset, end,
@@ -177,7 +177,7 @@ test("ligature policy changes native shaping while preserving caret, selection, 
     await source.press("Control+z"); await expect(page.locator('.st-viewport-layer .st-viewport-row[data-line="0"]')).toHaveText("fi AB");
     const selected = await page.evaluate(() => {
         const { editor, workspace, host } = window.presentationFixture, viewport = editor.viewport;
-        editor.view.setSelection(workspace.document(editor.view.documentId).revision, { anchor: 0, head: 2 }); viewport.flush();
+        editor.view.setSelection({ expectedRevision: workspace.document(editor.view.documentId).revision, selection: { anchor: 0, head: 2 } }); viewport.flush();
         const row = host.querySelector('.st-viewport-row[data-line="0"]')!, range = document.createRange(); range.selectNodeContents(row.firstChild!);
         const width = range.getBoundingClientRect().width, points = [0, 1, 2].map(offset => viewport.coordsAt(offset)!);
         return { width, text: row.firstChild!.textContent, hits: points.map(point => viewport.hitTest(point.left, point.top + point.height / 2)?.offset) };
@@ -286,7 +286,7 @@ test("column rulers follow measured scroll/font/zoom without changing source geo
     expect(changes.scaledError).toBeLessThan(.5); expect(changes.scaledUnits).toBeLessThan(1000); expect(changes.emptyExtent).toEqual(changes.extent);
     const end = await page.evaluate(() => { const f = window.presentationFixture, viewport = f.editor.viewport;
         viewport.configure({ columnRulers: [20] }); f.editor.dispose(); const closed = !f.host.querySelector(".st-column-rulers");
-        f.workspace.releaseResource(f.resource, true);
+        f.workspace.release(f.resource, { discard: true });
         return { closed, configured: viewport.configure({ columnRulers: [20] }), columns: viewport.settings().columnRulers, children: f.host.childNodes.length,
             views: f.workspace.diagnostics().views, subscriptions: f.workspace.diagnostics().subscriptions }; });
     expect(end).toEqual({ closed: true, configured: false, columns: [], children: 0, views: 0, subscriptions: 0 });
@@ -341,15 +341,15 @@ test("current-line presentation follows the primary caret through input, folding
     await source.press("Control+z"); await expect(current).toHaveAttribute("data-line", "1");
     const projected = await page.evaluate(() => {
         const f = window.presentationFixture, viewport = f.editor.viewport, doc = f.workspace.document(f.editor.view.documentId);
-        f.editor.view.setSelections(doc.revision, [{ anchor: 0, head: 2 }, { anchor: 10, head: 10 }], 1); viewport.flush();
+        f.editor.view.setSelections({ expectedRevision: doc.revision, ranges: [{ anchor: 0, head: 2 }, { anchor: 10, head: 10 }], primary: 1 }); viewport.flush();
         const primary = f.host.querySelector(".st-viewport-layer .st-current-line")?.getAttribute("data-line");
         const markedNumbers = () => [...f.host.querySelectorAll(".st-line-numbers [data-current]")].map(node => node.textContent);
         const primaryNumbers = markedNumbers();
-        f.editor.view.setSelections(doc.revision, [{ anchor: 6, head: 0 }, { anchor: 10, head: 10 }], 0); viewport.flush();
+        f.editor.view.setSelections({ expectedRevision: doc.revision, ranges: [{ anchor: 6, head: 0 }, { anchor: 10, head: 10 }], primary: 0 }); viewport.flush();
         const rangeHidden = !f.host.querySelector(".st-current-line-background"), selected = f.host.querySelector<HTMLElement>(".st-viewport-selected")!;
         const selectedColor = getComputedStyle(selected).backgroundColor;
         const rangeNumbers = markedNumbers();
-        f.editor.view.setSelection(doc.revision, { anchor: 6, head: 6 });
+        f.editor.view.setSelection({ expectedRevision: doc.revision, selection: { anchor: 6, head: 6 } });
         f.editor.view.folding.setRanges(f.editor.view.folding.getSnapshot(), [{ id: "block", from: 0, to: doc.buffer.offsetAt(3), collapsed: true }]); viewport.flush();
         const header = f.host.querySelector(".st-viewport-layer .st-current-line")?.getAttribute("data-line"), head = f.editor.view.getSnapshot().selection.head;
         const rect = f.host.querySelector(".st-current-line-background")!.getBoundingClientRect(), row = f.host.querySelector('.st-viewport-row[data-line="0"]')!.getBoundingClientRect();
@@ -373,9 +373,9 @@ test("current-line presentation follows the primary caret through input, folding
         const current = (editor: TextEditor) => editor.element.querySelector(".st-viewport-layer .st-current-line");
         working.viewport.configure({ highlightCurrentLine: true }); working.viewport.flush();
         const workingClass = current(working)!.className, referenceDefault = reference.viewport.settings().highlightCurrentLine;
-        reference.viewport.configure({ highlightCurrentLine: true }); reference.view.setSelection(f.workspace.document(reference.view.documentId).revision, { anchor: 7, head: 7 }); reference.viewport.flush();
+        reference.viewport.configure({ highlightCurrentLine: true }); reference.view.setSelection({ expectedRevision: f.workspace.document(reference.view.documentId).revision, selection: { anchor: 7, head: 7 } }); reference.viewport.flush();
         const referenceClass = current(reference)!.className;
-        working.view.setSelection(f.workspace.document(working.view.documentId).revision, { anchor: 6, head: 6 }); working.viewport.flush();
+        working.view.setSelection({ expectedRevision: f.workspace.document(working.view.documentId).revision, selection: { anchor: 6, head: 6 } }); working.viewport.flush();
         const row = current(working)!, backdrop = working.element.querySelector(".st-current-line-background")!, background = backdrop.getBoundingClientRect();
         const result = { workingClass, referenceDefault, referenceClass, referenceReadOnly: reference.getSnapshot().readOnlyReason === "read-only", padding: working.viewport.getDiagnostics().paddingRows,
             line: row.getAttribute("data-line"), rowGap: (working.viewport.rowBounds(1)!.top - working.viewport.rowBounds(0)!.top) / working.viewport.getSnapshot().lineHeight, topError: Math.abs(background.top - row.getBoundingClientRect().top),
@@ -392,7 +392,7 @@ test("current-line presentation follows the primary caret through input, folding
     expect(aligned.edges).toContain("inset"); expect(aligned.fill).not.toBe("rgba(0, 0, 0, 0)");
     await info.attach("current-line-review", { body: await page.screenshot(), contentType: "image/png" });
     const end = await page.evaluate(() => { const f = window.presentationFixture, c = f.comparison!, reference = c.panes.reference.viewport;
-        c.dispose(); f.workspace.releaseResource(f.resource, true);
+        c.dispose(); f.workspace.release(f.resource, { discard: true });
         return { configured: reference.configure({ highlightCurrentLine: true }), enabled: reference.settings().highlightCurrentLine, children: f.host.childNodes.length,
             views: f.workspace.diagnostics().views, subscriptions: f.workspace.diagnostics().subscriptions }; });
     expect(end).toEqual({ configured: false, enabled: false, children: 0, views: 0, subscriptions: 0 });

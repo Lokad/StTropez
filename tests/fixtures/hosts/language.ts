@@ -188,7 +188,7 @@ export class HostLanguageTools {
         if (!count) { this.cell.set({ ...this.cell.get(), foldMessage: "Select multiple lines to create a fold." }); return; }
         try {
             if (!editor.view.folding.setRanges(current, ranges)) return;
-            editor.view.setSelections(document.revision, selections, selected.primary); editor.viewport.revealOffset(editor.view.getSnapshot().selection.head, { horizontal: "nearest", vertical: "nearest" }); editor.focus();
+            editor.view.setSelections({ expectedRevision: document.revision, ranges: selections, primary: selected.primary }); editor.viewport.revealOffset(editor.view.getSnapshot().selection.head, { horizontal: "nearest", vertical: "nearest" }); editor.focus();
             this.cell.set({ ...this.cell.get(), foldMessage: `Folded ${count} ${count === 1 ? "region" : "regions"}.` });
         } catch (error) { if (!(error instanceof RangeError)) throw error; this.cell.set({ ...this.cell.get(), foldMessage: "Select nested or separate line regions." }); }
     }

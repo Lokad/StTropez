@@ -1,6 +1,6 @@
 import { listenUntil } from "./listen.ts";
 import { editorElement, requireEmptyMount } from "./editor-element.ts";
-import { invalidType, invalidRange, isIndex, isNonNegativeInteger, isOffset, isPositiveInteger } from "../core/bounds.ts";
+import { clamp, invalidType, invalidRange, isIndex, isNonNegativeInteger, isOffset, isPositiveInteger } from "../core/bounds.ts";
 import { clientBox, cssZoom, minimapWidth, watchViewportStyle } from "./dom-coordinates.ts";
 import { isFocused } from "./dom-focus.ts";
 import { Store, type Observable } from "../core/observable.ts";
@@ -392,7 +392,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
     const flush = () => { if (disposed) return; const scheduled = frame !== undefined; if (scheduled) win.cancelAnimationFrame(frame!); render(scheduled); };
     const position = (axis: ScrollAxis, value: number): number => Math.min(axis.maximum, Math.max(0, value));
     const gapAt = (index: RowIndex, row: number) => "gapAt" in index ? index.gapAt(row) : undefined;
-    const visualRowAtY = (localY: number) => Math.max(0, Math.min(renderedIndex.visibleLineCount - 1, Math.floor((localY + top - padding) / lineHeight)));
+    const visualRowAtY = (localY: number) => clamp(Math.floor((localY + top - padding) / lineHeight), 0, renderedIndex.visibleLineCount - 1);
     function verticalAnchor(): ViewState["verticalAnchor"] {
         if (!previous || previous.revision !== currentDocument()?.revision) return;
         const at = Math.min(renderedIndex.visibleLineCount - 1, Math.max(0, Math.floor((top - padding) / lineHeight))), gap = gapAt(renderedIndex, at);
@@ -491,7 +491,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         const margin = Math.min(padding, visible / 4);
         return start < scroll + margin ? Math.max(0, start - margin) : start + size > scroll + visible - margin ? Math.max(0, start + size - visible + margin) : scroll;
     };
-    const horizontalPosition = (value: number): number => { const margin = Math.min(padding, width / 4); return Math.max(margin, Math.min(width - margin, value)); };
+    const horizontalPosition = (value: number): number => { const margin = Math.min(padding, width / 4); return clamp(value, margin, width - margin); };
     // Keep a visible interval still on this axis. For an oversized interval, show its start.
     const rangeScroll = (start: number, end: number, scroll: number, visible: number): number => {
         if (Math.abs(end - start) > visible) end = start;
@@ -717,7 +717,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         if (nextWidth !== spacerWidth) { spacerWidth = nextWidth; spacer.style.width = `${spacerWidth}px`; }
         top = position(y, top); left = position(x, left);
         minimap?.paint(document, index, mapWidth, height, top, y.extent, lineHeight, padding, style.color,
-            Math.max(1, parseFloat(style.tabSize) || 4), Math.max(2, Math.min(3, win.devicePixelRatio * zoom)), paintEpoch + overviewEpoch, settings.minimapLabel);
+            Math.max(1, parseFloat(style.tabSize) || 4), clamp(win.devicePixelRatio * zoom, 2, 3), paintEpoch + overviewEpoch, settings.minimapLabel);
         // Presentation-only configuration can repaint guides without reading or rebuilding rows.
         rulers.paint(settings.columnRulers, columnWidth, left, width);
         const { selection: selected, selectionSet } = viewState();
@@ -1153,7 +1153,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             } else value = mapViewAnchor(value, document.revision, document.change);
             vertical = mapViewAnchor(vertical, document.revision, document.change);
             notifications.batch(() => {
-                if (!sameSelectionSet(selected.set, viewState().selectionSet)) view.setSelections(document.revision, selected.set.ranges, selected.set.primary);
+                if (!sameSelectionSet(selected.set, viewState().selectionSet)) view.setSelections({ expectedRevision: document.revision, ranges: selected.set.ranges, primary: selected.set.primary });
                 if (regions) view.folding.setRanges(currentFolds(), regions);
                 if (currentFolds() !== folds) restoredFolds = currentFolds();
                 reveal = undefined;
@@ -1315,7 +1315,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         }
         const position = (column: number, from: number, to: number) => {
             const cell = (column - padding) / columnWidth;
-            const offset = Math.max(from, Math.min(to, from + Math.ceil(cell - .5)));
+            const offset = clamp(from + Math.ceil(cell - .5), from, to);
             const affinity: Affinity = offset > from && (offset === to || offset - from > cell) ? "before" : "after";
             return { offset, affinity };
         };
@@ -1413,7 +1413,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         },
         navigationLine: (line, direction, count, page) => {
             if (!isPositiveInteger(count)) invalidRange("row navigation");
-            const index = page ? renderedIndex : currentFolds().index, at = Math.max(0, Math.min(index.visibleLineCount - 1, index.rowAt(line) + direction * count));
+            const index = page ? renderedIndex : currentFolds().index, at = clamp(index.rowAt(line) + direction * count, 0, index.visibleLineCount - 1);
             return "nextLine" in index ? index.nextLine(at, direction) : index.lineAt(at);
         }
     });

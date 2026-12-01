@@ -40,7 +40,7 @@ export class HostLoadedSource {
                 this.discardLoaded = undefined;
                 this.layout.error("Loaded source changed during cleanup. Reopen it or discard again."); return;
             }
-            this.workspace.releaseResource(loaded.id, discard && latest.revision === state.revision); this.loaded = undefined; this.discardLoaded = undefined;
+            this.workspace.release(loaded.id, { discard: discard && latest.revision === state.revision }); this.loaded = undefined; this.discardLoaded = undefined;
         } finally { this.collecting = false; }
     }
     readonly begin = (): void => {

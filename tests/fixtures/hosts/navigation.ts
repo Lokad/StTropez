@@ -76,7 +76,7 @@ export class HostNavigationTools {
                     const destination = presentDocument(this.host, id, pane ? [pane] : []);
                     if (!destination || source.getSnapshot()?.revision !== revision || !this.host.canCapture(id)) return false;
                     const range = kind === "definition" ? { from: at.from, to: at.from } : at;
-                    if (destination.reveal(range, { expectedRevision: at.document.revision, select: true }).status !== "done") return false;
+                    if (destination.reveal({ ...range, revision: at.document.revision }, { select: true }).status !== "done") return false;
                     focusSource(destination);
                     return true;
                 });
@@ -137,7 +137,7 @@ export class HostNavigationTools {
     };
     releaseCompanion(): boolean {
         if (!this.companion) return false; this.cancel();
-        try { this.host.workspace.releaseResource(this.companion); this.companion = undefined; this.publish(); return true; } catch { return false; }
+        try { this.host.workspace.release(this.companion); this.companion = undefined; this.publish(); return true; } catch { return false; }
     }
     debug() {
         return { requested: this.requested, pending: this.state.getSnapshot().status === "pending",

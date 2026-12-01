@@ -380,7 +380,7 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
     function selectMatch(index: number, clearNotice: boolean, wrappedTo: FindSnapshot["wrappedTo"] = null): boolean {
         const { from, to } = matches.at(index);
         const selected = scope.batch(() => {
-            if (!editor.view.setSelection(store.get().revision, { anchor: from, head: to })) return false;
+            if (!editor.view.setSelection({ expectedRevision: store.get().revision, selection: { anchor: from, head: to } })) return false;
             previewed = undefined;
             navigatedMatch = { index, selectionSet: currentSelection() }; replacedZero = undefined;
             publish({ current: index, wrappedTo, ...(clearNotice && noNotice) });

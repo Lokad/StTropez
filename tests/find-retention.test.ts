@@ -114,7 +114,7 @@ function fixture(text: string, clock: Pick<Performance, "now"> = performance) {
     const step = () => { const entry = tasks.entries().next().value; assert.ok(entry); tasks.delete(entry[0]); entry[1](); };
     const drain = () => { for (let turns = 0; tasks.size; turns++) { assert.ok(turns < 1000); step(); } assert.deepEqual(errors, []); };
     const edit = (from: number, to: number, insert: string) => { assert.equal(workspace.edit({ documentId, expectedRevision: document().revision, origin: "human", edits: [{ from, to, insert }], history: { kind: "replace" } }).status, "done"); };
-    const select = (anchor: number, head = anchor) => view.setSelection(document().revision, { anchor, head });
+    const select = (anchor: number, head = anchor) => view.setSelection({ expectedRevision: document().revision, selection: { anchor, head } });
     const dispose = () => { find.dispose(); view.dispose(); assert.equal(tasks.size, 0); assert.equal(workspace.diagnostics().leases, 0); assert.equal(workspace.diagnostics().subscriptions, 0); };
     return { workspace, documentId, view, find, document, tasks, step, drain, edit, select, dispose };
 }

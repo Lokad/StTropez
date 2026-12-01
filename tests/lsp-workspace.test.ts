@@ -463,7 +463,7 @@ test("one reconnect reopens latest shared snapshots once and invalidates old cap
     f.edit(f.companion.id);
     const source = f.workspace.document(f.source.id), other = f.workspace.document(f.companion.id);
     const sourceReads = bufferReads(source.buffer), otherReads = bufferReads(other.buffer);
-    companion.update(companion.getSnapshot().revision, other.revision, other.buffer);
+    companion.update({ expectedRevision: companion.getSnapshot().revision, revision: other.revision, buffer: other.buffer });
     await Promise.resolve();
     assert.equal(doc.getSnapshot().buffer, source.buffer);
     assert.equal(companion.getSnapshot().buffer, other.buffer);
@@ -598,7 +598,7 @@ test("shared diagnostic placement preserves unknown freshness and expires on rec
     const beforeReuse = first.getSnapshot();
     assert.equal(beforeReuse.status, "pending"); assert.equal(beforeReuse.isPlacementCurrent(), true); left.dispose(); right.dispose(); await settled();
     const buffer = f.workspace.document(f.source.id).buffer; assert.equal(buffer.slice(0, buffer.length), "a😀\r\nsource!?"); assert.deepEqual(f.errors, []);
-    f.workspace.releaseResource(f.source.id, true);
+    f.workspace.release(f.source.id, { discard: true });
     assert.equal(f.source.getSnapshot().state, "released");
     assert.equal(beforeReuse.isCurrent(), false); assert.equal(beforeReuse.isPlacementCurrent(), false); assert.equal(verified.isCurrent(), false);
     const file = f.workspace.createTextResource({ scope: "generic", resource: "replacement", variant: "working" },

@@ -173,7 +173,7 @@ export function mountTextDragDrop(options: Readonly<{ workspace: Workspace; view
     listen(document, "pointerup", event => {
         const intent = armed; if (!intent || intent.pointer !== event.pointerId) return; clearArm();
         if (event.defaultPrevented || current()?.revision !== intent.revision || view.getSnapshot().selectionSet !== intent.selectionSet) return;
-        options.beforeStart(); view.setSelection(intent.revision, { anchor: intent.offset, head: intent.offset, anchorAffinity: intent.affinity, headAffinity: intent.affinity }); input.focus({ preventScroll: true });
+        options.beforeStart(); view.setSelection({ expectedRevision: intent.revision, selection: { anchor: intent.offset, head: intent.offset, anchorAffinity: intent.affinity, headAffinity: intent.affinity } }); input.focus({ preventScroll: true });
     });
     listen(document, "pointercancel", event => { if (armed?.pointer === event.pointerId) clearArm(); });
     listen(document, "dragend", finish);

@@ -168,7 +168,7 @@ export class DemoProject {
                 }
             );
             owners.defer(() => {
-                this.workspace.releaseResource(resource.id, true);
+                this.workspace.release(resource.id, { discard: true });
             });
             const view = this.workspace.createDocumentView(resource.id);
             owners.defer(() => view.dispose());
@@ -367,12 +367,16 @@ export class DemoProject {
     }
     private adoptMatchingWorkingCopy(files: StoredProject["files"], token: string): boolean {
         if (!this.matchesFiles(files, "working")) return false;
-        const versions = this.editable.map((file) => ({
-            documentId: file.resource.id,
-            text: this.workspace.document(file.resource.id).buffer,
-            serverVersion: token,
-            name: file.name
-        }));
+        const versions = this.editable.map((file) => {
+            const document = this.workspace.document(file.resource.id);
+            return {
+                documentId: file.resource.id,
+                expectedRevision: document.revision,
+                text: document.buffer,
+                serverVersion: token,
+                name: file.name
+            };
+        });
         if (this.workspace.adoptSavedDocuments(versions, { history: "record" }).status !== "done") return false;
         for (const { name, text } of versions) this.baselines.set(name, { buffer: text, version: token });
         return true;

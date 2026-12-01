@@ -37,7 +37,7 @@ async function fixture(t: TestContext) {
             await scope.flush([binding]);
             return scope.synchronized(binding)!.version;
         },
-        select: () => view.setSelection(f.document().revision, { anchor: 1, head: 1 }),
+        select: () => view.setSelection({ expectedRevision: f.document().revision, selection: { anchor: 1, head: 1 } }),
         replace: () => {
             lifetime.abort();
             view.dispose();
@@ -582,7 +582,7 @@ test("a diagnostic tracks its text through an edit and a fresh push replaces the
         decorations: layers.handle,
         reveal: (range, options) => {
             reveals.push([range, options]);
-            return "from" in range ? { status: "done", value: range } : { status: "stale" };
+            return "revision" in range ? { status: "done", value: range } : { status: "stale" };
         },
     };
     const before = f.provider.snapshot();
@@ -637,8 +637,8 @@ test("a diagnostic tracks its text through an edit and a fresh push replaces the
     assert.equal(mapped.select(), false);
     assert.equal(fresh.diagnostics[0]!.message, "Check alpha");
     assert.ok(fresh.diagnostics[0]!.select());
-    const options = { expectedRevision: f.document().revision, select: true, focus: true };
-    assert.deepEqual(reveals, [[{ from: 13, to: 17 }, options], [{ from: 7, to: 12 }, options]]);
+    const options = { select: true, focus: true };
+    assert.deepEqual(reveals, [[{ revision: f.document().revision, from: 13, to: 17 }, options], [{ revision: f.document().revision, from: 7, to: 12 }, options]]);
     assert.deepEqual(marks(), [{ from: 7, to: 12, className: "st-diagnostic st-diagnostic-error" }]);
     f.replace();
     assert.equal(fresh.diagnostics[0]!.select(), false);

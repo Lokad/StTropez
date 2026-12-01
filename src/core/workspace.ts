@@ -62,8 +62,8 @@ export type DocumentViewSnapshot = Readonly<{ documentId: DocumentId; revision: 
 /** A retained selection and fold state that can outlive the editor mounted on it. */
 export type DocumentView = Observable<DocumentViewSnapshot> & Readonly<{ id: ViewId; documentId: DocumentId;
     folding: DocumentFolding;
-    setSelection: (expectedRevision: number, selection: Selection) => boolean;
-    setSelections: (expectedRevision: number, selections: readonly Selection[], primary?: number) => boolean; dispose: () => void }>;
+    setSelection: (request: Readonly<{ expectedRevision: number; selection: Selection }>) => boolean;
+    setSelections: (request: Readonly<{ expectedRevision: number; ranges: readonly Selection[]; primary?: number }>) => boolean; dispose: () => void }>;
 export type WorkspaceSnapshot = Readonly<{
     revision: number; resources: readonly ResourceMetadata[];
     documents: readonly DocumentSnapshot[];
@@ -165,6 +165,11 @@ export type WorkspaceOptions = Readonly<{ onListenerError?: (error: unknown) => 
 function singleRevision(result: BatchEditResult): EditResult {
     return result.status === "done" ? done(result.value[0]!.revision) : result;
 }
+function writeRevision(expected: number | "latest", current: number): number {
+    if (expected === "latest") return current;
+    if (!isNonNegativeInteger(expected)) invalidRange("expectedRevision");
+    return expected;
+}
 function textWriteRequest(documentId: DocumentId, expectedRevision: number, options: TextTransactionOptions): Omit<EditRequest, "edits"> {
     const { history, kind = "replace", origin, source, view } = options;
     if (history !== "record" && history !== "reset") invalidType("text history policy");
@@ -196,7 +201,7 @@ type ResourceRecord = {
     document: Store<DocumentSnapshot | undefined>;
     buffer: TextBuffer | null; savedBuffer: TextBuffer | null; change: DocumentChange | null; history: Store<HistorySnapshot>;
     views: Map<ViewId, ViewRecord>; loading?: ResourceLease; beforeLoad?: ResourceSnapshot;
-    leases: Set<symbol>;
+    leases: Set<symbol>; discardOnRelease?: boolean; releaseQueued?: boolean;
     saveReservations: number; reloadReservations: number; saveTail?: Promise<void>;
 };
 const defaultCapabilities: Capabilities = { edit: ["human", "agent", "host"], save: true };
@@ -242,8 +247,6 @@ export class Workspace {
     readonly #records = new Map<DocumentId, ResourceRecord>();
     readonly #resourceKeys = new Set<string>();
     readonly #handles = new WeakMap<object, ResourceRecord>();
-    readonly #deferredReleases = new Map<DocumentId, boolean>();
-    readonly #queuedReleases = new Set<DocumentId>();
     readonly #state: Store<number>;
     #snapshot: WorkspaceSnapshot | undefined;
     readonly getSnapshot: () => WorkspaceSnapshot;
@@ -462,7 +465,7 @@ export class Workspace {
                 const index = folds.get().index, next = revealIndexSelection(record.buffer!, index, state.get().selectionSet);
                 return next === index || setFoldRegions(next.regions);
             } });
-        const setSelections = (expectedRevision: number, ranges: readonly Selection[], primary = 0): boolean => {
+        const setSelections: DocumentView["setSelections"] = ({ expectedRevision, ranges, primary = 0 }) => {
             if (!record.views.has(viewId) || record.state.get().state !== "ready" || record.state.get().revision !== expectedRevision) return false;
             const next = createSelectionSet(record.buffer!.length, ranges, primary), previous = state.get();
             const priorFolds = folds.get(), revealed = revealIndexSelection(record.buffer!, priorFolds.index, next);
@@ -474,13 +477,13 @@ export class Workspace {
             this.#scope.deliver([...changed]); return true;
         };
         const handle: DocumentView = Object.freeze({ ...state.observable, id: viewId, documentId: id, folding,
-            setSelection: (expectedRevision: number, value: Selection) => setSelections(expectedRevision, [value]), setSelections,
+            setSelection: ({ expectedRevision, selection }) => setSelections({ expectedRevision, ranges: [selection] }), setSelections,
             dispose: () => {
                 if (this.#scope.deferCleanup(handle.dispose) || !record.views.delete(viewId)) return;
                 if (record.metadata.get().inputPending) this.#publishInput(record);
                 state.close("View");
                 folds.close("View");
-                this.#scheduleRelease(id);
+                this.#scheduleRelease(record);
             } });
         record.views.set(viewId, { handle, state, folds, inputs: 0 });
         return handle;
@@ -495,17 +498,18 @@ export class Workspace {
     edit(request: EditRequest): EditResult {
         return singleRevision(this.editDocuments([request]));
     }
-    replaceText(id: DocumentId, text: string | TextBuffer, options: TextTransactionOptions & Readonly<{ expectedRevision?: number }>): TextWriteResult {
-        const expectedRevision = options.expectedRevision ?? this.#records.get(id)?.state.get().revision;
-        if (expectedRevision === undefined) return refused("missing-document");
+    replaceText(id: DocumentId, text: string | TextBuffer, options: TextTransactionOptions & Readonly<{ expectedRevision: number | "latest" }>): TextWriteResult {
+        const record = this.#records.get(id);
+        if (!record) return refused("missing-document");
+        const expectedRevision = writeRevision(options.expectedRevision, record.state.get().revision);
         const result = this.editDocuments([{ ...textWriteRequest(id, expectedRevision, options), text }]);
         if (result.status !== "done") return result;
         const revision = result.value[0]!.revision;
         return done(Object.freeze({ changed: revision !== expectedRevision, revision }));
     }
-    transact(id: DocumentId, expectedRevision: number, action: (tx: TextTransaction) => void, options: TextTransactionOptions): EditResult {
+    transact(id: DocumentId, action: (tx: TextTransaction) => void, options: TextTransactionOptions & Readonly<{ expectedRevision: number }>): EditResult {
         if (typeof action !== "function") invalidType("transaction callback");
-        const request = textWriteRequest(id, expectedRevision, options);
+        const request = textWriteRequest(id, options.expectedRevision, options);
         return singleRevision(this.#applyDocuments([{ ...request, edits: [] }], action));
     }
     /** Validate every document, permission, view and range before changing any observable. */
@@ -684,7 +688,7 @@ export class Workspace {
         const release = () => {
             if (this.#scope.deferCleanup(release) || !record.leases.delete(lease)) return;
             if (preventReload) record.reloadReservations--;
-            this.#scheduleRelease(id);
+            this.#scheduleRelease(record);
         };
         return Object.freeze({ resourceId: id, active: () => record.leases.has(lease), release });
     }
@@ -753,11 +757,11 @@ export class Workspace {
     }
 
     /** Install an authoritative text version and its saved baseline in one publication. */
-    adoptSaved(id: DocumentId, version: Readonly<{ text: string | TextBuffer; serverVersion: string | null; history: "record" | "reset"; expectedRevision?: number; source?: string }>): EditResult {
+    adoptSaved(id: DocumentId, version: Readonly<{ text: string | TextBuffer; serverVersion: string | null; history: "record" | "reset"; expectedRevision: number | "latest"; source?: string }>): EditResult {
         return singleRevision(this.adoptSavedDocuments([{ ...version, documentId: id }], version));
     }
     /** Install related saved versions together. Undo restores the previous working text across the batch. */
-    adoptSavedDocuments(versions: readonly Readonly<{ documentId: DocumentId; text: string | TextBuffer; serverVersion: string | null; expectedRevision?: number }>[],
+    adoptSavedDocuments(versions: readonly Readonly<{ documentId: DocumentId; text: string | TextBuffer; serverVersion: string | null; expectedRevision: number | "latest" }>[],
         options: Readonly<{ history: "record" | "reset"; source?: string }>): BatchEditResult {
         this.#scope.assertWritable();
         if (!versions.length) invalidRange("saved documents");
@@ -773,7 +777,7 @@ export class Workspace {
             const state = record.state.get();
             if (!record.buffer || state.state !== "ready" || record.saveReservations || record.reloadReservations) return refused("not-ready");
             if (state.metadata.inputPending) return refused("input-pending");
-            if (version.expectedRevision !== undefined && version.expectedRevision !== state.revision) return staleRevision;
+            if (writeRevision(version.expectedRevision, state.revision) !== state.revision) return staleRevision;
             if (state.metadata.dirty && !state.metadata.capabilities.edit.includes("host")) return refused("read-only");
             if (version.serverVersion !== null && typeof version.serverVersion !== "string") invalidType("saved text version");
             const before = record.buffer, { buffer, mapping, changedUnits: units } = replaceDocumentBuffer(before, version.text);
@@ -912,34 +916,33 @@ export class Workspace {
     }
 
     /** Release now, or after the last view or lease is released. Unsaved changes cancel a non-discarding release. */
-    releaseResourceWhenUnowned(id: DocumentId, { discard = false, releaseLanguageUri = false }:
+    release(id: DocumentId, { discard = false, releaseLanguageUri = false }:
         Readonly<{ discard?: boolean; releaseLanguageUri?: boolean }> = {}): void {
-        this.#scope.assertWritable(); const record = this.#requireDocument(id), owners = this.ownership(id);
+        const record = this.#requireDocument(id);
+        if (this.#scope.deferCleanup(() => {
+            if (this.#records.has(id)) this.release(id, { discard, releaseLanguageUri });
+        })) return;
         if (record.metadata.get().dirty && !discard) throw new Error("Explicit discard is required to release unsaved work.");
-        if (!owners.leases) { this.releaseResource(id, discard); return; }
-        this.#deferredReleases.set(id, discard);
+        if (!record.views.size && !record.leases.size) { this.#release(record); return; }
+        record.discardOnRelease = discard;
         if (releaseLanguageUri) this.setDocumentLanguage(id, null);
     }
-    #scheduleRelease(id: DocumentId): void {
-        if (!this.#deferredReleases.has(id) || this.#queuedReleases.has(id)) return;
-        this.#queuedReleases.add(id);
+    #scheduleRelease(record: ResourceRecord): void {
+        if (record.discardOnRelease === undefined || record.releaseQueued) return;
+        record.releaseQueued = true;
         // A host can acquire another lease before the command finishes.
         this.#scope.afterCommand(() => {
-            this.#queuedReleases.delete(id);
-            const discard = this.#deferredReleases.get(id), record = this.#records.get(id);
-            if (discard === undefined || !record) return;
-            if (record.metadata.get().dirty && !discard) { this.#deferredReleases.delete(id); return; }
-            const owners = this.ownership(id); if (!owners.leases) this.releaseResource(id, discard);
+            record.releaseQueued = false;
+            if (record.discardOnRelease === undefined) return;
+            if (record.metadata.get().dirty && !record.discardOnRelease) delete record.discardOnRelease;
+            else if (!record.views.size && !record.leases.size) this.#release(record);
         });
     }
-    releaseResource(id: DocumentId, discard = false): void {
-        this.#scope.assertWritable();
-        const record = this.#requireDocument(id), owners = this.ownership(id), state = record.state.get();
-        if (owners.leases) throw new Error("Resource still has views or leases.");
-        if (state.metadata.dirty && !discard) throw new Error("Explicit discard is required to release unsaved work.");
+    #release(record: ResourceRecord): void {
+        const id = record.handle.id, state = record.state.get();
         record.buffer = null; record.savedBuffer = null; record.change = null;
         this.#history.forget(record.handle.id);
-        this.#records.delete(id); this.#resourceKeys.delete(resourceKeyIdentity(state.metadata.key)); this.#deferredReleases.delete(id);
+        this.#records.delete(id); this.#resourceKeys.delete(resourceKeyIdentity(state.metadata.key)); delete record.discardOnRelease;
         const changed = new Set<Store<unknown>>();
         this.#setRecord(record, { state: "released", revision: state.revision,
             metadata: { ...state.metadata, state: "released", dirty: false, failure: null } }, changed);

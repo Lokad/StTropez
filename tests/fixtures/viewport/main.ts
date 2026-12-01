@@ -20,7 +20,7 @@ function edit(expectedRevision: number, edits: readonly TextEdit[]) {
 function load(id: CorpusId) {
     if (!corpusIds.includes(id)) throw new RangeError("Unknown workload.");
     const current = workspace.document(source.id); edit(current.revision, [{ from: 0, to: current.buffer.length, insert: corpus(id) }]);
-    Object.values(views).forEach(view => { view.view.setSelection(workspace.document(source.id).revision, { anchor: 0, head: 0 }); view.scrollTo({ top: 0, left: 0 }); });
+    Object.values(views).forEach(view => { view.view.setSelection({ expectedRevision: workspace.document(source.id).revision, selection: { anchor: 0, head: 0 } }); view.scrollTo({ top: 0, left: 0 }); });
 }
 function background(active: boolean) {
     if (timer !== undefined) clearInterval(timer); timer = undefined;
@@ -48,7 +48,7 @@ const fixture = { ready: true, load, edit, background,
     bindLanguage: (uri: string) => workspace.setDocumentLanguage(source.id, { uri, languageId: "typescript" }),
     get settled() { return !disposed && viewportSettled(views.primary) && viewportSettled(views.secondary); },
     reload: (value: string) => workspace.beginLoad(source).accept({ value }),
-    select: (which: "primary" | "secondary", ranges: readonly Selection[], primary = 0) => views[which].view.setSelections(workspace.document(source.id).revision, ranges, primary),
+    select: (which: "primary" | "secondary", ranges: readonly Selection[], primary = 0) => views[which].view.setSelections({ expectedRevision: workspace.document(source.id).revision, ranges, primary }),
     capture: (which: "primary" | "secondary") => views[which].captureView(),
     restore: (which: "primary" | "secondary", state: ViewState) => views[which].restoreView(state),
     closePrimary: views.primary.dispose,
@@ -67,7 +67,7 @@ const fixture = { ready: true, load, edit, background,
     dispose: () => {
         if (disposed) return; disposed = true; background(false); unsubscribe(); listeners.abort();
         Object.values(views).forEach(view => view.dispose());
-        workspace.releaseResource(source.id, true); workspace.releaseResource(progress.id, true);
+        workspace.release(source.id, { discard: true }); workspace.release(progress.id, { discard: true });
     } };
 window.viewportFixture = fixture;
 window.addEventListener("pagehide", event => { if (!event.persisted) fixture.dispose(); }, { signal: listeners.signal });

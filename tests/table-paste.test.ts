@@ -21,11 +21,11 @@ function fixture() {
     const turn = () => { const entry = timers.entries().next().value; if (entry) { timers.delete(entry[0]); entry[1](); } };
     const drain = () => { let steps = 0; while (timers.size) { turn(); if (++steps > 1000) throw new Error("Conversion did not finish."); } };
     return { workspace, source, view, peer, tools, paste, drain, turn, timers, text, detach, setComposing: (value: boolean) => { composing = value; },
-        finish: () => { detach(); view.dispose(); peer.dispose(); workspace.releaseResource(source.id, true); assert.equal(timers.size, 0); assert.deepEqual({ views: workspace.diagnostics().views, leases: workspace.diagnostics().leases, subscriptions: workspace.diagnostics().subscriptions }, { views: 0, leases: 0, subscriptions: 0 }); } };
+        finish: () => { detach(); view.dispose(); peer.dispose(); workspace.release(source.id, { discard: true }); assert.equal(timers.size, 0); assert.deepEqual({ views: workspace.diagnostics().views, leases: workspace.diagnostics().leases, subscriptions: workspace.diagnostics().subscriptions }, { views: 0, leases: 0, subscriptions: 0 }); } };
 }
 test("captured table paste replaces every range in one shared undo transaction without taking focus", () => {
     const f = fixture(); try {
-        f.view.setSelections(0, [{ anchor: 1, head: 0 }, { anchor: 8, head: 7 }], 1); const selected = f.view.getSnapshot().selectionSet, leases = f.workspace.diagnostics().leases;
+        f.view.setSelections({ expectedRevision: 0, ranges: [{ anchor: 1, head: 0 }, { anchor: 8, head: 7 }], primary: 1 }); const selected = f.view.getSnapshot().selectionSet, leases = f.workspace.diagnostics().leases;
         f.paste('A\tB\r\n1\t"2"'); assert.equal(f.text(), "abc\r\nxyz"); assert.equal(f.workspace.diagnostics().leases, leases + 1); f.drain();
         assert.equal(f.tools.state.getSnapshot().status, "applied"); assert.equal(f.text(), '"A","B"\r\n"1","2"bc\r\nxy"A","B"\r\n"1","2"');
         assert.equal(f.workspace.observeHistory(f.source.id).getSnapshot().undoDepth, 1); assert.equal(f.view.getSnapshot().selectionSet.ranges.length, 2);
@@ -59,7 +59,7 @@ test("edits, away-and-back selections, new paste, fold changes and detach expire
         const f = fixture(); try {
             f.paste("old\tvalue");
             if (kind === "edit") f.workspace.edit({ documentId: f.source.id, expectedRevision: 0, origin: "host", edits: [{ from: 8, to: 8, insert: "!" }] });
-            if (kind === "selection") { f.view.setSelection(0, { anchor: 1, head: 1 }); f.view.setSelection(0, { anchor: 0, head: 0 }); }
+            if (kind === "selection") { f.view.setSelection({ expectedRevision: 0, selection: { anchor: 1, head: 1 } }); f.view.setSelection({ expectedRevision: 0, selection: { anchor: 0, head: 0 } }); }
             if (kind === "fold") f.view.folding.setRanges(f.view.folding.getSnapshot(), [{ id: "body", from: 0, to: 8, collapsed: true }]);
             if (kind === "detach") f.detach();
             await Promise.resolve(); f.drain(); assert.equal(f.text(), kind === "edit" ? "abc\r\nxyz!" : "abc\r\nxyz"); assert.equal(f.tools.state.getSnapshot().status, "cancelled");
@@ -78,7 +78,7 @@ test("invalid/empty tables, composition and explicit cancellation preserve text 
 
 test("aggregate multi-range expansion is refused before publishing any source or selection change", () => {
     const f = fixture(); try {
-        f.view.setSelections(0, Array.from({ length: 9 }, (_, head) => ({ anchor: head, head })), 3); const selections = f.view.getSnapshot().selectionSet;
+        f.view.setSelections({ expectedRevision: 0, ranges: Array.from({ length: 9 }, (_, head) => ({ anchor: head, head })), primary: 3 }); const selections = f.view.getSnapshot().selectionSet;
         f.paste("x".repeat(500_000)); f.drain(); assert.equal(f.tools.state.getSnapshot().status, "failed"); assert.match(f.tools.state.getSnapshot().message, /aggregate/);
         assert.equal(f.text(), "abc\r\nxyz"); assert.equal(f.view.getSnapshot().selectionSet, selections); assert.equal(f.workspace.observeHistory(f.source.id).getSnapshot().undoDepth, 0);
     } finally { f.finish(); }

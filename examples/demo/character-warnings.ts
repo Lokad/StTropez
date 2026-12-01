@@ -31,7 +31,7 @@ export function inspectCharacters(editor: TextEditor, workspace: Workspace, host
                 host.append(note);
                 return;
             }
-            editor.reveal(warning, { expectedRevision: capture.revision, select: true, focus: true });
+            editor.reveal({ ...warning, revision: capture.revision }, { select: true, focus: true });
         });
         host.append(button);
     }

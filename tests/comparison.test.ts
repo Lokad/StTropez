@@ -68,8 +68,8 @@ test("captured whole-review reversion preserves distant changes and complete sha
     const comparison = compareText(workspace, resource.id, { buffer: reference, version: "review-1" }), peer = workspace.createDocumentView(resource.id);
     workspace.edit({ documentId: resource.id, expectedRevision: 0, origin: "human", edits: [{ from: 0, to: 5, insert: "different" }, { from: text.length - 8, to: text.length, insert: "tail" }] });
     ready(comparison); const buffer = workspace.document(resource.id).buffer;
-    comparison.view.setSelections(1, [{ anchor: 8, head: 0 }, { anchor: 70_000, head: 70_003 }, { anchor: buffer.length, head: buffer.length }], 2);
-    peer.setSelection(1, { anchor: 123456, head: 123460 }); const before = comparison.view.getSnapshot().selectionSet, peerBefore = peer.getSnapshot().selectionSet, history = workspace.observeHistory(resource.id).getSnapshot();
+    comparison.view.setSelections({ expectedRevision: 1, ranges: [{ anchor: 8, head: 0 }, { anchor: 70_000, head: 70_003 }, { anchor: buffer.length, head: buffer.length }], primary: 2 });
+    peer.setSelection({ expectedRevision: 1, selection: { anchor: 123456, head: 123460 } }); const before = comparison.view.getSnapshot().selectionSet, peerBefore = peer.getSnapshot().selectionSet, history = workspace.observeHistory(resource.id).getSnapshot();
     const ticket = comparison.beginReversion(); assert.equal(ticket.isCurrent(), true); assert.equal(ticket.complete(), true);
     assert.equal(workspace.document(resource.id).buffer.equals(reference), true); assert.equal(workspace.observeHistory(resource.id).getSnapshot().undoDepth, history.undoDepth + 1);
 
@@ -84,7 +84,7 @@ test("delayed whole-review reversion rejects newer typing, selection, reference 
     for (const change of ["typing", "selection", "refresh-intent", "accept-intent", "reference", "save", "new-reversion", "view", "dispose"] as const) {
         const f = fixture(); ready(f.comparison); const ticket = f.comparison.beginReversion();
         if (change === "typing") f.edit("later");
-        if (change === "selection") f.comparison.view.setSelection(0, { anchor: 1, head: 2 });
+        if (change === "selection") f.comparison.view.setSelection({ expectedRevision: 0, selection: { anchor: 1, head: 2 } });
         if (change === "refresh-intent") f.comparison.beginRefresh().cancel();
         if (change === "accept-intent") f.comparison.beginAcceptance().cancel();
         if (change === "reference") f.comparison.beginRefresh().complete({ buffer: TextBuffer.from("other"), version: "other" });
@@ -124,7 +124,7 @@ test("cancelled and empty whole-review reversions are inert and release explicit
 test("comparison hunk reversion is revision-guarded, undoable and shared across views", () => {
     const { workspace, resource, reference, comparison, edit } = fixture(), sibling = workspace.createDocumentView(resource.id);
     const state = ready(comparison); assert.equal(state.hunks.length, 1); const hunk = comparison.hunkAt(0)!;
-    comparison.view.setSelection(0, { anchor: 2, head: 4 });
+    comparison.view.setSelection({ expectedRevision: 0, selection: { anchor: 2, head: 4 } });
     assert.equal(hunk.revert(), true);
     assert.equal(workspace.document(resource.id).buffer.equals(reference.buffer), true);
     assert.equal(sibling.getSnapshot().revision, 1);
@@ -247,7 +247,7 @@ test("supplied views remain owned by the host and buffer resources retain their 
     });
     assert.equal(workspace.document(display.id).buffer, buffer);
     for (const origin of ["human", "agent", "host"] as const) assert.notEqual(workspace.edit({ documentId: display.id, expectedRevision: 0, origin, edits: [{ from: 0, to: 0, insert: "bad" }] }).status, "done");
-    workspace.releaseResource(display.id); assert.equal(workspace.diagnostics().leases, 0);
+    workspace.release(display.id); assert.equal(workspace.diagnostics().leases, 0);
 });
 
 test("disposal cancels unfinished tickets and repeated long-line work without retaining workspace ownership", () => {

@@ -43,9 +43,9 @@ test("input refresh reuses bounded projections while repairing native state and 
         const reads = observeBufferReads();
         try {
             const at = doc().buffer.offsetAt(500) + 6;
-            editor.view.setSelection(doc().revision, { anchor: at, head: at }); await settle();
+            editor.view.setSelection({ expectedRevision: doc().revision, selection: { anchor: at, head: at } }); await settle();
             measure("100 unchanged refreshes", () => { for (let i = 0; i < 100; i++) refresh(); });
-            editor.view.setSelection(doc().revision, { anchor: at + 5000, head: at });
+            editor.view.setSelection({ expectedRevision: doc().revision, selection: { anchor: at + 5000, head: at } });
             const compressed = expected(), compressedExact = exact(compressed) && input.value.includes("\ufffc");
             measure("100 compressed backward refreshes", () => { for (let i = 0; i < 100; i++) refresh(); });
             measure("repair native value and range", () => { input.value = "changed outside input"; input.setSelectionRange(1, 2); refresh(); });
@@ -58,11 +58,11 @@ test("input refresh reuses bounded projections while repairing native state and 
                 workspace.setCapabilities(source.id, capabilities); editor.configure({ language: { tabSize: 8 } });
             });
             const authority = locked && denied && !input.readOnly && exact(compressed);
-            editor.view.setSelection(doc().revision, { anchor: at, head: at + 5000 });
+            editor.view.setSelection({ expectedRevision: doc().revision, selection: { anchor: at, head: at + 5000 } });
             const directionChanged = exact() && input.selectionDirection === "forward";
             // A changed complete set with the same primary range must still become the native target.
-            editor.view.setSelection(doc().revision, { anchor: at, head: at });
-            editor.view.setSelections(doc().revision, [{ anchor: at, head: at }, { anchor: at + 100, head: at + 100 }], 0);
+            editor.view.setSelection({ expectedRevision: doc().revision, selection: { anchor: at, head: at } });
+            editor.view.setSelections({ expectedRevision: doc().revision, ranges: [{ anchor: at, head: at }, { anchor: at + 100, head: at + 100 }], primary: 0 });
             const before = doc().buffer.length;
             if (input.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: "Z", cancelable: true, bubbles: true }))) {
                 input.setRangeText("Z", input.selectionStart, input.selectionEnd, "end");
@@ -70,7 +70,7 @@ test("input refresh reuses bounded projections while repairing native state and 
             }
             const completeSet = doc().buffer.length === before + 2 && doc().buffer.slice(at, at + 1) === "Z"
                 && doc().buffer.slice(at + 101, at + 102) === "Z" && exact();
-            editor.view.setSelection(doc().revision, { anchor: at + 1, head: at + 1 });
+            editor.view.setSelection({ expectedRevision: doc().revision, selection: { anchor: at + 1, head: at + 1 } });
             edit(at + 10, at + 11, "X"); const newBuffer = exact() && input.value.includes("X");
             // Composition keeps its captured projection while a later model revision expires it.
             input.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
@@ -82,13 +82,13 @@ test("input refresh reuses bounded projections while repairing native state and 
                 && doc().buffer.slice(at, at + 2) !== "Zあ" && doc().buffer.slice(doc().buffer.length - 4, doc().buffer.length) === "tail";
             // Raw positions on either side of CRLF can share one native offset; capture each exact model target.
             const crlf = doc().buffer.offsetAt(1) - 1;
-            editor.view.setSelection(doc().revision, { anchor: crlf, head: crlf }); refresh(); input.dispatchEvent(new Event("select"));
+            editor.view.setSelection({ expectedRevision: doc().revision, selection: { anchor: crlf, head: crlf } }); refresh(); input.dispatchEvent(new Event("select"));
             const rawCrLf = editor.view.getSnapshot().selection.head === crlf && exact();
             await settle();
             editor.dispose(); const prior = reads.read(doc().buffer).sliceUnits; refresh();
             return { work, compressedExact, repaired, authority, directionChanged, completeSet, newBuffer, expiredComposition, rawCrLf,
                 disposed: !input.isConnected && input.value === "" && reads.read(doc().buffer).sliceUnits === prior };
-        } finally { reads.dispose(); editor.dispose(); workspace.releaseResource(source.id, true); host.remove(); }
+        } finally { reads.dispose(); editor.dispose(); workspace.release(source.id, { discard: true }); host.remove(); }
     });
     await testInfo.attach("input-context-reuse", { body: JSON.stringify(result), contentType: "application/json" });
     for (const item of result.work) expect(item.sliceUnits, item.name).toBe(0);

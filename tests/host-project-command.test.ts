@@ -128,7 +128,7 @@ test("closing the editor refuses a server edit while host approval is still unan
 const registration = { id: "review", method: "workspace/executeCommand", registerOptions: { commands: ["fixture.review"] } };
 type CommandFixture = ReturnType<typeof fixture>;
 const interruptions = {
-    selection: (f: CommandFixture) => f.view.setSelection(f.document().revision, { anchor: 3, head: 3 }),
+    selection: (f: CommandFixture) => f.view.setSelection({ expectedRevision: f.document().revision, selection: { anchor: 3, head: 3 } }),
     authority: (f: CommandFixture) => f.workspace.setCapabilities(f.other.id, { edit: [], save: true }),
     typing: (f: CommandFixture) => f.edit(),
     remount: (f: CommandFixture) => f.remount(),

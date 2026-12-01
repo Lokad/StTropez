@@ -65,6 +65,6 @@ export function applyTextDrop(request: TextDropRequest): TextDropResult {
     const revision = result.value.find(item => item.documentId === view.documentId)!.revision;
     // Same-document history restores the drag-initiating view; other retained views map normally.
     // The drop view selects the inserted text, independently of whichever view has focus.
-    if (initiator !== view && workspace.ownsDocumentView(view)) view.setSelections(revision, after.ranges, after.primary);
+    if (initiator !== view && workspace.ownsDocumentView(view)) view.setSelections({ expectedRevision: revision, ranges: after.ranges, primary: after.primary });
     return Object.freeze({ applied: true, operation: move ? "move" : "copy", revision, offset: head });
 }

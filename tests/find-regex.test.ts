@@ -110,7 +110,7 @@ test("regex navigation waits for its search and drops the command if the selecti
 
         f.find.setQuery("d.g");
         f.find.next(1, { whenReady: true });
-        f.view.setSelection(0, { anchor: 2, head: 2 });
+        f.view.setSelection({ expectedRevision: 0, selection: { anchor: 2, head: 2 } });
         await f.drain();
         assert.partialDeepStrictEqual(f.view.getSnapshot().selection, { anchor: 2, head: 2 });
     } finally { f.finish(); }
@@ -131,7 +131,7 @@ test("async regex find advances empty matches, accepts manual overlaps and prese
             const selection = f.view.getSnapshot().selection;
             assert.deepEqual([selection.anchor, selection.head], [head, head]);
         }
-        f.view.setSelections(0, [{ anchor: 0, head: 0 }, { anchor: 3, head: 3 }]); const selected = f.view.getSnapshot().selectionSet;
+        f.view.setSelections({ expectedRevision: 0, ranges: [{ anchor: 0, head: 0 }, { anchor: 3, head: 3 }] }); const selected = f.view.getSnapshot().selectionSet;
         assert.deepEqual(f.find.replaceCurrent("<>"), { status: "done", value: "queued" });
         await f.drain();
         assert.equal(f.text(), "<>" + original);
@@ -151,7 +151,7 @@ test("async regex find advances empty matches, accepts manual overlaps and prese
     const overlap = fixture("aaa");
     try {
         overlap.find.setFlags({ regularExpression: true }); overlap.find.setQuery("aa"); await overlap.drain();
-        overlap.view.setSelections(0, [{ anchor: 1, head: 3 }, { anchor: 0, head: 0 }]); const selected = overlap.view.getSnapshot().selectionSet;
+        overlap.view.setSelections({ expectedRevision: 0, ranges: [{ anchor: 1, head: 3 }, { anchor: 0, head: 0 }] }); const selected = overlap.view.getSnapshot().selectionSet;
         overlap.find.replaceCurrent("x"); await overlap.drain(); assert.equal(overlap.text(), "ax");
         overlap.workspace.undo({ documentId: overlap.source.id, expectedRevision: overlap.workspace.document(overlap.source.id).revision }); await overlap.drain();
         assert.equal(overlap.text(), "aaa"); assert.deepEqual(overlap.view.getSnapshot().selectionSet, selected);
@@ -164,13 +164,13 @@ test("regex replacement keeps the configured flags and starts with the revealed 
         f.find.setFlags({ wholeWord: true }); f.find.setFlags({ matchCase: false }); f.find.setFlags({ regularExpression: true });
         f.find.setQuery("beta"); await f.drain();
         const state = f.find.getSnapshot(); assert.equal(state.wholeWord, true); assert.equal(state.matchCase, false); assert.equal(state.regularExpression, true); assert.equal(state.count, 2);
-        f.view.setSelection(0, { anchor: 7, head: 8 }); // Only the "e" in the first match.
+        f.view.setSelection({ expectedRevision: 0, selection: { anchor: 7, head: 8 } }); // Only the "e" in the first match.
         assert.equal(f.find.replaceCurrent("x").status, "done");
         await f.drain();
         assert.equal(f.find.getSnapshot().reason, null);
         assert.equal(f.view.getSnapshot().selection.anchor, 17);
         assert.equal(f.workspace.document(f.source.id).revision, 0);
-        f.view.setSelection(0, { anchor: 0, head: 5 });
+        f.view.setSelection({ expectedRevision: 0, selection: { anchor: 0, head: 5 } });
         assert.equal(f.find.replaceCurrent("x").status, "done");
         assert.equal(f.view.getSnapshot().selection.anchor, 6);
         assert.equal(f.workspace.document(f.source.id).revision, 0);
@@ -185,14 +185,14 @@ test("partial async regex plans respect selection, revision, composition, author
     for (const change of ["selection", "revision", "composition", "authority", "options", "view", "focus"] as const) {
         const f = fixture("cat cat");
         try {
-            f.find.setFlags({ regularExpression: true }); f.find.setQuery("cat"); await f.drain(); f.view.setSelections(0, [{ anchor: 0, head: 0 }, { anchor: 7, head: 7 }]);
+            f.find.setFlags({ regularExpression: true }); f.find.setQuery("cat"); await f.drain(); f.view.setSelections({ expectedRevision: 0, ranges: [{ anchor: 0, head: 0 }, { anchor: 7, head: 7 }] });
             f.hold(); const beforeFocus = f.focused(); f.find.replaceAll("dog"); await f.tick(); await f.tick(); assert.equal(f.find.getSnapshot().status, "replacing"); assert.equal(f.text(), "cat cat");
             if (change === "focus") {
                 assert.equal(f.source.metadata.getSnapshot().inputPending, true);
                 assert.deepEqual(f.workspace.edit({ documentId: f.source.id, expectedRevision: 0, origin: "agent",
                     edits: [{ from: 0, to: 1, insert: "x" }] }), { status: "refused", reason: "input-pending" });
             }
-            if (change === "selection") f.view.setSelections(0, [{ anchor: 0, head: 0 }, { anchor: 6, head: 6 }]);
+            if (change === "selection") f.view.setSelections({ expectedRevision: 0, ranges: [{ anchor: 0, head: 0 }, { anchor: 6, head: 6 }] });
             if (change === "revision") f.workspace.edit({ documentId: f.source.id, expectedRevision: 0, origin: "human", edits: [{ from: 7, to: 7, insert: " human" }] });
             if (change === "composition") f.compose();
             if (change === "authority") f.workspace.setCapabilities(f.source.id, { edit: ["host"], save: true });
@@ -264,7 +264,7 @@ test("missing backend, syntax errors and failed or mismatched plans cannot publi
         wrong.find.setFlags({ regularExpression: true }); wrong.find.setQuery("cat"); await wrong.drain(); wrong.tamper("range"); wrong.find.replaceAll("dog"); await wrong.drain();
         assert.equal(wrong.text(), "cat cat"); assert.match(wrong.find.getSnapshot().message, /captured search/); assert.equal(wrong.workspace.observeHistory(wrong.source.id).getSnapshot().undoDepth, 0);
         assert.equal(wrong.find.getSnapshot().reason, "replacement-failed");
-        wrong.view.setSelection(0, { anchor: 0, head: 3 });
+        wrong.view.setSelection({ expectedRevision: 0, selection: { anchor: 0, head: 3 } });
         wrong.tamper("empty");
         wrong.find.replaceCurrent("dog");
         await wrong.drain();

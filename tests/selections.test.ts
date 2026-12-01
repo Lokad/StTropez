@@ -91,14 +91,14 @@ test("atomic multi-range typing groups shared undo and maps independent retained
     assert.equal(source.metadata.getSnapshot().dirty, false);
     assert.equal(workspace.redo({ documentId: source.id, expectedRevision: document().revision }).status, "done");
     assert.deepEqual(endpoints(primary.getSnapshot().selectionSet), [[2, 2], [10, 10]]);
-    assert.equal(primary.setSelections(0, [{ anchor: 0, head: 0 }]), false);
+    assert.equal(primary.setSelections({ expectedRevision: 0, ranges: [{ anchor: 0, head: 0 }] }), false);
     for (const { state, revision, length } of deliveries) {
         assert.equal(state.revision, revision); assert.strictEqual(state.selection, state.selectionSet.ranges[state.selectionSet.primary]);
         assert.ok(state.selectionSet.ranges.every(range => range.head <= length));
     }
     const releasedRevision = document().revision;
-    stop(); primary.dispose(); secondary.dispose(); workspace.releaseResource(source.id, true);
-    assert.equal(primary.setSelections(releasedRevision, [{ anchor: 0, head: 0 }]), false);
+    stop(); primary.dispose(); secondary.dispose(); workspace.release(source.id, { discard: true });
+    assert.equal(primary.setSelections({ expectedRevision: releasedRevision, ranges: [{ anchor: 0, head: 0 }] }), false);
 });
 
 test("invalid, stale and unauthorized multi-range results cannot partially publish a document batch", () => {
@@ -114,7 +114,7 @@ test("invalid, stale and unauthorized multi-range results cannot partially publi
     assert.deepEqual(workspace.edit({ ...request, expectedRevision: 1 }), { status: "stale", reason: "stale-revision" });
     workspace.setCapabilities(first.id, { edit: ["host"], save: true });
     const locked = workspace.getSnapshot(); assert.deepEqual(workspace.edit(request), { status: "refused", reason: "read-only" }); assert.strictEqual(workspace.getSnapshot(), locked);
-    a.dispose(); b.dispose(); workspace.releaseResource(first.id, true); workspace.releaseResource(second.id, true);
+    a.dispose(); b.dispose(); workspace.release(first.id, { discard: true }); workspace.release(second.id, { discard: true });
 });
 
 test("selection-only changes seal their own typing group even when another batch participant changes text", () => {
@@ -124,15 +124,15 @@ test("selection-only changes seal their own typing group even when another batch
     const type = (insert: string) => { const current = workspace.document(a.id), plan = planSelectionEdits(current.buffer.length, view.getSnapshot().selectionSet, insert);
         workspace.edit({ documentId: a.id, expectedRevision: current.revision, origin: "human", view, ...plan, history: { kind: "typing", group: "same" } }); };
     type("X"); const unchanged = view.getSnapshot();
-    assert.equal(view.setSelections(1, unchanged.selectionSet.ranges, unchanged.selectionSet.primary), true); assert.strictEqual(view.getSnapshot(), unchanged);
+    assert.equal(view.setSelections({ expectedRevision: 1, ranges: unchanged.selectionSet.ranges, primary: unchanged.selectionSet.primary }), true); assert.strictEqual(view.getSnapshot(), unchanged);
     const selections = createSelectionSet(6, [{ anchor: 1, head: 1 }, { anchor: 3, head: 3 }, { anchor: 6, head: 6 }], 2);
     workspace.editDocuments([{ documentId: a.id, expectedRevision: 1, origin: "human", view, selectionSet: selections, edits: [] },
         { documentId: b.id, expectedRevision: 0, origin: "human", edits: [{ from: 0, to: 0, insert: "!" }] }]);
     type("Y"); assert.equal(workspace.observeHistory(a.id).getSnapshot().undoDepth, 2);
     workspace.undo({ documentId: a.id, expectedRevision: 2 }); assert.deepEqual(view.getSnapshot().selectionSet, selections);
-    view.setSelection(workspace.document(a.id).revision, view.getSnapshot().selection);
+    view.setSelection({ expectedRevision: workspace.document(a.id).revision, selection: view.getSnapshot().selection });
     assert.equal(view.getSnapshot().selectionSet.ranges.length, 1);
-    view.dispose(); workspace.releaseResource(a.id, true); workspace.releaseResource(b.id, true);
+    view.dispose(); workspace.release(a.id, { discard: true }); workspace.release(b.id, { discard: true });
 });
 
 test("history bounds include captured selection ranges independently of changed text units", () => {
@@ -141,20 +141,20 @@ test("history bounds include captured selection ranges independently of changed 
     const type = () => { const current = workspace.document(source.id), plan = planSelectionEdits(current.buffer.length, view.getSnapshot().selectionSet, "x");
         workspace.edit({ documentId: source.id, expectedRevision: current.revision, origin: "human", view, ...plan }); };
     type(); assert.equal(workspace.observeHistory(source.id).getSnapshot().undoDepth, 1);
-    view.setSelections(1, [{ anchor: 0, head: 0 }, { anchor: 2, head: 2 }, { anchor: 5, head: 5 }]);
+    view.setSelections({ expectedRevision: 1, ranges: [{ anchor: 0, head: 0 }, { anchor: 2, head: 2 }, { anchor: 5, head: 5 }] });
     type(); assert.equal(workspace.observeHistory(source.id).getSnapshot().undoDepth, 0);
     assert.throws(() => new Workspace({ history: { maxSelectionRanges: -1 } }), RangeError);
-    view.dispose(); workspace.releaseResource(source.id, true);
+    view.dispose(); workspace.release(source.id, { discard: true });
     const bounded = new Workspace({ history: { maxSelectionRanges: 6 } }), other = bounded.createTextResource({ scope: "multi", resource: "trim", variant: "working" }, "Source", { value: "abc" });
     const retained = bounded.createDocumentView(other.id, createSelectionSet(3, [{ anchor: 0, head: 0 }, { anchor: 3, head: 3 }]));
     const append = (text: string) => { const d = bounded.document(other.id), plan = planSelectionEdits(d.buffer.length, retained.getSnapshot().selectionSet, text);
         bounded.edit({ documentId: other.id, expectedRevision: d.revision, origin: "human", view: retained, ...plan }); };
-    append("X"); retained.setSelection(1, retained.getSnapshot().selection); append("Y");
+    append("X"); retained.setSelection({ expectedRevision: 1, selection: retained.getSnapshot().selection }); append("Y");
     assert.equal(bounded.observeHistory(other.id).getSnapshot().undoDepth, 2);
     append("Z"); assert.equal(bounded.observeHistory(other.id).getSnapshot().undoDepth, 2);
     bounded.undo({ documentId: other.id, expectedRevision: 3 }); bounded.undo({ documentId: other.id, expectedRevision: 4 });
     assert.equal(bounded.document(other.id).buffer.slice(0, 5), "XabcX");
-    retained.dispose(); bounded.releaseResource(other.id, true);
+    retained.dispose(); bounded.release(other.id, { discard: true });
 });
 
 test("seeded selection replacements and shared history match an independent string oracle", () => {
@@ -165,7 +165,7 @@ test("seeded selection replacements and shared history match an independent stri
     for (let step = 0; step < 40; step++) {
         const ranges: Selection[] = Array.from({ length: 1 + next() % 5 }, () => { const anchor = next() % (text.length + 1), head = Math.min(text.length, anchor + next() % 4);
             return next() % 2 ? { anchor, head } : { anchor: head, head: anchor }; });
-        const current = workspace.document(source.id); view.setSelections(current.revision, ranges, next() % ranges.length);
+        const current = workspace.document(source.id); view.setSelections({ expectedRevision: current.revision, ranges, primary: next() % ranges.length });
         const beforeSet = view.getSnapshot().selectionSet, insert = String.fromCharCode(0xe000 + step), plan = planSelectionEdits(text.length, beforeSet, insert);
         let expected = text; for (const range of [...beforeSet.ranges].reverse()) { const from = Math.min(range.anchor, range.head), to = Math.max(range.anchor, range.head); expected = expected.slice(0, from) + insert + expected.slice(to); }
         assert.equal(workspace.edit({ documentId: source.id, expectedRevision: current.revision, origin: "human", view, ...plan }).status, "done");
@@ -180,7 +180,7 @@ test("seeded selection replacements and shared history match an independent stri
         workspace.redo({ documentId: source.id, expectedRevision: workspace.document(source.id).revision });
         assert.equal(workspace.document(source.id).buffer.slice(0, state.after.length), state.after); assert.deepEqual(view.getSnapshot().selectionSet, state.afterSet);
     }
-    view.dispose(); workspace.releaseResource(source.id, true);
+    view.dispose(); workspace.release(source.id, { discard: true });
 });
 
 test("replacement selection mapping retains direction and relative positions without splitting text pairs", () => {

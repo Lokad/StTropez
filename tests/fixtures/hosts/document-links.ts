@@ -259,7 +259,7 @@ export class HostDocumentLinks {
             if (!current()) return;
             if (!editor) { this.publish({ message: unavailablePaneMessage }); return; }
             const placed = viewState ? editor.restoreView(viewState)
-                : editor.reveal({ from: 0, to: 0 }, { expectedRevision: doc.revision, select: true });
+                : editor.reveal({ from: 0, to: 0, revision: doc.revision }, { select: true });
             if (!placed) return;
             focusSource(editor); return editor;
         } catch (error) {

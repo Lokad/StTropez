@@ -1,3 +1,4 @@
+import { clamp } from "../core/bounds.ts";
 import { listenUntil } from "./listen.ts";
 import { editorElement } from "./editor-element.ts";
 import type { ComparisonRowIndex } from "../core/comparison-rows.ts";
@@ -122,7 +123,7 @@ export function mountMinimap(root: HTMLElement, scroll: (top: number) => void, d
         const rect = track.getBoundingClientRect();
         return (event.clientY - rect.top) * (travel + markerHeight) / (rect.height || 1);
     };
-    const targetTop = (y: number) => Math.max(0, Math.min(maximum, y / view!.scale - paneHeight / 2));
+    const targetTop = (y: number) => clamp(y / view!.scale - paneHeight / 2, 0, maximum);
     function hover(y: number) {
         if (!view || !maximum) return;
         pointerY = y;
@@ -139,7 +140,7 @@ export function mountMinimap(root: HTMLElement, scroll: (top: number) => void, d
             lines.push(code);
         }
         preview.replaceChildren(...lines); preview.hidden = false;
-        preview.style.top = Math.max(0, Math.min(paneHeight - preview.offsetHeight, y - preview.offsetHeight / 2)) + "px";
+        preview.style.top = clamp(y - preview.offsetHeight / 2, 0, paneHeight - preview.offsetHeight) + "px";
     }
     const move = (event: PointerEvent) => {
         if (!travel) return;

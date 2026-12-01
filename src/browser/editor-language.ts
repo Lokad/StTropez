@@ -88,8 +88,8 @@ const mounts: Mounts = {
                     && features.codeActions?.getSnapshot().choices.some(choice => choice.disabled === null);
                 if (hasFix && options.codeActions?.popup && editor.commands.get("quickfix.show")?.enabled) {
                     actions.push({ label: editor.strings.text("Code actions"), run() {
-                        if (!inSelection && editor.reveal({ from: point.offset, to: point.offset },
-                            { expectedRevision: point.revision, select: true }).status !== "done") return;
+                        if (!inSelection && editor.reveal({ from: point.offset, to: point.offset, revision: point.revision },
+                            { select: true }).status !== "done") return;
                         editor.commands.run("quickfix.show");
                     } });
                 }

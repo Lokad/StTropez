@@ -518,7 +518,6 @@ function openLocation(
         if (editor?.view !== destination.view) return false;
         opened =
             editor.reveal(target, {
-                expectedRevision: target.revision,
                 select: true,
                 focus: true,
                 align: "center-if-outside"

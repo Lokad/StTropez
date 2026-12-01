@@ -13,7 +13,7 @@ function fixture(t: TestContext, text = "alpha\nbeta") {
     const documents = resources.map(resource => workspace.document(resource.id));
     const leases = resources.map(resource => workspace.acquire(resource.id));
     t.after(() => {
-        leases.forEach(lease => lease.release()); resources.forEach(resource => workspace.releaseResource(resource.id, true));
+        leases.forEach(lease => lease.release()); resources.forEach(resource => workspace.release(resource.id, { discard: true }));
         assert.equal(workspace.diagnostics().leases, 0);
     });
     return { workspace, resources, documents };
@@ -29,7 +29,7 @@ const stale = (error: unknown) => error instanceof RpcError && error.code === -3
 
 test("decoded workspace edits bind exact resources and share undo with an unmounted target", async t => {
     const f = fixture(t), [a, b] = f.documents as [DocumentSnapshot, DocumentSnapshot], view = f.workspace.createDocumentView(a.id);
-    view.setSelections(a.revision, [{ anchor: 1, head: 3 }, { anchor: 8, head: 6 }], 1);
+    view.setSelections({ expectedRevision: a.revision, ranges: [{ anchor: 1, head: 3 }, { anchor: 8, head: 6 }], primary: 1 });
     const selections = view.getSnapshot().selectionSet, plan = await capture(f.documents, [
         [{ from: 0, to: 5, insert: "longer" }], [{ from: 6, to: 10, insert: "B" }],
     ]);

@@ -52,7 +52,7 @@ test("viewport skips unchanged row work while consuming scheduled notifications 
             const preserved = row.firstChild === child;
             const changes = [];
             const from = documentState().buffer.offsetAt(500);
-            changes.push(work("selection", () => viewport.view.setSelection(0, { anchor: from, head: from + 5 })));
+            changes.push(work("selection", () => viewport.view.setSelection({ expectedRevision: 0, selection: { anchor: from, head: from + 5 } })));
             const selected = row.querySelector(".st-viewport-selected")?.textContent;
             const stableGeometry = lastGeometry === geometry && geometryChanges === middleChanges && Object.isFrozen(geometry);
             const afterSelection = work("idle after selection");
@@ -98,7 +98,7 @@ test("viewport skips unchanged row work while consuming scheduled notifications 
                 exactBounds, stableGeometry, resizePublished, released,
                 correcting, correctionPaints: corrected.renders - beforeCorrection, extentError: Math.abs(corrected.horizontalExtent - measured - 24),
                 idleAfterCorrection, partialIdle, partialAnchor: capture.horizontalAnchor !== undefined, restoredError: Math.abs(point.left - restored.left) };
-        } finally { reads.dispose(); observer.disconnect(); viewport.dispose(); workspace.releaseResource(source.id, true); host.remove(); }
+        } finally { reads.dispose(); observer.disconnect(); viewport.dispose(); workspace.release(source.id, { discard: true }); host.remove(); }
     });
     await testInfo.attach("paint-work", { body: JSON.stringify(result), contentType: "application/json" });
     for (const work of [result.idle, result.afterSelection, result.idleAfterCorrection, result.partialIdle])

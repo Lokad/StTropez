@@ -38,7 +38,7 @@ export async function mountShadowEditor(page: Page, language: boolean) {
         const report = (error: unknown) => { if (error instanceof RpcError && error.code === -32800) cancellations.push(error.message); else errors.push(String(error)); };
         const f: Fixture = { workspace, source, editor, errors, cancellations, dispose: async () => {
             editor.dispose(); f.provider?.dispose();
-            await Promise.resolve(); workspace.releaseResource(source.id, true); outer.remove(); outside.remove();
+            await Promise.resolve(); workspace.release(source.id, { discard: true }); outer.remove(); outside.remove();
         } }; window.shadowFocus = f;
         if (language) {
             const endpoint = new URL("/lsp-fixture", location.href); endpoint.protocol = "ws:";

@@ -361,7 +361,7 @@ test("hover actions use the inspected position and expire with the card", async 
         await page.evaluate(async offset => {
             const path = "/controls/app.js";
             const { editor } = await import(path) as typeof import("../fixtures/controls/main.ts");
-            editor.reveal({ from: offset, to: offset }, { select: true, focus: true });
+            editor.reveal({ revision: editor.view.getSnapshot().revision, from: offset, to: offset }, { select: true, focus: true });
             editor.commands.run("hover.inspect");
         }, offset);
     }
@@ -378,7 +378,7 @@ test("hover actions use the inspected position and expire with the card", async 
     await page.evaluate(async () => {
         const path = "/controls/app.js";
         const { editor } = await import(path) as typeof import("../fixtures/controls/main.ts");
-        editor.reveal({ from: 3, to: 3 }, { select: true });
+        editor.reveal({ revision: editor.view.getSnapshot().revision, from: 3, to: 3 }, { select: true });
     });
     await expect(card).toBeHidden();
     await inspect(18);
@@ -400,7 +400,7 @@ test("hover actions use the inspected position and expire with the card", async 
     const runAt = (id: string, at: number) => page.evaluate(async ({ command, offset }) => {
         const path = "/controls/app.js";
         const { editor } = await import(path) as typeof import("../fixtures/controls/main.ts");
-        editor.reveal({ from: offset, to: offset }, { select: true, focus: true });
+        editor.reveal({ revision: editor.view.getSnapshot().revision, from: offset, to: offset }, { select: true, focus: true });
         delete editor.element.dataset.openedLink;
         if (!editor.commands.get(command)?.enabled) return false;
         editor.commands.run(command);

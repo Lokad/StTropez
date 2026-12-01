@@ -32,7 +32,7 @@ test("nested shadow focus supports occurrences, automatic completion, deferred a
                 scope.dispose();
             }
         });
-        await input.focus(); await page.evaluate(() => window.shadowFocus.editor.view.setSelection(0, { anchor: 1, head: 1 }));
+        await input.focus(); await page.evaluate(() => window.shadowFocus.editor.view.setSelection({ expectedRevision: 0, selection: { anchor: 1, head: 1 } }));
         await expect.poll(() => page.evaluate(() => window.shadowFocus.highlights!.getSnapshot().items.length)).toBe(2);
         expect(await page.evaluate(() => document.activeElement === window.shadowFocus.editor.element.querySelector("textarea")!)).toBe(false);
         await input.press("Control+End"); await input.press("a");

@@ -25,7 +25,7 @@ test("moving inside a completion word retires queued acceptance and overlapping 
         if (item.label === "alpha1") await oldResolution.promise;
         return item;
     });
-    const select = (at: number) => view.setSelection(f.document().revision, { anchor: at, head: at });
+    const select = (at: number) => view.setSelection({ expectedRevision: f.document().revision, selection: { anchor: at, head: at } });
     for (const [direction, delta] of [["left", -1], ["right", 1]] as const) {
         commands.register({ id: "move-" + direction, label: direction,
             run: () => select(view.getSnapshot().selection.head + delta) });

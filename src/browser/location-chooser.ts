@@ -34,8 +34,8 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
     type Search = { open: (target: NavigationDestination) => void; result?: NavigationResult; index: number };
     function openInEditor(target: NavigationDestination) {
         if (target.document.documentId === editor.view.documentId)
-            editor.reveal({ from: target.from, to: target.from }, { select: true, focus: true,
-                align: "center-if-outside", expectedRevision: target.document.revision });
+            editor.reveal({ from: target.from, to: target.from, revision: target.document.revision }, { select: true, focus: true,
+                align: "center-if-outside" });
         else showControlNotice(editor, strings.text("Location is in another document."));
     }
     let active: Search | undefined;

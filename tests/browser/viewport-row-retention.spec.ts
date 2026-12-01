@@ -61,7 +61,7 @@ test("viewport maps retained source rows through newline edits without stale con
         };
         try {
             viewport.revealOffset(doc().buffer.offsetAt(target)); settle();
-            const from = doc().buffer.offsetAt(target); viewport.view.setSelection(doc().revision, { anchor: from + 6, head: from + 11 }); settle();
+            const from = doc().buffer.offsetAt(target); viewport.view.setSelection({ expectedRevision: doc().revision, selection: { anchor: from + 6, head: from + 11 } }); settle();
             run("insert one line", () => { const from = doc().buffer.offsetAt(target - 1); edit([{ from, to: from, insert: "inserted\r\n" }]); target++; });
             run("delete the line", () => { edit([{ from: doc().buffer.offsetAt(target - 2), to: doc().buffer.offsetAt(target - 1), insert: "" }]); target--; });
             run("queued revisions", () => {
@@ -107,7 +107,7 @@ test("viewport maps retained source rows through newline edits without stale con
             edit([{ from: doc().buffer.length - 1, to: doc().buffer.length, insert: "" }]); settle();
             const joinedEnd = row(3) === sameB && !eof.isConnected;
             return { work, selected, refreshed, fragment, deletion, insertion, joinedEnd, exact: exact() };
-        } finally { stopEarly(); viewport.dispose(); workspace.releaseResource(source.id, true); host.remove(); }
+        } finally { stopEarly(); viewport.dispose(); workspace.release(source.id, { discard: true }); host.remove(); }
     });
     await testInfo.attach("row-retention", { body: JSON.stringify(result), contentType: "application/json" });
     for (const work of result.work) {

@@ -103,7 +103,7 @@ test("one shared observer sees the complete atomic edit and each history publica
         assert.equal(workspace.redo({ documentId: sources[1]!.id, expectedRevision: 2 }).status, "done");
         assert.equal(observations.length, 3); assert.deepEqual(observations[2], { text: ["+a", "+b"], revisions: [3, 3], heads: [2, 2], viewRevisions: [3, 3] });
         assert.deepEqual(errors, []);
-    } finally { stops.forEach(stop => stop()); views.forEach(view => view.dispose()); sources.forEach(source => workspace.releaseResource(source.id, true)); }
+    } finally { stops.forEach(stop => stop()); views.forEach(view => view.dispose()); sources.forEach(source => workspace.release(source.id, { discard: true })); }
     assert.equal(workspace.diagnostics().subscriptions, 0);
 });
 
@@ -194,5 +194,5 @@ test("a failed synchronous batch publishes committed workspace changes and relea
         assert.throws(() => scope.batch(() => { edit(0, "b"); assert.deepEqual(seen, []); throw failure; }), error => error === failure);
         assert.deepEqual(seen, ["b"]);
         edit(1, "c"); assert.deepEqual(seen, ["b", "c"]);
-    } finally { stop(); workspace.releaseResource(source.id, true); }
+    } finally { stop(); workspace.release(source.id, { discard: true }); }
 });

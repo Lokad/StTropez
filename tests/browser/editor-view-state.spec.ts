@@ -34,7 +34,7 @@ test("document mounts own Find, fold discovery and pending insertions across a r
             },
             finish: () => {
                 const text = workspace.document(source.id).buffer.text(), ranges = view.folding.getSnapshot().regions.length;
-                replacement.dispose(); view.dispose(); workspace.releaseResource(source.id, true);
+                replacement.dispose(); view.dispose(); workspace.release(source.id, { discard: true });
                 return { text, ranges, ...workspace.diagnostics() };
             }
         };
@@ -56,7 +56,7 @@ test("cancelling a refresh makes the same selection editable before the stale re
         const source = workspace.createTextResource({ scope: "test", resource: "refresh", variant: "working" }, "Source", { value: "left middle right" });
         const host = document.createElement("main"); document.body.append(host);
         const editor = mountTextEditor(host, workspace, source.id);
-        editor.view.setSelection(0, { anchor: 11, head: 5 });
+        editor.view.setSelection({ expectedRevision: 0, selection: { anchor: 11, head: 5 } });
         const refresh = workspace.beginLoad(source);
         return { cancel: refresh.dispose, late: () => refresh.accept({ value: "obsolete" }), dispose: editor.dispose };
     });
@@ -82,7 +82,7 @@ test("a narrower pane keeps a previously visible caret in view and preserves del
         const editor = mountTextEditor(host, workspace, id);
         try {
             const viewport = editor.viewport;
-            editor.view.setSelection(0, { anchor: 310, head: 300 });
+            editor.view.setSelection({ expectedRevision: 0, selection: { anchor: 310, head: 300 } });
             viewport.revealOffset(300, { horizontal: "nearest", vertical: "nearest" });
             viewport.flush();
             viewport.flush();
@@ -123,7 +123,7 @@ test("remounting after edits uses the retained selection, maps a fresh view or c
         const host = document.createElement("main"); host.style.height = "160px"; document.body.append(host);
         let editor = mountTextEditor(host, workspace, id, { view });
         try {
-            view.setSelections(0, [{ anchor: 1, head: 1 }, { anchor: 16, head: 13 }], 1);
+            view.setSelections({ expectedRevision: 0, ranges: [{ anchor: 1, head: 1 }, { anchor: 16, head: 13 }], primary: 1 });
             editor.viewport.flush();
             const capture = editor.captureView();
             const saved = { ...capture, horizontalAnchor: { revision: 0, offset: 13, affinity: "before" as const, left: 15 } };
@@ -145,7 +145,7 @@ test("remounting after edits uses the retained selection, maps a fresh view or c
             editor = mountTextEditor(host, workspace, id, { view });
             const live = view.getSnapshot().selectionSet, kept = editor.restoreView(saved);
             const retained = live === view.getSnapshot().selectionSet;
-            const here = editor.captureView(); view.setSelection(2, { anchor: 1, head: 1 });
+            const here = editor.captureView(); view.setSelection({ expectedRevision: 2, selection: { anchor: 1, head: 1 } });
             const exact = editor.restoreView(here, { selection: "current" });
             const beforeRewrite = editor.captureView();
             editor.dispose();
@@ -179,12 +179,12 @@ test("Back restores the origin selections across edits at a same-file destinatio
         try {
             const { view, viewport } = editor, revision = workspace.document(documentId).revision;
             const at = padding.length;
-            view.setSelections(revision, [{ anchor: at + 10, head: at + 4 }, { anchor: at + 13, head: at + 13 }], 1);
+            view.setSelections({ expectedRevision: revision, ranges: [{ anchor: at + 10, head: at + 4 }, { anchor: at + 13, head: at + 13 }], primary: 1 });
             editor.reveal({ line: 60, column: 0 }, { align: "start" });
             viewport.flush();
             const top = viewport.getSnapshot().scrollTop;
             const origin = history.capture(editor)!;
-            origin.visit(() => editor.reveal({ from: 1, to: 1 }, { select: true, align: "start" }).status === "done");
+            origin.visit(() => editor.reveal({ revision, from: 1, to: 1 }, { select: true, align: "start" }).status === "done");
             viewport.flush();
             for (const insert of ["xx", "y"]) workspace.edit({ documentId, expectedRevision: workspace.document(documentId).revision,
                 edits: [{ from: 1, to: 1, insert }], origin: "human" });
@@ -219,22 +219,22 @@ test("revealing a source range in a read-only editor aligns the painted rows and
         const editor = mountTextEditor(host, workspace, resource.id, { readOnly: true });
         try {
             const { view, viewport } = editor, { buffer, revision } = workspace.document(resource.id);
-            view.setSelections(revision, [{ anchor: 5, head: 1 }, { anchor: 7, head: 7 }], 0);
+            view.setSelections({ expectedRevision: revision, ranges: [{ anchor: 5, head: 1 }, { anchor: 7, head: 7 }], primary: 0 });
             const selection = view.getSnapshot().selectionSet, folding = view.folding;
             folding.setRanges(folding.getSnapshot(), [{ id: "section", from: buffer.offsetAt(12), to: buffer.offsetAt(160), collapsed: true }]);
             viewport.flush(); other.focus();
-            const origin = editor.captureView(), row = buffer.line(80);
+            const origin = editor.captureView(), row = { ...buffer.line(80), revision };
             const positions = { start: { line: 80, column: 999 }, end: { line: 80, column: -3 } };
-            const stale = editor.reveal(positions, { expectedRevision: revision + 1, select: true, focus: true });
+            const stale = editor.reveal({ ...row, revision: revision + 1 }, { select: true, focus: true });
             let rejected = false;
-            try { editor.reveal({ from: row.to, to: row.from }, { select: true, focus: true }); } catch (error) { rejected = error instanceof RangeError; }
+            try { editor.reveal({ revision, from: row.to, to: row.from }, { select: true, focus: true }); } catch (error) { rejected = error instanceof RangeError; }
             const untouched = view.getSnapshot().selectionSet === selection && folding.getSnapshot().index.collapsedCount === 1 && document.activeElement === other;
             const point = editor.reveal({ line: 80, column: 999 }, { align: "start" });
             viewport.flush(); const start = viewport.getSnapshot().scrollTop;
             const preview = point.status === "done" && point.value.from === row.to && point.value.to === row.to && !!viewport.coordsAt(row.to)
                 && view.getSnapshot().selectionSet === selection && document.activeElement === other && folding.getSnapshot().index.collapsedCount === 0;
             editor.reveal(row); viewport.flush(); const kept = viewport.getSnapshot().scrollTop === start;
-            const selected = editor.reveal(positions, { align: "center", select: true, focus: true, expectedRevision: revision });
+            const selected = editor.reveal(positions, { align: "center", select: true, focus: true });
             viewport.flush(); const centered = viewport.getDiagnostics();
             const centerDelta = start - centered.scrollTop;
             const center = Math.abs(centerDelta - (centered.height - centered.lineHeight) / 2) < centered.lineHeight;

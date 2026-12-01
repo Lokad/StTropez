@@ -373,7 +373,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
         return true;
     };
     const cancel = () => { cancelAuto(); release();
-        if (snippet) { snippet = undefined; if (available() && editor.activity().input !== "composing") view.setSelection(currentDocument().revision, currentView().selection); }
+        if (snippet) { snippet = undefined; if (available() && editor.activity().input !== "composing") view.setSelection({ expectedRevision: currentDocument().revision, selection: currentView().selection }); }
         publish("idle"); };
     const snippetCurrent = (captured: SnippetSession) => snippet === captured && available() && !editor.getSnapshot().readOnlyReason && indentationCurrent(captured.indentation) && authorityCurrent(captured.authority) && currentDocument().revision === captured.revision;
     function revealCaret(head: number) {
@@ -387,7 +387,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
         cancelAuto(); release();
         applying = true;
         try {
-            if (!view.setSelections(captured.revision, stop.ranges.map(range => ({ anchor: range.from, head: stop.index === 0 ? range.from : range.to })), primaryOccurrence(captured, stop))) return false;
+            if (!view.setSelections({ expectedRevision: captured.revision, ranges: stop.ranges.map(range => ({ anchor: range.from, head: stop.index === 0 ? range.from : range.to })), primary: primaryOccurrence(captured, stop) })) return false;
             snippet = stop.index === 0 ? undefined : { ...captured, active };
         } finally { applying = false; }
         publish(stop.index === 0 ? "idle" : "snippet");

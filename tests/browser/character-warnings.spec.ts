@@ -52,7 +52,7 @@ test("warning policy composes with colors and selection; captures expire on edit
     await expect(marks(page)).toHaveText(["\u00a0", "\u200b"]);
     await expect(marks(page).first()).toHaveCSS("color", "rgb(160, 30, 120)");
     await expect(marks(page).first()).toHaveCSS("outline-style", "dotted");
-    await page.evaluate(() => { const f = window.warningFixture; f.editor.view.setSelection(f.workspace.document(f.editor.view.documentId).revision, { anchor: 1, head: 2 }); });
+    await page.evaluate(() => { const f = window.warningFixture; f.editor.view.setSelection({ expectedRevision: f.workspace.document(f.editor.view.documentId).revision, selection: { anchor: 1, head: 2 } }); });
     await expect(marks(page).first()).toHaveCSS("background-color", "rgb(36, 73, 107)");
     await input(page).focus(); await page.keyboard.press("Backspace"); await expect(marks(page)).toHaveText(["\u200b"]);
     expect(await page.evaluate(() => window.warningFixture.capture!.isCurrent())).toBe(false);
@@ -66,7 +66,7 @@ test("warning policy composes with colors and selection; captures expire on edit
     const end = await page.evaluate(() => {
         const f = window.warningFixture, capture = f.editor.characterWarnings.query(0, 5)!;
         f.editor.dispose(); const configured = f.editor.configure({ characterWarnings: true }), query = f.editor.characterWarnings.query(0, 5);
-        f.workspace.releaseResource(f.resource, true);
+        f.workspace.release(f.resource, { discard: true });
         return { current: capture.isCurrent(), configured, query, configuration: f.editor.settings().characterWarnings, views: f.workspace.diagnostics().views,
             subscriptions: f.workspace.diagnostics().subscriptions, children: f.host.childNodes.length };
     });

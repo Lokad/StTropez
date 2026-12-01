@@ -308,7 +308,7 @@ test("several-caret completion formats each context and restores the full transa
     const workspace = new Workspace(), resource = workspace.createTextResource({ scope: "completion", resource: "source", variant: "working" }, "Source", { value: initial, serverVersion: "v0" });
     const document = () => workspace.document(resource.id), view = workspace.createDocumentView(resource.id); t.after(() => view.dispose());
     const offsets = [capture.index.offsetAt({ line: 1, character: 6 }), capture.index.offsetAt({ line: 2, character: 4 }), capture.index.offsetAt({ line: 3, character: 10 })];
-    assert.ok(view.setSelections(0, offsets.map(head => ({ anchor: head, head })), 1)); const before = view.getSnapshot().selectionSet;
+    assert.ok(view.setSelections({ expectedRevision: 0, ranges: offsets.map(head => ({ anchor: head, head })), primary: 1 })); const before = view.getSnapshot().selectionSet;
     const wire = { label: "snippet", insertTextMode: 2, insertTextFormat: 2,
         textEdit: { range: range(2, 2, 8), newText: "if (${1:ok}) {\n\t${2|first,second|};\n$1\n}\n$0" },
         additionalTextEdits: [{ range: range(0, 0, 0), newText: "// extra\n" }] };

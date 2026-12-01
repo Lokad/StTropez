@@ -16,7 +16,7 @@ test("minimap gestures preserve focus and multiple selections as the document pr
         viewport.configure({ minimap: true });
         editor.decorations.addProvider({ order: 0, minimap: true,
             provide: line => [{ from: line.from, to: line.to, className: "sample-ink" }] });
-        editor.view.setSelections(workspace.document(resource.id).revision, [{ anchor: 6, head: 2 }, { anchor: 9, head: 9 }], 0);
+        editor.view.setSelections({ expectedRevision: workspace.document(resource.id).revision, ranges: [{ anchor: 6, head: 2 }, { anchor: 9, head: 9 }], primary: 0 });
         editor.focus(); viewport.flush();
         return editor.view.getSnapshot().selectionSet;
     });
@@ -59,7 +59,7 @@ test("minimap gestures preserve focus and multiple selections as the document pr
     expect(await bitmap()).toBe(original);
     await page.evaluate(() => {
         const { editor, workspace } = window.presentationFixture, doc = workspace.document(editor.view.documentId);
-        editor.view.setSelection(doc.revision, { anchor: doc.buffer.offsetAt(80), head: doc.buffer.offsetAt(80) });
+        editor.view.setSelection({ expectedRevision: doc.revision, selection: { anchor: doc.buffer.offsetAt(80), head: doc.buffer.offsetAt(80) } });
         editor.viewport.revealOffset(doc.buffer.offsetAt(80));
     });
     await page.keyboard.insertText("new section\nsecond line");

@@ -98,13 +98,13 @@ import type { DocumentId, TextEdit, Workspace } from "sttropez";
 export function applyPeerBatches(
     workspace: Workspace, documentId: DocumentId, revision: number, batches: readonly (readonly TextEdit[])[]
 ) {
-    return workspace.transact(documentId, revision, tx => {
+    return workspace.transact(documentId, tx => {
         for (const batch of batches) tx.edit(batch);
-    }, { origin: "host", source: "peer", history: "record" });
+    }, { expectedRevision: revision, origin: "host", source: "peer", history: "record" });
 }
 ```
 
-For delayed writes, pass `expectedRevision`. `capabilities.edit` lists the allowed origins. Use `"human"` for
+For replacements and saved-version adoption, pass the captured `expectedRevision`. Use `"latest"` for an intentional overwrite of the current text. `capabilities.edit` lists the allowed origins. Use `"human"` for
 user input, `"agent"` for automated edits and `"host"` for application writes. A pane becomes read-only when
 `"human"` is absent. `capabilities.save` controls persistence separately. On refusal, inspect the reason
 before retrying. Equal text keeps its buffer and revision but can move the initiating selection.
@@ -179,7 +179,7 @@ or `fail(message)`. Call `dispose()` to abandon it and restore the previous stat
 its lease immediately and ignores late replies. Acceptance resets selections, folds and linked history.
 
 Views and leases retain resources. `acquire(id, { preventReload: true })` blocks refresh.
-Use `releaseResource` after last use or `releaseResourceWhenUnowned` to defer release. A dirty edit cancels release when discard is forbidden.
+Call `workspace.release(id)` after last use. The workspace releases the document when its final view or lease closes. A dirty edit cancels release when discard is forbidden.
 Pass `{ releaseLanguageUri: true }` to free the URI while existing views finish closing. Add `discard: true`
 only when the host has decided to discard unsaved work.
 

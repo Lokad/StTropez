@@ -98,7 +98,7 @@ export function mountTextComparison(host: HTMLElement, workspace: Workspace, doc
     if (!win) throw new Error("Comparison requires an attached browser document.");
     let display: TextResourceHandle | undefined;
     const controller = compareText(workspace, documentId, baseline, options, typeof baseline === "string" ? undefined : next =>
-        !!display && workspace.adoptSaved(display.id, { text: next.buffer, serverVersion: next.version, history: "reset" }).status === "done");
+        !!display && workspace.adoptSaved(display.id, { expectedRevision: "latest", text: next.buffer, serverVersion: next.version, history: "reset" }).status === "done");
     const runner = createCooperativeRunner(win);
     const root = editorElement(owner, "div", "comparison");
     const panes = editorElement(owner, "div", "comparison-panes");
@@ -226,7 +226,7 @@ export function mountTextComparison(host: HTMLElement, workspace: Workspace, doc
     function clearReference(): void {
         referenceDiff?.dispose(); referenceDiff = undefined;
         const retiredEditor = referenceEditor(); try { pair.setReference(undefined); } finally { retiredEditor?.dispose(); }
-        if (display) { const retired = display; display = undefined; workspace.releaseResourceWhenUnowned(retired.id); }
+        if (display) { const retired = display; display = undefined; workspace.release(retired.id); }
     }
     function render(): void {
         if (disposed) return; state = comparisonState();
@@ -294,7 +294,7 @@ export function mountTextComparison(host: HTMLElement, workspace: Workspace, doc
         lastFocused ??= working;
         stateScope.batch(() => {
             for (const { pane, range, revision, start } of targets) {
-                pane.view.setSelection(revision, { anchor: start, head: selectRange ? range.to : start });
+                pane.view.setSelection({ expectedRevision: revision, selection: { anchor: start, head: selectRange ? range.to : start } });
             }
             for (const { pane, range } of targets) {
                 const folds = pane.view.folding;

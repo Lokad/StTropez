@@ -400,7 +400,7 @@ export class LspWorkspace {
                     language: { uri, languageId: source.languageId },
                 });
                 lease = this.#workspace.acquire(resource.id);
-                this.#workspace.releaseResourceWhenUnowned(resource.id);
+                this.#workspace.release(resource.id);
                 doc = this.#workspace.document(resource.id);
             }
             const documents = this.#workspace.observeDocument(doc.id), metadata = this.#workspace.resource(doc.id).metadata, access = metadata.getSnapshot();
@@ -470,7 +470,7 @@ export class LspWorkspace {
                     else this.#closeDocument(entry);
                 }
             };
-            const document: LspDocument = Object.freeze({ getSnapshot: entry.binding.getSnapshot, dispose: close, update: (expected, revision, buffer) => {
+            const document: LspDocument = Object.freeze({ getSnapshot: entry.binding.getSnapshot, dispose: close, update: ({ expectedRevision: expected, revision, buffer }) => {
                 writable();
                 if (!active || !entry.active) throw staleRequest();
                 const latest = this.#workspace.document(id);

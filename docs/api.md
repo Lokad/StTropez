@@ -189,8 +189,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`EditorLanguageAttachment`](../src/browser/editor-language.ts) | type | The selected controllers and one disposer for their shared attachment. |
 | [`EditorLanguageOptions`](../src/browser/editor-language.ts) | type | Select the language features to attach to this editor and configure their UI. |
 | [`EditorPasteHandler`](../src/browser/text-editor.ts) | type | Read custom formats during the paste event and return a converter for the captured insertion. |
-| [`EditorRevealOptions`](../src/browser/text-editor.ts) | type | Set scrolling, selection and focus behavior and optionally require a specific revision. |
-| [`EditorRevealRange`](../src/browser/text-editor.ts) | type |  |
+| [`EditorRevealOptions`](../src/browser/text-editor.ts) | type | Set scrolling, selection and focus behavior for a destination. |
 | [`EditorSettings`](../src/browser/text-editor.ts) | type | Per-view language rules, drawing options and input preferences accepted by configure. |
 | [`EditRefusedDetail`](../src/browser/input-events.ts) | type |  |
 | [`editRefusedEvent`](../src/browser/input-events.ts) | value | Bubbles from the editor root when read-only authority prevents an input gesture. |
@@ -226,6 +225,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`LineDecorator`](../src/browser/viewport.ts) | type | Return decorations for one requested fragment using absolute document offsets. |
 | [`LinePrompt`](../src/browser/text-editor.ts) | type | Ask the host for a one-based line number and cancel the prompt if its target expires. |
 | [`LineTokenizerOptions`](../src/browser/line-tokenizer.ts) | type | A synchronous line lexer with document offsets. |
+| [`LocatedRange`](../src/browser/text-editor.ts) | type |  |
 | [`LocationChooserOptions`](../src/browser/location-chooser.ts) | type |  |
 | [`LspHighlightController`](../src/browser/lsp-highlights.ts) | type |  |
 | [`LspHighlightSnapshot`](../src/browser/lsp-highlights.ts) | type |  |

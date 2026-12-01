@@ -19,7 +19,7 @@ function pane(workspace: Workspace, name: string, head: number, top: number) {
         restoreView(state: ViewState) {
             scrollTop = state.scrollTop;
             const set = state.selectionSet!;
-            return view.setSelections(view.getSnapshot().revision, set.ranges, set.primary);
+            return view.setSelections({ expectedRevision: view.getSnapshot().revision, ranges: set.ranges, primary: set.primary });
         },
     } as unknown as TextEditor;
     return { editor, view, mount, captureView, scrollTo(top: number) { scrollTop = top; }, setComposing(value: boolean) { composing = value; } };
@@ -31,18 +31,18 @@ test("Back and Forward restore the departure selection and scroll through interv
     const first = pane(workspace, "first", 2, 60);
     const middle = pane(workspace, "middle", 5, 300);
     const last = pane(workspace, "last", 8, 900);
-    first.view.setSelections(0, [{ anchor: 3, head: 1 }, { anchor: 7, head: 8 }], 1);
+    first.view.setSelections({ expectedRevision: 0, ranges: [{ anchor: 3, head: 1 }, { anchor: 7, head: 8 }], primary: 1 });
     const start = first.captureView();
     const present = (view: TextEditor["view"]) => [first, middle, last].find(pane => pane.view === view)!.editor;
     assert.ok(history.capture(first.editor)!.visit(() => true));
-    first.view.setSelection(0, { anchor: 4, head: 4 });
+    first.view.setSelection({ expectedRevision: 0, selection: { anchor: 4, head: 4 } });
     first.scrollTo(0);
     assert.ok(history.capture(middle.editor)!.visit(() => true));
 
     // The user moved after the second jump. Save where Back actually leaves them.
-    last.view.setSelection(0, { anchor: 11, head: 8 });
+    last.view.setSelection({ expectedRevision: 0, selection: { anchor: 11, head: 8 } });
     assert.equal(history.back(last.editor, present), "restored");
-    last.view.setSelection(0, { anchor: 0, head: 0 });
+    last.view.setSelection({ expectedRevision: 0, selection: { anchor: 0, head: 0 } });
     last.scrollTo(0);
     assert.equal(history.back(middle.editor, present), "restored");
     assert.deepEqual(first.captureView(), start);

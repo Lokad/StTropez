@@ -21,7 +21,7 @@ export function installHostHarness(controller: HostController, bindings: ViewBin
                 inactive.delete(resource);
                 // Provider bindings release their leases after workspace notifications.
                 await Promise.resolve();
-                controller.workspace.releaseResource(resource.id);
+                controller.workspace.release(resource.id);
             });
         }
     };
@@ -61,7 +61,7 @@ export function installHostHarness(controller: HostController, bindings: ViewBin
             lifecycle.onDispose(async () => {
                 if (controller.panes.secondary.getSnapshot() === target) controller.setSecondary(null);
                 await Promise.resolve();
-                controller.workspace.releaseResource(resource.id, true); transferTarget = undefined;
+                controller.workspace.release(resource.id, { discard: true }); transferTarget = undefined;
             });
             lifecycle.mount();
         },

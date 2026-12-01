@@ -1,3 +1,4 @@
+import { clamp } from "../core/bounds.ts";
 import type { Affinity } from "../core/positions.ts";
 import type { Selection, SelectionSet } from "../core/selections.ts";
 import type { TextBuffer } from "../core/text-buffer.ts";
@@ -68,7 +69,7 @@ export function createVerticalMovement(navigation: MountedViewport["navigation"]
         const { stops } = span;
         const index = stops ? partitionPoint(stops.length - 1, i => (stops[i]! + stops[i + 1]!) / 2 <= cell + 1e-8)
             : Math.round(cell);
-        const offset = Math.max(span.from, Math.min(span.to, span.from + (span.offsets?.[index] ?? index)));
+        const offset = clamp(span.from + (span.offsets?.[index] ?? index), span.from, span.to);
         const affinity: Affinity = offset === span.to && offset > span.from ? "before" : "after";
         return { offset, affinity };
     }

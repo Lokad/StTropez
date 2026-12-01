@@ -86,7 +86,7 @@ test("deferred hover invalidation preserves a newer request after editing and re
         assert.equal(f.hover.getSnapshot().text, "current");
         assert.deepEqual(f.hover.getSnapshot().diagnostics, []);
         const selection = f.hold(); f.request(2); await selection.entered;
-        f.view.setSelection(f.document().revision, { anchor: 8, head: 8 }); await settled();
+        f.view.setSelection({ expectedRevision: f.document().revision, selection: { anchor: 8, head: 8 } }); await settled();
         assert.equal(f.hover.getSnapshot().status, "expired"); assert.equal(f.workspace.diagnostics().leases, f.leases);
         selection.reply({ contents: "wrong selection" });
         const pending = f.hold(); f.request(8); await pending.entered;
@@ -125,7 +125,7 @@ test("folding cancels a held hover and reveals the range on selection", async t 
         folds.setCollapsed(folds.getSnapshot(), "body", true); await settled();
         assert.equal(f.hover.getSnapshot().status, "expired"); assert.equal(f.workspace.diagnostics().leases, f.leases);
         assert.equal(f.sent("$/cancelRequest").length, 1); assert.deepEqual(await f.request(offset), { status: "refused", reason: "unavailable-position" });
-        f.view.setSelection(doc.revision, { anchor: offset, head: offset });
+        f.view.setSelection({ expectedRevision: doc.revision, selection: { anchor: offset, head: offset } });
         assert.equal(folds.getSnapshot().regions[0]!.collapsed, false);
         const second = f.hold();
         const reading = f.request(offset);

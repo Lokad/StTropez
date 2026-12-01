@@ -35,7 +35,7 @@ test("definition and reference choices expire with their request, authority and 
     const pending = first.navigation.request("references");
     await settled();
     assert.equal(f.sent("textDocument/references").length, 1);
-    first.editor.view.setSelection(f.document().revision, { anchor: 2, head: 2 });
+    first.editor.view.setSelection({ expectedRevision: f.document().revision, selection: { anchor: 2, head: 2 } });
     assert.equal((await pending).status, "stale");
     assert.ok(f.sent("$/cancelRequest").length);
     first.dispose();

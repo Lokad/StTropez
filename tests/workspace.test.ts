@@ -65,10 +65,10 @@ test("URI lookup selects one visible ready document and release belongs to its c
     workspace.setDocumentLanguage(second.id, null);
     assert.equal(workspace.documentForUri(language.uri)?.id, first.id);
     const view = workspace.createDocumentView(first.id);
-    workspace.replaceText(first.id, "edited", { origin: "host", history: "record" });
-    assert.throws(() => workspace.releaseResourceWhenUnowned(first.id, { releaseLanguageUri: true }), /discard/);
+    workspace.replaceText(first.id, "edited", { expectedRevision: "latest", origin: "host", history: "record" });
+    assert.throws(() => workspace.release(first.id, { releaseLanguageUri: true }), /discard/);
     assert.equal(workspace.documentForUri(language.uri)?.id, first.id);
-    workspace.releaseResourceWhenUnowned(first.id, { discard: true, releaseLanguageUri: true });
+    workspace.release(first.id, { discard: true, releaseLanguageUri: true });
     assert.equal(workspace.documentForUri(language.uri), undefined);
     assert.equal(workspace.document(first.id).text(), "edited");
     workspace.setDocumentLanguage(second.id, language);
@@ -80,9 +80,9 @@ test("URI lookup selects one visible ready document and release belongs to its c
     workspace.setDocumentLanguage(second.id, null);
     const replacement = workspace.createTextResource(key("work"), "Reopened", { value: "new", ...options });
     assert.equal(workspace.documentForUri(language.uri)?.id, replacement.id);
-    workspace.replaceText(replacement.id, "fresh", { origin: "host", history: "record" });
+    workspace.replaceText(replacement.id, "fresh", { expectedRevision: "latest", origin: "host", history: "record" });
     await Promise.resolve();
-    workspace.releaseResource(loading.id);
+    workspace.release(loading.id);
     stopLoading();
     await Promise.resolve();
     assert.deepEqual(events, ["replace", "released " + first.id, "after " + first.id,
@@ -115,13 +115,13 @@ test("edits, grouped history and batches publish immutable changes in previous c
 });
 
 test("forwarded transactions and history send the two distant changes and keep inserted text lazy", () => {
-    const { workspace, documentId } = fixture(), body = "x".repeat(100_000), options = { origin: "host", history: "reset" } as const;
+    const { workspace, documentId } = fixture(), body = "x".repeat(100_000), options = { expectedRevision: "latest", origin: "host", history: "reset" } as const;
     workspace.replaceText(documentId, body, options);
     const before = workspace.document(documentId);
-    const result = workspace.transact(documentId, before.revision, tx => {
+    const result = workspace.transact(documentId, tx => {
         tx.edit([{ from: 0, to: 0, insert: "[" }]);
         tx.edit([{ from: tx.buffer.length, to: tx.buffer.length, insert: "]" }]);
-    }, { ...options, history: "record" });
+    }, { ...options, expectedRevision: before.revision, history: "record" });
     assert.ok(result.status === "done");
     const forward = [{ from: 0, to: 0, insert: "[" }, { from: body.length, to: body.length, insert: "]" }];
     const peer = workspace.createDocument({ scope: "fixture", resource: "peer", variant: "working" }, "Peer", body);
@@ -145,7 +145,7 @@ test("forwarded transactions and history send the two distant changes and keep i
 
 test("forwarded edits keep surrogate pairs and CRLF together in both coordinate spaces", () => {
     const { workspace, documentId } = fixture();
-    const options = { origin: "host", history: "record" } as const;
+    const options = { expectedRevision: "latest", origin: "host", history: "record" } as const;
     workspace.replaceText(documentId, "a😀\r\nb", options);
     workspace.replaceText(documentId, "a😁\r\nb", options);
     assert.deepEqual(workspace.document(documentId).change!.edits, [{ from: 1, to: 3, insert: "😁" }]);
@@ -286,7 +286,7 @@ test("scoped publication defers inventory traversal until the coarse snapshot is
         assert.equal(before.resources[0]!.dirty, false); assert.equal(after.resources[0]!.dirty, true);
         assert.equal(after.resources[1], before.resources[1]);
         for (const value of [after, after.resources, after.documents]) assert.ok(Object.isFrozen(value));
-        workspace.releaseResource(files[0]!.id, true);
+        workspace.release(files[0]!.id, { discard: true });
         assert.equal(notifications, 2); assert.equal(workspace.getSnapshot().resources.length, files.length - 1);
         assert.equal(after.resources.length, files.length); assert.equal(after.resources[0]!.state, "ready");
     } finally { stop(); }

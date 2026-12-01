@@ -38,7 +38,7 @@ function fixture() {
     const model = new Workspace(), source = model.createTextResource({ scope: "fold", resource: "source", variant: "working" }, "Source", { value: "header\r\nbody one\r\nbody two\r\nend" });
     const view = model.createDocumentView(source.id), peer = model.createDocumentView(source.id);
     const text = () => { const b = model.document(source.id).buffer; return b.slice(0, b.length); };
-    return { model, source, view, peer, text, finish: () => { view.dispose(); peer.dispose(); model.releaseResource(source.id, true); assert.equal(model.diagnostics().views, 0); assert.equal(model.diagnostics().leases, 0); assert.equal(model.diagnostics().subscriptions, 0); } };
+    return { model, source, view, peer, text, finish: () => { view.dispose(); peer.dispose(); model.release(source.id, { discard: true }); assert.equal(model.diagnostics().views, 0); assert.equal(model.diagnostics().leases, 0); assert.equal(model.diagnostics().subscriptions, 0); } };
 }
 
 test("composed host edits replay folded moves in order and preserve later fold choices", () => {
@@ -90,10 +90,10 @@ test("composed host edits replay folded moves in order and preserve later fold c
         const proposal = planLanguageEdit(buffer, view.getSnapshot().selectionSet, "move-line-down",
             resolveLanguageConfiguration(), snapshot().index);
         const move = proposal.edits;
-        workspace.transact(id, document().revision, tx => {
+        workspace.transact(id, tx => {
             tx.edit(move);
             tx.edit([{ from: tx.buffer.length, to: tx.buffer.length, insert: "!" }]);
-        }, { origin: "host", history: "record", kind: "refactor" });
+        }, { expectedRevision: document().revision, origin: "host", history: "record", kind: "refactor" });
         const swapped = [["b", 0, true], ["a", 2, true], ["c", 4, true]];
         assert.deepEqual(state(), swapped);
         assert.ok(workspace.undo({ documentId: id, expectedRevision: document().revision }).status === "done");
@@ -102,7 +102,7 @@ test("composed host edits replay folded moves in order and preserve later fold c
         assert.deepEqual(state(), swapped);
     } finally {
         view.dispose();
-        workspace.releaseResource(source.id, true);
+        workspace.release(source.id, { discard: true });
     }
 });
 
@@ -125,7 +125,7 @@ test("copied line moves carry each view's folds through undo and redo", () => {
         for (const view of [main, peer]) {
             view.folding.setRanges(view.folding.getSnapshot(), ranges.map(r => ({ ...r, collapsed: view === main || r.id === "c" })));
         }
-        main.setSelections(original.revision, heads.map(head => ({ head, anchor: head })), 0);
+        main.setSelections({ expectedRevision: original.revision, ranges: heads.map(head => ({ head, anchor: head })), primary: 0 });
         const before = states();
         const gap = main.folding.getSnapshot().regions[2];
         const proposal = planLanguageEdit(original.buffer, main.getSnapshot().selectionSet, "move-line-down",
@@ -155,7 +155,7 @@ test("copied line moves carry each view's folds through undo and redo", () => {
     } finally {
         main.dispose();
         peer.dispose();
-        workspace.releaseResource(source.id, true);
+        workspace.release(source.id, { discard: true });
     }
 });
 
@@ -199,10 +199,10 @@ test("fold commands capture view/revision/generation and keep source, history an
         const current = folds.getSnapshot(); assert.equal(folds.setRanges(current, [{ id: "block", from: 0, to: document.buffer.offsetAt(3) }]), true); assert.equal(folds.getSnapshot(), current);
         assert.throws(() => folds.setRanges(current, [{ id: "a", from: 0, to: document.buffer.offsetAt(2) }, { id: "b", from: document.buffer.offsetAt(1), to: document.buffer.length }]), /nest/);
         assert.equal(folds.getSnapshot(), current); assert.ok(Object.isFrozen(current.regions)); assert.ok(Object.isFrozen(current.regions[0]));
-        f.view.setSelections(0, [{ anchor: 0, head: 0 }, { anchor: document.buffer.offsetAt(2), head: document.buffer.offsetAt(2) }], 1);
+        f.view.setSelections({ expectedRevision: 0, ranges: [{ anchor: 0, head: 0 }, { anchor: document.buffer.offsetAt(2), head: document.buffer.offsetAt(2) }], primary: 1 });
         assert.equal(folds.getSnapshot().regions[0]!.collapsed, false); assert.equal(f.view.getSnapshot().selectionSet.ranges.length, 2);
         folds.setCollapsed(folds.getSnapshot(), "block", true);
-        f.view.setSelections(0, f.view.getSnapshot().selectionSet.ranges, 1); assert.equal(folds.getSnapshot().regions[0]!.collapsed, false, "an explicit unchanged hidden selection reveals its row");
+        f.view.setSelections({ expectedRevision: 0, ranges: f.view.getSnapshot().selectionSet.ranges, primary: 1 }); assert.equal(folds.getSnapshot().regions[0]!.collapsed, false, "an explicit unchanged hidden selection reveals its row");
         f.view.dispose(); assert.equal(folds.setCollapsed(folds.getSnapshot(), "block", true), false);
     } finally { f.finish(); }
 });
@@ -213,12 +213,12 @@ test("a complete selection through EOF keeps the block folded in either directio
         const folds = f.view.folding, end = f.model.document(f.source.id).buffer.length;
         folds.setRanges(folds.getSnapshot(), [{ id: "block", from: 0, to: end, collapsed: true }]);
         for (const range of [{ anchor: 0, head: end }, { anchor: end, head: 0 }]) {
-            f.view.setSelection(0, range);
+            f.view.setSelection({ expectedRevision: 0, selection: range });
             assert.equal(folds.getSnapshot().index.collapsedCount, 1);
         }
         for (const anchor of [1, end]) {
             folds.setCollapsed(folds.getSnapshot(), "block", true);
-            f.view.setSelection(0, { anchor, head: end });
+            f.view.setSelection({ expectedRevision: 0, selection: { anchor, head: end } });
             assert.equal(folds.getSnapshot().index.collapsedCount, 0);
         }
     } finally { f.finish(); }
@@ -230,7 +230,7 @@ test("a group collapse publishes both visible carets and folds together or leave
         const folds = f.view.folding, buffer = f.model.document(f.source.id).buffer;
         const second = buffer.offsetAt(2);
         folds.setRanges(folds.getSnapshot(), [{ id: "first", from: 0, to: second }, { id: "second", from: second, to: buffer.length }]);
-        f.view.setSelections(0, [{ anchor: 9, head: 9 }, { anchor: buffer.length, head: buffer.length }], 1);
+        f.view.setSelections({ expectedRevision: 0, ranges: [{ anchor: 9, head: 9 }, { anchor: buffer.length, head: buffer.length }], primary: 1 });
         const before = folds.getSnapshot(), viewBefore = f.view.getSnapshot(), peerBefore = f.peer.getSnapshot();
         const observations: { heads: number[]; count: number }[] = [];
         const observe = () => observations.push({ heads: f.view.getSnapshot().selectionSet.ranges.map(r => r.head), count: folds.getSnapshot().index.collapsedCount });
@@ -268,7 +268,7 @@ for (const origin of ["edit", "proposal", "canonical"] as const) test(`${origin}
     const original = "head\none\ntwo\nend", updated = "head\none\nnew\ntwo\nend";
     const source = model.createTextResource({ scope: "fold", resource: origin, variant: "working" }, "Source", { value: original });
     const view = model.createDocumentView(source.id), peer = model.createDocumentView(source.id);
-    view.setSelection(0, { anchor: 9, head: 9 }); peer.setSelection(0, { anchor: original.length, head: original.length });
+    view.setSelection({ expectedRevision: 0, selection: { anchor: 9, head: 9 } }); peer.setSelection({ expectedRevision: 0, selection: { anchor: original.length, head: original.length } });
     for (const target of [view, peer]) target.folding.setRanges(target.folding.getSnapshot(), [{ id: "block", from: 0, to: 13, collapsed: true }]);
     const ticket = origin === "canonical" ? requireCapture(model.captureSave(source.id)) : undefined;
     let notifications = 0, expectedRevision = 1;
@@ -301,7 +301,7 @@ for (const origin of ["edit", "proposal", "canonical"] as const) test(`${origin}
         assert.equal(notifications, 3); assert.deepEqual(errors, []);
     } finally {
         subscriptions.forEach(unsubscribe => unsubscribe()); view.dispose(); peer.dispose();
-        model.releaseResource(source.id, true);
+        model.release(source.id, { discard: true });
         assert.equal(model.diagnostics().views, 0); assert.equal(model.diagnostics().leases, 0);
     }
 });
@@ -362,7 +362,7 @@ test("mapped sparse folds agree with a naive row oracle across bounded structura
                 const current = model.document(source.id).buffer; assert.equal(current.length, b.length); assert.equal(current.slice(0, current.length), b.slice(0, b.length));
             }
         }
-    } finally { view.dispose(); model.releaseResource(source.id, true); }
+    } finally { view.dispose(); model.release(source.id, { discard: true }); }
 });
 
 test("fold updates reuse unchanged metadata and bound line lookups to changed endpoints", () => {
@@ -395,5 +395,5 @@ test("fold updates reuse unchanged metadata and bound line lookups to changed en
         edit(0, 1, "h"); assert.equal(view.folding.getSnapshot().regions[1]!.lineFrom, first.regions[1]!.lineFrom);
         edit(0, 0, "prefix\n"); assert.equal(view.folding.getSnapshot().regions[1]!.lineFrom, first.regions[1]!.lineFrom + 1);
         assert.equal(view.folding.getSnapshot().index.regions, view.folding.getSnapshot().regions);
-    } finally { TextBuffer.prototype.lineAt = lineAt; view.dispose(); peer.dispose(); model.releaseResource(source.id, true); }
+    } finally { TextBuffer.prototype.lineAt = lineAt; view.dispose(); peer.dispose(); model.release(source.id, { discard: true }); }
 });

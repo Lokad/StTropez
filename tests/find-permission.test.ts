@@ -14,7 +14,7 @@ for (const change of ["permission", "read-only"] as const) test(`literal replace
         viewport: { revealRange: () => {} }, focus: () => {} } satisfies FindHost;
     const find = findForView(workspace, editor), drain = () => { while (tasks.size) { const [id, work] = tasks.entries().next().value!; tasks.delete(id); work(); } };
     try {
-        find.setQuery("cat"); drain(); view.setSelections(0, [{ anchor: 0, head: 3 }, { anchor: 7, head: 7 }]);
+        find.setQuery("cat"); drain(); view.setSelections({ expectedRevision: 0, ranges: [{ anchor: 0, head: 3 }, { anchor: 7, head: 7 }] });
         const before = workspace.document(source.id), selected = view.getSnapshot().selectionSet, history = workspace.observeHistory(source.id).getSnapshot(), idleSubscriptions = workspace.diagnostics().subscriptions;
         if (change === "permission") {
             const original = source.metadata.getSnapshot().capabilities;

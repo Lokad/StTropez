@@ -39,7 +39,7 @@ test("source notes follow every edit in a workspace batch", async () => {
     const reload = workspace.beginLoad(resource);
     reload.accept({ value: "different text", serverVersion: "external" });
     assert.deepEqual(notes.state.getSnapshot(), { revision: workspace.document(documentId).revision, notes: [] });
-    workspace.releaseResource(resource.id, true);
+    workspace.release(resource.id, { discard: true });
     assert.deepEqual(notes.state.getSnapshot(), { revision: null, notes: [] });
     notes.dispose();
 });
@@ -84,7 +84,7 @@ test("overlapping Saves use the captured files and the last acknowledged storage
             const [main, helper] = project.files;
             assert.ok(main && helper);
             const edit = (id: typeof main.resource.id, text: string) =>
-                project.workspace.replaceText(id, text, { origin: "human", history: "record" });
+                project.workspace.replaceText(id, text, { expectedRevision: "latest", origin: "human", history: "record" });
             const save = () => project.save(() => {});
             edit(main.resource.id, "first");
             const reviewed = outcome === "failed reviewed write";
@@ -163,7 +163,7 @@ test("equivalent peer saves preserve the draft and distinct unopened files requi
             await seen.promise;
         };
         const local = "// draft\n" + originals[file.name];
-        workspace.replaceText(id, local, { origin: "human", history: "record" });
+        workspace.replaceText(id, local, { expectedRevision: "latest", origin: "human", history: "record" });
         const view = file.view.getSnapshot();
         await emit(originals, "same-baseline");
         assert.equal(project.hasConflict(), false);
@@ -177,7 +177,7 @@ test("equivalent peer saves preserve the draft and distinct unopened files requi
         const saved = store.row;
         await project.save(() => {});
         assert.equal(store.row, saved);
-        workspace.replaceText(id, "matching draft", { origin: "human", history: "record" });
+        workspace.replaceText(id, "matching draft", { expectedRevision: "latest", origin: "human", history: "record" });
         const revision = workspace.document(id).revision;
         await emit({ ...originals, [file.name]: "matching draft" }, "matches-working");
         assert.equal(project.hasConflict(), false);
@@ -251,7 +251,7 @@ test("a missing saved copy can be recreated without overwriting a replacement", 
         await save();
         const first = store.row!;
         const file = project.files[0]!;
-        project.workspace.replaceText(file.resource.id, "// keep my edit", { origin: "human", history: "record" });
+        project.workspace.replaceText(file.resource.id, "// keep my edit", { expectedRevision: "latest", origin: "human", history: "record" });
         await store.remove(first.token);
 
         const read = store.read;
@@ -303,7 +303,7 @@ test("taking a reviewed copy preserves edits and replacement views during the st
         const before = files.map(file => workspace.document(file.resource.id).buffer);
         const held = latch<StoredDraft>(); store.read = () => held.promise;
         const take = project.takeReviewedCopy(() => {}, () => true);
-        workspace.replaceText(second, "// typed during read", { origin: "human", history: "record" });
+        workspace.replaceText(second, "// typed during read", { expectedRevision: "latest", origin: "human", history: "record" });
         held.resolve(peer); await take;
         assert.equal(workspace.document(files[0]!.resource.id).buffer, before[0]);
         assert.equal(workspace.document(second).text(), "// typed during read");
@@ -316,7 +316,7 @@ test("taking a reviewed copy preserves edits and replacement views during the st
         assert.equal(workspace.document(second).text(), "// typed during read"); assert.equal(project.hasConflict(), true);
         await project.takeReviewedCopy(() => {}, () => true);
         assert.equal(store.row, peer); assert.equal(store.writes, 0); assert.equal(project.dirty(), false);
-        workspace.replaceText(second, "// after adoption", { origin: "human", history: "record" }); await project.save(() => {});
+        workspace.replaceText(second, "// after adoption", { expectedRevision: "latest", origin: "human", history: "record" }); await project.save(() => {});
         assert.equal(store.writes, 1); assert.equal(project.dirty(), false);
     } finally { project.dispose(); await project.language.dispose(); }
 });

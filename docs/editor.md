@@ -52,15 +52,14 @@ and `settings()` for display and editing options.
 
 ### Reveal a destination
 
-`reveal` takes zero-based `{ line, column }`, directed `{ start, end }` or ordered `{ from, to }`
+`reveal` takes zero-based `{ line, column }`, directed `{ start, end }` or ordered `{ revision, from, to }`
 UTF-16 coordinates. It clamps integers, opens folds and scrolls.
 
 ```ts
 import type { TextEditor } from "sttropez/browser";
 
-export function openProblem(editor: TextEditor, revision: number, line: number, first: number, last: number) {
-    const start = { line, column: first }, end = { line, column: last };
-    return editor.reveal({ start, end }, { expectedRevision: revision, select: true, focus: true });
+export function openProblem(editor: TextEditor, revision: number, from: number, to: number) {
+    return editor.reveal({ revision, from, to }, { select: true, focus: true });
 }
 ```
 

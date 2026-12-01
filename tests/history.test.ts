@@ -133,7 +133,7 @@ test("workspace snapshots export text only through explicit captured readers", (
     const currentResource = source.getSnapshot(); assert.ok(currentResource.state === "ready");
     assert.equal(current.text().slice(0, 2), "😀"); assert.equal(currentResource.value(), current.text());
     assert.equal(bufferReads(current.buffer).textExports, 1);
-    unsubscribe(); workspace.releaseResource(source.id, true);
+    unsubscribe(); workspace.release(source.id, { discard: true });
     assert.equal(readValue(), readText()); assert.equal(currentResource.value(), current.text());
     assert.equal(bufferReads(saved).textExports, 1); assert.equal(bufferReads(current.buffer).textExports, 1);
 });
@@ -164,13 +164,13 @@ test("two view selections map independently and survive history traversal", () =
         selection: after, edits: [{ from: 3, to: 3, insert: "XY" }] });
     assert.deepEqual([primary.getSnapshot().selection.anchor, primary.getSnapshot().selection.head], [5, 5]);
     assert.deepEqual([secondary.getSnapshot().selection.anchor, secondary.getSnapshot().selection.head], [9, 6]);
-    assert.throws(() => workspace.releaseResource(source.id, true));
+    workspace.release(source.id, { discard: true });
     workspace.undo({ documentId: source.id, expectedRevision: document().revision });
     assert.equal(document().text(), "a😀bcdef"); assert.deepEqual([primary.getSnapshot().selection.anchor, primary.getSnapshot().selection.head], [3, 3]);
     assert.deepEqual([secondary.getSnapshot().selection.anchor, secondary.getSnapshot().selection.head], [7, 4]);
     workspace.redo({ documentId: source.id, expectedRevision: document().revision });
     assert.equal(primary.getSnapshot().selection.head, 5); assert.equal(secondary.getSnapshot().selection.anchor, 9);
-    secondary.setSelections(document().revision, [{ anchor: 1, head: 0 }, { anchor: 10, head: 10 }], 1);
+    secondary.setSelections({ expectedRevision: document().revision, ranges: [{ anchor: 1, head: 0 }, { anchor: 10, head: 10 }], primary: 1 });
     const moved = secondary.getSnapshot().selectionSet;
     workspace.undo({ documentId: source.id, expectedRevision: document().revision });
     const undone = secondary.getSnapshot().selectionSet;
@@ -178,18 +178,18 @@ test("two view selections map independently and survive history traversal", () =
     assert.deepEqual(undone.ranges.map(({ anchor, head }) => [anchor, head]), [[1, 0], [8, 8]]);
     workspace.redo({ documentId: source.id, expectedRevision: document().revision });
     assert.deepEqual(secondary.getSnapshot().selectionSet, moved);
-    assert.equal(primary.setSelection(0, { anchor: 0, head: 0 }), false);
-    assert.throws(() => primary.setSelection(document().revision, { anchor: -1, head: 0 }));
+    assert.equal(primary.setSelection({ expectedRevision: 0, selection: { anchor: 0, head: 0 } }), false);
+    assert.throws(() => primary.setSelection({ expectedRevision: document().revision, selection: { anchor: -1, head: 0 } }));
     const releasedRevision = document().revision;
-    primary.dispose(); secondary.dispose(); primary.dispose(); workspace.releaseResource(source.id, true);
-    assert.equal(primary.setSelection(releasedRevision, { anchor: 0, head: 0 }), false);
+    primary.dispose(); secondary.dispose(); primary.dispose(); workspace.release(source.id, { discard: true });
+    assert.equal(primary.setSelection({ expectedRevision: releasedRevision, selection: { anchor: 0, head: 0 } }), false);
 });
 
 test("undo restores selections inside a host replacement only to the views that owned them", () => {
     const { workspace, source } = fixture("header\r\nline: abcdef\r\nfooter");
     const documentId = source.id, keep = workspace.createDocumentView(documentId), closed = workspace.createDocumentView(documentId);
-    keep.setSelections(0, [{ anchor: 19, head: 16 }, { anchor: 2, head: 2 }], 0);
-    closed.setSelection(0, { anchor: 15, head: 15 });
+    keep.setSelections({ expectedRevision: 0, ranges: [{ anchor: 19, head: 16 }, { anchor: 2, head: 2 }], primary: 0 });
+    closed.setSelection({ expectedRevision: 0, selection: { anchor: 15, head: 15 } });
     const before = keep.getSnapshot().selectionSet;
     const original = workspace.document(documentId).buffer;
     workspace.edit({ documentId, expectedRevision: 0, origin: "host",
@@ -293,7 +293,7 @@ test("later edits block linked undo; branching invalidates dependent redo and re
     assert.deepEqual(workspace.redo({ documentId: other.id, expectedRevision: workspace.document(other.id).revision }), { status: "refused", reason: "history-empty" });
     workspace.editDocuments([source, other].map(handle => ({ documentId: handle.id, expectedRevision: workspace.document(handle.id).revision,
         origin: "host", edits: [{ from: 0, to: 0, insert: "?" }] })));
-    workspace.releaseResource(other.id, true); assert.deepEqual(workspace.observeHistory(source.id).getSnapshot(), { undoDepth: 0, redoDepth: 0 });
+    workspace.release(other.id, { discard: true }); assert.deepEqual(workspace.observeHistory(source.id).getSnapshot(), { undoDepth: 0, redoDepth: 0 });
 });
 
 test("undo and redo map a later view through a long group of separated edits", () => {
@@ -423,7 +423,7 @@ test("canonical saves and deferred receipts remain exact through undo and redo, 
     redo(); assert.equal(document().text(), "next"); assert.equal(source.metadata.getSnapshot().dirty, false);
     const view = workspace.createDocumentView(source.id, { anchor: 4, head: 4 });
     const loadedRevision = document().revision;
-    const load = workspace.beginLoad(source); assert.equal(view.setSelection(loadedRevision, { anchor: 0, head: 0 }), false);
+    const load = workspace.beginLoad(source); assert.equal(view.setSelection({ expectedRevision: loadedRevision, selection: { anchor: 0, head: 0 } }), false);
     load.accept({ value: "reloaded", serverVersion: "v3" });
     assert.equal(document().text(), "reloaded"); assert.equal(state.getSnapshot().undoDepth, 0); assert.equal(view.getSnapshot().selection.head, 0); view.dispose();
 });

@@ -34,7 +34,7 @@ export type LspCommandCall<T> = RpcCall<T> & Readonly<{ isCurrent: () => boolean
 export type LspCommandAuthorization = Readonly<{ command: string; arguments: readonly JsonValue[]; isCurrent: () => boolean }>;
 export type LspDocumentSnapshot = Readonly<{ uri: string; languageId: string; documentId: string; revision: number; buffer: TextBuffer }>;
 export type LspDocument = Readonly<{ getSnapshot: () => LspDocumentSnapshot;
-    update: (expectedRevision: number, revision: number, buffer: TextBuffer, edits?: readonly TextEdit[]) => void; dispose: () => void }>;
+    update: (change: Readonly<{ expectedRevision: number; revision: number; buffer: TextBuffer; edits?: readonly TextEdit[] }>) => void; dispose: () => void }>;
 export type LspCall<T> = Readonly<{ result: Promise<T>; cancel: () => void }>;
 export type LspDocumentCapture = Readonly<{ document: LspDocumentSnapshot; index: LspLineIndex; version: number;
     epoch: number; registrationGeneration: number; isCurrent: () => boolean;
@@ -418,7 +418,7 @@ export class LspSession {
         if (this.#documents.has(uri) || this.#documents.size >= this.#maxDocuments) throw new Error("LSP URI is already bound or document limit exceeded."); this.#size(buffer.length, 0);
         const entry: Entry = { snapshot: Object.freeze({ uri, languageId, documentId, revision, buffer }) };
         const handle: LspDocument = Object.freeze({ getSnapshot: () => entry.snapshot,
-            update: (previous, revision, buffer, edits) => this[updateBinding](handle, previous, revision, buffer,
+            update: ({ expectedRevision, revision, buffer, edits }) => this[updateBinding](handle, expectedRevision, revision, buffer,
                 before => edits && { before, edits: edits.map(({ from, to, insert }) => ({ from, to, insert })) }),
             dispose: () => {
                 if (this.#phase === "disposed") return; this.#writable(); if (this.#documents.get(uri) !== entry) return;
