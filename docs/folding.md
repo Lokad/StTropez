@@ -6,6 +6,9 @@ Folding hides a block’s body in one pane. Its text, offsets and Undo history s
 
 Set `settings.language.folds` at mount or with `configure`. Indentation and marker discovery use the
 language’s tab size. A custom discovery callback receives the document, cancellation signal and tab size.
+Pass `initiallyCollapseGroup: "regions"` to `mountTextEditor` to collapse that group on the view’s first
+successful discovery. A fold containing the caret stays open. Remounting a retained view preserves its
+choices and newly discovered group members start expanded.
 
 ```ts
 import type { LanguageConfiguration } from "sttropez/browser";
@@ -83,8 +86,7 @@ indentation and end at whitespace or line end. Unclosed markers yield no fold.
 `attachFolding` supplies a captured document and `AbortSignal` after `delayMs` (default 100,
 finite and nonnegative). Return ranges, `{ ranges, isCurrent }`, a cursor or a promise for any. The
 controller retains the outer range at a shared header and drops crossings. `initiallyCollapsed` affects new
-folds. Set `initiallyCollapseGroup` on the controller to collapse a group on its first successful
-discovery. Later discoveries preserve user choices and leave new group members expanded by default.
+folds. The standalone controller accepts the same `initiallyCollapseGroup` option.
 A block growing over a visible selection endpoint opens. Pending input settles before publication.
 Stale replies expire and failure leaves mapped folds visible.
 

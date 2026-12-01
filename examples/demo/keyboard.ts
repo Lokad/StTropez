@@ -1,5 +1,5 @@
-import { discoverIndentationFolds, Workspace } from "../../src/index.ts";
-import { attachFolding, mountTextEditor, type FoldingController } from "../../src/browser/index.ts";
+import { Workspace } from "../../src/index.ts";
+import { mountTextEditor } from "../../src/browser/index.ts";
 import { keyboardSteps, type KeyboardStep, type SampleState } from "./keyboard-steps.ts";
 import "./keyboard.css";
 
@@ -52,11 +52,13 @@ function mount(step: KeyboardStep) {
     });
     const editor = mountTextEditor(pane, workspace, file.documentId, {
         ariaLabel: "Sample editor",
+        ...(step.folded && { initiallyCollapseGroup: "function" }),
         settings: {
             language: {
                 tabSize: 2,
                 insertSpaces: true,
                 lineComment: "//",
+                ...((step.id === "fold" || step.id === "unfold") && { folds: { group: "function" } }),
                 pairs: ["()", "[]", "{}", "''", '""'].map((pair) => ({ open: pair[0]!, close: pair[1]! }))
             }
         }
@@ -80,14 +82,7 @@ function mount(step: KeyboardStep) {
         },
         { keys: ["Mod+."] }
     );
-    let folds: FoldingController | undefined;
-    if (step.id === "fold" || step.id === "unfold") {
-        folds = attachFolding(
-            editor,
-            (doc) => discoverIndentationFolds(doc.buffer, { group: "function", tabSize: 2 }),
-            { delayMs: 0, ...(step.folded && { initiallyCollapseGroup: "function" }) }
-        );
-    }
+    const folds = editor.folding;
     const events: ReturnType<typeof traceEvent>[] = [];
     function snapshot(): SampleState {
         const selection = editor.view.getSnapshot().selection;
@@ -166,7 +161,6 @@ function mount(step: KeyboardStep) {
             listeners.abort();
             stopView();
             stopFolds?.();
-            folds?.dispose();
             editor.dispose();
         }
     };

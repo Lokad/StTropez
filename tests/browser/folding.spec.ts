@@ -297,6 +297,52 @@ test("group folding preserves every selection and typing replaces the retained h
     expect((await page.evaluate(() => window.editingFixture.snapshot())).diagnostics).toMatchObject({ views: 0, leases: 0, subscriptions: 0 });
 });
 
+presentationTest("a mount collapses its initial language fold group once and keeps the retained view's choices", async ({ page }) => {
+    const observations = await page.evaluate(async () => {
+        const path = "/presentation-fixture/";
+        const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
+        const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
+        const workspace = new Workspace();
+        const host = document.body.appendChild(document.createElement("main"));
+        host.style.height = "160px";
+        const results = [];
+        for (const revealFirst of [true, false]) {
+            const file = workspace.createTextResource({ title: "Outline", text: "one\n  a\ntwo\n  b\nend" });
+            const view = workspace.createDocumentView(file.documentId);
+            const mount = () => mountTextEditor(host, workspace, view, { initiallyCollapseGroup: "blocks",
+                settings: { language: { folds: { group: "blocks" } } } });
+            const states = () => view.folding.getSnapshot().regions.map(fold => fold.collapsed);
+            let editor = mount();
+            const ready = () => new Promise<void>(resolve => {
+                const controller = editor.folding!;
+                const stop = controller.subscribe(() => {
+                    if (controller.getSnapshot().status === "ready") { stop(); resolve(); }
+                });
+            });
+            const reveal = () => editor.reveal({ line: 3, column: 2 }, { select: true });
+            if (revealFirst) reveal();
+            await ready();
+            if (!revealFirst) reveal();
+            const initial = states();
+            editor.reveal({ line: 4, column: 0 }, { select: true });
+            editor.folding!.collapse("blocks");
+            view.folding.setCollapsed(view.folding.getSnapshot(), view.folding.getSnapshot().regions[0]!.id, false);
+            editor.dispose();
+            const end = workspace.document(file.documentId).buffer.length;
+            workspace.edit({ documentId: file.documentId, expectedRevision: 0, origin: "human",
+                edits: [{ from: end, to: end, insert: "\nthree\n  c" }] });
+            editor = mount();
+            await ready();
+            results.push({ initial, restored: states() });
+            editor.dispose();
+            view.dispose();
+        }
+        host.remove();
+        return results;
+    });
+    for (const observed of observations) expect(observed).toEqual({ initial: [true, false], restored: [false, true, false] });
+});
+
 test("initial fold choices survive refresh and a host can fold a group while typing in another control", async ({ page }) => {
     await page.goto("/editing/");
     await page.evaluate(() => {

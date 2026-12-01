@@ -5,7 +5,7 @@ import { Store, type Observable } from "../core/observable.ts";
 import { lineContentEnd } from "../core/newlines.ts";
 import { reconcileFoldRanges } from "../core/fold-discovery.ts";
 import type { DiscoveredFold } from "../core/fold-discovery.ts";
-import type { DocumentSnapshot } from "../core/workspace.ts";
+import type { DocumentSnapshot, DocumentView } from "../core/workspace.ts";
 import type { TextEditor } from "./text-editor.ts";
 import { createFoldRegions, foldSummary, matchingFoldIds, revealSelectionFolds } from "../core/folding.ts";
 import { commandBudget, createCooperativeRunner } from "./cooperative-runner.ts";
@@ -43,6 +43,8 @@ export interface FoldingController extends Observable<FoldingStatus> {
     readonly dispose: () => void;
 }
 
+const discoveredViews = new WeakSet<DocumentView>();
+
 /** One discovery policy for one retained view. Providers own syntax; the editor owns fold projection. */
 export function attachFolding(editor: TextEditor, discover: FoldDiscovery,
     options: Readonly<{ delayMs?: number; initiallyCollapseGroup?: string }> = {}): FoldingController {
@@ -50,7 +52,6 @@ export function attachFolding(editor: TextEditor, discover: FoldDiscovery,
     requireLanguageView(editor);
     if (editor.commands.get("fold.collapse")) throw new Error("Dispose the owner of fold.collapse before attaching folding.");
     const delay = options.delayMs ?? 100;
-    let initialGroup = options.initiallyCollapseGroup;
     if (!Number.isFinite(delay) || delay < 0) invalidRange("fold discovery delay");
     const notifications = workspace.createNotificationScope();
     const cell = new Store<FoldingStatus>(Object.freeze({ status: "pending", revision: editor.document().revision,
@@ -86,12 +87,13 @@ export function attachFolding(editor: TextEditor, discover: FoldDiscovery,
         if (busy()) { later(() => accept(capture, ranges, authority), 16); return; }
         try {
             const before = view.folding.getSnapshot(), buffer = capture.document.buffer;
-            const matched = reconcileFoldRanges(buffer, ranges, before.regions, initialGroup);
+            const group = discoveredViews.has(view) ? undefined : options.initiallyCollapseGroup;
+            const matched = reconcileFoldRanges(buffer, ranges, before.regions, group);
             const regions = createFoldRegions(buffer, matched, before.regions);
             const planned = regions === before.regions ? regions
                 : revealSelectionFolds(buffer, regions, view.getSnapshot().selectionSet, before.index);
             if (!view.folding.setRanges(before, planned)) throw new Error("Fold discovery target changed.");
-            initialGroup = undefined;
+            discoveredViews.add(view);
             job = undefined; publish("ready");
         } catch (error) { fail(capture, error); }
     };

@@ -147,6 +147,8 @@ export interface TextEditorOptions<State extends TokenizerState = TokenizerState
     readonly readOnly?: boolean;
     /** Ask the host for a line number when the Go to Line command runs. */
     readonly requestLine?: LinePrompt;
+    /** Collapse this group on the view’s first successful language fold discovery. */
+    readonly initiallyCollapseGroup?: string;
     /** Initial language and viewport settings for this mount. */
     readonly settings?: EditorSettings<State>;
 }
@@ -243,11 +245,12 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     let tokenizer: (() => void) | undefined;
     let folding: FoldingController | undefined;
     function attachConfiguredFolds(): FoldingController {
+        const group = options.initiallyCollapseGroup;
         return attachFolding(editor, (doc, signal, tabSize) => {
             const folds = language.folds;
             return typeof folds === "function" ? folds(doc, signal, tabSize)
                 : discoverIndentationFolds(doc.buffer, { ...folds, tabSize });
-        });
+        }, group === undefined ? undefined : { initiallyCollapseGroup: group });
     }
     function updatePresentation(previous?: ResolvedEditorLanguage): void {
         if (language.tokenizer !== previous?.tokenizer) {
