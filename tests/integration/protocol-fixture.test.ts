@@ -33,11 +33,11 @@ test("fixture diagnostics address the requested URI and reject missing, unknown 
     defer(() => owner.dispose());
     const scope = owner.createScope(), pushes: { uri: string; version?: number; diagnostics: { range: unknown; message: string }[] }[] = [];
     scope.onNotification("textDocument/publishDiagnostics", value => { pushes.push(value as typeof pushes[number]); });
-    scope.setDocuments([workspace.document(first.id), workspace.document(second.id)]); await scope.ensureConnected(); await scope.flush();
-    assert.ok(workspace.edit({ documentId: second.id, expectedRevision: 0, origin: "human", edits: [{ from: 0, to: 0, insert: "// " }] }).status === "done");
+    scope.setDocuments([workspace.document(first.documentId), workspace.document(second.documentId)]); await scope.ensureConnected(); await scope.flush();
+    assert.ok(workspace.edit({ documentId: second.documentId, expectedRevision: 0, origin: "human", edits: [{ from: 0, to: 0, insert: "// " }] }).status === "done");
     await scope.flush(); const secondVersion = scope.captureProject().get(uri)!.version;
     await requireDone(scope.request("fixture/state")); pushes.length = 0;
-    const firstDiagnostics = scope.observeDiagnostics(scope.attachDocument(first.id)), untouched = firstDiagnostics.getSnapshot();
+    const firstDiagnostics = scope.observeDiagnostics(scope.attachDocument(first.documentId)), untouched = firstDiagnostics.getSnapshot();
     for (const mode of ["normal", "clear", "stale", "unversioned", "html", "malformed", "out-of-bounds"] as const) {
         const before = pushes.length;
         assert.deepEqual(await requireDone(scope.request("fixture/diagnostics", { uri, mode })), { version: secondVersion });
@@ -53,7 +53,7 @@ test("fixture diagnostics address the requested URI and reject missing, unknown 
         await assert.rejects(requireDone(scope.request("fixture/diagnostics", params)), error => error instanceof RpcError && error.code === -32602);
     }
     assert.equal(pushes.length, beforeInvalid);
-    scope.setDocuments([workspace.document(first.id)]); await scope.flush();
+    scope.setDocuments([workspace.document(first.documentId)]); await scope.flush();
     await assert.rejects(requireDone(scope.request("fixture/diagnostics", { uri, mode: "clear" })), error => error instanceof RpcError && error.code === -32602);
     assert.equal(pushes.length, beforeInvalid);
     await requireDone(scope.request("fixture/diagnostics", { uri: firstUri, mode: "clear" }));
@@ -77,7 +77,7 @@ test("generic host profile joins selector registration, space-triggered lazy sni
         languageId: "other",
     });
     defer(() => assert.equal(workspace.metrics().leases, 0));
-    const document = () => workspace.document(source.id), snapshots = () => [document()];
+    const document = () => workspace.document(source.documentId), snapshots = () => [document()];
     const owner = new LspWorkspace(workspace, {
         connect: () => openWebSocketTransport(url), initializationOptions: { fixtureHostProfile: true },
         features: ["textDocument/completion", "textDocument/documentHighlight", "textDocument/codeAction", "workspace/executeCommand"], applyEdit: true,
@@ -89,11 +89,11 @@ test("generic host profile joins selector registration, space-triggered lazy sni
     const actions = actionClient(owner, { commandPolicy: invocation => invocation.command === "fixture.unadvertised" ? { kind: "server" } : null });
     defer(() => actions.dispose());
     const apply = (edit: LspWorkspaceEdit) => workspace.editDocuments(edit.documents.map(change => {
-        assert.equal(change.target.document.documentId, source.id);
-        return { documentId: source.id, expectedRevision: change.target.document.revision, origin: "host", edits: change.edits, kind: "refactor" };
+        assert.equal(change.target.document.documentId, source.documentId);
+        return { documentId: source.documentId, expectedRevision: change.target.document.revision, origin: "host", edits: change.edits, kind: "refactor" };
     }));
-    scope.setDocuments([document(), workspace.document(other.id)]); await scope.ensureConnected();
-    const binding = scope.attachDocument(source.id), nonmatching = scope.attachDocument(other.id);
+    scope.setDocuments([document(), workspace.document(other.documentId)]); await scope.ensureConnected();
+    const binding = scope.attachDocument(source.documentId), nonmatching = scope.attachDocument(other.documentId);
     assert.equal(scope.canRequest("textDocument/completion", binding), false);
     await requireDone(scope.request("fixture/completionStyle", { style: "interactive" }));
     assert.equal(scope.canRequest("textDocument/completion", binding), true);
@@ -108,9 +108,9 @@ test("generic host profile joins selector registration, space-triggered lazy sni
     assert.ok(choice?.snippet); assert.ok(choice.resolve); assert.equal(choice.additional.length, 0);
     const resolved = decodeLspResolvedCompletion(await requireDone(scope.request("completionItem/resolve", choice.resolve)), choice, capture);
     assert.equal(resolved.additional.length, 1); const plan = lspCompletionPlan(resolved, "replace");
-    assert.ok(workspace.edit({ documentId: before.id, expectedRevision: before.revision, origin: "human", edits: plan.edits, kind: "replace" }).status === "done");
+    assert.ok(workspace.edit({ documentId: before.documentId, expectedRevision: before.revision, origin: "human", edits: plan.edits, kind: "replace" }).status === "done");
     assert.equal(document().text(), "// resolved import\r\nconst sample = 1;\nsample; sample(value)");
-    assert.ok(workspace.undo({ documentId: before.id, expectedRevision: document().revision }).status === "done"); assert.equal(document().text(), initial);
+    assert.ok(workspace.undo({ documentId: before.documentId, expectedRevision: document().revision }).status === "done"); assert.equal(document().text(), initial);
     const occurrences = await highlights.run({ document: document(), offset: 19 }).result;
     assert.deepEqual(occurrences.items, [{ from: 6, to: 12, kind: "text" }, { from: 18, to: 24, kind: "text" }]);
     await requireDone(scope.request("fixture/completionStyle", { style: "edits" }));
@@ -132,7 +132,7 @@ test("generic host profile joins selector registration, space-triggered lazy sni
     const last = await requireDone(scope.request("fixture/lastCommand")) as { command: string; documents: { prefix: string }[] };
     assert.equal(last.command, "fixture.unadvertised"); assert.ok(last.documents[0]!.prefix.startsWith("// fixture action\r\n"));
     // Initial action and later server edits are separate, explicitly undoable phases.
-    assert.ok(workspace.undo({ documentId: before.id, expectedRevision: document().revision }).status === "done");
+    assert.ok(workspace.undo({ documentId: before.documentId, expectedRevision: document().revision }).status === "done");
     assert.equal(document().text(), "// fixture action\r\n" + initial);
-    assert.ok(workspace.undo({ documentId: before.id, expectedRevision: document().revision }).status === "done"); assert.equal(document().text(), initial);
+    assert.ok(workspace.undo({ documentId: before.documentId, expectedRevision: document().revision }).status === "done"); assert.equal(document().text(), initial);
 }));

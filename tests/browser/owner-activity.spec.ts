@@ -22,7 +22,7 @@ test("owner activity retains immutable captures without collecting metrics and f
         const workspace = new Workspace(), source = workspace.createTextResource({ title: "Activity", key: { scope: "test", resource: "activity", variant: "text" }, text: "const sample = 123;\n".repeat(100) });
         const host = document.createElement("section");
         host.style.cssText = "height:220px;width:800px;position:fixed;top:0;left:0"; document.body.append(host);
-        const { editor, input, setComparisonRows } = mountEditor(host, workspace, source.id), viewport = editor.viewport;
+        const { editor, input, setComparisonRows } = mountEditor(host, workspace, source.documentId), viewport = editor.viewport;
         const forbidden = () => { throw new Error("Readiness collected metrics"); };
         const readyViewport = { ...viewport, metrics: forbidden }, readyEditor = { ...editor, viewport: readyViewport, metrics: forbidden };
         const ready = () => editorSettled(readyEditor), frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
@@ -59,18 +59,18 @@ test("owner activity retains immutable captures without collecting metrics and f
             const selectionStale = viewport.activity().selectionSet !== editor.view.getSnapshot().selectionSet;
             await settle(); state("selection painted");
             host.remove();
-            workspace.edit({ documentId: source.id, expectedRevision: 0, edits: [{ from: 0, to: 0, insert: "//" }], origin: "host" }); state("revision queued");
+            workspace.edit({ documentId: source.documentId, expectedRevision: 0, edits: [{ from: 0, to: 0, insert: "//" }], origin: "host" }); state("revision queued");
             await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
             if (viewport.activity().revision !== 0) throw new Error("Detached viewport painted a revision.");
             document.body.append(host);
             await settle(); state("revision painted");
-            const buffer = workspace.document(source.id).buffer;
+            const buffer = workspace.document(source.documentId).buffer;
             editor.view.folding.setRanges(editor.view.folding.getSnapshot(), [{ id: "fold", from: buffer.offsetAt(3), to: buffer.offsetAt(8), collapsed: true }]); state("fold queued");
             const foldStale = viewport.activity().foldGeneration !== editor.view.folding.getSnapshot().generation;
             await settle(); state("fold painted");
             const folds = editor.view.folding.getSnapshot(), cursor = new ComparisonRowsCursor(buffer, buffer, Object.freeze([]), folds.index, folds.index);
             let alignment = cursor.next(4096); while (!alignment.result) alignment = cursor.next(4096); cursor.dispose();
-            setComparisonRows({ documentId: source.id, revision: 1, foldGeneration: folds.generation, id: 42,
+            setComparisonRows({ documentId: source.documentId, revision: 1, foldGeneration: folds.generation, id: 42,
                 lineHeight: viewport.getSnapshot().lineHeight, index: alignment.result.working }); state("alignment queued");
             await settle(); state("alignment painted");
             setComparisonRows(undefined); await settle(); state("alignment cleared");
@@ -83,7 +83,7 @@ test("owner activity retains immutable captures without collecting metrics and f
             return { comparisonSetterExposed: "setComparisonRows" in viewport, polling, states, selectionStale, foldStale, insertionAborted: held.signal.aborted,
                 oldCapturesUnchanged: !idleInput.disposed && !idleViewport.disposed && idleViewport.revision === 0 && idleViewport.alignmentId === null,
                 disposedStable: editor.activity() === editor.activity() && viewport.activity() === viewport.activity() };
-        } finally { editor.dispose(); workspace.release(source.id, { discard: true }); host.remove(); }
+        } finally { editor.dispose(); workspace.release(source.documentId, { discard: true }); host.remove(); }
     });
     await testInfo.attach("owner-activity", { body: JSON.stringify(result), contentType: "application/json" });
     expect(result.polling).toEqual({ metricCaptures: 2000, metricValueReads: 1000, activityCaptures: 2, valueReads: 0, layoutReads: 0,

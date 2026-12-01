@@ -60,7 +60,7 @@ test("incremental newline joins/splits and history jumps apply exactly through t
 test("distant batch changes and their inverses send bounded text without copying intervening lines", async t => {
     const text = "row 😀\r\n".repeat(20_000), before = TextBuffer.from(text), index = await LspLineIndex.create(before, cooperate);
     const far = before.offsetAt(19_998) + 2, workspace = new Workspace();
-    const { id: documentId } = workspace.createTextResource({
+    const { documentId: documentId } = workspace.createTextResource({
         title: "Large",
         key: { scope: "test", resource: "large", variant: "source" },
         text: before,

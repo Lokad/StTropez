@@ -5,7 +5,7 @@ export function createWorkingSource(workspace: Workspace, name: string, title: s
     return workspace.createTextResource({
         title,
         key: { scope, resource: name, variant: "working" },
-        ...(loaded && { text: loaded.value, serverVersion: loaded.serverVersion }),
+        ...(loaded && { text: loaded.text, serverVersion: loaded.serverVersion }),
         uri,
         languageId: "fixture",
     });

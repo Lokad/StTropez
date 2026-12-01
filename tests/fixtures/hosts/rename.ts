@@ -148,7 +148,7 @@ export class HostRenameTools {
     }
     openChanged(document: DocumentId) {
         const s = this.cell.get();
-        if (s.pending || s.preview || this.disposed || !s.changes.some(c => c.document === document)) return;
+        if (s.pending || s.preview || this.disposed || !s.changes.some(c => c.documentId === document)) return;
         this.publish({ message: openChangedFile(this.host, document, this.sessions.keys()) });
     }
     debug() { return { state: this.cell.get(), requested: this.requested, capture: this.owner ? { view: this.owner.id } : null,

@@ -120,14 +120,14 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
         if (!writable()) return readOnlyRefusal;
         const { document, selectionSet } = p.capture;
         if (!p.capture.commit(() => {
-            const result = workspace.edit({ documentId: document.id, expectedRevision: document.revision, edits,
+            const result = workspace.edit({ documentId: document.documentId, expectedRevision: document.revision, edits,
                 origin: "host", source: "color-presentation", kind: "refactor", view,
                 selectionSet: mapReplacementSelections(document.buffer.length, selectionSet, edits) });
             if (result.status === "stale") return false;
             if (result.status === "refused") throw new Error(result.reason);
             return true;
         })) return stale;
-        const updated = workspace.document(document.id);
+        const updated = workspace.document(document.documentId);
         const changed = updated.revision !== document.revision;
         release();
         publish("applied", { changed });
@@ -148,7 +148,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
             if (!review) return apply(p, result.edits);
             if (snapshot.review?.choice === choice) return done(snapshot.review);
             const doc = p.capture.document;
-            const notes = Object.freeze(result.edits.map(edit => describeLspEdit(doc, doc.id, doc.title, edit)));
+            const notes = Object.freeze(result.edits.map(edit => describeLspEdit(doc, doc.documentId, doc.title, edit)));
             const selected: ColorPresentationReview = Object.freeze({ reference: p.reference, proposed: p.proposed, choice,
                 edits: result.edits, notes, canApply: writable(), apply: () => choose(choice, index, false, selected) });
             publish("review", { colors: snapshot.colors, presentations: snapshot.presentations, review: selected });

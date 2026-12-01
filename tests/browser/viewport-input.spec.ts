@@ -11,12 +11,12 @@ test("viewport input ownership and render delivery survive removal, reentrancy a
         const workspace = new Workspace(), source = workspace.createTextResource({ title: "Input", key: { scope: "test", resource: "interaction", variant: "text" }, text: "a\nb\nc\nd\n" });
         const host = document.createElement("section");
         host.style.cssText = "height:220px;width:800px;position:fixed;top:0;left:0"; document.body.append(host);
-        const { viewport, bindInput } = mountViewport(host, workspace, source.id);
+        const { viewport, bindInput } = mountViewport(host, workspace, source.documentId);
         const root = viewport.element, input = document.createElement("textarea"); root.append(input);
         const order: string[] = []; let stopLater = () => {}, focus = 0, errors = 0, afterError = 0;
         const stopFirst = viewport.onRender(() => {
             order.push("first"); stopFirst(); stopRemoved(); stopLater = viewport.onRender(() => order.push("later"));
-            workspace.edit({ documentId: source.id, expectedRevision: 0, edits: [{ from: 0, to: 0, insert: "x" }], origin: "host" });
+            workspace.edit({ documentId: source.documentId, expectedRevision: 0, edits: [{ from: 0, to: 0, insert: "x" }], origin: "host" });
         });
         const stopRemoved = viewport.onRender(() => order.push("removed")), stopLast = viewport.onRender(() => order.push("last"));
         const error = (event: ErrorEvent) => { if (event.error?.message === "viewport observer test") { errors++; event.preventDefault(); } };
@@ -28,7 +28,7 @@ test("viewport input ownership and render delivery survive removal, reentrancy a
             const binding = bindInput(() => { focus++; input.focus({ preventScroll: true }); });
             let duplicate = false;
             try { bindInput(() => {}); } catch { duplicate = true; }
-            const buffer = workspace.document(source.id).buffer, folding = viewport.view.folding;
+            const buffer = workspace.document(source.documentId).buffer, folding = viewport.view.folding;
             const ranges = [{ id: "first", from: 0, to: buffer.offsetAt(2) }, { id: "second", from: buffer.offsetAt(2), to: buffer.offsetAt(4) }];
             folding.setRanges(folding.getSnapshot(), ranges.slice(0, 1)); viewport.flush();
             binding.setComposing(true); root.classList.remove("st-composing");
@@ -56,10 +56,10 @@ test("viewport input ownership and render delivery survive removal, reentrancy a
             let closedRender = "";
             try { viewport.onRender(() => afterDestroy++); } catch (error) { closedRender = (error as Error).message; }
             viewport.flush();
-            return { firstOrder, secondOrder, revision: workspace.document(source.id).revision, errors, afterError, duplicate,
+            return { firstOrder, secondOrder, revision: workspace.document(source.documentId).revision, errors, afterError, duplicate,
                 guarded, existingEscaped, newEscaped, markersIgnored, escapedFocus, removedFocus, detached, expired, inactive, afterDestroy, closedRender,
                 destroyed: { disposed: destroyed.disposed, revision: destroyed.revision, rows: destroyed.rows, pending: destroyed.pending } };
-        } finally { window.removeEventListener("error", error); viewport.dispose(); workspace.release(source.id, { discard: true }); host.remove(); }
+        } finally { window.removeEventListener("error", error); viewport.dispose(); workspace.release(source.documentId, { discard: true }); host.remove(); }
     });
     expect(result).toEqual({ firstOrder: ["first", "last"], secondOrder: ["first", "last", "last", "later"], revision: 1,
         errors: 1, afterError: 1, duplicate: true, guarded: true, existingEscaped: true, newEscaped: true, markersIgnored: true,

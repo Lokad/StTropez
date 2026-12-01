@@ -26,7 +26,7 @@ test("source notes follow every edit in a workspace batch", async () => {
         key: { scope: "notes", resource: "rules", variant: "working" },
         text: "one two three",
     });
-    const documentId = resource.id;
+    const documentId = resource.documentId;
     const notes = new HostSourceNotes(workspace, documentId);
     notes.add(0, 4, 7, "keep");
     notes.add(0, 8, 13, "remove");
@@ -37,12 +37,12 @@ test("source notes follow every edit in a workspace batch", async () => {
     const state = notes.state.getSnapshot();
     assert.equal(state.revision, 2);
     assert.deepEqual(state.notes.map(({ text, range }) => [text, range.from, range.to]), [["keep", 5, 8]]);
-    const save = requireCapture(workspace.captureSave(resource.id));
+    const save = requireCapture(workspace.captureSave(resource.documentId));
     await save.settle({ kind: "saved", serverVersion: "saved" });
-    const reload = workspace.beginLoad(resource.id);
-    reload.accept({ value: "different text", serverVersion: "external" });
+    const reload = workspace.beginLoad(resource.documentId);
+    reload.accept({ text: "different text", serverVersion: "external" });
     assert.deepEqual(notes.state.getSnapshot(), { revision: workspace.document(documentId).revision, notes: [] });
-    workspace.release(resource.id, { discard: true });
+    workspace.release(resource.documentId, { discard: true });
     assert.deepEqual(notes.state.getSnapshot(), { revision: null, notes: [] });
     notes.dispose();
 });
@@ -86,10 +86,10 @@ test("overlapping Saves use the captured files and the last acknowledged storage
         try {
             const [main, helper] = project.files;
             assert.ok(main && helper);
-            const edit = (id: typeof main.resource.id, text: string) =>
+            const edit = (id: typeof main.resource.documentId, text: string) =>
                 project.workspace.replaceText(id, text, { expectedRevision: "latest", origin: "human", history: "record" });
             const save = () => project.save(() => {});
-            edit(main.resource.id, "first");
+            edit(main.resource.documentId, "first");
             const reviewed = outcome === "failed reviewed write";
             if (reviewed) {
                 store.row = { token: "peer", value: { version: 1, files: { ...project.sample.files, [main.name]: "peer" } } };
@@ -99,11 +99,11 @@ test("overlapping Saves use the captured files and the last acknowledged storage
             store.write = holdFirstWrite;
             const first = project.save(() => {}, reviewed);
             await started.promise;
-            edit(main.resource.id, "second");
-            edit(helper.resource.id, "helper");
+            edit(main.resource.documentId, "second");
+            edit(helper.resource.documentId, "helper");
             const second = save();
             const same = save();
-            edit(helper.resource.id, "later");
+            edit(helper.resource.documentId, "later");
             assert.equal(submissions.length, 1);
             assert.deepEqual(submissions[0]!.value, {
                 version: 1, files: { ...project.sample.files, [main.name]: "first" },
@@ -136,8 +136,8 @@ test("overlapping Saves use the captured files and the last acknowledged storage
                 assert.equal(project.hasConflict(), false);
                 assert.equal(main.resource.metadata.getSnapshot().dirty, false);
                 assert.equal(helper.resource.metadata.getSnapshot().dirty, true);
-                assert.equal(project.workspace.document(helper.resource.id).text(), "later");
-                assert.equal(project.workspace.ownership(helper.resource.id).saves, 0);
+                assert.equal(project.workspace.document(helper.resource.documentId).text(), "later");
+                assert.equal(project.workspace.ownership(helper.resource.documentId).saves, 0);
             }
         } finally {
             release.resolve();
@@ -158,7 +158,7 @@ test("equivalent peer saves preserve the draft and distinct unopened files requi
     });
     try {
         const originals = project.sample.files, file = project.files[0]!;
-        const id = file.resource.id, workspace = project.workspace;
+        const id = file.resource.documentId, workspace = project.workspace;
         const emit = async (files: Record<string, string>, token: string) => {
             store.row = { token, value: { version: 1, files } };
             seen = latch<void>();
@@ -256,7 +256,7 @@ test("a missing saved copy can be recreated without overwriting a replacement", 
         await save();
         const first = store.row!;
         const file = project.files[0]!;
-        project.workspace.replaceText(file.resource.id, "// keep my edit", { expectedRevision: "latest", origin: "human", history: "record" });
+        project.workspace.replaceText(file.resource.documentId, "// keep my edit", { expectedRevision: "latest", origin: "human", history: "record" });
         await store.remove(first.token);
 
         const read = store.read;
@@ -302,15 +302,15 @@ test("taking a reviewed copy preserves edits and replacement views during the st
     const project = await DemoProject.open("pricing", () => true, unusedProvider,
         { createStore: name => name === "sttropez-demo-projects-v1" ? store : recovery });
     try {
-        const files = project.files, workspace = project.workspace, second = files[1]!.resource.id;
+        const files = project.files, workspace = project.workspace, second = files[1]!.resource.documentId;
         const peer = { token: "peer", value: { version: 1, files: Object.fromEntries(files.map(file => [file.name, "// peer " + file.name])) } };
         store.row = peer; await project.save(() => {}); assert.equal(project.reviewConflict(), true);
-        const before = files.map(file => workspace.document(file.resource.id).buffer);
+        const before = files.map(file => workspace.document(file.resource.documentId).buffer);
         const held = latch<StoredDraft>(); store.read = () => held.promise;
         const take = project.takeReviewedCopy(() => {}, () => true);
         workspace.replaceText(second, "// typed during read", { expectedRevision: "latest", origin: "human", history: "record" });
         held.resolve(peer); await take;
-        assert.equal(workspace.document(files[0]!.resource.id).buffer, before[0]);
+        assert.equal(workspace.document(files[0]!.resource.documentId).buffer, before[0]);
         assert.equal(workspace.document(second).text(), "// typed during read");
         assert.equal(project.canSaveReviewed(), false); assert.match(project.message, /Review the saved copy again/);
         project.reviewConflict();
@@ -338,8 +338,8 @@ test("demo startup falls back only for unreadable storage and preserves the stor
             { createStore: name => name === "sttropez-demo-projects-v1" ? store : recovery });
         try {
             assert.match(project.message, failure === "read" ? /Storage is unavailable/ : /stored copy has been left untouched/);
-            const doc = project.workspace.document(project.files[0]!.resource.id);
-            assert.equal(project.workspace.edit({ documentId: doc.id, expectedRevision: doc.revision, origin: "human",
+            const doc = project.workspace.document(project.files[0]!.resource.documentId);
+            assert.equal(project.workspace.edit({ documentId: doc.documentId, expectedRevision: doc.revision, origin: "human",
                 edits: [{ from: 0, to: 0, insert: "// still editable\n" }] }).status, "done");
             await project.save(() => {});
             assert.equal(store.row, original); assert.equal(store.writes, 0); assert.equal(project.dirty(), true);
@@ -396,23 +396,23 @@ test("demo save releases the group when permission changes before capture or sub
             const [first, second] = project.files;
             assert.ok(first && second);
             const workspace = project.workspace, permissions = second.resource.metadata.getSnapshot().capabilities;
-            const doc = workspace.document(first.resource.id);
-            workspace.edit({ documentId: doc.id, expectedRevision: doc.revision, origin: "human", edits: [{ from: 0, to: 0, insert: "// keep\n" }] });
-            const owners = project.files.map(file => workspace.ownership(file.resource.id));
-            if (failure === "capture") workspace.setCapabilities(second.resource.id, { ...permissions, save: false });
+            const doc = workspace.document(first.resource.documentId);
+            workspace.edit({ documentId: doc.documentId, expectedRevision: doc.revision, origin: "human", edits: [{ from: 0, to: 0, insert: "// keep\n" }] });
+            const owners = project.files.map(file => workspace.ownership(file.resource.documentId));
+            if (failure === "capture") workspace.setCapabilities(second.resource.documentId, { ...permissions, save: false });
             let renders = 0;
             const saving = project.save(() => { renders++; });
-            if (failure === "submission") workspace.setCapabilities(second.resource.id, { ...permissions, save: false });
+            if (failure === "submission") workspace.setCapabilities(second.resource.documentId, { ...permissions, save: false });
             await saving;
             assert.equal(project.saving, false); assert.equal(store.writes, 0); assert.equal(renders, 1);
             assert.match(project.message, /Could not save/);
-            assert.equal(workspace.document(first.resource.id).text(), "// keep\n" + doc.text());
-            workspace.setCapabilities(second.resource.id, permissions);
-            assert.deepEqual(project.files.map(file => workspace.ownership(file.resource.id)), owners);
+            assert.equal(workspace.document(first.resource.documentId).text(), "// keep\n" + doc.text());
+            workspace.setCapabilities(second.resource.documentId, permissions);
+            assert.deepEqual(project.files.map(file => workspace.ownership(file.resource.documentId)), owners);
             await project.save(() => { renders++; });
             assert.equal(store.writes, 1); assert.equal(project.saving, false); assert.equal(project.dirty(), false);
             assert.ok(project.files.every(file => file.resource.metadata.getSnapshot().saveStatus === "idle"));
-            assert.deepEqual(project.files.map(file => workspace.ownership(file.resource.id)), owners);
+            assert.deepEqual(project.files.map(file => workspace.ownership(file.resource.documentId)), owners);
             const saved = store.row!.value as { files: Record<string, string> };
             assert.equal(saved.files[first.name], "// keep\n" + doc.text());
         } finally { project.dispose(); await project.language.dispose(); }

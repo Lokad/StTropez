@@ -91,21 +91,21 @@ test("real demo provider uses public workspace capture/sync over WebSocket and r
         owner = new LspWorkspace(workspace, { connect: () => openWebSocketTransport(url.replace("http:", "ws:") + config.endpoint),
             rootUri: config.rootUri, features: ["textDocument/hover", "textDocument/definition", "workspace/executeCommand"],
             schedule: (ms, callback) => { const timer = setTimeout(callback, ms); return () => clearTimeout(timer); } });
-        const scope = owner.createScope(); scope.setDocuments(files.map(file => workspace.document(file.resource.id)));
+        const scope = owner.createScope(); scope.setDocuments(files.map(file => workspace.document(file.resource.documentId)));
         await scope.ensureConnected();
         const source = files.find(file => file.name === "main.ts")!;
-        const binding = scope.attachDocument(source.resource.id);
+        const binding = scope.attachDocument(source.resource.documentId);
         const diagnostics = await scope.requestCommand("typescript.tsserverRequest", ["semanticDiagnosticsSync", { file: config.documents["main.ts"]!.path }, {}]).result;
         assert.match(JSON.stringify(diagnostics), /2551/);
         const captured = scope.synchronized(binding); assert.ok(captured); assert.ok(captured.isCurrent());
-        const document = workspace.document(source.resource.id), from = document.text().indexOf("quanity");
+        const document = workspace.document(source.resource.documentId), from = document.text().indexOf("quanity");
         assert.ok(from > 0);
         const rows = [...document.text().matchAll(/Example row/g)].map(({ index }) => ({ from: index, to: index + 11, insert: "Updated" }));
         assert.equal(rows.length, 300);
-        workspace.edit({ documentId: document.id, expectedRevision: document.revision, origin: "human", edits: [{ from, to: from + "quanity".length, insert: "quantity" }, ...rows] });
+        workspace.edit({ documentId: document.documentId, expectedRevision: document.revision, origin: "human", edits: [{ from, to: from + "quanity".length, insert: "quantity" }, ...rows] });
         await scope.flush(); assert.equal(captured.isCurrent(), false);
         const uri = config.documents["main.ts"]!.uri;
-        assert.deepEqual(await requireDone(scope.request("sttropez/readDocument", { uri })), { uri, text: workspace.document(document.id).text() });
+        assert.deepEqual(await requireDone(scope.request("sttropez/readDocument", { uri })), { uri, text: workspace.document(document.documentId).text() });
         const fixed = await scope.requestCommand("typescript.tsserverRequest", ["semanticDiagnosticsSync", { file: config.documents["main.ts"]!.path }, {}]).result;
         assert.doesNotMatch(JSON.stringify(fixed), /2551/);
         await assert.rejects(requireDone(scope.request("demo/probe", { uri: "file:///outside-demo.ts" })), /Only this demo/);

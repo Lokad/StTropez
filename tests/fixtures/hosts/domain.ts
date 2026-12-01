@@ -120,7 +120,7 @@ export class HostDomainTools {
         this.cancel(); this.sync(session);
         const document = session.editor.document(), win = session.editor.element.ownerDocument.defaultView!;
         const analysis = kind === "analyze" ? { folds: session.editor.view.folding.getSnapshot(), authority: this.authority(session),
-            lease: this.workspace.acquire(document.id) } : undefined;
+            lease: this.workspace.acquire(document.documentId) } : undefined;
         const input: DomainInput = { id: this.workspace.allocateIdentity(), revision: document.revision, buffer: document.buffer, kind, module: "catalogue" };
         const job: Job = { session, input, ...(analysis ? { analysis } : {}), abort: new AbortController(), timeout: 0, invalid: false };
         this.job = job; this.metrics.requested++;
@@ -151,12 +151,12 @@ export class HostDomainTools {
                 if (!this.current(job) || !source.isCurrent()) { expire(); return; }
                 const { edits } = read(value);
                 source.signal.removeEventListener("abort", expire);
-                const applied = source.commit(() => this.workspace.edit({ documentId: source.document.id,
+                const applied = source.commit(() => this.workspace.edit({ documentId: source.document.documentId,
                     expectedRevision: source.document.revision, view: source.view, origin: "human",
                     edits, source: "import", kind: "refactor" }).status === "done");
                 if (!applied) { expire(); return; }
                 this.metrics.applied++; this.release(job);
-                for (const attached of this.sessions.values()) if (attached.editor.view.documentId === document.id) this.sync(attached);
+                for (const attached of this.sessions.values()) if (attached.editor.view.documentId === document.documentId) this.sync(attached);
                 session.editor.viewport.revealOffset(session.editor.view.getSnapshot().selection.head);
                 this.publish({ status: "applied", message: edits.length ? `Inserted the captured import in ${session.id}.` : "The requested import is already present; source and history are unchanged." });
             } else {

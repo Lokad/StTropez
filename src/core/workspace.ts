@@ -37,23 +37,23 @@ export type TextResourceOptions = Readonly<{
     | Readonly<{ text?: never; serverVersion?: undefined }>);
 /** Loading, permission, dirty and save state available without reading the document text. */
 export type ResourceMetadata = Readonly<{
-    id: DocumentId; key: ResourceKey; title: string;
+    documentId: DocumentId; key: ResourceKey; title: string;
     visibility: ResourceVisibility;
     state: "loading" | "ready" | "failed" | "released";
     dirty: boolean; inputPending: boolean; serverVersion: string | null; capabilities: Capabilities;
     saveStatus: "idle" | "saving" | "failed" | "conflict"; failure: string | null;
 }>;
 export type ResourceSnapshot = Readonly<{ revision: number; metadata: ResourceMetadata }> & Readonly<
-    { state: "ready"; value: () => string } | { state: "loading" | "failed" | "released" }
+    { state: "ready"; text: () => string } | { state: "loading" | "failed" | "released" }
 >;
 /** Observe one resource from its creation through release, including periods when its text is unavailable. */
 export type TextResourceHandle = Observable<ResourceSnapshot> & Readonly<{
-    id: DocumentId; metadata: Observable<ResourceMetadata>;
+    documentId: DocumentId; metadata: Observable<ResourceMetadata>;
 }>;
-export type LoadedResource = Readonly<{ value: string; serverVersion?: string | null }>;
+export type LoadedResource = Readonly<{ text: string; serverVersion?: string | null }>;
 /** An immutable buffer and its local revision. Keep them together across asynchronous work. */
 export type DocumentSnapshot = Readonly<{
-    id: DocumentId; key: ResourceKey; title: string; buffer: TextBuffer; text: () => string; revision: number;
+    documentId: DocumentId; key: ResourceKey; title: string; buffer: TextBuffer; text: () => string; revision: number;
     language: DocumentLanguage | null; change: DocumentChange | null;
 }>;
 /** The edits and position mapping between two revisions of one document. */
@@ -70,8 +70,8 @@ export type WorkspaceSnapshot = Readonly<{
     documents: readonly DocumentSnapshot[];
 }>;
 /** Identifies a document in its originating workspace across a delayed operation. */
-export type ResourceTarget = Readonly<{ workspace: symbol; id: DocumentId }>;
-export type ResourceLease = Readonly<{ resourceId: DocumentId; active: () => boolean; release: () => void }>;
+export type ResourceTarget = Readonly<{ workspace: symbol; documentId: DocumentId }>;
+export type ResourceLease = Readonly<{ documentId: DocumentId; active: () => boolean; release: () => void }>;
 /** Accept or reject the result of one load while it owns the resource. */
 export type ResourceLoad = Readonly<{
     accept: (loaded: LoadedResource) => boolean; fail: (message: string) => boolean; dispose: () => void;
@@ -100,7 +100,7 @@ export type SaveTicket = Readonly<{ documentId: DocumentId; revision: number; te
 }>;
 
 const saveGroup = Symbol.for("sttropez.saveGroup");
-type GroupTicket = SaveTicket & { readonly [saveGroup]: (id: DocumentId) => void };
+type GroupTicket = SaveTicket & { readonly [saveGroup]: (documentId: DocumentId) => void };
 function requireSavePermission(metadata: ResourceMetadata): void {
     if (!metadata.capabilities.save) throwError("Save permission has changed.");
 }
@@ -185,7 +185,7 @@ function historyChange(text: PreparedText, units: number, initiatingView: string
     const selections = text.views.map(({ view, state }) => ({
         viewId: view.handle.id, before: view.state.get().selectionSet, after: state.selectionSet,
     }));
-    return { documentId: text.record.handle.id, before: text.record.buffer!, after: text.buffer,
+    return { documentId: text.record.handle.documentId, before: text.record.buffer!, after: text.buffer,
         mapping: text.mapping, parts: text.parts, wholeText: text.wholeText, units, initiatingView, selections };
 }
 type ResourceRecord = {
@@ -217,7 +217,7 @@ function savedBaseline(buffer: TextBuffer, version: string | null): ComparisonBa
 }
 function readySnapshot(metadata: ResourceMetadata, revision: number, buffer: TextBuffer): ResourceSnapshot {
     let exported: string | undefined;
-    return Object.freeze({ state: "ready", revision, metadata, value: () => exported ??= buffer.text() });
+    return Object.freeze({ state: "ready", revision, metadata, text: () => exported ??= buffer.text() });
 }
 /** Metadata changes retain the captured value reader and its optional cached export. */
 function withMetadata(state: ResourceSnapshot, metadata: ResourceMetadata): ResourceSnapshot {
@@ -295,13 +295,13 @@ export class Workspace {
         }
         const buffer = typeof value === "string" ? TextBuffer.from(value) : value ?? null;
         const id = `${this.#idPrefix}-resource-${++this.#nextId}` as DocumentId;
-        const metadata = Object.freeze({ id, key, title, visibility, dirty: false, inputPending: false, failure: null,
+        const metadata = Object.freeze({ documentId: id, key, title, visibility, dirty: false, inputPending: false, failure: null,
             state: buffer ? "ready" as const : "loading" as const, serverVersion: options.serverVersion ?? null,
             capabilities: capabilities(options.capabilities ?? defaultCapabilities), saveStatus: "idle" as const });
         const state = new Store<ResourceSnapshot>(buffer ? readySnapshot(metadata, 0, buffer)
             : Object.freeze({ metadata, state: "loading", revision: 0 }), this.#scope);
         const meta = new Store(metadata, this.#scope);
-        const handle = Object.freeze({ ...state.observable, id, metadata: meta.observable });
+        const handle = Object.freeze({ ...state.observable, documentId: id, metadata: meta.observable });
         const record: ResourceRecord = { handle, state, metadata: meta, language: documentLanguage(options.uri !== undefined || options.languageId !== undefined ? options : null),
             document: new Store<DocumentSnapshot | undefined>(undefined, this.#scope),
             buffer, saved: buffer && savedBaseline(buffer, metadata.serverVersion), change: null, history: new Store<HistorySnapshot>(this.#history.snapshot(id), this.#scope),
@@ -313,7 +313,7 @@ export class Workspace {
         this.#publish(changed);
         return handle;
     }
-    resource(id: DocumentId): TextResourceHandle { return this.#requireDocument(id).handle; }
+    resource(documentId: DocumentId): TextResourceHandle { return this.#requireDocument(documentId).handle; }
     metrics(): Readonly<{ documents: number; views: number; leases: number; subscriptions: number;
         history: Readonly<{ groups: number; changes: number; changedUnits: number }> }> {
         let views = 0, leases = 0;
@@ -324,8 +324,8 @@ export class Workspace {
         return Object.freeze({ documents: this.#records.size, views, leases: leases + views,
             history: this.#history.metrics(), subscriptions: this.#scope.subscriptionCount() });
     }
-    #requireDocument(id: DocumentId): ResourceRecord {
-        const record = this.#records.get(id);
+    #requireDocument(documentId: DocumentId): ResourceRecord {
+        const record = this.#records.get(documentId);
         if (!record) throwError("Unknown document. Use a live document id from this workspace.");
         return record;
     }
@@ -340,22 +340,22 @@ export class Workspace {
         return found;
     }
     /** Last loaded, adopted or acknowledged text, including a canonical save that preserved the working buffer. */
-    savedBaseline(id: DocumentId): ComparisonBaseline {
-        const saved = this.#requireDocument(id).saved;
+    savedBaseline(documentId: DocumentId): ComparisonBaseline {
+        const saved = this.#requireDocument(documentId).saved;
         if (!saved) throwError("Document has no saved text.");
         return saved;
     }
-    document(id: DocumentId): DocumentSnapshot {
-        const document = this.#requireDocument(id).document.get();
+    document(documentId: DocumentId): DocumentSnapshot {
+        const document = this.#requireDocument(documentId).document.get();
         if (!document) throwError("Wait for the resource to be ready before reading the document.");
         return document;
     }
-    observeDocument(id: DocumentId): Observable<DocumentSnapshot | undefined> {
-        return this.#requireDocument(id).document.observable;
+    observeDocument(documentId: DocumentId): Observable<DocumentSnapshot | undefined> {
+        return this.#requireDocument(documentId).document.observable;
     }
-    onDocumentChange(id: DocumentId, listener: (change: DocumentChange, afterDelivery: AfterDelivery) => void,
+    onDocumentChange(documentId: DocumentId, listener: (change: DocumentChange, afterDelivery: AfterDelivery) => void,
         onRelease?: (afterDelivery: AfterDelivery) => void): () => void {
-        const record = this.#requireDocument(id);
+        const record = this.#requireDocument(documentId);
         let revision = record.document.get()?.revision;
         const stop = record.document.subscribeChanges((document, afterDelivery) => {
             if (!document || document.revision === revision) return;
@@ -371,7 +371,7 @@ export class Workspace {
             stopRelease();
         };
     }
-    observeHistory(id: DocumentId): Observable<HistorySnapshot> { return this.#requireDocument(id).history.observable; }
+    observeHistory(documentId: DocumentId): Observable<HistorySnapshot> { return this.#requireDocument(documentId).history.observable; }
     ownsDocumentView(view: DocumentView): boolean {
         return this.#records.get(view.documentId)?.views.get(view.id)?.handle === view;
     }
@@ -402,23 +402,23 @@ export class Workspace {
             this.#updateMetadata(record, { inputPending });
     }
     /** @internal Validate a retained view before acquiring a lease or mounting a pane. */
-    requireView(id: DocumentId, view: DocumentView): void {
-        if (view.documentId !== id) throwError("Mount the view with its own document id.");
+    requireView(documentId: DocumentId, view: DocumentView): void {
+        if (view.documentId !== documentId) throwError("Mount the view with its own document id.");
         if (!this.ownsDocumentView(view)) throwError("View is disposed. Create a new view.");
     }
     /** @internal A retained view can have one mounted selection and scroll owner. */
-    claimView(id: DocumentId, view: DocumentView): () => void {
-        this.requireView(id, view);
-        const record = this.#records.get(id)!.views.get(view.id)!;
+    claimView(documentId: DocumentId, view: DocumentView): () => void {
+        this.requireView(documentId, view);
+        const record = this.#records.get(documentId)!.views.get(view.id)!;
         if (record.mounted) throwError("This view is already mounted. Dispose its editor or create another view.");
         record.mounted = true;
         return () => { record.mounted = false; };
     }
-    createDocumentView(id: DocumentId, initial: Selection | SelectionSet = { anchor: 0, head: 0 }): DocumentView {
+    createDocumentView(documentId: DocumentId, initial: Selection | SelectionSet = { anchor: 0, head: 0 }): DocumentView {
         // View registration, like subscribing, may occur during host view attachment in a delivery.
-        const document = this.document(id), record = this.#records.get(id)!;
+        const document = this.document(documentId), record = this.#records.get(documentId)!;
         const selections = "ranges" in initial ? createSelectionSet(document.buffer.length, initial.ranges, initial.primary) : createSelectionSet(document.buffer.length, [initial]);
-        const state = new Store<DocumentViewSnapshot>(viewSnapshot(id, document.revision, selections), this.#scope);
+        const state = new Store<DocumentViewSnapshot>(viewSnapshot(documentId, document.revision, selections), this.#scope);
         const folds = new Store<FoldingSnapshot>(foldingSnapshot(document.buffer, document.revision, 0), this.#scope);
         const viewId = `${this.#idPrefix}-view-${++this.#nextId}` as ViewId;
         const foldTarget = (expected: FoldVersion) => record.views.has(viewId) && record.state.get().state === "ready" && expected !== null && typeof expected === "object"
@@ -440,9 +440,9 @@ export class Workspace {
                     moved = true;
                     return { anchor: head, head, anchorAffinity: "before" as const, headAffinity: "before" as const };
                 });
-                if (moved) state.set(viewSnapshot(id, previous.revision, createSelectionSet(buffer.length, ranges, selected.primary)), changed);
+                if (moved) state.set(viewSnapshot(documentId, previous.revision, createSelectionSet(buffer.length, ranges, selected.primary)), changed);
             }
-            if (projectionChanged) this.#history.seal(id);
+            if (projectionChanged) this.#history.seal(documentId);
             folds.set(next, changed);
             this.#scope.deliver([...changed]);
             return true;
@@ -469,13 +469,13 @@ export class Workspace {
             const next = createSelectionSet(record.buffer!.length, ranges, primary), previous = state.get();
             const priorFolds = folds.get(), revealed = revealIndexSelection(record.buffer!, priorFolds.index, next);
             if (sameSelectionSet(next, previous.selectionSet) && revealed === priorFolds.index) return true;
-            this.#scope.assertWritable(); this.#history.seal(id);
+            this.#scope.assertWritable(); this.#history.seal(documentId);
             const changed = new Set<Store<unknown>>();
             if (revealed !== priorFolds.index) folds.set(snapshotFromIndex(expectedRevision, priorFolds.generation + 1, revealed), changed);
-            if (!sameSelectionSet(next, previous.selectionSet)) state.set(viewSnapshot(id, previous.revision, next), changed);
+            if (!sameSelectionSet(next, previous.selectionSet)) state.set(viewSnapshot(documentId, previous.revision, next), changed);
             this.#scope.deliver([...changed]); return true;
         };
-        const handle: DocumentView = Object.freeze({ ...state.observable, id: viewId, documentId: id, folding,
+        const handle: DocumentView = Object.freeze({ ...state.observable, id: viewId, documentId, folding,
             setSelection: ({ expectedRevision, selection }) => setSelections({ expectedRevision, ranges: [selection] }), setSelections,
             dispose: () => {
                 if (this.#scope.deferCleanup(handle.dispose) || !record.views.delete(viewId)) return;
@@ -488,29 +488,29 @@ export class Workspace {
         return handle;
     }
     /** @internal Capture a resource for deferred ownership checks. */
-    captureResource(id: DocumentId): ResourceTarget {
-        this.#requireDocument(id); return Object.freeze({ workspace: this.#lifetime, id });
+    captureResource(documentId: DocumentId): ResourceTarget {
+        this.#requireDocument(documentId); return Object.freeze({ workspace: this.#lifetime, documentId });
     }
     /** @internal Resolve an identity captured by an attachment. */
     resolveResource(target: ResourceTarget): TextResourceHandle | undefined {
-        return target.workspace === this.#lifetime ? this.#records.get(target.id)?.handle : undefined;
+        return target.workspace === this.#lifetime ? this.#records.get(target.documentId)?.handle : undefined;
     }
 
     edit(request: EditRequest): EditResult {
         return singleRevision(this.editDocuments([request]));
     }
-    replaceText(id: DocumentId, text: string | TextBuffer, options: TextTransactionOptions & Readonly<{ expectedRevision: number | "latest" }>): TextWriteResult {
-        const record = this.#records.get(id);
+    replaceText(documentId: DocumentId, text: string | TextBuffer, options: TextTransactionOptions & Readonly<{ expectedRevision: number | "latest" }>): TextWriteResult {
+        const record = this.#records.get(documentId);
         if (!record) return refused("missing-document");
         const expectedRevision = writeRevision(options.expectedRevision, record.state.get().revision);
-        const result = this.editDocuments([{ ...options, documentId: id, expectedRevision, text }]);
+        const result = this.editDocuments([{ ...options, documentId, expectedRevision, text }]);
         if (result.status !== "done") return result;
         const revision = result.value[0]!.revision;
         return done(Object.freeze({ changed: revision !== expectedRevision, revision }));
     }
-    transact(id: DocumentId, action: (tx: TextTransaction) => void, options: TextTransactionOptions & Readonly<{ expectedRevision: number }>): EditResult {
+    transact(documentId: DocumentId, action: (tx: TextTransaction) => void, options: TextTransactionOptions & Readonly<{ expectedRevision: number }>): EditResult {
         if (typeof action !== "function") invalidType("transaction callback");
-        return singleRevision(this.#applyDocuments([{ ...options, documentId: id, edits: [] }], action));
+        return singleRevision(this.#applyDocuments([{ ...options, documentId, edits: [] }], action));
     }
     /** Validate every document, permission, view and range before changing any observable. */
     editDocuments(requests: readonly DocumentEditRequest[]): BatchEditResult {
@@ -608,7 +608,7 @@ export class Workspace {
         const changed = new Set<Store<unknown>>(), transactionId = ++this.#nextTransaction, revisions = [];
         for (const text of prepared) {
             this.#commitText(text, origin, direction, transactionId, changed, request.source);
-            revisions.push(Object.freeze({ documentId: text.record.handle.id, revision: text.state.revision }));
+            revisions.push(Object.freeze({ documentId: text.record.handle.documentId, revision: text.state.revision }));
         }
         this.#syncHistory(changed); this.#publish(changed); return done(Object.freeze(revisions));
     }
@@ -624,7 +624,7 @@ export class Workspace {
             const previous = view.state.get().selectionSet;
             const selections = options.selectionFor?.(view) ?? viewMapping.mapSelections(previous);
             const prior = view.folds.get().index;
-            views.push(this.#prepareView(view, record.handle.id, revision, buffer, selections, project(view, prior)));
+            views.push(this.#prepareView(view, record.handle.documentId, revision, buffer, selections, project(view, prior)));
         }
         return { record, buffer, mapping, parts: options.parts, wholeText: options.wholeText, state, views, viewMapping };
     }
@@ -661,18 +661,18 @@ export class Workspace {
         if (state.revision !== revision) return stale;
         return undefined;
     }
-    setDocumentLanguage(id: DocumentId, language: DocumentLanguage | null): void {
+    setDocumentLanguage(documentId: DocumentId, language: DocumentLanguage | null): void {
         this.#scope.assertWritable();
-        const record = this.#requireDocument(id);
+        const record = this.#requireDocument(documentId);
         const current = record.language, next = documentLanguage(language);
         if (next?.uri === current?.uri && next?.languageId === current?.languageId) return;
         record.language = next;
         const changed = new Set<Store<unknown>>();
         this.#projectDocument(record, changed); this.#publish(changed);
     }
-    setCapabilities(id: DocumentId, permissions: Capabilities): void {
+    setCapabilities(documentId: DocumentId, permissions: Capabilities): void {
         this.#scope.assertWritable();
-        const record = this.#requireDocument(id), state = record.state.get();
+        const record = this.#requireDocument(documentId), state = record.state.get();
         const next = capabilities(permissions), current = state.metadata.capabilities;
         if (next.save === current.save && next.edit.length === current.edit.length
             && next.edit.every(origin => current.edit.includes(origin))) return;
@@ -680,9 +680,9 @@ export class Workspace {
     }
 
     /** Retain ownership; preventReload also protects captured work from replacement by a load. */
-    acquire(id: DocumentId, options: Readonly<{ preventReload?: boolean }> = {}): ResourceLease {
+    acquire(documentId: DocumentId, options: Readonly<{ preventReload?: boolean }> = {}): ResourceLease {
         this.#scope.assertWritable();
-        const record = this.#requireDocument(id), lease = Symbol("resource-lease");
+        const record = this.#requireDocument(documentId), lease = Symbol("resource-lease");
         const preventReload = options.preventReload ?? false;
         record.leases.add(lease); if (preventReload) record.reloadReservations++;
         const release = () => {
@@ -690,19 +690,19 @@ export class Workspace {
             if (preventReload) record.reloadReservations--;
             this.#scheduleRelease(record);
         };
-        return Object.freeze({ resourceId: id, active: () => record.leases.has(lease), release });
+        return Object.freeze({ documentId, active: () => record.leases.has(lease), release });
     }
     /** @internal Current view, lease and save counts. */
-    ownership(id: DocumentId): Readonly<{ leases: number; saves: number }> {
-        const record = this.#requireDocument(id);
+    ownership(documentId: DocumentId): Readonly<{ leases: number; saves: number }> {
+        const record = this.#requireDocument(documentId);
         return Object.freeze({ leases: record.leases.size + record.views.size, saves: record.saveReservations });
     }
-    beginLoad(id: DocumentId): ResourceLoad {
+    beginLoad(documentId: DocumentId): ResourceLoad {
         this.#scope.assertWritable();
-        const record = this.#requireDocument(id);
+        const record = this.#requireDocument(documentId);
         if (record.metadata.get().dirty || record.metadata.get().inputPending || record.saveReservations || record.reloadReservations)
             throwError("Cannot refresh local or pending work.");
-        const lease = this.acquire(id);
+        const lease = this.acquire(documentId);
         record.loading?.release();
         record.loading = lease;
         const state = record.state.get();
@@ -725,7 +725,7 @@ export class Workspace {
             try {
                 this.#scope.assertWritable();
                 if (record.loading !== lease) return false;
-                const value = loaded.value;
+                const value = loaded.text;
                 const serverVersion = loaded.serverVersion ?? null;
                 if (record.loading !== lease) return false;
                 if (typeof value !== "string") invalidType("loaded text");
@@ -733,13 +733,13 @@ export class Workspace {
                 record.buffer = TextBuffer.from(value);
                 record.saved = savedBaseline(record.buffer, serverVersion);
                 record.change = null;
-                this.#history.forget(record.handle.id);
+                this.#history.forget(documentId);
                 const changed = new Set<Store<unknown>>(), revision = current.revision + 1;
                 this.#setRecord(record, readySnapshot({ ...current.metadata, state: "ready", dirty: false,
                     serverVersion, failure: null, saveStatus: "idle" }, revision, record.buffer), changed);
                 for (const view of record.views.values()) {
                     view.folds.set(foldingSnapshot(record.buffer!, revision, view.folds.get().generation + 1), changed);
-                    view.state.set(viewSnapshot(record.handle.id, revision, createSelectionSet(record.buffer!.length, [{ anchor: 0, head: 0 }])), changed);
+                    view.state.set(viewSnapshot(documentId, revision, createSelectionSet(record.buffer!.length, [{ anchor: 0, head: 0 }])), changed);
                 }
                 this.#syncHistory(changed); this.#publish(changed);
                 return true;
@@ -757,8 +757,8 @@ export class Workspace {
     }
 
     /** Install an authoritative text version and its saved baseline in one publication. */
-    adoptSaved(id: DocumentId, version: Readonly<{ text: string | TextBuffer; serverVersion: string | null; history: "record" | "reset"; expectedRevision: number | "latest"; source?: string }>): EditResult {
-        return singleRevision(this.adoptSavedDocuments([{ ...version, documentId: id }], version));
+    adoptSaved(documentId: DocumentId, version: Readonly<{ text: string | TextBuffer; serverVersion: string | null; history: "record" | "reset"; expectedRevision: number | "latest"; source?: string }>): EditResult {
+        return singleRevision(this.adoptSavedDocuments([{ ...version, documentId }], version));
     }
     /** Install related saved versions together. Undo restores the previous working text across the batch. */
     adoptSavedDocuments(versions: readonly Readonly<{ documentId: DocumentId; text: string | TextBuffer; serverVersion: string | null; expectedRevision: number | "latest" }>[],
@@ -770,10 +770,11 @@ export class Workspace {
         const documents = new Set<DocumentId>(), history: HistoryChange[] = [];
         const prepared: (PreparedText | Pick<PreparedText, "record" | "buffer" | "state">)[] = [];
         for (const version of versions) {
-            const record = this.#records.get(version.documentId);
+            const { documentId } = version;
+            const record = this.#records.get(documentId);
             if (!record) return refused("missing-document");
-            if (documents.has(record.handle.id)) throwError("A saved document may appear only once.");
-            documents.add(record.handle.id);
+            if (documents.has(documentId)) throwError("A saved document may appear only once.");
+            documents.add(documentId);
             const state = record.state.get();
             if (!record.buffer || state.state !== "ready" || record.saveReservations || record.reloadReservations) return refused("not-ready");
             if (state.metadata.inputPending) return refused("input-pending");
@@ -797,24 +798,24 @@ export class Workspace {
             text.record.saved = savedBaseline(text.buffer, text.state.metadata.serverVersion);
             if ("mapping" in text) this.#commitText(text, "host", "canonical", transaction ??= ++this.#nextTransaction, changed, options.source);
             else if (text.record.state.get() !== text.state) this.#setRecord(text.record, text.state, changed);
-            return Object.freeze({ documentId: text.record.handle.id, revision: text.state.revision });
+            return Object.freeze({ documentId: text.record.handle.documentId, revision: text.state.revision });
         });
         this.#syncHistory(changed); if (changed.size) this.#publish(changed);
         return done(Object.freeze(revisions));
     }
 
-    #saveRefusal(id: DocumentId): SaveRefusal | undefined {
-        const metadata = this.#records.get(id)?.metadata.get();
+    #saveRefusal(documentId: DocumentId): SaveRefusal | undefined {
+        const metadata = this.#records.get(documentId)?.metadata.get();
         if (metadata?.state !== "ready") return "not-ready";
         if (!metadata.capabilities.save) return "save-denied";
         if (metadata.inputPending) return "input-pending";
         return undefined;
     }
-    captureSave(id: DocumentId, review?: SaveReview): Capture<SaveTicket> {
+    captureSave(documentId: DocumentId, review?: SaveReview): Capture<SaveTicket> {
         this.#scope.assertWritable();
-        const reason = this.#saveRefusal(id);
+        const reason = this.#saveRefusal(documentId);
         if (reason) return refused(reason);
-        const record = this.#records.get(id)!;
+        const record = this.#records.get(documentId)!;
         if (review) {
             if (!isNonNegativeInteger(review.revision) || (review.serverVersion !== null && typeof review.serverVersion !== "string"))
                 invalidType("reviewed save version");
@@ -830,11 +831,11 @@ export class Workspace {
             const reason = this.#saveRefusal(id);
             if (reason) return refused(reason);
         }
-        const check = (id: DocumentId) => requireSavePermission(this.#records.get(id)!.metadata.get());
+        const check = (documentId: DocumentId) => requireSavePermission(this.#records.get(documentId)!.metadata.get());
         return done(Object.freeze(group.map(id => this.#reserveSave(this.#records.get(id)!, check))));
     }
     #reserveSave(record: ResourceRecord, group: GroupTicket[typeof saveGroup], reviewedVersion?: string | null): GroupTicket {
-        const documentId = record.handle.id, initial = record.state.get();
+        const documentId = record.handle.documentId, initial = record.state.get();
         const capturedBuffer = record.buffer!, value = record.document.get()!.text(), revision = initial.revision;
         const lease = this.acquire(documentId), id = `save-${++this.#nextId}`;
         this.#history.seal(documentId);
@@ -866,7 +867,7 @@ export class Workspace {
             if (text) this.#commitText(text, "host", "canonical", ++this.#nextTransaction, changed);
             const next = record.state.get();
             this.#setRecord(record, withMetadata(next, { ...next.metadata, ...saved, dirty: !record.buffer!.equals(savedBuffer) }), changed);
-            this.#history.seal(record.handle.id);
+            this.#history.seal(record.handle.documentId);
             this.#syncHistory(changed);
             this.#publish(changed); return receipt;
         };
@@ -916,16 +917,16 @@ export class Workspace {
     }
 
     /** Release now, or after the last view or lease is released. Unsaved changes cancel a non-discarding release. */
-    release(id: DocumentId, { discard = false, releaseLanguageUri = false }:
+    release(documentId: DocumentId, { discard = false, releaseLanguageUri = false }:
         Readonly<{ discard?: boolean; releaseLanguageUri?: boolean }> = {}): void {
-        const record = this.#requireDocument(id);
+        const record = this.#requireDocument(documentId);
         if (this.#scope.deferCleanup(() => {
-            if (this.#records.has(id)) this.release(id, { discard, releaseLanguageUri });
+            if (this.#records.has(documentId)) this.release(documentId, { discard, releaseLanguageUri });
         })) return;
         if (record.metadata.get().dirty && !discard) throwError("Explicit discard is required to release unsaved work.");
         if (!record.views.size && !record.leases.size) { this.#release(record); return; }
         record.discardOnRelease = discard;
-        if (releaseLanguageUri) this.setDocumentLanguage(id, null);
+        if (releaseLanguageUri) this.setDocumentLanguage(documentId, null);
     }
     #scheduleRelease(record: ResourceRecord): void {
         if (record.discardOnRelease === undefined || record.releaseQueued) return;
@@ -939,9 +940,9 @@ export class Workspace {
         });
     }
     #release(record: ResourceRecord): void {
-        const id = record.handle.id, state = record.state.get();
+        const id = record.handle.documentId, state = record.state.get();
         record.buffer = null; record.saved = null; record.change = null;
-        this.#history.forget(record.handle.id);
+        this.#history.forget(record.handle.documentId);
         this.#records.delete(id); this.#resourceKeys.delete(resourceKeyIdentity(state.metadata.key)); delete record.discardOnRelease;
         const changed = new Set<Store<unknown>>();
         this.#setRecord(record, { state: "released", revision: state.revision,
@@ -955,8 +956,8 @@ export class Workspace {
         const language = record.language;
         if (previous?.revision === state.revision && previous.language === language) return;
         const buffer = record.buffer!;
-        record.document.set(Object.freeze({ id: record.handle.id, key: state.metadata.key,
-            title: state.metadata.title, buffer, text: state.value, revision: state.revision, language,
+        record.document.set(Object.freeze({ documentId: record.handle.documentId, key: state.metadata.key,
+            title: state.metadata.title, buffer, text: state.text, revision: state.revision, language,
             change: record.change }), changed);
     }
     #setRecord(record: ResourceRecord, next: ResourceSnapshot, changed: Set<Store<unknown>>): void {

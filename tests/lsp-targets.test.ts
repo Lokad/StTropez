@@ -13,9 +13,9 @@ const range = { start: { line: 0, character: 6 }, end: { line: 0, character: 10 
 const stale = (error: unknown) => error instanceof RpcError && error.code === -32801;
 const cancelled = (error: unknown) => error instanceof RpcError && error.code === -32800;
 function retained(f: ReturnType<typeof clientFixture>, addressed = uri) {
-    f.workspace.setDocumentLanguage(f.other.id, { uri: addressed, languageId: "generic" });
+    f.workspace.setDocumentLanguage(f.other.documentId, { uri: addressed, languageId: "generic" });
     let released = 0;
-    const value = { document: f.workspace.document(f.other.id), release: () => { released++; } } satisfies LspTargetSource;
+    const value = { document: f.workspace.document(f.other.documentId), release: () => { released++; } } satisfies LspTargetSource;
     return { get released() { return released; }, value };
 }
 
@@ -105,10 +105,10 @@ test("target checks visit the captured project once per pass and retain independ
         uri: `generic:extra/${i}`,
         languageId: "generic",
     }))];
-    const snapshots = resources.map(resource => f.workspace.document(resource.id));
+    const snapshots = resources.map(resource => f.workspace.document(resource.documentId));
     f.peer.onRequest("textDocument/references", () => Array.from({ length: 40 }, (_, i) => ({ uri: `${uri}/${i}`, range })));
     let visits = 0; const observe = f.workspace.observeDocument;
-    const projectIds = new Set(snapshots.map(doc => doc.id));
+    const projectIds = new Set(snapshots.map(doc => doc.documentId));
     Reflect.set(f.workspace, "observeDocument", (id: DocumentId) => {
         const observable = observe.call(f.workspace, id);
         if (!projectIds.has(id)) return observable;
@@ -137,10 +137,10 @@ test("navigation resolves an opaque target once without synchronizing it, and re
     const [result, same] = await Promise.all([preview.resolve(), preview.resolve()]);
     assert.equal(result, same); assert.equal(f.sent("textDocument/definition").length, 1);
     assert.equal(calls, 1); assert.equal(result.locations.length, 2); assert.equal(context!.purpose, "navigation");
-    assert.equal(context!.source!.documentId, source.id); assert.equal(result.locations[0]!.target.document.documentId, f.other.id);
+    assert.equal(context!.source!.documentId, source.documentId); assert.equal(result.locations[0]!.target.document.documentId, f.other.documentId);
     assert.equal(result.locations[0]!.from, 6); assert.equal(f.sent("textDocument/didOpen").length, 1); assert.equal(result.isCurrent(), true);
-    const doc = f.workspace.document(f.other.id);
-    f.workspace.edit({ documentId: doc.id, expectedRevision: doc.revision, edits: [{ from: 0, to: 0, insert: "changed " }], origin: "human" });
+    const doc = f.workspace.document(f.other.documentId);
+    f.workspace.edit({ documentId: doc.documentId, expectedRevision: doc.revision, edits: [{ from: 0, to: 0, insert: "changed " }], origin: "human" });
     assert.equal(result.isCurrent(), false); client.cancel(); await settled(); assert.equal(lease!.released, 1); assert.equal(f.workspace.metrics().leases, 1);
     client.dispose(); await settled(); assert.equal(f.workspace.metrics().leases, 0);
 });
@@ -203,14 +203,14 @@ test("rename and resolved actions retain unloaded null-version edit targets thro
     const source = f.document(), edit = { documentChanges: [{ textDocument: { uri, version: null }, edits: [{ range: { ...range, end: { line: 0, character: 11 } }, newText: "omega" }] }] };
     f.peer.onRequest("textDocument/rename", () => edit);
     const plan = await rename.run({ document: source, offset: 6, newName: "omega" }).result; assert.equal(plan.isCurrent(), true);
-    f.workspace.editDocuments(plan.documents.map(item => ({ documentId: f.other.id, expectedRevision: item.target.document.revision, edits: item.edits, origin: "human" })));
-    assert.equal(f.workspace.document(f.other.id).text(), "gamma omega"); assert.equal(plan.isCurrent(), false);
+    f.workspace.editDocuments(plan.documents.map(item => ({ documentId: f.other.documentId, expectedRevision: item.target.document.revision, edits: item.edits, origin: "human" })));
+    assert.equal(f.workspace.document(f.other.documentId).text(), "gamma omega"); assert.equal(plan.isCurrent(), false);
     rename.cancel(); await settled(); assert.equal(leases[0]!.released, 1);
     f.peer.onRequest("textDocument/codeAction", () => [{ title: "lazy", data: { key: 1 } }]);
     f.peer.onRequest("codeAction/resolve", (value: object) => ({ ...value, edit }));
     const batch = await actions.run({ document: source, from: 6, to: 10 }).result, action = await batch.resolve(batch.actions[0]!);
     assert.equal(action.edit!.documents[0]!.target.version, null);
-    assert.equal(action.edit!.documents[0]!.target.document.documentId, f.other.id);
+    assert.equal(action.edit!.documents[0]!.target.document.documentId, f.other.documentId);
     assert.deepEqual(purposes, ["edit"], "The loaded resource is now directly addressable.");
     actions.cancel(); await settled(); assert.equal(action.edit!.isCurrent(), false);
     assert.equal(f.workspace.metrics().leases, 1);
@@ -231,7 +231,7 @@ test("switching lazy actions releases a late unopened target and leaves the repl
     assert.equal(context.signal.aborted, true); assert.equal(client.isBusy(), false);
     loaded.resolve(lease.value); await settled();
     assert.equal(lease.released, 1); assert.ok(batch.isCurrent()); assert.ok(next.edit!.isCurrent());
-    assert.equal(next.edit!.documents[0]!.target.document.documentId, source.id);
+    assert.equal(next.edit!.documents[0]!.target.document.documentId, source.documentId);
     assert.equal(f.sent("textDocument/codeAction").length, 1);
 });
 
@@ -240,13 +240,13 @@ test("a closed target cannot satisfy an invented wire version or bypass read-onl
     const source = f.document();
     f.peer.onRequest("textDocument/rename", () => ({ documentChanges: [{ textDocument: { uri, version: 1 }, edits: [{ range, newText: "new" }] }] }));
     await assert.rejects(client.run({ document: source, offset: 6, newName: "new" }).result, stale); await settled(); assert.equal(f.workspace.metrics().leases, 0);
-    f.workspace.setCapabilities(f.other.id, { ...f.other.metadata.getSnapshot().capabilities, edit: [] });
+    f.workspace.setCapabilities(f.other.documentId, { ...f.other.metadata.getSnapshot().capabilities, edit: [] });
     f.peer.onRequest("textDocument/rename", () => ({ changes: { [uri]: [{ range, newText: "new" }], [source.language!.uri]: [{ range, newText: "new" }] } }));
     const plan = await client.run({ document: source, offset: 6, newName: "new" }).result;
-    const applied = f.workspace.editDocuments(plan.documents.map(item => ({ documentId: item.target.document.documentId as typeof source.id,
+    const applied = f.workspace.editDocuments(plan.documents.map(item => ({ documentId: item.target.document.documentId as typeof source.documentId,
         expectedRevision: item.target.document.revision, edits: item.edits, origin: "human" })));
     assert.notEqual(applied.status, "done");
-    assert.equal(f.document(), source); assert.equal(f.workspace.document(f.other.id).text(), "gamma delta");
+    assert.equal(f.document(), source); assert.equal(f.workspace.document(f.other.documentId).text(), "gamma delta");
 });
 
 test("server-proposed edits resolve through the same host policy and release targets after the decision", async t => {

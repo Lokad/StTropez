@@ -67,7 +67,7 @@ export class HostNavigationTools {
                         if (!origin) return;
                         const mayFocus = this.host.claimNavigationFocus();
                         targets = captureDestinationPanes(session, this.sessions.keys(),
-                            new Set(workspace.getSnapshot().documents.map(doc => doc.id)));
+                            new Set(workspace.getSnapshot().documents.map(doc => doc.documentId)));
                         this.requested++;
                         this.publish({ message: "" });
                         return { ...origin, visit: open => mayFocus() && origin.visit(open) };
@@ -115,7 +115,7 @@ export class HostNavigationTools {
     };
     readonly addCompanion = (): void => {
         if (this.disposed) return; this.cancel();
-        this.companion ??= createWorkingSource(this.host.workspace, "navigation-companion", "Navigation companion", { value: "const catalogue = 1;\r\ncatalogue;\r\n" }).id;
+        this.companion ??= createWorkingSource(this.host.workspace, "navigation-companion", "Navigation companion", { text: "const catalogue = 1;\r\ncatalogue;\r\n" }).documentId;
         this.publish({ message: "Navigation companion added. Find catalogue from a source view to open its captured definition." });
     };
     releaseCompanion(): boolean {

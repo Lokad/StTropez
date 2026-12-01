@@ -75,7 +75,7 @@ let pendingPanel: DemoPanel | undefined;
 function findLabel(pane: TextEditor) {
     return pane === output?.editor
         ? "JavaScript output"
-        : pane === comparison?.panes.reference
+        : pane === comparison?.panes.baseline
           ? "Saved copy"
           : pane.document().title;
 }
@@ -372,9 +372,9 @@ function renderLanguage(): void {
     const problems = document.querySelector<HTMLButtonElement>('[data-panel="problems"]')!;
     problems.textContent = state.diagnostics.length ? `Problems (${state.diagnostics.length})` : "Problems";
     if (active && diagnosticsLayer && paintedDiagnostics !== state.diagnostics) {
-        const revision = project.workspace.document(active.resource.id).revision;
+        const revision = project.workspace.document(active.resource.documentId).revision;
         const ranges = state.diagnostics.filter(
-            (problem) => problem.documentId === active!.resource.id && problem.revision === revision
+            (problem) => problem.documentId === active!.resource.documentId && problem.revision === revision
         );
         diagnosticsLayer.set(revision, ranges.map(diagnosticDecoration));
         paintedDiagnostics = state.diagnostics;
@@ -393,7 +393,7 @@ function renderMetadata(): void {
     scheduleMetadata();
     // Capture every revision immediately. Deferring this with the DOM would skip position
     // maps and lose provisional colors when several edits arrive before one frame.
-    presentation.update(project.workspace.document(active.resource.id), hostLanguage());
+    presentation.update(project.workspace.document(active.resource.documentId), hostLanguage());
 }
 function paintRecovery(project: DemoProject): void {
     const recovery = project.recovery.state.getSnapshot();
@@ -502,7 +502,7 @@ function openLocation(
     origin: NavigationOrigin | undefined
 ): boolean {
     if (disposed || project !== capturedProject || !origin) return false;
-    const destination = capturedProject.files.find((file) => file.resource.id === target.documentId);
+    const destination = capturedProject.files.find((file) => file.resource.documentId === target.documentId);
     if (!destination || capturedProject.workspace.document(target.documentId).revision !== target.revision)
         return false;
     const sameView = editor?.view === destination.view;
@@ -547,7 +547,7 @@ function attachLanguage(capturedProject: DemoProject, file: DemoFile, capturedEd
             capturedProject.language,
             (target) => {
                 const destination = capturedProject.files.find(
-                    (candidate) => candidate.resource.id === target.document.documentId
+                    (candidate) => candidate.resource.documentId === target.document.documentId
                 );
                 if (disposed || project !== capturedProject || !destination) return;
                 mountFile(destination);
@@ -643,7 +643,7 @@ function mountFile(file: DemoFile, focus?: "working" | "reference"): void {
         surface.append(labels);
         setReviewCollapsed = reviewLayout(surface, comparison);
         editor = comparison.panes.working;
-        const reference = comparison.panes.reference,
+        const reference = comparison.panes.baseline,
             plain = hostLanguage();
         let tokens: DecorationProvider | undefined;
         const syntax: DemoPresentation | undefined = plain
@@ -699,7 +699,7 @@ function mountFile(file: DemoFile, focus?: "working" | "reference"): void {
     viewListeners.signal.addEventListener("abort", editor.subscribe(scheduleMetadata), { once: true });
     find.attach(comparison ?? editor);
     observePane(editor);
-    if (comparison) observePane(comparison.panes.reference);
+    if (comparison) observePane(comparison.panes.baseline);
     bindCommands(comparison?.commands ?? editor.commands);
     setActivePane(editor);
     languageView = attachLanguage(project, file, editor);
@@ -724,7 +724,7 @@ function mountFile(file: DemoFile, focus?: "working" | "reference"): void {
     renderMetadata();
     renderLanguage();
     renderOutput();
-    if (focus) (focus === "reference" && comparison && !collapsed ? comparison.panes.reference : editor).focus();
+    if (focus) (focus === "reference" && comparison && !collapsed ? comparison.panes.baseline : editor).focus();
 }
 function navigateHistory(direction: "back" | "forward"): void {
     if (!project || !editor || editorBusy()) return;
@@ -901,7 +901,7 @@ function observePane(target: TextEditor): void {
             const message =
                 target === output?.editor
                     ? "Generated JavaScript is read-only. Edit the TypeScript source."
-                    : target === comparison?.panes.reference
+                    : target === comparison?.panes.baseline
                       ? "The saved copy is read-only. Edit your working copy."
                       : active.name + " is read-only.";
             project.setEditRefusal(message);
@@ -972,7 +972,7 @@ field("character-warnings").addEventListener(
     () => {
         const enabled = field("character-warnings").checked;
         editor?.configure({ characterWarnings: enabled });
-        comparison?.panes.reference.configure({ characterWarnings: enabled });
+        comparison?.panes.baseline.configure({ characterWarnings: enabled });
         element("character-warning-details").replaceChildren();
     },
     { signal: listeners.signal }
@@ -983,7 +983,7 @@ for (const id of ["view-rulers", "view-current-line", "view-ligatures", "view-tr
         () => {
             const settings = presentationSettings();
             editor?.configure(settings);
-            comparison?.panes.reference.configure(settings);
+            comparison?.panes.baseline.configure(settings);
             output?.editor.configure(settings);
         },
         { signal: listeners.signal }
@@ -992,7 +992,7 @@ indentation.addEventListener(
     "change",
     () => {
         editor?.configure({ language: editingConfiguration() });
-        comparison?.panes.reference.configure({ language: editingConfiguration(referencePresentation?.editing) });
+        comparison?.panes.baseline.configure({ language: editingConfiguration(referencePresentation?.editing) });
         codeMenu.open = false;
         activePane?.focus();
     },
@@ -1257,7 +1257,7 @@ element("files").addEventListener(
         if (!file) return;
         const pane = comparison?.activePane() ?? editor;
         if (file === active) pane?.focus();
-        else mountFile(file, comparison && pane === comparison.panes.reference ? "reference" : "working");
+        else mountFile(file, comparison && pane === comparison.panes.baseline ? "reference" : "working");
     },
     { signal: listeners.signal }
 );

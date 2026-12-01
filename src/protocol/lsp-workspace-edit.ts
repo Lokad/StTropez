@@ -39,14 +39,14 @@ export function applyLspWorkspaceEdit(workspace: Workspace, edit: LspWorkspaceEd
             || document.revision !== captured.revision || document.buffer !== captured.buffer) {
             throwStaleRequest();
         }
-        if (identities.has(document.id)) invalidType("edit document identity");
-        identities.add(document.id);
+        if (identities.has(document.documentId)) invalidType("edit document identity");
+        identities.add(document.documentId);
         if (!edits.length) continue;
-        const metadata = workspace.resource(document.id).metadata.getSnapshot();
+        const metadata = workspace.resource(document.documentId).metadata.getSnapshot();
         if (requiredOrigins?.some(required => !metadata.capabilities.edit.includes(required))) throw new Error("read-only");
-        requests.push({ documentId: document.id, expectedRevision: document.revision, edits, origin,
+        requests.push({ documentId: document.documentId, expectedRevision: document.revision, edits, origin,
             ...(source === undefined ? {} : { source }), kind: historyKind,
-            ...(view?.documentId === document.id ? { view } : {}) });
+            ...(view?.documentId === document.documentId ? { view } : {}) });
     }
     if (!requests.length) return emptyList;
     // The core validates every range, revision, permission, lock and view before publishing.

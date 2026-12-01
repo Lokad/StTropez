@@ -52,7 +52,7 @@ const file = workspace.createTextResource({
     uri: "file:///reference/quote.ts",
     languageId: "typescript"
 });
-const view = workspace.createDocumentView(file.id);
+const view = workspace.createDocumentView(file.documentId);
 const settings = { minimap: true, bracketMatching: true, language: { tabSize: 4, lineComment: "//", folds: {} } };
 const provider = new BrowserLspWorkspace(workspace, {
     workspaceEdits: true,
@@ -127,7 +127,7 @@ function renderConnection() {
 const stopConnection = provider.subscribe(renderConnection);
 connect.onclick = () => {
     focusActivePane();
-    project.attachDocument(file.id);
+    project.attachDocument(file.documentId);
     languageEnabled = true;
     current.enableLanguage();
     void provider.connect().catch(renderConnection);
@@ -172,7 +172,7 @@ function switchView(review: boolean) {
     document.querySelector("#changes")!.setAttribute("aria-pressed", String(review));
     focusActivePane();
 }
-const stopDirty = workspace.onDocumentChange(file.id, showSaveState);
+const stopDirty = workspace.onDocumentChange(file.documentId, showSaveState);
 function presentPeer(copy: SavedCopy) {
     if (competing?.version !== copy.version) {
         competing = { ...copy, buffer: TextBuffer.from(copy.text) };
@@ -191,7 +191,7 @@ function poll() {
     }
 }
 function save(review?: SaveReview): boolean {
-    const capture = workspace.captureSave(file.id, review);
+    const capture = workspace.captureSave(file.documentId, review);
     if (capture.status !== "done") {
         saved.value =
             capture.status === "stale"
@@ -282,7 +282,7 @@ saveReviewed.addEventListener("click", () => {
 adopt.addEventListener("click", () => {
     const review = reviewed();
     if (!review) return;
-    const result = workspace.adoptSaved(file.id, {
+    const result = workspace.adoptSaved(file.documentId, {
         text: review.copy.buffer,
         serverVersion: review.copy.version,
         expectedRevision: review.revision,
@@ -323,5 +323,5 @@ window.addEventListener("pagehide", (event) => {
     find.dispose();
     provider.dispose();
     view.dispose();
-    workspace.release(file.id, { discard: true });
+    workspace.release(file.documentId, { discard: true });
 });

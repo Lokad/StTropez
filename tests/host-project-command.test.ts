@@ -13,8 +13,8 @@ function fixture(t: TestContext) {
     const f = clientFixture(t, undefined, async uri =>
         uri === companion.language?.uri ? { document: companion } : undefined);
     const { workspace, provider, source, other } = f;
-    companion = workspace.document(other.id);
-    const view = workspace.createDocumentView(source.id);
+    companion = workspace.document(other.documentId);
+    const view = workspace.createDocumentView(source.documentId);
     const editor = { workspace, view, ...editorState(), signal: new AbortController().signal,
         activity: () => ({ disposed: false, input: "idle" }), viewport: { revealOffset() {} }, focus() {},
         element: Object.assign(new EventTarget(), { isConnected: true, ownerDocument: { defaultView: globalThis } }) } as unknown as TextEditor;
@@ -52,13 +52,13 @@ test("a command acknowledges a batch with a newly resolved companion and undoes 
         const list = await language.codeActions.request();
         assert.equal(list.status, "done");
         const result = await list.value[0]!.select();
-        const after = workspace.document(companion.id);
+        const after = workspace.document(companion.documentId);
         assert.equal(after.buffer.slice(0, 8), "// note\n");
         assert.equal(document().buffer.slice(0, 8), "// note\n");
         assert.equal(result.status, "done");
-        assert.deepEqual(result.value.map(change => change.document).sort(), [original.id, companion.id].sort());
-        assert.ok(workspace.undo({ documentId: companion.id, expectedRevision: after.revision }).status === "done");
-        assert.equal(workspace.document(companion.id).buffer, companion.buffer);
+        assert.deepEqual(result.value.map(change => change.documentId).sort(), [original.documentId, companion.documentId].sort());
+        assert.ok(workspace.undo({ documentId: companion.documentId, expectedRevision: after.revision }).status === "done");
+        assert.equal(workspace.document(companion.documentId).buffer, companion.buffer);
         assert.equal(document().buffer, original.buffer);
     } finally {
         language.dispose();
@@ -133,7 +133,7 @@ const registration = { id: "review", method: "workspace/executeCommand", registe
 type CommandFixture = ReturnType<typeof fixture>;
 const interruptions = {
     selection: (f: CommandFixture) => f.view.setSelection({ expectedRevision: f.document().revision, selection: { anchor: 3, head: 3 } }),
-    authority: (f: CommandFixture) => f.workspace.setCapabilities(f.other.id, { edit: [], save: true }),
+    authority: (f: CommandFixture) => f.workspace.setCapabilities(f.other.documentId, { edit: [], save: true }),
     typing: (f: CommandFixture) => f.edit(),
     remount: (f: CommandFixture) => f.remount(),
     withdrawal: (f: CommandFixture) => f.peer.sendRequest("client/unregisterCapability", {
@@ -194,8 +194,8 @@ for (const [cause, interrupt] of Object.entries(interruptions)) {
         await settled();
         assert.notEqual((await applying).status, "done");
         if (cause !== "disconnect") assert.equal(decision?.applied, false);
-        assert.equal(f.workspace.document(f.companion.id).buffer, f.companion.buffer);
-        const undo = () => f.workspace.undo({ documentId: origin.id, expectedRevision: f.document().revision });
+        assert.equal(f.workspace.document(f.companion.documentId).buffer, f.companion.buffer);
+        const undo = () => f.workspace.undo({ documentId: origin.documentId, expectedRevision: f.document().revision });
         if (cause === "typing") assert.ok(undo().status === "done");
         assert.equal(f.document().buffer, committed.buffer);
         assert.ok(undo().status === "done");

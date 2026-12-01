@@ -15,10 +15,10 @@ import { retainEditProject, writableEdit } from "./edit-project.ts";
 import { controllerObservable } from "./controller-observable.ts";
 import type { TextEditor } from "./text-editor.ts";
 
-export type ChangedDocument = Readonly<{ document: DocumentId; title: string }>;
+export type ChangedDocument = Readonly<{ documentId: DocumentId; title: string }>;
 
 export function changedDocument(doc: DocumentSnapshot): ChangedDocument {
-    return Object.freeze({ document: doc.id, title: doc.title });
+    return Object.freeze({ documentId: doc.documentId, title: doc.title });
 }
 
 export type CommandEditReviewer = (request: LspApplyEdit, context: LspRequestContext) => boolean | Promise<boolean>;
@@ -85,10 +85,10 @@ export function commandTransaction(editor: TextEditor, captured: CapturedCommand
                 origin: "host", requiredOrigins: ["human"], source, historyKind: "refactor", view
             });
             for (const doc of documents) {
-                captured.project.documents.set(doc.id, doc);
-                changes.set(doc.id, changedDocument(doc));
+                captured.project.documents.set(doc.documentId, doc);
+                changes.set(doc.documentId, changedDocument(doc));
             }
-            if (renew && documents.some(doc => doc.id === view.documentId)) captured.renew();
+            if (renew && documents.some(doc => doc.documentId === view.documentId)) captured.renew();
             if (documents.length) changed?.(Object.freeze([...changes.values()]));
         });
     }

@@ -23,7 +23,7 @@ export function demoCommandPolicy(
             isCurrent: () => current() && uri() === target,
             run: async (_command, context) => {
                 const docs = context.snapshots(),
-                    source = docs.find((doc) => doc.id === file.resource.id);
+                    source = docs.find((doc) => doc.documentId === file.resource.documentId);
                 if (
                     !source ||
                     docs.length !== 2 ||

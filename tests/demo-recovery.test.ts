@@ -31,11 +31,11 @@ function fixture(store = new MemoryDraftStore(), inputIdle = () => true) {
     const workspace = new Workspace();
     const files = ["a.ts", "b.ts"].map(name => {
         const resource = workspace.createTextResource({ title: name, key: { scope: "test", resource: name, variant: "working" }, text: `original ${name}` });
-        return { name, resource, view: workspace.createDocumentView(resource.id) };
+        return { name, resource, view: workspace.createDocumentView(resource.documentId) };
     });
     const recovery = new DemoRecovery(workspace, files, "sample", () => null, inputIdle, store);
-    const text = () => files.map(file => workspace.document(file.resource.id).text());
-    const edit = () => workspace.edit({ documentId: files[0]!.resource.id, expectedRevision: workspace.document(files[0]!.resource.id).revision,
+    const text = () => files.map(file => workspace.document(file.resource.documentId).text());
+    const edit = () => workspace.edit({ documentId: files[0]!.resource.documentId, expectedRevision: workspace.document(files[0]!.resource.documentId).revision,
         origin: "human", edits: [{ from: 0, to: 0, insert: "newer " }] });
     return { workspace, files, recovery, store, text, edit };
 }
@@ -54,7 +54,7 @@ test("partial editor inventories checkpoint every file and restore only against 
         let recovery: DemoRecovery | undefined;
         const load = (name: string) => {
             const resource = workspace.createTextResource({ title: name, key: { scope: "partial", resource: name, variant: "working" }, text: unloaded[name]! });
-            files.push({ name, resource, view: workspace.createDocumentView(resource.id) }); delete unloaded[name]; recovery?.filesChanged();
+            files.push({ name, resource, view: workspace.createDocumentView(resource.documentId) }); delete unloaded[name]; recovery?.filesChanged();
         };
         load("a.ts");
         if (scenario === "checkpoint" || scenario === "load-during-checkpoint") store.row = null;
@@ -65,7 +65,7 @@ test("partial editor inventories checkpoint every file and restore only against 
         recovery = new DemoRecovery(workspace, () => files, "sample", () => null, () => true, store,
             { names: ["a.ts", "b.ts"], unloaded: () => unloaded, prepare: () => { for (const name of Object.keys(unloaded)) load(name); } });
         const captured = recovery; t.after(() => captured.dispose());
-        const edit = () => workspace.edit({ documentId: files[0]!.resource.id, expectedRevision: 0, origin: "human", edits: [{ from: 0, to: 0, insert: "newer " }] });
+        const edit = () => workspace.edit({ documentId: files[0]!.resource.documentId, expectedRevision: 0, origin: "human", edits: [{ from: 0, to: 0, insert: "newer " }] });
         if (scenario === "stale") { await Promise.resolve(); edit(); finish(store.row); }
         if (scenario === "loaded-during-read") { await Promise.resolve(); load("b.ts"); finish(store.row); }
         await ready(recovery);
@@ -81,10 +81,10 @@ test("partial editor inventories checkpoint every file and restore only against 
         } else if (scenario === "loaded-during-read") {
             assert.equal(files.length, 2); assert.equal(recovery.canRestore(), false); assert.equal(store.row?.token, "genuine");
             assert.match(recovery.download()!, /draft B/); await recovery.restore();
-            assert.deepEqual(files.map(file => workspace.document(file.resource.id).text()), ["original a.ts", "original b.ts"]);
+            assert.deepEqual(files.map(file => workspace.document(file.resource.documentId).text()), ["original a.ts", "original b.ts"]);
         } else {
             assert.equal(files.length, 2); assert.equal(recovery.canRestore(), scenario === "restore"); await recovery.restore();
-            assert.deepEqual(files.map(file => workspace.document(file.resource.id).text()), scenario === "restore" ? ["draft A", "draft B"] : ["newer original a.ts", "original b.ts"]);
+            assert.deepEqual(files.map(file => workspace.document(file.resource.documentId).text()), scenario === "restore" ? ["draft A", "draft B"] : ["newer original a.ts", "original b.ts"]);
         }
     }
 });
@@ -92,13 +92,13 @@ test("partial editor inventories checkpoint every file and restore only against 
 test("recovery restores the named files atomically with one linked undo unit", async t => {
     const f = fixture(); t.after(() => f.recovery.dispose()); await ready(f.recovery);
     assert.deepEqual(f.text(), ["original a.ts", "original b.ts"]);
-    for (const file of f.files) f.workspace.setDocumentLanguage(file.resource.id, { uri: `project:${file.name}`, languageId: "typescript" });
+    for (const file of f.files) f.workspace.setDocumentLanguage(file.resource.documentId, { uri: `project:${file.name}`, languageId: "typescript" });
     assert.equal(f.recovery.canRestore(), true);
     await f.recovery.restore();
     assert.deepEqual(f.text(), ["draft A", "draft B"]);
     assert.ok(f.files.every(file => file.resource.metadata.getSnapshot().dirty));
-    const file = f.files[1]!, document = f.workspace.document(file.resource.id);
-    assert.equal(f.workspace.undo({ documentId: document.id, expectedRevision: document.revision }).status, "done");
+    const file = f.files[1]!, document = f.workspace.document(file.resource.documentId);
+    assert.equal(f.workspace.undo({ documentId: document.documentId, expectedRevision: document.revision }).status, "done");
     assert.deepEqual(f.text(), ["original a.ts", "original b.ts"]);
 });
 
@@ -110,7 +110,7 @@ test("an already-saved draft is removed on reopen without an offer or document e
     assert.equal(store.row, null);
     assert.equal(f.recovery.state.getSnapshot().present, false);
     assert.equal(f.recovery.state.getSnapshot().status, "idle");
-    assert.ok(f.files.every(file => f.workspace.document(file.resource.id).revision === 0 && !file.resource.metadata.getSnapshot().dirty));
+    assert.ok(f.files.every(file => f.workspace.document(file.resource.documentId).revision === 0 && !file.resource.metadata.getSnapshot().dirty));
 });
 
 test("redundant-draft cleanup cannot remove a newer peer draft", async t => {
@@ -158,7 +158,7 @@ test("two pages editing beside an offer retain each version without rewriting ea
     await Promise.all([ready(first.recovery), ready(second.recovery)]);
     first.edit(); t.mock.timers.tick(300); await setImmediate();
     await second.recovery.refresh();
-    const doc = second.files[1]!.resource.id;
+    const doc = second.files[1]!.resource.documentId;
     second.workspace.edit({ documentId: doc, expectedRevision: 0, origin: "human", edits: [{ from: 0, to: 0, insert: "second " }] });
     t.mock.timers.tick(300); await setImmediate();
     const latest = store.row;
@@ -203,7 +203,7 @@ test("disposal during a pending claim prevents late application after resources 
     let finish!: () => void; f.store.beforeWrite = () => new Promise<void>(resolve => { finish = resolve; });
     const restoring = f.recovery.restore(); await Promise.resolve(); const disposal = f.recovery.dispose();
     assert.equal(f.recovery.dispose(), disposal); assert.equal(f.store.closed, false);
-    for (const file of f.files) { file.view.dispose(); f.workspace.release(file.resource.id, { discard: true }); }
+    for (const file of f.files) { file.view.dispose(); f.workspace.release(file.resource.documentId, { discard: true }); }
     finish(); await restoring; await disposal; await f.recovery.refresh();
     assert.equal(f.store.closed, true);
     assert.equal(f.workspace.getSnapshot().documents.length, 0);
@@ -231,8 +231,8 @@ test("automatic recovery settles after Undo, reuses a protected draft and clears
     const store = new MemoryDraftStore(); store.row = null;
     const f = fixture(store); t.after(() => f.recovery.dispose()); await ready(f.recovery);
     const undo = () => {
-        const document = f.workspace.document(f.files[0]!.resource.id);
-        assert.equal(f.workspace.undo({ documentId: document.id, expectedRevision: document.revision }).status, "done");
+        const document = f.workspace.document(f.files[0]!.resource.documentId);
+        assert.equal(f.workspace.undo({ documentId: document.documentId, expectedRevision: document.revision }).status, "done");
     };
     f.edit();
     undo();
@@ -243,7 +243,7 @@ test("automatic recovery settles after Undo, reuses a protected draft and clears
     assert.equal(store.row, null);
 
     f.edit();
-    assert.equal(bufferReads(f.workspace.document(f.files[0]!.resource.id).buffer).textExports, 0);
+    assert.equal(bufferReads(f.workspace.document(f.files[0]!.resource.documentId).buffer).textExports, 0);
     const protectedDraft = new Promise<void>(resolve => {
         const stop = f.recovery.state.subscribe(() => { if (f.recovery.state.getSnapshot().status === "protected") { stop(); resolve(); } });
     });
@@ -263,7 +263,7 @@ test("automatic recovery settles after Undo, reuses a protected draft and clears
     await f.recovery.refresh(); await setImmediate();
     t.mock.timers.runAll(); await setImmediate();
     assert.equal(store.writes, 1);
-    const tickets = requireCapture(f.workspace.captureSaves(f.files.map(file => file.resource.id)));
+    const tickets = requireCapture(f.workspace.captureSaves(f.files.map(file => file.resource.documentId)));
     await runSaveBatch(tickets, submissions => new Map(submissions.map(sent => [sent, { kind: "saved", serverVersion: "saved" }])));
     // A peer notice can start a read before the scheduled cleanup. Reading must not cancel it.
     await f.recovery.refresh();
@@ -281,7 +281,7 @@ test("save completion awaits exact-token cleanup of an older owned draft and pre
         });
         t.mock.timers.runAll(); await protectedDraft;
         const owned = store.row; f.edit(); // Saved text differs from the owned draft, before its next checkpoint.
-        const tickets = requireCapture(f.workspace.captureSaves(f.files.map(file => file.resource.id)));
+        const tickets = requireCapture(f.workspace.captureSaves(f.files.map(file => file.resource.documentId)));
         await runSaveBatch(tickets, submissions => new Map(submissions.map(sent => [sent, { kind: "saved", serverVersion: "saved" }])));
         let release!: () => void, began!: () => void, settled = false;
         const removing = new Promise<void>(resolve => { began = resolve; });

@@ -5,7 +5,7 @@ import { focusSource, focusSourceCaret } from "./source-focus.ts";
 import { isMountedEditor } from "../../../examples/shared/language-host.ts";
 import { HostCell } from "../../../examples/shared/observable.ts";
 
-export type ChangedFile = Readonly<{ document: DocumentId; title: string }>;
+export type { ChangedDocument as ChangedFile } from "../../../src/browser/index.ts";
 
 export type LanguageHost = Readonly<{
     workspace: Workspace;

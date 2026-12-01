@@ -80,11 +80,11 @@ export function mountColorPicker(editor: TextEditor, colors: DocumentColorContro
         const receipt = selected.value.apply();
         if (receipt.status !== "done") return;
         const target = capture();
-        if (!target || target.document.id !== previous.document.id) { target?.cancel(); close(true); return; }
+        if (!target || target.document.documentId !== previous.document.documentId) { target?.cancel(); close(true); return; }
         let { from, to } = mark;
         if (target.document.revision !== previous.document.revision) {
             const change = target.document.change;
-            if (change?.previousRevision !== previous.document.revision || receipt.value[0]?.document !== target.document.id) {
+            if (change?.previousRevision !== previous.document.revision || receipt.value[0]?.documentId !== target.document.documentId) {
                 target.cancel(); close(true); return;
             }
             from = change.mapping.map(from, "before").offset;

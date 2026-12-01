@@ -23,7 +23,7 @@ test("fixture hover policy belongs to the captured request across overlapping sc
         text: "const sample = 1;",
         uri: `host+fixture:${name}`,
         languageId: "fixture",
-    }).id));
+    }).documentId));
     defer(() => assert.equal(workspace.metrics().leases, 0));
     const packets: { id?: number; method?: string; params?: { id?: number; _fixture?: unknown; textDocument?: { uri: string } } }[] = [];
     let onHoverSent = () => {};
@@ -79,7 +79,7 @@ test("fixture hover policy belongs to the captured request across overlapping sc
     assert.ok((await first.run({ document: documents[0]!, offset: 8 }).result)?.text.startsWith("Fixture host+fixture:"));
     assert.equal(packets.filter(packet => packet.method === "textDocument/hover").at(-1)!.params?._fixture, undefined);
 
-    const binding = scope.attachDocument(documents[0]!.id);
+    const binding = scope.attachDocument(documents[0]!.documentId);
     for (const policy of [null, {}, { delay: -1 }, { delay: 1001 }, { delay: 0, fault: "unknown" }]) {
         await assert.rejects(scope.requestDocument("textDocument/hover", binding, () => ({ position: { line: 0, character: 8 }, _fixture: policy })).result,
             error => error instanceof RpcError && error.code === -32602);
@@ -97,7 +97,7 @@ async function languagePolicy({ url, defer }: ProtocolFixture) {
         languageId: "fixture",
     });
     defer(() => assert.equal(workspace.metrics().leases, 0));
-    const document = workspace.document(source.id), defaultUri = "host+fixture:default", firstUri = "host+fixture:first", secondUri = "host+fixture:second";
+    const document = workspace.document(source.documentId), defaultUri = "host+fixture:default", firstUri = "host+fixture:first", secondUri = "host+fixture:second";
     const owner = new FixtureLspWorkspace(workspace, {
         connect: () => openWebSocketTransport(url),
         initializationOptions: { fixtureModuleUris: [{ module: "sample-utils", uri: defaultUri }] },
@@ -133,7 +133,7 @@ test("fixture faults stay local to overlapping language requests", { timeout: 15
     };
     await overlap("textDocument/completion", async (index, prepare) => {
         const session = completion[index]!; session.setDocuments([document]); await session.flush(); await prepare(session);
-        return session.requestDocument("textDocument/completion", session.attachDocument(document.id), index => ({ position: index.at(offset) })).result;
+        return session.requestDocument("textDocument/completion", session.attachDocument(document.documentId), index => ({ position: index.at(offset) })).result;
     });
     for (const kind of ["definition", "references"] as const) await overlap(`textDocument/${kind}`, (index, prepare) => navigation[index]!.run({ document, offset, kind, includeDeclaration: true, prepare }).result);
     await overlap("textDocument/rename", (index, prepare) => renames[index]!.run({ document, offset, newName: "shade", prepare }).result);
@@ -170,7 +170,7 @@ test("fixture link captures retain nested aliases and independent resolve policy
     const unconfigured = await links[0]!.run({ document }).result;
     assert.equal((await unconfigured.resolve(unconfigured.items[0]!)).target, defaultUri);
 
-    const binding = scope.attachDocument(document.id);
+    const binding = scope.attachDocument(document.documentId);
     for (const aliases of [null, [{ uri: firstUri }], [{ module: "sample-utils", uri: "" }], [{ module: "not a module", uri: firstUri }], Array(101).fill({ module: "sample-utils", uri: firstUri })]) {
         await assert.rejects(scope.requestDocument("textDocument/documentLink", binding, () => ({ _fixture: { delay: 0, aliases } })).result,
             error => error instanceof RpcError && error.code === -32602);
@@ -182,7 +182,7 @@ test("fixture link captures retain nested aliases and independent resolve policy
 test("fixture action captures retain module and resolve policies", { timeout: 15000 }, async () => withProtocolFixture(async fixture => {
     const { owner, scope, document, offset, own } = await languagePolicy(fixture);
     const actions = [own(actionClient(owner)), own(actionClient(owner))];
-    const binding = scope.attachDocument(document.id);
+    const binding = scope.attachDocument(document.documentId);
     const actionBatches = await Promise.all(actions.map((client, index) => client.run({ document, from: offset, to: offset, prepare: session => owner.prepareRequest(session, "textDocument/codeAction", { delay: 0, module: index ? "other-utils" : "first-utils" }) }).result));
     for (const [index, batch] of actionBatches.entries()) assert.ok(batch.actions[0]!.edit!.documents[0]!.edits[0]!.insert.includes(index ? "other-utils" : "first-utils"));
     const actionResults = await Promise.allSettled(actionBatches.map((batch, index) => batch.resolve(batch.actions[2]!,

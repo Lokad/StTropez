@@ -22,14 +22,14 @@ test("independent comparison modules share workspace identity and release retain
         const first = await import(path + "comparison.js?one") as typeof import("../../src/browser/comparison.ts");
         const second = await import(path + "comparison.js?two") as typeof first;
         const workspace = new Workspace(), source = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "source", variant: "working" }, text: "working" });
-        const view = workspace.createDocumentView(source.id);
+        const view = workspace.createDocumentView(source.documentId);
         const host = document.createElement("section"); document.body.append(host);
         const baseline = { buffer: TextBuffer.from("head\n  needle\nend"), version: "one" };
         let hiddenThroughout = true;
         const stopInventory = workspace.subscribe(() => {
             const state = workspace.getSnapshot();
-            hiddenThroughout &&= state.resources.length === 1 && state.resources[0]!.id === source.id
-                && state.documents.length === 1 && state.documents[0]!.id === source.id;
+            hiddenThroughout &&= state.resources.length === 1 && state.resources[0]!.documentId === source.documentId
+                && state.documents.length === 1 && state.documents[0]!.documentId === source.documentId;
         });
         const one = first.mountTextComparison(host, workspace, { working: view, baseline }, { workBudget: 256 });
         const secondHost = document.createElement("section");
@@ -42,11 +42,11 @@ test("independent comparison modules share workspace identity and release retain
                 if (!(error instanceof Error && error.message.includes(reason) && error.message.includes("Dispose"))) throw error;
             }
         }
-        const two = second.mountTextComparison(secondHost, workspace, { working: source.id, baseline }, { controls: false });
+        const two = second.mountTextComparison(secondHost, workspace, { working: source.documentId, baseline }, { controls: false });
         const { createFindController } = await import(path + "find.js") as typeof import("../../src/browser/find.ts");
         const { createFoldingController } = await import(path + "tools.js") as typeof import("../../src/browser/index.ts");
-        const editor = one.panes.reference, old = workspace.resource(editor.view.documentId), oldLease = workspace.acquire(old.id);
-        const distinct = old.id !== two.panes.reference.view.documentId;
+        const editor = one.panes.baseline, old = workspace.resource(editor.view.documentId), oldLease = workspace.acquire(old.documentId);
+        const distinct = old.documentId !== two.panes.baseline.view.documentId;
         const internal = old.metadata.getSnapshot().visibility === "internal";
         const initial = workspace.document(editor.view.documentId), find = createFindController(editor);
         const folds = createFoldingController(editor, document => [{ from: 0, to: document.buffer.offsetAt(2) - 1 }], { delayMs: 0 });
@@ -69,17 +69,17 @@ test("independent comparison modules share workspace identity and release retain
         if (workspace.document(editor.view.documentId).revision !== revision) throw new Error("Equal refresh changed the text revision.");
         await wait(() => one.getSnapshot().canNavigate && find.getSnapshot().count === 2 && folds.getSnapshot().status === "ready" && folds.getSnapshot().revision === revision);
         await wait(() => !!editor.element.querySelector('.st-fold-summary[data-label*="contains changes"]'));
-        const afterRefresh = { stable: one.panes.reference === editor, oldText: initial.text(), text: workspace.document(editor.view.documentId).text(),
+        const afterRefresh = { stable: one.panes.baseline === editor, oldText: initial.text(), text: workspace.document(editor.view.documentId).text(),
             retiredRejected: !retired.select(), rulers: editor.settings().columnRulers, query: find.getSnapshot().query,
             folded, collapsed: folds.getSnapshot().collapsed, defaultWorking, activeReference };
-        const current = workspace.resource(one.panes.reference.view.documentId), currentLease = workspace.acquire(current.id);
+        const current = workspace.resource(one.panes.baseline.view.documentId), currentLease = workspace.acquire(current.documentId);
         one.dispose(); one.dispose(); two.dispose(); stopInventory();
         const afterDestroy = { children: host.childElementCount, controllers: [one.controller.getSnapshot().status, two.controller.getSnapshot().status],
             leases: workspace.metrics().leases, views: workspace.metrics().views, subscriptions: workspace.metrics().subscriptions,
             retained: [old.getSnapshot().state, current.getSnapshot().state] };
         oldLease.release(); currentLease.release(); await Promise.resolve();
         const afterRelease = { documents: workspace.metrics().documents, retained: [old.getSnapshot().state, current.getSnapshot().state] };
-        view.dispose(); workspace.release(source.id); host.remove(); secondHost.remove();
+        view.dispose(); workspace.release(source.documentId); host.remove(); secondHost.remove();
         return { distinct, internal, hiddenThroughout, afterRefresh, afterDestroy, afterRelease, leases: workspace.metrics().leases };
     });
     expect(result).toEqual({ distinct: true, internal: true, hiddenThroughout: true, afterRefresh: { stable: true, oldText: "head\n  needle\nend", text: "head\n  needle\nend\nneedle", retiredRejected: true, rulers: [72], query: "needle", folded: true, collapsed: 1, defaultWorking: true, activeReference: true },
@@ -93,7 +93,7 @@ test("a translated review toolbar shares navigation labels with both panes", asy
         const { Workspace, TextBuffer } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextComparison } = await import(path + "tools.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace();
-        const id = workspace.createTextResource({ title: "Test", key: { scope: "review", resource: "test", variant: "working" }, text: "a\nb\nc" }).id;
+        const id = workspace.createTextResource({ title: "Test", key: { scope: "review", resource: "test", variant: "working" }, text: "a\nb\nc" }).documentId;
         const host = document.body.appendChild(document.createElement("section"));
         host.id = "translated-review";
         let commandLabels: Record<string, string> = { "select-all": "Tout sélectionner" };
@@ -159,7 +159,7 @@ test("a document reference follows edits in its source editor and stays read-onl
         const path = "/comparison-ownership/", { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextComparison, mountTextEditor } = await import(path + "tools.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace();
-        const resource = (name: string) => workspace.createTextResource({ title: name, key: { scope: "review", resource: name, variant: "source" }, text: "a" }).id;
+        const resource = (name: string) => workspace.createTextResource({ title: name, key: { scope: "review", resource: name, variant: "source" }, text: "a" }).documentId;
         const working = resource("working"), baseline = resource("baseline");
         const host = document.createElement("section"); host.id = "follow-document"; document.body.append(host);
         const pane = () => host.appendChild(document.createElement("div"));
@@ -180,10 +180,10 @@ test("a document reference follows edits in its source editor and stays read-onl
         const state = differentBaseline.getSnapshot();
         const partial = { restored, aligned: state.alignment.enabled, linked: state.scrollLinked,
             working: differentBaseline.panes.working.view.getSnapshot().selection.head,
-            reference: differentBaseline.panes.reference.view.getSnapshot().selection.head };
+            reference: differentBaseline.panes.baseline.view.getSnapshot().selection.head };
         differentBaseline.dispose();
         host.addEventListener("release", () => { review.dispose(); source.dispose(); host.remove(); }, { once: true });
-        return { followsReference: review.panes.reference.view.documentId === baseline, restoredToOther, partial };
+        return { followsReference: review.panes.baseline.view.documentId === baseline, restoredToOther, partial };
     });
     expect(result).toEqual({ followsReference: true, restoredToOther: { status: "stale" },
         partial: { restored: { status: "done", value: undefined }, aligned: true, linked: false, working: 1, reference: 0 } });
@@ -237,10 +237,10 @@ test("browser comparison work yields with large requested budgets and cancels it
                 const baseline = { buffer: TextBuffer.from("baseline"), version: "one" }, before = workspace.metrics();
                 // Clamping must not make invalid public input acceptable or leak a mount.
                 for (const invalid of [255, 256.5, Infinity, NaN]) {
-                    let rejected = false; try { mountTextComparison(host, workspace, { working: source.id, baseline }, { workBudget: invalid }); } catch (error) { rejected = error instanceof RangeError; }
+                    let rejected = false; try { mountTextComparison(host, workspace, { working: source.documentId, baseline }, { workBudget: invalid }); } catch (error) { rejected = error instanceof RangeError; }
                     if (!rejected || host.childElementCount || workspace.metrics().leases !== before.leases) throw new Error("Invalid mount budget was accepted or leaked ownership.");
                 }
-                const mounted = mountTextComparison(host, workspace, { working: source.id, baseline }, requested === undefined ? {} : { workBudget: requested });
+                const mounted = mountTextComparison(host, workspace, { working: source.documentId, baseline }, requested === undefined ? {} : { workBudget: requested });
                 try {
                     now = calls = work = 0;
                     const queued = tasks.entries().next().value; if (!queued) throw new Error("Missing comparison work.");
@@ -252,7 +252,7 @@ test("browser comparison work yields with large requested budgets and cancels it
                     for (const run of tasks.values()) run();
                     results.push({ requested: requested ?? null, clockRate, calls, elapsed: measured.maxStepMs, work, pending,
                         cancelled: tasks.size === 0 && calls === prior && workspace.metrics().leases === 0 && workspace.metrics().subscriptions === 0 });
-                } finally { mounted.dispose(); workspace.release(source.id, { discard: true }); host.remove(); }
+                } finally { mounted.dispose(); workspace.release(source.documentId, { discard: true }); host.remove(); }
             }
         } finally {
             window.setTimeout = timeout; window.clearTimeout = clear; TextDiff.prototype.next = next;
@@ -283,14 +283,14 @@ test("typing below an aligned gap keeps the scrolled row in place on every paint
         const host = document.createElement("section");
         host.style.cssText = "height:300px;width:800px;position:fixed;inset:0";
         document.body.append(host);
-        const comparison = mountTextComparison(host, workspace, { working: source.id, baseline: { buffer: TextBuffer.from(rows.join("\n")), version: "saved" } }, { rowsAligned: true, controls: false });
+        const comparison = mountTextComparison(host, workspace, { working: source.documentId, baseline: { buffer: TextBuffer.from(rows.join("\n")), version: "saved" } }, { rowsAligned: true, controls: false });
         const editor = comparison.panes.working, viewport = editor.viewport, line = 40;
         const settle = async () => {
             for (let frame = 0; frame < 120; frame++) {
                 await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
                 const state = comparison.metrics();
                 if (state.alignment.status === "ready" && !state.pendingScroll && !viewport.activity().pending
-                    && !comparison.panes.reference.viewport.activity().pending) return;
+                    && !comparison.panes.baseline.viewport.activity().pending) return;
             }
             throw new Error("Alignment did not settle");
         };
@@ -301,12 +301,12 @@ test("typing below an aligned gap keeps the scrolled row in place on every paint
             const position = () => [
                 viewport.element.querySelector(`.st-viewport-row[data-line="${line - 2}"]`)?.getBoundingClientRect().top,
                 viewport.element.scrollTop,
-                comparison.panes.reference.viewport.element.scrollTop
+                comparison.panes.baseline.viewport.element.scrollTop
             ];
             const before = position(), frames: (typeof before)[] = [];
             const record = () => { frames.push(position()); };
             const stop = viewport.onRender(record);
-            const stopReference = comparison.panes.reference.viewport.onRender(record);
+            const stopReference = comparison.panes.baseline.viewport.onRender(record);
             document.execCommand("insertText", false, "x");
             viewport.flush();
             await settle();
@@ -315,14 +315,14 @@ test("typing below an aligned gap keeps the scrolled row in place on every paint
                 editor.commands.run(command);
                 viewport.flush();
                 await settle();
-                lengths.push(workspace.document(source.id).buffer.lineCount);
+                lengths.push(workspace.document(source.documentId).buffer.lineCount);
             }
             stop();
             stopReference();
-            return { before, frames, lengths, text: workspace.document(source.id).buffer.line(line).text };
+            return { before, frames, lengths, text: workspace.document(source.documentId).buffer.line(line).text };
         } finally {
             comparison.dispose();
-            workspace.release(source.id, { discard: true });
+            workspace.release(source.documentId, { discard: true });
             host.remove();
         }
     });
@@ -343,7 +343,7 @@ test("review highlights survive every typing paint while exact comparison work i
         const workspace = new Workspace(), source = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "paint", variant: "working" }, text: "old\n" + "unchanged\n".repeat(4000) });
         const host = document.createElement("section");
         host.id = "held-comparison"; host.style.height = "540px"; document.body.append(host);
-        const mounted = mountTextComparison(host, workspace, { working: source.id, baseline: { buffer: TextBuffer.from("new\n" + "unchanged\n".repeat(4000)), version: "one" } });
+        const mounted = mountTextComparison(host, workspace, { working: source.documentId, baseline: { buffer: TextBuffer.from("new\n" + "unchanged\n".repeat(4000)), version: "one" } });
         await new Promise<void>(resolve => { const stop = mounted.controller.subscribe(() => { if (mounted.controller.getSnapshot().status === "ready") { stop(); resolve(); } }); });
         const exact = mounted.hunkAt(0)!; exact.select();
         mounted.panes.working.view.setSelection({ expectedRevision: 0, selection: { anchor: 1, head: 1 } }); mounted.panes.working.focus();
@@ -351,7 +351,7 @@ test("review highlights survive every typing paint while exact comparison work i
         TextDiff.prototype.next = function() { return Object.freeze({ status: "running", work: 0, readUnits: 0, lineEdits: 0, hunks: Object.freeze([]), failure: null }); };
         const paints: { revision: number; text: string; color: string }[] = [];
         mounted.panes.working.viewport.onRender(() => {
-            const revision = workspace.document(source.id).revision; if (!revision) return;
+            const revision = workspace.document(source.documentId).revision; if (!revision) return;
             const marked = mounted.panes.working.viewport.element.querySelector(".st-comparison-added");
             paints.push({ revision, text: marked?.textContent ?? "", color: marked ? getComputedStyle(marked).backgroundColor : "" });
         });
@@ -364,7 +364,7 @@ test("review highlights survive every typing paint while exact comparison work i
                 try { return ticket.complete({ buffer: TextBuffer.from("replacement reference"), version: "two" }); }
                 finally { ticket.finish(); }
             },
-            dispose: () => { TextDiff.prototype.next = next; mounted.dispose(); workspace.release(source.id, { discard: true }); host.remove(); },
+            dispose: () => { TextDiff.prototype.next = next; mounted.dispose(); workspace.release(source.documentId, { discard: true }); host.remove(); },
         };
     });
     try {
@@ -405,27 +405,27 @@ test("saved review follows canonical acknowledgements and adoptions without repl
         const workspace = new Workspace();
         const file = workspace.createTextResource({ title: "Note", text: "before" });
         const host = document.body.appendChild(document.createElement("section"));
-        const review = mountTextComparison(host, workspace, { working: file.id, baseline: "saved" });
-        const pane = review.panes.reference;
-        workspace.replaceText(file.id, "draft", { expectedRevision: 0, origin: "human", history: "record" });
+        const review = mountTextComparison(host, workspace, { working: file.documentId, baseline: "saved" });
+        const pane = review.panes.baseline;
+        workspace.replaceText(file.documentId, "draft", { expectedRevision: 0, origin: "human", history: "record" });
         return {
             ready: () => review.getSnapshot().canRevert,
             save: async () => {
                 const shown = review.hunkAt(0)!;
-                const ticket = workspace.captureSave(file.id);
+                const ticket = workspace.captureSave(file.documentId);
                 if (ticket.status !== "done") throw new Error("Save unavailable.");
                 await ticket.value.run(() => ({ kind: "saved", serverVersion: "1", canonical: "canonical", applyCanonical: false }));
-                return { expired: !shown.revert(), working: workspace.document(file.id).text() };
+                return { expired: !shown.revert(), working: workspace.document(file.documentId).text() };
             },
             baseline: () => workspace.document(pane.view.documentId).text(),
             adopt() {
                 review.controller.replaceBaseline({ buffer: TextBuffer.from("peer"), version: "2" });
-                workspace.adoptSaved(file.id, { expectedRevision: "latest", text: "accepted", serverVersion: "2", history: "record" });
+                workspace.adoptSaved(file.documentId, { expectedRevision: "latest", text: "accepted", serverVersion: "2", history: "record" });
                 const peer = workspace.document(pane.view.documentId).text();
                 review.controller.replaceBaseline("saved");
-                return { peer, stable: pane === review.panes.reference };
+                return { peer, stable: pane === review.panes.baseline };
             },
-            dispose() { review.dispose(); workspace.release(file.id); host.remove(); return workspace.metrics().views; },
+            dispose() { review.dispose(); workspace.release(file.documentId); host.remove(); return workspace.metrics().views; },
         };
     });
     await expect.poll(() => fixture.evaluate(f => f.ready())).toBe(true);

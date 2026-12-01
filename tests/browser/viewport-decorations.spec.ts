@@ -23,7 +23,7 @@ test("decorated viewport bounds endpoint reads and preserves overlap order, sele
         let reads = 0, overlap = false;
         const disjoint = Array.from({ length: 256 }, (_, i) => ({ get from() { reads++; return i * 2; }, get to() { reads++; return i * 2 + 1; }, className: "paint-first" }));
         const combined = [{ from: 4, to: 8, className: "paint-first" }, { from: 0, to: 6, className: "paint-second" }, { from: 4, to: 5, className: "paint-first" }, { from: 0, to: 512, className: "invalid .class" }];
-        const viewport = mountTextViewport(host, workspace, source.id);
+        const viewport = mountTextViewport(host, workspace, source.documentId);
         const tokens = viewport.decorations.addProvider({ order: 0, provide: () => overlap ? combined : disjoint });
         try {
             reads = 0; viewport.flush(); const endpointReads = reads, row = host.querySelector<HTMLElement>('.st-viewport-row[data-line="0"]')!;
@@ -39,7 +39,7 @@ test("decorated viewport bounds endpoint reads and preserves overlap order, sele
             tokens.invalidate(0, 1); viewport.flush();
             const after = leaves(), reused = children.every((node, i) => after[i] === node && node.firstChild === texts[i]);
             return { endpointReads, exact, colored, parts, color, tokenBackground, selectedBackground, decorationBackground, reused };
-        } finally { viewport.dispose(); workspace.release(source.id, { discard: true }); host.remove(); style.remove(); }
+        } finally { viewport.dispose(); workspace.release(source.documentId, { discard: true }); host.remove(); style.remove(); }
     });
     expect(result).toMatchObject({ endpointReads: 512, exact: true, colored: 256, color: "rgb(200, 20, 30)",
         tokenBackground: "rgba(0, 0, 0, 0)", selectedBackground: "rgb(36, 73, 107)", decorationBackground: "rgb(10, 30, 60)", reused: true });
@@ -59,7 +59,7 @@ test("a retained diagnostic, swatch and point follow typing and history in a scr
         const workspace = new Workspace(), target = 500;
         const lines = Array<string>(1000).fill("const item = 1;");
         lines[target] = "paint red"; lines[target + 1] = "";
-        const id = workspace.createTextResource({ title: "Paint", key: { scope: "test", resource: "marks", variant: "text" }, text: lines.join("\r\n") }).id;
+        const id = workspace.createTextResource({ title: "Paint", key: { scope: "test", resource: "marks", variant: "text" }, text: lines.join("\r\n") }).documentId;
         const host = document.createElement("div"), style = document.createElement("style");
         style.textContent = ".swatch { width: .7em; height: .7em; background: var(--color) }";
         host.style.cssText = "position:fixed;inset:0;width:700px;height:260px";
@@ -174,7 +174,7 @@ test("a failed tokenizer seed retries on edit and an offscreen lexer exception p
             title: "Lexer",
             key: { scope: "test", resource: "lexer", variant: "work" },
             text: "body\n".repeat(150) + "broken\n" + "body\n".repeat(150),
-        }).id;
+        }).documentId;
         const host = document.createElement("section");
         host.style.cssText = "height:160px;width:400px";
         document.body.append(host);
@@ -220,7 +220,7 @@ test("a distant pane receives the correct incoming lexical state after editing o
         const host = document.createElement("main");
         host.style.cssText = "height:180px;width:400px";
         document.body.append(host);
-        const editor = mountTextEditor(host, workspace, file.id);
+        const editor = mountTextEditor(host, workspace, file.documentId);
         const reads: number[] = [];
         editor.configure<boolean>({ language: { tokenizer: {
             initialState: () => false,
@@ -247,7 +247,7 @@ test("a distant pane receives the correct incoming lexical state after editing o
             await waitForPaint("plain");
             reads.length = 0;
             for (const [from, insert] of [[0, "new\n"], [4, "x"]] as const) {
-                workspace.edit({ documentId: file.id, expectedRevision: workspace.document(file.id).revision,
+                workspace.edit({ documentId: file.documentId, expectedRevision: workspace.document(file.documentId).revision,
                     origin: "host", edits: [{ from, to: from, insert }] });
                 editor.viewport.flush();
                 const row = host.querySelector('.st-viewport-row[data-line="1200"]');
@@ -256,22 +256,22 @@ test("a distant pane receives the correct incoming lexical state after editing o
             await new Promise(resolve => setTimeout(resolve, 50));
             const neutralReads = reads.length;
             reads.length = 0;
-            const from = workspace.document(file.id).buffer.offsetAt(1_000);
-            workspace.edit({ documentId: file.id, expectedRevision: 2, origin: "human", edits: [{ from, to: from, insert: "/*" }] });
+            const from = workspace.document(file.documentId).buffer.offsetAt(1_000);
+            workspace.edit({ documentId: file.documentId, expectedRevision: 2, origin: "human", edits: [{ from, to: from, insert: "/*" }] });
             await waitForPaint("block");
             const keptPrefix = reads.length > 0 && Math.min(...reads) === from;
-            workspace.undo({ documentId: file.id, expectedRevision: 3 });
+            workspace.undo({ documentId: file.documentId, expectedRevision: 3 });
             await waitForPaint("plain");
-            workspace.undo({ documentId: file.id, expectedRevision: 4 });
-            workspace.undo({ documentId: file.id, expectedRevision: 5 });
-            const load = workspace.beginLoad(file.id);
-            load.accept({ value: "/*" + text });
+            workspace.undo({ documentId: file.documentId, expectedRevision: 4 });
+            workspace.undo({ documentId: file.documentId, expectedRevision: 5 });
+            const load = workspace.beginLoad(file.documentId);
+            load.accept({ text: "/*" + text });
             jump();
             await waitForPaint("block");
             reads.length = 0;
-            const source = workspace.document(file.id);
+            const source = workspace.document(file.documentId);
             const edits = [[20, " "], [1_100, "*/"]] as const;
-            workspace.edit({ documentId: file.id, expectedRevision: source.revision, origin: "host",
+            workspace.edit({ documentId: file.documentId, expectedRevision: source.revision, origin: "host",
                 edits: edits.map(([line, insert]) => {
                     const from = source.buffer.offsetAt(line);
                     return { from, to: from, insert };

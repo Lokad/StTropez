@@ -32,7 +32,7 @@ const file = workspace.createTextResource({
 
 const primary = document.querySelector("main");
 if (!primary) throw new Error("Missing <main>.");
-const editor = mountTextEditor(primary, workspace, file.id, { ariaLabel: name });
+const editor = mountTextEditor(primary, workspace, file.documentId, { ariaLabel: name });
 editor.focus();
 ```
 
@@ -105,7 +105,7 @@ const notes = workspace.createTextResource({
 const notesHost = document.querySelector("aside");
 if (!notesHost) throw new Error("Missing notes pane.");
 const openNotes = () => {
-    return { pane: "main", editor: mountTextEditor(notesHost, workspace, notes.id, { ariaLabel: "notes.md" }) };
+    return { pane: "main", editor: mountTextEditor(notesHost, workspace, notes.documentId, { ariaLabel: "notes.md" }) };
 };
 /** @type {ReturnType<typeof openNotes> | undefined} */
 let notesTab;
@@ -166,10 +166,10 @@ button("Close notes", () => {
 let proposal;
 button("Propose task", () => {
     if (!checklistReady()) return;
-    const before = workspace.document(file.id);
+    const before = workspace.document(file.documentId);
     const end = before.buffer.length;
     const newline = end > 0 && before.buffer.slice(end - 1, end) !== "\n" ? "\n" : "";
-    proposal = () => workspace.edit({ documentId: before.id, expectedRevision: before.revision,
+    proposal = () => workspace.edit({ documentId: before.documentId, expectedRevision: before.revision,
         origin: "host", edits: [{ from: end, to: end, insert: newline + "- [ ] New task\n" }] }).status === "done";
     output.textContent = "Append an unchecked task?";
 });
@@ -180,7 +180,7 @@ button("Apply task", () => {
 });
 button("Undo", () => {
     if (!checklistReady()) return;
-    workspace.undo({ documentId: file.id, expectedRevision: workspace.document(file.id).revision });
+    workspace.undo({ documentId: file.documentId, expectedRevision: workspace.document(file.documentId).revision });
 });
 ```
 
@@ -207,7 +207,7 @@ import { tokens } from "./checklist.js";
 const second = document.createElement("section");
 second.id = "split";
 document.getElementById("panes")?.after(second);
-const split = mountTextEditor(second, workspace, file.id, {
+const split = mountTextEditor(second, workspace, file.documentId, {
     ariaLabel: "Checklist split", settings: { minimap: true,
         language: { tabSize: 2, insertSpaces: true, blockComment: { open: "<!--", close: "-->" } } }
 });
@@ -264,7 +264,7 @@ let review;
 /** @type {import("sttropez").ComparisonBaseline | "saved"} */
 let baseline = "saved";
 button("Save", async () => {
-    const capture = workspace.captureSave(file.id);
+    const capture = workspace.captureSave(file.documentId);
     if (capture.status !== "done") {
         output.textContent = capture.status === "refused" ? capture.reason : "Review the current version.";
         return;
@@ -303,7 +303,7 @@ button("Run", () => {
     if (!checklistReady()) return;
     const draft = file.getSnapshot();
     if (draft.state !== "ready") return;
-    const count = draft.value().split("\n").filter(line => line.startsWith(marker)).length;
+    const count = draft.text().split("\n").filter(line => line.startsWith(marker)).length;
     output.textContent = `${count} open tasks`;
 });
 ```
@@ -320,7 +320,7 @@ if (!reviewHost) throw new Error("Missing review container.");
 button("Compare saved", () => {
     if (!checklistReady()) return;
     if (!review) {
-        review = mountTextComparison(reviewHost, workspace, { working: file.id, baseline });
+        review = mountTextComparison(reviewHost, workspace, { working: file.documentId, baseline });
     }
     review.activePane().focus();
 });
@@ -385,8 +385,8 @@ button("Close", () => {
     split.dispose();
     notesTab?.editor.dispose();
     editor.dispose();
-    workspace.release(file.id, { discard: dirty });
-    workspace.release(notes.id, { discard: dirty });
+    workspace.release(file.documentId, { discard: dirty });
+    workspace.release(notes.documentId, { discard: dirty });
     toolbar.replaceChildren();
 });
 ```
@@ -412,7 +412,7 @@ export function EditorPane({ bind }: { bind: ReturnType<typeof createEditorRef> 
 }
 ```
 
-Create the view with `workspace.createDocumentView(file.id)`. Pass the same ref to `EditorPane`
+Create the view with `workspace.createDocumentView(file.documentId)`. Pass the same ref to `EditorPane`
 across renders and dispose the view when retiring the pane.
 [React fixture](../tests/fixtures/hosts/react-main.tsx)
 

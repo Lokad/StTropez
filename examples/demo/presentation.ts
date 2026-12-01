@@ -112,7 +112,7 @@ export class DemoPresentation {
         if (
             this.disposed ||
             (this.capture?.buffer === capture.buffer &&
-                this.capture.id === capture.id &&
+                this.capture.documentId === capture.documentId &&
                 this.capture.key === capture.key &&
                 this.capture.revision === capture.revision &&
                 this.plain === plain)
@@ -126,7 +126,7 @@ export class DemoPresentation {
         if (
             this.unchanged &&
             previous?.key === capture.key &&
-            previous.id === capture.id &&
+            previous.documentId === capture.documentId &&
             change?.previousRevision === previous.revision
         ) {
             const edits = change.edits;
@@ -178,7 +178,7 @@ export class DemoPresentation {
                     signal.aborted ||
                     this.disposed ||
                     this.capture?.key !== capture.key ||
-                    this.capture.id !== capture.id ||
+                    this.capture.documentId !== capture.documentId ||
                     this.capture.revision !== capture.revision ||
                     this.capture.buffer !== capture.buffer
                 ) {
@@ -201,7 +201,12 @@ export class DemoPresentation {
         if (this.disposed || job !== this.job) return;
         const previous = this.synchronized;
         const edges = this.unchanged;
-        if (!previous || !edges || previous.capture.key !== capture.key || previous.capture.id !== capture.id) {
+        if (
+            !previous ||
+            !edges ||
+            previous.capture.key !== capture.key ||
+            previous.capture.documentId !== capture.documentId
+        ) {
             this.beginUpload(capture, job, { from: 0, to: 0, insertFrom: 0, insertTo: capture.buffer.length });
             return;
         }

@@ -306,7 +306,7 @@ test("contextual choices retain their captured first-line placement when indenta
 test("several-caret completion formats each context and restores the full transaction and primary selection through undo", async t => {
     const initial = "// header\r\n    saMORE\r\n\t\tsaMORE\r\n        saMORE\r\n", { capture } = await captured(initial);
     const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Source", key: { scope: "completion", resource: "source", variant: "working" }, text: initial, serverVersion: "v0" });
-    const document = () => workspace.document(resource.id), view = workspace.createDocumentView(resource.id); t.after(() => view.dispose());
+    const document = () => workspace.document(resource.documentId), view = workspace.createDocumentView(resource.documentId); t.after(() => view.dispose());
     const offsets = [capture.index.offsetAt({ line: 1, character: 6 }), capture.index.offsetAt({ line: 2, character: 4 }), capture.index.offsetAt({ line: 3, character: 10 })];
     assert.ok(view.setSelections({ expectedRevision: 0, ranges: offsets.map(head => ({ anchor: head, head })), primary: 1 })); const before = view.getSnapshot().selectionSet;
     const wire = { label: "snippet", insertTextMode: 2, insertTextFormat: 2,
@@ -320,21 +320,21 @@ test("several-caret completion formats each context and restores the full transa
     }).join("");
     assert.equal(plan.edits.length, 4); assert.equal(plan.edits.filter(edit => edit.insert === "// extra\n").length, 1);
     assert.equal(plan.selectionSet.ranges.length, 6); assert.equal(plan.selectionSet.primary, 2);
-    let publications = 0; const stop = workspace.observeDocument(resource.id).subscribe(() => publications++); t.after(stop);
+    let publications = 0; const stop = workspace.observeDocument(resource.documentId).subscribe(() => publications++); t.after(stop);
     const root = document().buffer;
-    assert.ok(workspace.edit({ documentId: resource.id, expectedRevision: 0, origin: "human", edits: plan.edits,
+    assert.ok(workspace.edit({ documentId: resource.documentId, expectedRevision: 0, origin: "human", edits: plan.edits,
         selectionSet: plan.selectionSet, view, kind: "replace" }).status === "done");
     assert.equal(publications, 1); assert.equal(document().buffer.text(), expected);
-    assert.equal(workspace.observeHistory(resource.id).getSnapshot().undoDepth, 1);
+    assert.equal(workspace.observeHistory(resource.documentId).getSnapshot().undoDepth, 1);
     assert.deepEqual(plan.snippet![0]!.ranges.map(range => document().buffer.slice(range.from, range.to)), Array(6).fill("ok"));
     assert.deepEqual(plan.snippet![1]!.ranges.map(range => document().buffer.slice(range.from, range.to)), Array(3).fill("first"));
     assert.equal(plan.head, plan.snippet![2]!.ranges[1]!.from);
     const ordered = plan.snippet!.flatMap(stop => stop.ranges).sort((a, b) => a.order - b.order);
     assert.equal(new Set(ordered.map(range => range.order)).size, ordered.length);
     assert.ok(ordered.every((range, index) => !index || range.from >= ordered[index - 1]!.to));
-    assert.ok(workspace.undo({ documentId: resource.id, expectedRevision: 1 }).status === "done");
+    assert.ok(workspace.undo({ documentId: resource.documentId, expectedRevision: 1 }).status === "done");
     assert.equal(document().buffer, root); assert.deepEqual(view.getSnapshot().selectionSet, before);
-    assert.ok(workspace.redo({ documentId: resource.id, expectedRevision: 2 }).status === "done");
+    assert.ok(workspace.redo({ documentId: resource.documentId, expectedRevision: 2 }).status === "done");
     assert.equal(document().buffer.text(), expected); assert.deepEqual(view.getSnapshot().selectionSet, plan.selectionSet);
     const at = plan.snippet![0]!.ranges[2]!.from + 1, mirrored = planSnippetEdit(document().buffer, plan.snippet!, 0, [{ from: at, to: at, insert: "!" }],
         createSelectionSet(document().buffer.length, [{ anchor: at, head: at }]), createSelectionSet(document().buffer.length + 1, [{ anchor: at + 1, head: at + 1 }]))!;

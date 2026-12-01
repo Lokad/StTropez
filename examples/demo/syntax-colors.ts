@@ -31,7 +31,7 @@ export class DemoSyntaxColors {
     private mapping: PositionMapping | undefined;
     update(capture: DocumentSnapshot): void {
         // Document IDs/revisions are workspace-local; the immutable resource-key instance owns this capture.
-        const same = this.id === capture.id && this.key === capture.key;
+        const same = this.id === capture.documentId && this.key === capture.key;
         if (same && this.revision === capture.revision) return;
         if (same && this.base === capture.buffer)
             this.mapping = undefined; // Exact undo to the analyzed buffer.
@@ -40,12 +40,12 @@ export class DemoSyntaxColors {
                 ? composePositionMaps(this.mapping, capture.change.mapping)
                 : capture.change.mapping;
         else this.clear();
-        this.id = capture.id;
+        this.id = capture.documentId;
         this.key = capture.key;
         this.revision = capture.revision;
     }
     accept(capture: DocumentSnapshot, spans: Uint32Array): void {
-        this.id = capture.id;
+        this.id = capture.documentId;
         this.key = capture.key;
         this.revision = capture.revision;
         this.base = capture.buffer;

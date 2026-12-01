@@ -36,13 +36,13 @@ export async function mountShadowEditor(page: Page, language: boolean) {
         outside.id = "shadow-focus-outside"; outside.textContent = "Outside"; document.body.append(outside, outer); outer.attachShadow({ mode: "open" }).append(inner);
         const tree = inner.attachShadow({ mode: "closed" }), style = document.createElement("style"), host = document.createElement("section");
         style.textContent = css; host.style.cssText = "height:240px;width:600px"; tree.append(style, host);
-        const editor = mountTextEditor(host, workspace, source.id, { ariaLabel: "Shadow source" }), errors: string[] = [], cancellations: string[] = [];
+        const editor = mountTextEditor(host, workspace, source.documentId, { ariaLabel: "Shadow source" }), errors: string[] = [], cancellations: string[] = [];
         // A cancelled request may already be removed when its peer's cancellation reply arrives.
         // The protocol reports that late reply; keep it distinct from unexpected diagnostics.
         const report = (error: unknown) => { if (error instanceof RpcError && error.code === -32800) cancellations.push(error.message); else errors.push(String(error)); };
         const f: Fixture = { workspace, source, editor, errors, cancellations, dispose: async () => {
             editor.dispose(); f.provider?.dispose();
-            await Promise.resolve(); workspace.release(source.id, { discard: true }); outer.remove(); outside.remove();
+            await Promise.resolve(); workspace.release(source.documentId, { discard: true }); outer.remove(); outside.remove();
         } }; window.shadowFocus = f;
         if (language) {
             const endpoint = new URL("/lsp-fixture", location.href); endpoint.protocol = "ws:";
@@ -56,4 +56,4 @@ export async function mountShadowEditor(page: Page, language: boolean) {
     }, { css, language, disabled: disabledLanguageFeatures });
     return page.evaluateHandle(() => window.shadowFocus.editor.element.querySelector("textarea")!);
 }
-export const shadowText = (page: Page) => page.evaluate(() => { const f = window.shadowFocus, buffer = f.workspace.document(f.source.id).buffer; return buffer.slice(0, buffer.length); });
+export const shadowText = (page: Page) => page.evaluate(() => { const f = window.shadowFocus, buffer = f.workspace.document(f.source.documentId).buffer; return buffer.slice(0, buffer.length); });

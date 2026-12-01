@@ -148,12 +148,12 @@ export function mountDemoLanguage(
                             subscribe: language.state.subscribe,
                             getSnapshot() {
                                 const state = language.state.getSnapshot(),
-                                    doc = workspace.document(file.resource.id);
+                                    doc = workspace.document(file.resource.documentId);
                                 return {
                                     diagnosticRevision: doc.revision,
                                     diagnosticsPending: state.checking,
                                     diagnostics: state.diagnostics.filter(
-                                        (item) => item.documentId === doc.id && item.revision === doc.revision
+                                        (item) => item.documentId === doc.documentId && item.revision === doc.revision
                                     )
                                 };
                             }

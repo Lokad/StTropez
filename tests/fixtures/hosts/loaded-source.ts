@@ -30,17 +30,17 @@ export class HostLoadedSource {
             this.discardLoaded = undefined;
             if (state.metadata.dirty) this.layout.error("Loaded source changed after the discard request. Reopen it or discard again.");
         }
-        if (state.metadata.dirty && !discard || this.layout.primaryContains(loaded.id) || this.layout.panes.secondary.getSnapshot().documentId === loaded.id) return;
+        if (state.metadata.dirty && !discard || this.layout.primaryContains(loaded.documentId) || this.layout.panes.secondary.getSnapshot().documentId === loaded.documentId) return;
         this.collecting = true;
         try {
-            for (const cleanup of this.detachedCleanup) cleanup(loaded.id);
-            if (this.workspace.ownership(loaded.id).leases) return;
+            for (const cleanup of this.detachedCleanup) cleanup(loaded.documentId);
+            if (this.workspace.ownership(loaded.documentId).leases) return;
             const latest = loaded.getSnapshot();
             if (latest.metadata.dirty && (!discard || latest.revision !== state.revision)) {
                 this.discardLoaded = undefined;
                 this.layout.error("Loaded source changed during cleanup. Reopen it or discard again."); return;
             }
-            this.workspace.release(loaded.id, { discard: discard && latest.revision === state.revision }); this.loaded = undefined; this.discardLoaded = undefined;
+            this.workspace.release(loaded.documentId, { discard: discard && latest.revision === state.revision }); this.loaded = undefined; this.discardLoaded = undefined;
         } finally { this.collecting = false; }
     }
     readonly begin = (): void => {
@@ -51,11 +51,11 @@ export class HostLoadedSource {
         }
         const loaded = this.loaded ?? createWorkingSource(this.workspace,
             `loaded-${this.workspace.getSnapshot().revision}`, "Loaded source");
-        const target = this.layout.targetText(loaded.id);
-        const operation = this.workspace.beginLoad(loaded.id);
+        const target = this.layout.targetText(loaded.documentId);
+        const operation = this.workspace.beginLoad(loaded.documentId);
         this.layout.surface("loading");
         this.pendingLoad = () => {
-            operation.accept({ value: "loaded resource", serverVersion: "loaded-v1" });
+            operation.accept({ text: "loaded resource", serverVersion: "loaded-v1" });
             if (this.layout.panes.primary.getSnapshot() === target) this.layout.surface("text");
             this.collect();
         };
@@ -63,12 +63,12 @@ export class HostLoadedSource {
     };
     readonly reopen = (): void => {
         const loaded = this.loaded; if (this.disposed || !loaded || this.pending) return;
-        this.layout.targetText(loaded.id); this.layout.surface("text");
+        this.layout.targetText(loaded.documentId); this.layout.surface("text");
     };
     readonly discard = (): void => {
         const loaded = this.loaded; if (this.disposed || !loaded || this.pending) return;
         this.discardLoaded = { resource: loaded, revision: loaded.getSnapshot().revision };
-        if (this.layout.primaryContains(loaded.id)) this.layout.reopenPrimary();
+        if (this.layout.primaryContains(loaded.documentId)) this.layout.reopenPrimary();
         this.collect();
     };
     readonly finish = (): void => { const finish = this.pendingLoad; this.pendingLoad = undefined; finish?.(); };

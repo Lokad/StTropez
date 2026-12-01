@@ -50,13 +50,13 @@ export type TextComparisonDiagnostics = Readonly<{ generation: number; steps: nu
 export type TextComparisonHunk = ComparisonHunk & Readonly<{ select: () => boolean }>;
 /** Both pane views and layout for one working resource. The reference view belongs to its captured baseline. */
 export type ComparisonViewState = Readonly<{
-    resource: ResourceKey; working: ViewState; reference: DocumentId | null; baseline: ComparisonBaseline;
-    referenceView: ViewState; scrollLinked: boolean; rowsAligned: boolean;
+    resource: ResourceKey; working: ViewState; documentId: DocumentId | null; baseline: ComparisonBaseline;
+    baselineView: ViewState; scrollLinked: boolean; rowsAligned: boolean;
 }>;
 /** Two review panes with hunk navigation and guarded reversion against the captured baseline. */
 export type TextComparison = Observable<TextComparisonSnapshot> & Readonly<{
     element: HTMLDivElement; controller: ComparisonController; commands: EditorCommands;
-    panes: Readonly<{ working: TextEditor; reference: TextEditor }>; activePane: () => TextEditor;
+    panes: Readonly<{ working: TextEditor; baseline: TextEditor }>; activePane: () => TextEditor;
     metrics: () => TextComparisonDiagnostics;
     captureView: () => ComparisonViewState | undefined;
     restoreView: (saved: ComparisonViewState | undefined, options?: ViewRestoreOptions) => Outcome<void, "view-unavailable">;
@@ -106,9 +106,9 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
     const referenceId = typeof baseline === "string" && baseline !== "saved" ? baseline : null;
     function projectBaseline(next: ComparisonBaseline): boolean {
         if (!display) return false;
-        const shown = workspace.savedBaseline(display.id);
+        const shown = workspace.savedBaseline(display.documentId);
         return shown.buffer === next.buffer && shown.version === next.version
-            || workspace.adoptSaved(display.id, { expectedRevision: "latest", text: next.buffer,
+            || workspace.adoptSaved(display.documentId, { expectedRevision: "latest", text: next.buffer,
                 serverVersion: next.version, history: "reset" }).status === "done";
     }
     const controller = compareText(workspace, documentId, baseline, view ? { view } : {}, referenceId ? undefined : projectBaseline);
@@ -221,7 +221,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
         const comparison = comparisonState(), ready = !disposed && comparison.status === "ready";
         const canNavigate = ready && comparison.hunks.length > 0 && !!referenceViewport() && epoch === comparison.baseline?.epoch && !composing();
         const selectedHunk = ready && epoch === comparison.baseline?.epoch && comparison.hunks.length ? caretPosition(comparison, activePane()).selected : null;
-        const metadata = comparison.working ? workspace.resource(comparison.working.id).metadata.getSnapshot() : undefined;
+        const metadata = comparison.working ? workspace.resource(comparison.working.documentId).metadata.getSnapshot() : undefined;
         const access = working.getSnapshot();
         const canRevert = canNavigate && selectedHunk !== null && access.readOnlyReason === null && !access.disabled
             && metadata?.capabilities.edit.includes("human") === true;
@@ -243,7 +243,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
     function clearReference(): void {
         referenceDiff?.dispose(); referenceDiff = undefined;
         const retiredEditor = referenceEditor(); try { pair.setReference(undefined); } finally { retiredEditor?.dispose(); }
-        if (display) { const retired = display; display = undefined; workspace.release(retired.id); }
+        if (display) { const retired = display; display = undefined; workspace.release(retired.documentId); }
     }
     function render(): void {
         if (disposed) return; state = comparisonState();
@@ -255,7 +255,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
                 capabilities: { edit: [], save: false },
                 visibility: "internal",
             });
-            const mounted = mountEditor(referencePane.content, workspace, referenceId ?? display!.id, {
+            const mounted = mountEditor(referencePane.content, workspace, referenceId ?? display!.documentId, {
                 ariaLabel: strings.text("Comparison baseline source"), readOnly: true, ...paneOptions,
             }, presentation("baseline"));
             commandScopes[1] = mounted.commandScope;
@@ -267,7 +267,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
         if (epoch !== nextEpoch) {
             if (display && state.baseline) projectBaseline(state.baseline);
             // An equal saved reference keeps the editor's existing document buffer.
-            referenceBuffer = display ? workspace.document(display.id).buffer : state.baseline?.buffer;
+            referenceBuffer = display ? workspace.document(display.documentId).buffer : state.baseline?.buffer;
             epoch = nextEpoch;
         }
         if (root.dataset.status !== state.status) root.dataset.status = state.status;
@@ -375,7 +375,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
         const reference = referenceEditor();
         if (!reference) throwError("Comparison reference expired during mount.");
         mounted = true;
-        const editors = Object.freeze({ working, reference });
+        const editors = Object.freeze({ working, baseline: reference });
         for (const editor of Object.values(editors)) {
             const stop = editor.view.subscribe(() => { if (activePane() === editor && !disposed) publishState(); });
             onAbort(editor.signal, stop);
@@ -396,8 +396,8 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
             captureView() {
                 const state = controller.getSnapshot();
                 if (!state.working || !state.baseline) return;
-                return Object.freeze({ resource: state.working.key, working: working.captureView(), reference: referenceId,
-                    baseline: state.baseline, referenceView: reference.captureView(),
+                return Object.freeze({ resource: state.working.key, working: working.captureView(), documentId: referenceId,
+                    baseline: state.baseline, baselineView: reference.captureView(),
                     scrollLinked: scroll.snapshot().linked, rowsAligned: alignment.snapshot().enabled });
             },
             restoreView(saved: ComparisonViewState | undefined, options?: ViewRestoreOptions) {
@@ -406,9 +406,9 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
                 if (!saved || !working.restoreView(saved.working, options)) return viewUnavailable;
                 setRowsAligned(saved.rowsAligned);
                 setScrollLinked(saved.scrollLinked);
-                if (saved.reference !== referenceId || saved.baseline.buffer !== state.baseline?.buffer
+                if (saved.documentId !== referenceId || saved.baseline.buffer !== state.baseline?.buffer
                     || saved.baseline.version !== state.baseline.version) return completed;
-                const { folding, verticalAnchor, horizontalAnchor, ...position } = saved.referenceView;
+                const { folding, verticalAnchor, horizontalAnchor, ...position } = saved.baselineView;
                 const revision = reference.view.getSnapshot().revision;
                 return reference.restoreView({ ...position,
                     ...(folding && { folding: { ...folding, documentId: reference.view.documentId, revision } }),

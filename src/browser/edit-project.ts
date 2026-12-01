@@ -6,7 +6,7 @@ import { throwStaleRequest } from "../protocol/wire.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 /** The view capture retains the origin. A preview also retains its project and any loaded edit targets. */
-export function retainEditProject(editor: TextEditor, available: (id: DocumentId) => boolean, expire: () => void) {
+export function retainEditProject(editor: TextEditor, available: (documentId: DocumentId) => boolean, expire: () => void) {
     const { workspace, view } = editor, project = retainDocuments(workspace, available, expire, view.documentId);
     function includeEdit(edit: LspWorkspaceEdit) {
         for (const change of edit.documents) {
@@ -24,8 +24,8 @@ export function writableEdit(editor: TextEditor, edit: LspWorkspaceEdit | null) 
         !change.edits.length || writableDocument(editor, change.target.document.documentId as DocumentId));
 }
 
-export function writableDocument(editor: TextEditor, document: DocumentId) {
-    if (document === editor.view.documentId && editor.getSnapshot().readOnlyReason !== null) return false;
-    const metadata = editor.workspace.resource(document).metadata.getSnapshot();
+export function writableDocument(editor: TextEditor, documentId: DocumentId) {
+    if (documentId === editor.view.documentId && editor.getSnapshot().readOnlyReason !== null) return false;
+    const metadata = editor.workspace.resource(documentId).metadata.getSnapshot();
     return !metadata.inputPending && metadata.capabilities.edit.includes("human") && metadata.capabilities.edit.includes("host");
 }

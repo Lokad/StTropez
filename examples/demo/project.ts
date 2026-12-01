@@ -105,7 +105,7 @@ export class DemoProject {
     notesFor(file: DemoFile): HostSourceNotes {
         let model = this.noteModels.get(file);
         if (!model) {
-            model = new HostSourceNotes(this.workspace, file.resource.id);
+            model = new HostSourceNotes(this.workspace, file.resource.documentId);
             this.noteModels.set(file, model);
             this.seedNotes(file, model);
         }
@@ -113,7 +113,7 @@ export class DemoProject {
     }
     private seedNotes(file: DemoFile, model: HostSourceNotes): void {
         if (file.name !== "workflow.rules") return;
-        const doc = this.workspace.document(file.resource.id),
+        const doc = this.workspace.document(file.resource.documentId),
             prefix = doc.buffer.slice(0, Math.min(doc.buffer.length, 16384));
         for (const [token, text] of [
             ["columns sku", "Inventory source"],
@@ -143,7 +143,7 @@ export class DemoProject {
         if (this.disposed) throw new Error("The sample is closed.");
         const existing = this.files.find((file) => file.name === name);
         if (existing) {
-            if (text !== undefined && this.workspace.document(existing.resource.id).text() !== text)
+            if (text !== undefined && this.workspace.document(existing.resource.documentId).text() !== text)
                 throw new Error("The file changed while loading.");
             return existing;
         }
@@ -163,12 +163,12 @@ export class DemoProject {
                 ...(this.services?.language.languageFor(name) ?? null)
             });
             owners.defer(() => {
-                this.workspace.release(resource.id, { discard: true });
+                this.workspace.release(resource.documentId, { discard: true });
             });
-            const view = this.workspace.createDocumentView(resource.id);
+            const view = this.workspace.createDocumentView(resource.documentId);
             owners.defer(() => view.dispose());
             owners.defer(
-                this.workspace.onDocumentChange(resource.id, () => {
+                this.workspace.onDocumentChange(resource.documentId, () => {
                     if (this.notice.keepOnEdit) this.setEditRefusal();
                     else this.notice = {};
                 })
@@ -287,7 +287,9 @@ export class DemoProject {
         this.prepareEditable();
         this.review = {
             copy: this.conflict,
-            revisions: new Map(this.editable.map((file) => [file, this.workspace.document(file.resource.id).revision]))
+            revisions: new Map(
+                this.editable.map((file) => [file, this.workspace.document(file.resource.documentId).revision])
+            )
         };
         this.notice = {};
         return true;
@@ -300,7 +302,7 @@ export class DemoProject {
             !!review &&
             review.copy === this.conflict &&
             this.editable.every(
-                (file) => this.workspace.document(file.resource.id).revision === review.revisions.get(file)
+                (file) => this.workspace.document(file.resource.documentId).revision === review.revisions.get(file)
             )
         );
     }
@@ -310,8 +312,8 @@ export class DemoProject {
             this.editable.every((file) => {
                 const buffer =
                     side === "working"
-                        ? this.workspace.document(file.resource.id).buffer
-                        : this.workspace.savedBaseline(file.resource.id).buffer;
+                        ? this.workspace.document(file.resource.documentId).buffer
+                        : this.workspace.savedBaseline(file.resource.documentId).buffer;
                 return matchesText(buffer, files[file.name]!);
             })
         );
@@ -359,9 +361,9 @@ export class DemoProject {
     private adoptMatchingWorkingCopy(files: StoredProject["files"], token: string): boolean {
         if (!this.matchesFiles(files, "working")) return false;
         const versions = this.editable.map((file) => {
-            const document = this.workspace.document(file.resource.id);
+            const document = this.workspace.document(file.resource.documentId);
             return {
-                documentId: file.resource.id,
+                documentId: file.resource.documentId,
                 expectedRevision: document.revision,
                 text: document.buffer,
                 serverVersion: token,
@@ -420,7 +422,7 @@ export class DemoProject {
                 return;
             }
             const versions = Array.from(review.revisions, ([file, expectedRevision]) => ({
-                documentId: file.resource.id,
+                documentId: file.resource.documentId,
                 expectedRevision,
                 text: conflict.baselines.get(file.name)!.buffer,
                 serverVersion: conflict.token
@@ -452,7 +454,10 @@ export class DemoProject {
                 files: {
                     ...this.unloaded,
                     ...Object.fromEntries(
-                        this.editable.map((file) => [file.name, this.workspace.document(file.resource.id).text()])
+                        this.editable.map((file) => [
+                            file.name,
+                            this.workspace.document(file.resource.documentId).text()
+                        ])
                     )
                 }
             },
@@ -497,7 +502,8 @@ export class DemoProject {
             !!last &&
             this.editable.some(
                 (file) =>
-                    this.workspace.document(file.resource.id).revision !== (last.captured.get(file)?.revision ?? 0)
+                    this.workspace.document(file.resource.documentId).revision !==
+                    (last.captured.get(file)?.revision ?? 0)
             )
         );
     }
@@ -513,7 +519,7 @@ export class DemoProject {
         const captured = new Map<DemoFile, SaveTicket>();
         const files = { ...this.unloaded };
         const initial = this.editable;
-        const batch = this.workspace.captureSaves(initial.map((file) => file.resource.id));
+        const batch = this.workspace.captureSaves(initial.map((file) => file.resource.documentId));
         if (batch.status !== "done") {
             if (batch.status === "refused" && batch.reason === "input-pending")
                 this.message = "Save skipped while an edit was pending. Save again to keep your changes.";
@@ -528,7 +534,7 @@ export class DemoProject {
         });
         // A newly opened file was already submitted in the project's stored snapshot.
         const capture = (file: DemoFile) => {
-            const late = this.workspace.captureSave(file.resource.id);
+            const late = this.workspace.captureSave(file.resource.documentId);
             if (late.status === "done") captured.set(file, late.value);
         };
         this.captureOpenedFile.add(capture);
@@ -618,9 +624,9 @@ export class DemoProject {
         this.prepareEditable();
         const result = this.workspace.editDocuments(
             this.editable.map((file) => {
-                const document = this.workspace.document(file.resource.id);
+                const document = this.workspace.document(file.resource.documentId);
                 return {
-                    documentId: document.id,
+                    documentId: document.documentId,
                     expectedRevision: document.revision,
                     origin: "host" as const,
                     text: this.sample.files[file.name]!

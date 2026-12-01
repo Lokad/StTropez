@@ -76,7 +76,7 @@ test("literal repair agrees with fresh search across batches, raw surrogate seam
     const random = (n: number) => { seed = nextSeed(seed); return (seed >>> 8) % n; };
     const alphabet = ["a", "b", " ", "K", "k", "𐐀", "𐐨", "\ud801", "\udc00", "\n", "\u0301", "\u200c", "_", "\r"];
     const text = (n: number) => Array.from({ length: n }, () => alphabet[random(alphabet.length)]!).join("");
-    const workspace = new Workspace(), documentId = workspace.createTextResource({ title: "Source", key: { scope: "find", resource: "differential", variant: "working" }, text: "" }).id;
+    const workspace = new Workspace(), documentId = workspace.createTextResource({ title: "Source", key: { scope: "find", resource: "differential", variant: "working" }, text: "" }).documentId;
     for (let trial = 0; trial < 2000; trial++) {
         const original = text(20 + random(100));
         workspace.edit({ documentId, expectedRevision: workspace.document(documentId).revision, origin: "human", edits: [{ from: 0, to: workspace.document(documentId).buffer.length, insert: original }] });
@@ -105,7 +105,7 @@ test("caseless repair cannot expose a clipped surrogate as a new literal match",
 
 function fixture(text: string, clock: Pick<Performance, "now"> = performance) {
     const errors: unknown[] = [], workspace = new Workspace({ onListenerError: error => errors.push(error) });
-    const documentId = workspace.createTextResource({ title: "Source", key: { scope: "find", resource: "retention", variant: "working" }, text }).id;
+    const documentId = workspace.createTextResource({ title: "Source", key: { scope: "find", resource: "retention", variant: "working" }, text }).documentId;
     const view = workspace.createDocumentView(documentId), tasks = new Map<number, () => void>(); let serial = 0;
     const owner = Object.assign(new EventTarget(), { defaultView: { performance: clock,
         setTimeout: (work: () => void) => { tasks.set(++serial, work); return serial; }, clearTimeout: (id: number) => tasks.delete(id) } });

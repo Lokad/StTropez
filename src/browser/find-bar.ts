@@ -275,7 +275,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         if (!("panes" in target)) return attachPane(target);
         const first = attachPane(target.panes.working);
         try {
-            const second = attachPane(target.panes.reference);
+            const second = attachPane(target.panes.baseline);
             return { dispose() { first.dispose(); second.dispose(); } };
         } catch (error) {
             first.dispose();

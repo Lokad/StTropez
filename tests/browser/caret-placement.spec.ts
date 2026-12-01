@@ -22,14 +22,14 @@ for (const shadow of [false, true]) test(`${shadow ? "shadow" : "document"} care
         const tree = shadow ? container.attachShadow({ mode: "closed" }) : container;
         const style = document.createElement("style"); style.textContent = css; tree.append(style, host);
         host.style.cssText = "height:220px;width:800px;position:fixed;top:10px;left:10px";
-        const { viewport, bindInput } = mountViewport(host, workspace, source.id);
+        const { viewport, bindInput } = mountViewport(host, workspace, source.documentId);
         const root = viewport.element, input = document.createElement("textarea");
         root.classList.add("st-editor"); input.className = "st-input-context"; root.append(input);
         const binding = bindInput(() => input.focus({ preventScroll: true }));
         let composing = false, queries = 0, reveals = 0;
         const layer = mountInputCaret(root, input, viewport.view, { ...viewport,
             coordsAt: (...args) => { queries++; return viewport.coordsAt(...args); },
-            revealOffset: (...args) => { reveals++; viewport.revealOffset(...args); } }, () => workspace.document(source.id), () => composing);
+            revealOffset: (...args) => { reveals++; viewport.revealOffset(...args); } }, () => workspace.document(source.documentId), () => composing);
         const primary = root.querySelector<HTMLElement>(".st-input-caret")!;
         const run = () => {
             const request = window.requestAnimationFrame; let callback: FrameRequestCallback | undefined;
@@ -98,7 +98,7 @@ for (const shadow of [false, true]) test(`${shadow ? "shadow" : "document"} care
             const offscreen = { hidden: primary.hidden, height: parseFloat(input.style.height), expectedHeight: viewport.getSnapshot().lineHeight, reveals };
             layer.dispose(); layer.schedule();
             return { work, composition, beforeResize, revealed, blurred, offscreen, disposed: !layer.pending() && !root.contains(primary) };
-        } finally { layer.dispose(); viewport.dispose(); workspace.release(source.id, { discard: true }); container.remove(); }
+        } finally { layer.dispose(); viewport.dispose(); workspace.release(source.documentId, { discard: true }); container.remove(); }
     }, { shadow, css: await readFile("src/browser/editor.css", "utf8") });
     await testInfo.attach("caret-placement", { body: JSON.stringify(result), contentType: "application/json" });
     for (const work of result.work) {

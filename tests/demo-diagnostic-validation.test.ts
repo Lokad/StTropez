@@ -15,15 +15,15 @@ async function fixture(count: number, relatedLine?: number) {
             uri: `file:///${name}`,
             languageId: "typescript",
         });
-        return { name, resource, view: workspace.createDocumentView(resource.id) };
+        return { name, resource, view: workspace.createDocumentView(resource.documentId) };
     });
     const captures = new Map<string, LspDocumentCapture>(), valid = files.map(() => true), calls: { uri: string; kind: string }[] = [];
     let visits = 0, beforeReply = (_uri: string) => {};
     for (const [i, file] of files.entries()) {
-        const doc = workspace.document(file.resource.id), uri = doc.language!.uri;
-        captures.set(uri, { document: { uri, languageId: "typescript", documentId: doc.id, revision: doc.revision, buffer: doc.buffer },
+        const doc = workspace.document(file.resource.documentId), uri = doc.language!.uri;
+        captures.set(uri, { document: { uri, languageId: "typescript", documentId: doc.documentId, revision: doc.revision, buffer: doc.buffer },
             index: await LspLineIndex.create(doc.buffer, async () => {}), version: 1, epoch: 1, registrationGeneration: 1,
-            isCurrent: () => { visits++; return valid[i]! && workspace.document(doc.id).revision === doc.revision; } });
+            isCurrent: () => { visits++; return valid[i]! && workspace.document(doc.documentId).revision === doc.revision; } });
     }
     const language = new DemoLanguage(workspace, files, "test", async () => { throw new Error("This fixture supplies captured replies directly."); });
     Object.assign(language, { active: true, config: { documents: Object.fromEntries(files.map(file => [file.name, { uri: `file:///${file.name}` }])), close: async () => {} },
@@ -79,8 +79,8 @@ test("a final project guard and source generation exclude expired and cross-file
     f.valid[0] = true; let edited = false;
     f.beforeReply(() => {
         if (edited) return; edited = true;
-        const file = f.files[2]!, doc = f.workspace.document(file.resource.id);
-        f.workspace.edit({ documentId: doc.id, expectedRevision: doc.revision, origin: "human", edits: [{ from: 0, to: 0, insert: "// changed\n" }] });
+        const file = f.files[2]!, doc = f.workspace.document(file.resource.documentId);
+        f.workspace.edit({ documentId: doc.documentId, expectedRevision: doc.revision, origin: "human", edits: [{ from: 0, to: 0, insert: "// changed\n" }] });
     });
     const before = f.calls.length; await f.check();
     assert.equal(f.calls.length - before, 1, "a change elsewhere cancels the remaining project check");

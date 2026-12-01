@@ -10,13 +10,13 @@ test("minimap gestures preserve focus and multiple selections as the document pr
         const resource = workspace.createTextResource({ title: "Map", key: { scope: "test", resource: "map", variant: "text" }, text: lines.join("\n") });
         const host = document.createElement("section");
         host.style.cssText = "width:410.5px;height:240.5px;zoom:1.25"; document.body.append(host);
-        const editor = mountTextEditor(host, workspace, resource.id), viewport = editor.viewport;
-        window.presentationFixture = { workspace, resource: resource.id, host, editor };
+        const editor = mountTextEditor(host, workspace, resource.documentId), viewport = editor.viewport;
+        window.presentationFixture = { workspace, resource: resource.documentId, host, editor };
         if (viewport.settings().minimap || host.querySelector("canvas")) throw new Error("Expected an opt-in overview.");
         viewport.configure({ minimap: true });
         editor.decorations.addProvider({ order: 0, minimap: true,
             provide: line => [{ from: line.from, to: line.to, className: "sample-ink" }] });
-        editor.view.setSelections({ expectedRevision: workspace.document(resource.id).revision, ranges: [{ anchor: 6, head: 2 }, { anchor: 9, head: 9 }], primary: 0 });
+        editor.view.setSelections({ expectedRevision: workspace.document(resource.documentId).revision, ranges: [{ anchor: 6, head: 2 }, { anchor: 9, head: 9 }], primary: 0 });
         editor.focus(); viewport.flush();
         return editor.view.getSnapshot().selectionSet;
     });
@@ -101,10 +101,10 @@ test("minimap projects comparison gaps and follows linked and independent scroll
         const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "map-review", variant: "text" }, text: lines.join("\n") });
         const host = document.createElement("section");
         host.style.width = "900px"; document.body.append(host); lines.splice(40, 0, ...Array<string>(80).fill("baseline section"));
-        const comparison = mountTextComparison(host, workspace, { working: resource.id, baseline: { buffer: TextBuffer.from(lines.join("\n")), version: "one" } }, { rowsAligned: true, settings: {
+        const comparison = mountTextComparison(host, workspace, { working: resource.documentId, baseline: { buffer: TextBuffer.from(lines.join("\n")), version: "one" } }, { rowsAligned: true, settings: {
             minimap: true, minimapLabel: line => line === null ? "Espace" : "Ligne " + line,
         } });
-        window.presentationFixture = { workspace, host, resource: resource.id, editor: comparison.panes.working, comparison };
+        window.presentationFixture = { workspace, host, resource: resource.documentId, editor: comparison.panes.working, comparison };
     });
     await page.waitForFunction(() => window.presentationFixture.editor.viewport.activity().aligned);
     const maps = page.locator(".st-minimap"), saved = maps.first(), working = maps.last();
@@ -132,25 +132,25 @@ test("minimap projects comparison gaps and follows linked and independent scroll
     });
     await page.waitForFunction(() => {
         const panes = window.presentationFixture.comparison!.panes;
-        const a = panes.working.viewport.getSnapshot(), b = panes.reference.viewport.getSnapshot();
+        const a = panes.working.viewport.getSnapshot(), b = panes.baseline.viewport.getSnapshot();
         return a.lineFrom === a.lineTo && b.lineFrom > 40 && b.lineTo < 120 && Math.abs(a.scrollTop - b.scrollTop) < 2;
     });
     const box = (await saved.boundingBox())!;
     await page.mouse.click(box.x + 5, box.y + box.height * .8);
-    await page.waitForFunction(() => { const c = window.presentationFixture.comparison!, ref = c.panes.reference.viewport.metrics(), work = c.panes.working.viewport.metrics();
+    await page.waitForFunction(() => { const c = window.presentationFixture.comparison!, ref = c.panes.baseline.viewport.metrics(), work = c.panes.working.viewport.metrics();
         return ref.firstLine > 140 && Math.abs(ref.scrollTop - work.scrollTop) < 2; });
     const independent = await page.evaluate(() => {
         const c = window.presentationFixture.comparison!; c.setRowsAligned(false); c.setScrollLinked(false);
-        const reference = c.panes.reference, doc = window.presentationFixture.workspace.document(reference.view.documentId);
+        const reference = c.panes.baseline, doc = window.presentationFixture.workspace.document(reference.view.documentId);
         reference.view.folding.setRanges(reference.view.folding.getSnapshot(), [{ id: "saved", from: 0, to: doc.buffer.offsetAt(39), collapsed: true }]);
         reference.viewport.flush(); c.panes.working.viewport.flush();
         return { workingTop: c.panes.working.viewport.getSnapshot().scrollTop, readOnly: reference.getSnapshot().readOnlyReason === "read-only", selection: reference.view.getSnapshot().selectionSet };
     });
     expect(independent.readOnly).toBe(true);
     await saved.click({ position: { x: 5, y: 1 } });
-    await page.waitForFunction(() => window.presentationFixture.comparison!.panes.reference.viewport.getSnapshot().scrollTop === 0);
+    await page.waitForFunction(() => window.presentationFixture.comparison!.panes.baseline.viewport.getSnapshot().scrollTop === 0);
     const result = await page.evaluate(() => { const c = window.presentationFixture.comparison!;
-        return { work: c.panes.working.viewport.metrics(), ref: c.panes.reference.viewport.metrics(), selection: c.panes.reference.view.getSnapshot().selectionSet }; });
+        return { work: c.panes.working.viewport.metrics(), ref: c.panes.baseline.viewport.metrics(), selection: c.panes.baseline.view.getSnapshot().selectionSet }; });
     expect(result.work.scrollTop).toBeCloseTo(independent.workingTop, 0); expect(result.work.visibleLines).toBe(160);
     expect(result.ref.visibleLines).toBe(202); expect(result.selection).toEqual(independent.selection);
 });

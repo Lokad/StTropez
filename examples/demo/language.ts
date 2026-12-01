@@ -72,16 +72,17 @@ export class DemoLanguage {
         this.getFiles = typeof files === "function" ? files : () => files;
         this.sample = sample;
         this.inventory = inventory;
-        this.diagnostics.update(this.files.map((file) => workspace.document(file.resource.id)));
+        this.diagnostics.update(this.files.map((file) => workspace.document(file.resource.documentId)));
         this.stopWorkspace = workspace.subscribe(() => {
-            if (!this.diagnostics.update(this.files.map((file) => workspace.document(file.resource.id)))) return;
+            if (!this.diagnostics.update(this.files.map((file) => workspace.document(file.resource.documentId))))
+                return;
             this.invalidate();
             if (this.active) this.schedule();
         });
     }
     filesChanged(): void {
-        this.diagnostics.update(this.files.map((file) => this.workspace.document(file.resource.id)));
-        this.scope?.setDocuments(this.files.map((file) => this.workspace.document(file.resource.id)));
+        this.diagnostics.update(this.files.map((file) => this.workspace.document(file.resource.documentId)));
+        this.scope?.setDocuments(this.files.map((file) => this.workspace.document(file.resource.documentId)));
         this.invalidate();
         if (this.active) this.schedule();
     }
@@ -152,7 +153,7 @@ export class DemoLanguage {
                 if (!this.valid(lifecycle)) throw new Error("Language startup was cancelled.");
                 const capturedProvider = config;
                 for (const file of this.files)
-                    this.workspace.setDocumentLanguage(file.resource.id, fileLanguage(config, file.name));
+                    this.workspace.setDocumentLanguage(file.resource.documentId, fileLanguage(config, file.name));
                 const resolveTarget: LspTargetResolver = async (uri, context) => {
                     const targetLifecycle = this.lifecycle;
                     const name = Object.keys(capturedProvider.documents).find(
@@ -185,7 +186,7 @@ export class DemoLanguage {
                             throw new Error("Invalid target contents.");
                         file = this.inventory.load(name, response.text);
                     }
-                    return { document: this.workspace.document(file.resource.id) };
+                    return { document: this.workspace.document(file.resource.documentId) };
                 };
                 owner = new BrowserLspWorkspace(this.workspace, {
                     connect: capturedProvider.connect,
@@ -202,7 +203,7 @@ export class DemoLanguage {
                 });
                 abort.signal.addEventListener("abort", () => owner?.dispose(), { once: true });
                 const scope = owner.createScope();
-                scope.setDocuments(this.files.map((file) => this.workspace.document(file.resource.id)));
+                scope.setDocuments(this.files.map((file) => this.workspace.document(file.resource.documentId)));
                 const folds = createLspFoldingClient(owner);
                 const stopProvider = owner.subscribe(() => {
                     const connection = owner!.getSnapshot();
@@ -254,7 +255,7 @@ export class DemoLanguage {
             lifecycle = this.lifecycle;
         if (!config || !this.valid(lifecycle) || !this.files.includes(file))
             throw new Error("The language service is unavailable.");
-        const uri = this.workspace.document(file.resource.id).language!.uri;
+        const uri = this.workspace.document(file.resource.documentId).language!.uri;
         for (const kind of ["syntactic", "semantic"] as const) {
             const reply = await session.request("sttropez/diagnostics", { uri, kind });
             if (reply.status === "failed") throw reply.error;
@@ -276,13 +277,13 @@ export class DemoLanguage {
             await scope.flush();
             if (!current()) return;
             const project = scope.captureProject(),
-                documents = this.files.map((file) => this.workspace.document(file.resource.id)),
+                documents = this.files.map((file) => this.workspace.document(file.resource.documentId)),
                 results: DemoDiagnostic[] = [];
             // Any source or inventory change invalidates this generation. Check the request's
             // target at each await, then all bindings once before publishing the project result.
             const capturesCurrent = () => current() && [...project.values()].every((capture) => capture.isCurrent());
             for (const file of this.files) {
-                const document = this.workspace.document(file.resource.id),
+                const document = this.workspace.document(file.resource.documentId),
                     syntax = this.diagnostics.syntax(document);
                 const uri = document.language!.uri,
                     capture = project.get(uri)!;
@@ -309,13 +310,15 @@ export class DemoLanguage {
                             throw new Error("TypeScript diagnostic is outside its captured file.");
                         const related = (value.relatedInformation ?? []).map((info) => {
                             const target = project.get(info.location.uri),
-                                file = this.files.find((file) => file.resource.id === target?.document.documentId);
+                                file = this.files.find(
+                                    (file) => file.resource.documentId === target?.document.documentId
+                                );
                             let placed: DemoDiagnostic["related"][number]["target"] = null;
                             if (target && file) {
                                 try {
                                     const offsets = lspRangeOffsets(target.index, info.location.range);
                                     placed = Object.freeze({
-                                        documentId: file.resource.id,
+                                        documentId: file.resource.documentId,
                                         revision: target.document.revision,
                                         ...offsets
                                     });
@@ -338,7 +341,7 @@ export class DemoLanguage {
                         items.push(
                             Object.freeze({
                                 ...value,
-                                documentId: file.resource.id,
+                                documentId: file.resource.documentId,
                                 name: file.name,
                                 revision: capture.document.revision,
                                 from: value.from,
@@ -389,7 +392,7 @@ export class DemoLanguage {
         if (this.config) void this.remove(this.config);
         this.config = undefined;
         this.suspend();
-        for (const file of this.files) this.workspace.setDocumentLanguage(file.resource.id, null);
+        for (const file of this.files) this.workspace.setDocumentLanguage(file.resource.documentId, null);
     }
     private remove(config: DemoProvider): Promise<void> {
         return config.close();

@@ -7,7 +7,7 @@ import type { DocumentChange, TextEdit } from "../src/index.ts";
 
 function fixture() {
     const workspace = new Workspace();
-    const documentId = workspace.createTextResource({ title: "Sample", key: { scope: "demo", resource: "sample", variant: "working" }, text: "abc" }).id;
+    const documentId = workspace.createTextResource({ title: "Sample", key: { scope: "demo", resource: "sample", variant: "working" }, text: "abc" }).documentId;
         return { workspace, documentId };
 }
 
@@ -52,41 +52,41 @@ test("URI lookup selects one visible ready document and release belongs to its c
     workspace.createTextResource({ title: "Preview", key: key("internal"), text: "copy", ...options, visibility: "internal" });
     const loading = workspace.createTextResource({ title: "Loading", key: key("loading"), ...options });
     const events: string[] = [];
-    const watch = (id: typeof first.id) => workspace.onDocumentChange(id, change => events.push(change.kind),
+    const watch = (id: typeof first.documentId) => workspace.onDocumentChange(id, change => events.push(change.kind),
         after => { events.push("released " + id); after(() => events.push("after " + id)); });
-    const stop = watch(first.id);
-    const stopLoading = watch(loading.id);
-    const unsubscribe = watch(first.id);
+    const stop = watch(first.documentId);
+    const stopLoading = watch(loading.documentId);
+    const unsubscribe = watch(first.documentId);
     unsubscribe();
-    assert.equal(workspace.documentForUri(language.uri), workspace.document(first.id));
+    assert.equal(workspace.documentForUri(language.uri), workspace.document(first.documentId));
     assert.equal(workspace.documentForUri("project:a/b"), undefined);
     const second = workspace.createTextResource({ title: "Peer", key: key("peer"), text: "two", ...options });
     assert.equal(workspace.documentForUri(language.uri), undefined);
-    workspace.setDocumentLanguage(second.id, null);
-    assert.equal(workspace.documentForUri(language.uri)?.id, first.id);
-    const view = workspace.createDocumentView(first.id);
-    workspace.replaceText(first.id, "edited", { expectedRevision: "latest", origin: "host", history: "record" });
-    assert.throws(() => workspace.release(first.id, { releaseLanguageUri: true }), /discard/);
-    assert.equal(workspace.documentForUri(language.uri)?.id, first.id);
-    workspace.release(first.id, { discard: true, releaseLanguageUri: true });
+    workspace.setDocumentLanguage(second.documentId, null);
+    assert.equal(workspace.documentForUri(language.uri)?.documentId, first.documentId);
+    const view = workspace.createDocumentView(first.documentId);
+    workspace.replaceText(first.documentId, "edited", { expectedRevision: "latest", origin: "host", history: "record" });
+    assert.throws(() => workspace.release(first.documentId, { releaseLanguageUri: true }), /discard/);
+    assert.equal(workspace.documentForUri(language.uri)?.documentId, first.documentId);
+    workspace.release(first.documentId, { discard: true, releaseLanguageUri: true });
     assert.equal(workspace.documentForUri(language.uri), undefined);
-    assert.equal(workspace.document(first.id).text(), "edited");
-    workspace.setDocumentLanguage(second.id, language);
-    assert.equal(workspace.documentForUri(language.uri)?.id, second.id);
+    assert.equal(workspace.document(first.documentId).text(), "edited");
+    workspace.setDocumentLanguage(second.documentId, language);
+    assert.equal(workspace.documentForUri(language.uri)?.documentId, second.documentId);
     assert.deepEqual(events, ["replace"]);
     view.dispose();
     await Promise.resolve();
-    assert.equal(workspace.documentForUri(language.uri)?.id, second.id);
-    workspace.setDocumentLanguage(second.id, null);
+    assert.equal(workspace.documentForUri(language.uri)?.documentId, second.documentId);
+    workspace.setDocumentLanguage(second.documentId, null);
     const replacement = workspace.createTextResource({ title: "Reopened", key: key("work"), text: "new", ...options });
-    assert.equal(workspace.documentForUri(language.uri)?.id, replacement.id);
-    workspace.replaceText(replacement.id, "fresh", { expectedRevision: "latest", origin: "host", history: "record" });
+    assert.equal(workspace.documentForUri(language.uri)?.documentId, replacement.documentId);
+    workspace.replaceText(replacement.documentId, "fresh", { expectedRevision: "latest", origin: "host", history: "record" });
     await Promise.resolve();
-    workspace.release(loading.id);
+    workspace.release(loading.documentId);
     stopLoading();
     await Promise.resolve();
-    assert.deepEqual(events, ["replace", "released " + first.id, "after " + first.id,
-        "released " + loading.id]);
+    assert.deepEqual(events, ["replace", "released " + first.documentId, "after " + first.documentId,
+        "released " + loading.documentId]);
     stop();
 });
 
@@ -124,7 +124,7 @@ test("forwarded transactions and history send the two distant changes and keep i
     }, { ...options, expectedRevision: before.revision, history: "record" });
     assert.ok(result.status === "done");
     const forward = [{ from: 0, to: 0, insert: "[" }, { from: body.length, to: body.length, insert: "]" }];
-    const peer = workspace.createTextResource({ title: "Peer", key: { scope: "fixture", resource: "peer", variant: "working" }, text: body }).id;
+    const peer = workspace.createTextResource({ title: "Peer", key: { scope: "fixture", resource: "peer", variant: "working" }, text: body }).documentId;
     const replay = (expected: typeof forward) => {
         const current = workspace.document(documentId), reads = bufferReads(current.buffer).sliceUnits, edits = current.change!.edits;
         assert.ok(bufferReads(current.buffer).sliceUnits - reads < 32);
@@ -173,7 +173,7 @@ test("forwarded edits keep surrogate pairs and CRLF together in both coordinate 
 test("a branching follow-up loop stops without discarding independent notifications or later edits", async () => {
     const errors: unknown[] = [];
     const workspace = new Workspace({ onListenerError: error => { errors.push(error); throw new Error("reporter failed"); } });
-    const id = workspace.createTextResource({ title: "Loop", key: { scope: "demo", resource: "loop", variant: "working" }, text: "" }).id;
+    const id = workspace.createTextResource({ title: "Loop", key: { scope: "demo", resource: "loop", variant: "working" }, text: "" }).documentId;
     const append = (source: string) => workspace.edit({ documentId: id, expectedRevision: workspace.document(id).revision,
         edits: [{ from: 0, to: 0, insert: "x" }], origin: "host", source });
     let writes = 0, independent = 0;
@@ -278,7 +278,7 @@ test("scoped publication defers inventory traversal until the coarse snapshot is
     };
     try {
         let applied = false;
-        const publication = visits(() => { applied = workspace.replaceText(files[0]!.id, "after", { expectedRevision: 0, origin: "human", history: "record" }).status === "done"; });
+        const publication = visits(() => { applied = workspace.replaceText(files[0]!.documentId, "after", { expectedRevision: 0, origin: "human", history: "record" }).status === "done"; });
         const capture = visits(() => { after = workspace.getSnapshot(); }), repeated = visits(() => { workspace.getSnapshot(); });
         t.diagnostic(JSON.stringify({ publication, capture, repeated }));
         assert.equal(applied, true); assert.equal(notifications, 1);
@@ -289,7 +289,7 @@ test("scoped publication defers inventory traversal until the coarse snapshot is
         assert.equal(before.resources[0]!.dirty, false); assert.equal(after.resources[0]!.dirty, true);
         assert.equal(after.resources[1], before.resources[1]);
         for (const value of [after, after.resources, after.documents]) assert.ok(Object.isFrozen(value));
-        workspace.release(files[0]!.id, { discard: true });
+        workspace.release(files[0]!.documentId, { discard: true });
         assert.equal(notifications, 2); assert.equal(workspace.getSnapshot().resources.length, files.length - 1);
         assert.equal(after.resources.length, files.length); assert.equal(after.resources[0]!.state, "ready");
     } finally { stop(); }

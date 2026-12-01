@@ -26,8 +26,8 @@ export function documentColorsPanelModel(tools: DocumentColorsPanelTools, s: Doc
             choices: s.choices, change: (index: number) => s.choices[index]?.select({ review: true }) },
         apply: { label: "Apply captured color", reviewKey: s.reviewKey, disabled: !s.canApply || s.pending, invoke: () => s.apply?.() },
         edits: { label: "Proposed color edits", items: s.edits },
-        changed: { visible: s.changed !== null, reviewKey: s.changed?.document, label: s.changed ? `Open color changes in ${s.changed.title}` : "Open color changes", disabled: s.pending || s.view !== null,
-            invoke: () => { if (s.changed) tools.openChanged(s.changed.document); } },
+        changed: { visible: s.changed !== null, reviewKey: s.changed?.documentId, label: s.changed ? `Open color changes in ${s.changed.title}` : "Open color changes", disabled: s.pending || s.view !== null,
+            invoke: () => { if (s.changed) tools.openChanged(s.changed.documentId); } },
     } as const;
 }
 export function mountDocumentColorsPanel(host: HTMLElement, tools: HostDocumentColors): () => void {

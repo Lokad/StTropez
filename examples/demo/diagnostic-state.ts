@@ -17,7 +17,11 @@ export type DemoDiagnostic = LspDiagnostic &
     }>;
 type Entry = { document: DocumentSnapshot; syntax?: readonly DemoDiagnostic[] };
 const same = (a: DocumentSnapshot, b: DocumentSnapshot) =>
-    a.id === b.id && a.key === b.key && a.language === b.language && a.revision === b.revision && a.buffer === b.buffer;
+    a.documentId === b.documentId &&
+    a.key === b.key &&
+    a.language === b.language &&
+    a.revision === b.revision &&
+    a.buffer === b.buffer;
 
 /** Example-owned presentation and syntax cache. Mapped messages are not fresh provider authority. */
 export class DemoDiagnosticState {
@@ -30,12 +34,12 @@ export class DemoDiagnosticState {
         if (
             documents.length === this.documents.size &&
             documents.every((document) => {
-                const old = this.documents.get(document.id);
+                const old = this.documents.get(document.documentId);
                 return old && same(old.document, document);
             })
         )
             return false;
-        const next = new Map<DocumentId, Entry>(documents.map((document) => [document.id, { document }]));
+        const next = new Map<DocumentId, Entry>(documents.map((document) => [document.documentId, { document }]));
         const moved = (target: Location): Location | undefined => {
             const before = this.documents.get(target.documentId)?.document,
                 after = next.get(target.documentId)?.document;
@@ -43,7 +47,7 @@ export class DemoDiagnosticState {
                 !before ||
                 !after ||
                 before.key !== after.key ||
-                before.id !== after.id ||
+                before.documentId !== after.documentId ||
                 before.language !== after.language ||
                 before.revision !== target.revision
             )
@@ -121,18 +125,18 @@ export class DemoDiagnosticState {
         return true;
     }
     syntax(document: DocumentSnapshot): readonly DemoDiagnostic[] | undefined {
-        const entry = this.documents.get(document.id);
+        const entry = this.documents.get(document.documentId);
         return entry && same(entry.document, document) ? entry.syntax : undefined;
     }
     acceptSyntax(document: DocumentSnapshot, items: readonly DemoDiagnostic[]): void {
-        const entry = this.documents.get(document.id);
+        const entry = this.documents.get(document.documentId);
         if (entry && same(entry.document, document)) entry.syntax = Object.freeze([...items]);
     }
     accept(documents: readonly DocumentSnapshot[], items: readonly DemoDiagnostic[]): boolean {
         if (
             documents.length !== this.documents.size ||
             documents.some((document) => {
-                const current = this.documents.get(document.id);
+                const current = this.documents.get(document.documentId);
                 return !current || !same(current.document, document);
             })
         )

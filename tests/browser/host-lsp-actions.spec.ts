@@ -176,7 +176,7 @@ test.describe(`plain LSP code actions`, () => {
         const result = await page.evaluate(() => window.hostFixture.snapshot().bindings.actions.state.choices[1]!.select());
         const companion = before.bindings.navigation.companion!;
         const primary = before.bindings.views.find(view => view.id === "primary")!.documentId;
-        expect(result.status === "done" && result.value.map(change => change.document).sort())
+        expect(result.status === "done" && result.value.map(change => change.documentId).sort())
             .toEqual([primary, companion].sort());
         await exact(page, marker + raw);
         expect((await snapshot(page)).bindings.comparison!.baseline).toEqual(baseline);

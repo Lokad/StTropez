@@ -61,7 +61,7 @@ export async function benchmarkModel() {
             title: id,
             key: { scope: "bench", resource: id, variant: "working" },
             text: oracle
-        }).id;
+        }).documentId;
         const samples = [],
             roots = [];
         let notifications = 0;
@@ -150,10 +150,10 @@ export async function benchmarkModel() {
             /** @param {string} value */
             const write = (value) =>
                 workspace.edit({
-                    documentId: source.id,
-                    expectedRevision: workspace.document(source.id).revision,
+                    documentId: source.documentId,
+                    expectedRevision: workspace.document(source.documentId).revision,
                     origin: "human",
-                    edits: [{ from: 0, to: workspace.document(source.id).buffer.length, insert: value }]
+                    edits: [{ from: 0, to: workspace.document(source.documentId).buffer.length, insert: value }]
                 });
             write("dirty");
             const metadata = source.metadata.getSnapshot(),
@@ -166,8 +166,8 @@ export async function benchmarkModel() {
             others.forEach((other) => other.subscribe(() => unrelatedCalls++));
             source.metadata.subscribe(() => metadataCalls++);
             for (let index = 0; index < views; index++) {
-                workspace.observeDocument(source.id).subscribe(() => viewCalls++);
-                workspace.createDocumentView(source.id).subscribe(() => selectionCalls++);
+                workspace.observeDocument(source.documentId).subscribe(() => viewCalls++);
+                workspace.createDocumentView(source.documentId).subscribe(() => selectionCalls++);
             }
             workspace.subscribe(() => coarseCalls++);
             const samples = [];

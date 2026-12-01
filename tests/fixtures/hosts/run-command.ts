@@ -13,12 +13,12 @@ export async function runWithResources<R>(
     workspace: Workspace, source: TextResourceHandle, form: ConfigurationSave, settings: RunSettings,
     submit: (input: RunSubmission) => Promise<R>,
 ): Promise<R> {
-    const document = workspace.document(source.id);
+    const document = workspace.document(source.documentId);
     const { value, revision, serverVersion } = form.values.getSnapshot();
-    const lease = workspace.acquire(source.id);
+    const lease = workspace.acquire(source.documentId);
     try {
         return await submit(Object.freeze({
-            source: Object.freeze({ id: source.id, revision: document.revision, value: document.text(),
+            source: Object.freeze({ id: source.documentId, revision: document.revision, value: document.text(),
                 serverVersion: source.metadata.getSnapshot().serverVersion }),
             configuration: Object.freeze({ id: form.id, value, revision, serverVersion }),
             settings: Object.freeze({ mode: settings.mode }),

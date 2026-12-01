@@ -50,7 +50,7 @@ function mount(step: KeyboardStep) {
         title: "Sample",
         text: step.seed ?? ""
     });
-    const editor = mountTextEditor(pane, workspace, file.id, {
+    const editor = mountTextEditor(pane, workspace, file.documentId, {
         ariaLabel: "Sample editor",
         settings: {
             language: {
@@ -62,7 +62,10 @@ function mount(step: KeyboardStep) {
         }
     });
     const [anchor, head] = step.selection ?? [0, 0];
-    editor.view.setSelection({ expectedRevision: workspace.document(file.id).revision, selection: { anchor, head } });
+    editor.view.setSelection({
+        expectedRevision: workspace.document(file.documentId).revision,
+        selection: { anchor, head }
+    });
     plain.value = step.plain === "compare" ? (step.seed ?? "") : "";
     plain.setSelectionRange(anchor, head);
     element("plain-label").hidden = element("focus-controls").hidden = !step.plain;
@@ -90,7 +93,7 @@ function mount(step: KeyboardStep) {
         const selection = editor.view.getSnapshot().selection;
         const backwards = plain.selectionDirection === "backward";
         return {
-            text: workspace.document(file.id).text(),
+            text: workspace.document(file.documentId).text(),
             anchor: selection.anchor,
             head: selection.head,
             folded: editor.view.folding.getSnapshot().index.collapsedCount > 0,

@@ -83,13 +83,13 @@ export class ViewBindings {
             scope.defer(() => { if (this.reviewStatus === status) this.reviewStatus = undefined; status.remove(); });
             const publication = this.controller.comparisonReference.getSnapshot(), baseline = publication.baseline;
             this.referenceGeneration = publication.generation;
-            const view = this.retainedView("comparison", this.controller.source.id);
+            const view = this.retainedView("comparison", this.controller.source.documentId);
             const presentation = new EditingPresentation(), referencePresentation = new EditingPresentation();
             const review = mountTextComparison(host, this.controller.workspace, { working: view, baseline }, { ariaLabel: "Source review", requestLine: linePrompt(host.ownerDocument) });
             this.review = review;
             scope.defer(() => { if (this.review === review) this.review = undefined; review.dispose(); });
             host.addEventListener(editRefusedEvent, event => {
-                status.textContent = event.target === review.panes.reference.element ? "The comparison reference is read-only." : "This source is read-only.";
+                status.textContent = event.target === review.panes.baseline.element ? "The comparison reference is read-only." : "This source is read-only.";
             }, { signal: listeners.signal });
             const pane = this.controller.panes.primary, target = pane.getSnapshot();
             scope.defer(pane.subscribe(() => {
@@ -97,7 +97,7 @@ export class ViewBindings {
             }));
             this.attachTools(scope, "comparison", review.panes.working, presentation);
             scope.defer(() => referencePresentation.clear());
-            const reference = review.panes.reference;
+            const reference = review.panes.baseline;
             reference.decorations.addProvider({ order: 0, provide: referencePresentation.decorate });
             scope.defer(this.language.attachReference("reference", reference, referencePresentation, () => review.controller.getSnapshot().baseline));
             const state = this.states.get("comparison")?.get(view.documentId);
@@ -120,7 +120,7 @@ export class ViewBindings {
         scope.defer(() => { events.abort(); if (this.commandSource === editor) this.commandSource = undefined; });
         scope.defer(registerCommandPalette(editor));
         scope.defer(editor.commands.register({ id: "source.save", label: "Save source",
-            enabled: () => pane.getSnapshot() === target && target.documentId === this.controller.source.id, run: () => this.controller.save() },
+            enabled: () => pane.getSnapshot() === target && target.documentId === this.controller.source.documentId, run: () => this.controller.save() },
             { keys: ["Mod+s"], shared: true, repeat: false }).dispose);
     }
     private beginReference(kind: "refresh" | "accept"): void {
@@ -219,7 +219,7 @@ export class ViewBindings {
         this.signature = new HostSignatureTools(canCapture, this.hover, lsp.signature, reconnectProvider);
         this.tools = [this.language, this.signature, this.domain, this.navigation, this.project,
             this.rename, this.actions, this.links, this.colors];
-        this.stopInputCapture = controller.registerInputCaptureGuard(() => !this.tablePaste.hasPendingInput(controller.source.id) && this.review?.panes.working.activity().input !== "host-insertion"
+        this.stopInputCapture = controller.registerInputCaptureGuard(() => !this.tablePaste.hasPendingInput(controller.source.documentId) && this.review?.panes.working.activity().input !== "host-insertion"
             && ![...this.mounted.values()].some(value => value.editor.activity().input === "host-insertion"));
         this.stopDocumentCleanup = controller.registerDetachedDocumentCleanup(documentId => {
             if ([...this.mounted.values()].some(value => value.documentId === documentId) || this.review?.panes.working.view.documentId === documentId) return;
@@ -285,7 +285,7 @@ export class ViewBindings {
                 const editor = mountTextEditor(host, workspace, view, { ariaLabel, requestLine: linePrompt(host.ownerDocument) });
                 scope.defer(editor.dispose);
                 this.attachTools(scope, id, editor, presentation);
-                const original = this.controller.source.id;
+                const original = this.controller.source.documentId;
                 if (id === "secondary" && documentId !== original) {
                     const bar = host.ownerDocument.createElement("div"), title = host.ownerDocument.createElement("strong");
                     const back = host.ownerDocument.createElement("button"), note = host.ownerDocument.createElement("span");
@@ -353,9 +353,9 @@ export class ViewBindings {
             viewId: this.review!.panes.working.view.id, foldGeneration: this.review!.panes.working.view.folding.getSnapshot().generation, selection: this.review!.panes.working.view.getSnapshot().selection, selectionSet: this.review!.panes.working.view.getSnapshot().selectionSet,
             baseline: comparison.baseline && { version: comparison.baseline.version, epoch: comparison.baseline.epoch, length: comparison.baseline.buffer.length },
             hunks: comparison.hunks.length, pending: this.reviewTickets.map(ticket => ({ kind: ticket.kind, revision: ticket.capture.working.revision, current: ticket.isCurrent() })),
-            result: this.reviewResult, work: this.review!.metrics(), input: this.review!.panes.working.metrics(), referenceInput: this.review!.panes.reference.metrics(),
+            result: this.reviewResult, work: this.review!.metrics(), input: this.review!.panes.working.metrics(), referenceInput: this.review!.panes.baseline.metrics(),
             discards: this.discardTickets.map(({ ticket, variantGeneration }) => ({ revision: ticket.capture.working.revision, current: ticket.isCurrent() && this.controller.variants.state.getSnapshot().generation === variantGeneration })),
-            workingViewport: this.review!.panes.working.viewport.metrics(), referenceViewport: this.review!.panes.reference.viewport.metrics() } : null,
+            workingViewport: this.review!.panes.working.viewport.metrics(), referenceViewport: this.review!.panes.baseline.viewport.metrics() } : null,
         views: [...this.mounted].map(([id, { editor, documentId }]) => ({ id, documentId, viewId: editor.view.id, foldGeneration: editor.view.folding.getSnapshot().generation,
             selection: editor.view.getSnapshot().selection, selectionSet: editor.view.getSnapshot().selectionSet, focused: editor.getSnapshot().focused, metrics: { ...editor.metrics(), viewport: editor.viewport.metrics() } })) }; }
 }

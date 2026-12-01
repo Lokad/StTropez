@@ -20,7 +20,7 @@ export function openFile() {
         uri: "project:source.ts",
         languageId: "typescript",
     });
-    return { workspace, source, view: workspace.createDocumentView(source.id) };
+    return { workspace, source, view: workspace.createDocumentView(source.documentId) };
 }
 ```
 
@@ -29,7 +29,7 @@ export function openFile() {
 ### Identities and snapshots
 
 A resource key groups scope, resource and variant. Reopening a released key gives it a new `DocumentId`.
-Use the handle’s `id` to edit, read metadata, acquire a lease or release the resource.
+Use the handle’s `documentId` to edit, read metadata, acquire a lease or release the resource.
 Across awaits, keep the issuing document id and revision. Views of one document share text and history.
 Local revision tracks edits. Server version identifies the saved baseline.
 
@@ -173,7 +173,7 @@ history through it in every participant.
 
 ### Loading and resource lifetime
 
-Call `workspace.beginLoad(documentId)` before starting a read. Complete it with `accept({ value, serverVersion })`
+Call `workspace.beginLoad(documentId)` before starting a read. Complete it with `accept({ text, serverVersion })`
 or `fail(message)`. Call `dispose()` to abandon it and restore the previous state. A superseded read releases
 its lease immediately and ignores late replies. Acceptance resets selections, folds and linked history.
 
@@ -306,7 +306,7 @@ export function forwardEdits(workspace: Workspace, uri: string,
     send: (revision: number, edits: readonly TextEdit[]) => void, close: () => void) {
     const document = workspace.documentForUri(uri);
     if (!document) return;
-    return workspace.onDocumentChange(document.id, (change, afterDelivery) => {
+    return workspace.onDocumentChange(document.documentId, (change, afterDelivery) => {
         if (change.source === "peer") return;
         afterDelivery(() => send(change.previousRevision, change.edits));
     }, afterDelivery => afterDelivery(close));

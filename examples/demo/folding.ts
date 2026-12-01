@@ -41,9 +41,9 @@ export function demoFolds(project: DemoProject): FoldDiscovery | typeof outlineF
             }));
         if (signal.aborted || client !== language.foldingClient) throw new Error("Folding discovery cancelled.");
         // Startup assigns the language URI after the editor can already request folds.
-        const bound = project.workspace.document(document.id);
+        const bound = project.workspace.document(document.documentId);
         if (
-            bound.id !== document.id ||
+            bound.documentId !== document.documentId ||
             bound.buffer !== document.buffer ||
             bound.revision !== document.revision ||
             (document.language !== null && bound.language !== document.language)

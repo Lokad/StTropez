@@ -17,7 +17,7 @@ export function editorSettled(editor: TextEditor): boolean {
 }
 
 export function comparisonSettled(comparison: TextComparison): boolean {
-    const work = comparison.metrics(), reference = comparison.panes.reference;
+    const work = comparison.metrics(), reference = comparison.panes.baseline;
     if (work.alignment.status === "failed") throw new Error(work.alignment.failure);
     if (work.disposed || comparison.controller.getSnapshot().status !== "ready" || work.alignment.pending || work.pendingScroll
         || !editorSettled(reference) || !editorSettled(comparison.panes.working)) return false;

@@ -91,7 +91,7 @@ test("public input recovery reaches retained listeners inside a closed root befo
                 node.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
                 node.value = "é";
                 f.editor.dispose();
-                return { name: inputConflictEvent, received, inside, outside, states, documentId: f.source.id, revision: f.workspace.document(f.source.id).revision };
+                return { name: inputConflictEvent, received, inside, outside, states, documentId: f.source.documentId, revision: f.workspace.document(f.source.documentId).revision };
             } finally { listeners.abort(); }
         });
         expect(result.states).toEqual([

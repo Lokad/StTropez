@@ -20,7 +20,7 @@ test("a saved color action cannot open or displace a picker after editing and Un
         });
         const host = document.body.appendChild(document.createElement("main"));
         host.style.height = "220px";
-        const editor = mountTextEditor(host, workspace, file.id, { ariaLabel: "Colors" });
+        const editor = mountTextEditor(host, workspace, file.documentId, { ariaLabel: "Colors" });
         const provider = new BrowserLspWorkspace(workspace, {
             connect: signal => openWebSocketTransport("ws://" + location.host + "/lsp-fixture", { signal }),
         });
@@ -68,7 +68,7 @@ test("definition lookup uses its attached scope and recovers from a refused moun
             languageId: "generic",
         });
         const host = document.createElement("main"); host.style.height = "240px"; document.body.append(host);
-        const editor = mountTextEditor(host, workspace, source.id);
+        const editor = mountTextEditor(host, workspace, source.documentId);
         const connect = (signal: AbortSignal) => openWebSocketTransport("ws://" + location.host + "/lsp-fixture", { signal });
         const provider = new BrowserLspWorkspace(workspace, { maxScopes: 1, connect });
         const ownership = () => { const { leases, subscriptions } = workspace.metrics(); return { leases, subscriptions }; };
@@ -91,7 +91,7 @@ test("definition lookup uses its attached scope and recovers from a refused moun
                         cancelLookup = false;
                         navigation.cancel();
                     }
-                    return [workspace.document(source.id)];
+                    return [workspace.document(source.documentId)];
                 },
             prepare() { prepared++; return undefined; },
         });
@@ -155,19 +155,19 @@ test("location jumps stay in the issuing split and recheck a delayed cross-file 
             });
         }
         const local = file("local"), other = file("other");
-        function pane(id: typeof local.id) {
+        function pane(id: typeof local.documentId) {
             const host = document.body.appendChild(document.createElement("main"));
             host.style.height = "160px";
             return mountTextEditor(host, workspace, id);
         }
-        const sibling = pane(local.id), source = pane(local.id), destination = pane(other.id);
+        const sibling = pane(local.documentId), source = pane(local.documentId), destination = pane(other.documentId);
         const provider = new BrowserLspWorkspace(workspace, {
             connect: signal => openWebSocketTransport("ws://" + location.host + "/lsp-fixture", { signal }),
         });
         const history = createNavigationHistory(workspace);
         let release: (() => void) | undefined, calls = 0;
         const attachment = attachEditorLanguage(source, provider, {
-            ...disabled, documents: () => [workspace.document(local.id), workspace.document(other.id)],
+            ...disabled, documents: () => [workspace.document(local.documentId), workspace.document(other.documentId)],
             navigation: { history, openDocument() {
                 calls++;
                 return new Promise<typeof source>(resolve => { release = () => resolve(destination); });
@@ -212,7 +212,7 @@ test("signature help can release focus to a host field and recover from a refuse
         });
         const host = document.createElement("main"), field = document.createElement("input");
         host.style.height = "240px"; field.setAttribute("aria-label", "Host field"); document.body.append(host, field);
-        const editor = mountTextEditor(host, workspace, source.id, { ariaLabel: "Source" });
+        const editor = mountTextEditor(host, workspace, source.documentId, { ariaLabel: "Source" });
         const caret = text.indexOf(")"); editor.view.setSelection({ expectedRevision: 0, selection: { anchor: caret, head: caret } }); editor.focus();
         const connect = (signal: AbortSignal) => openWebSocketTransport("ws://" + location.host + "/lsp-fixture", { signal });
         const provider = new BrowserLspWorkspace(workspace, { connect, maxScopes: 1 });
@@ -279,7 +279,7 @@ isolatedTest("a read-only pane can inspect links and refuses completion on the s
         await provider!.connect();
         const epoch = provider!.getSnapshot().epoch;
         const host = document.createElement("div"); document.body.append(host);
-        const second = mountTextEditor(host, workspace, source.id, { readOnly: true });
+        const second = mountTextEditor(host, workspace, source.documentId, { readOnly: true });
         try {
             const language = attachEditorLanguage(second, provider!, { ...disabled,
                 links: { paint: false }, completion: { control: true }, codeActions: { control: true }, serverCommands: {},

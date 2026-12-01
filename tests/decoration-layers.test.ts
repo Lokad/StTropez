@@ -6,7 +6,7 @@ import { createDecorationLayers } from "../src/browser/decoration-layers.ts";
 test("a failing decoration provider leaves the other layers and the last valid ranges visible", () => {
     const errors: unknown[] = [];
     const workspace = new Workspace({ onListenerError: error => { errors.push(error); throw error; } });
-    const id = workspace.createTextResource({ title: "Layers", key: { scope: "test", resource: "layers", variant: "text" }, text: "abc" }).id;
+    const id = workspace.createTextResource({ title: "Layers", key: { scope: "test", resource: "layers", variant: "text" }, text: "abc" }).documentId;
     const layers = createDecorationLayers(() => workspace.document(id), () => {}, () => true, workspace.createNotificationScope());
     const line = { documentId: id, revision: 0, line: 0, lineStart: 0, from: 0, to: 3, text: "abc" };
     const range = { from: 0, to: 1, className: "token keyword" };
@@ -25,7 +25,7 @@ test("a failing decoration provider leaves the other layers and the last valid r
 
 test("point labels at replacement boundaries survive clipping and later edits", () => {
     const workspace = new Workspace();
-    const id = workspace.createTextResource({ title: "Labels", key: { scope: "test", resource: "labels", variant: "text" }, text: "0123456789".repeat(4) }).id;
+    const id = workspace.createTextResource({ title: "Labels", key: { scope: "test", resource: "labels", variant: "text" }, text: "0123456789".repeat(4) }).documentId;
     const layers = createDecorationLayers(() => workspace.document(id), () => {}, () => true);
     workspace.onDocumentChange(id, change => { layers.advance(change); });
     const labels = layers.handle.add({ order: 1 });

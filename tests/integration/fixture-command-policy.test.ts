@@ -58,8 +58,8 @@ test("project expiry before registration prevents dispatch and expiry during reg
         uri: "generic:source",
         languageId: "generic",
     });
-    const document = f.workspace.document(source.id);
-    const input = { kind: "register" as const, documents: [{ document: document.id, revision: document.revision, length: 3 }], delay: 0 };
+    const document = f.workspace.document(source.documentId);
+    const input = { kind: "register" as const, documents: [{ document: document.documentId, revision: document.revision, length: 3 }], delay: 0 };
     let current = true;
     const request = { snapshots: () => [document], isCurrent: () => current, review: async () => ({ applied: false }) };
     const expired = assert.rejects(client.run(input, request), error => error instanceof RpcError && error.code === -32801);

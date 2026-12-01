@@ -8,7 +8,7 @@ import type { FindHost } from "../src/browser/find.ts";
 
 test("controller and workspace notifications reject writes and defer cancellation through nested delivery", async t => {
     const errors: unknown[] = [], workspace = new Workspace({ onListenerError: error => errors.push(error) });
-    const documentId = workspace.createTextResource({ title: "Source", key: { scope: "find", resource: "notifications", variant: "working" }, text: "cat" }).id;
+    const documentId = workspace.createTextResource({ title: "Source", key: { scope: "find", resource: "notifications", variant: "working" }, text: "cat" }).documentId;
     const view = workspace.createDocumentView(documentId), tasks = new Map<number, () => void>();
     let serial = 0;
     const owner = Object.assign(new EventTarget(), { defaultView: { performance,
@@ -20,7 +20,7 @@ test("controller and workspace notifications reject writes and defer cancellatio
     const find = findForView(workspace, editor);
     observe.mock.restore();
     const comparison = compareText(workspace, documentId, { buffer: TextBuffer.from("cat"), version: "one" });
-    const other = new Workspace(), independent = other.createTextResource({ title: "Other", key: { scope: "find", resource: "other", variant: "working" }, text: "a" }).id;
+    const other = new Workspace(), independent = other.createTextResource({ title: "Other", key: { scope: "find", resource: "other", variant: "working" }, text: "a" }).documentId;
     const write = () => workspace.edit({ documentId, expectedRevision: workspace.document(documentId).revision, origin: "human", edits: [{ from: 0, to: 0, insert: "x" }] });
     const rejected: string[] = [], attempt = (name: string, command: () => unknown) => { try { command(); } catch (error) { if (error instanceof Error && /Reentrant mutation/.test(error.message)) rejected.push(name); else errors.push(error); } };
     let attempted = false;
@@ -53,7 +53,7 @@ test("controller and workspace notifications reject writes and defer cancellatio
 });
 
 test("changing whole-word mode excludes selected substring matches", () => {
-    const workspace = new Workspace(), original = "cat scatter cat_ cat", documentId = workspace.createTextResource({ title: "Source", key: { scope: "find", resource: "options", variant: "working" }, text: original }).id;
+    const workspace = new Workspace(), original = "cat scatter cat_ cat", documentId = workspace.createTextResource({ title: "Source", key: { scope: "find", resource: "options", variant: "working" }, text: original }).documentId;
     const view = workspace.createDocumentView(documentId);
     const tasks = new Map<number, () => void>(); let serial = 0, focused = 0;
     const owner = Object.assign(new EventTarget(), { defaultView: { performance,
@@ -91,7 +91,7 @@ test("changing whole-word mode excludes selected substring matches", () => {
 
 for (const lifetime of ["destroyed", "view-disposed"] as const) for (const composing of [false, true])
     test(`current replacement stays inert after ${lifetime} with composition ${composing}`, async t => {
-        const workspace = new Workspace(), documentId = workspace.createTextResource({ title: "Source", key: { scope: "find", resource: "source", variant: "working" }, text: "sample sample" }).id;
+        const workspace = new Workspace(), documentId = workspace.createTextResource({ title: "Source", key: { scope: "find", resource: "source", variant: "working" }, text: "sample sample" }).documentId;
         const view = workspace.createDocumentView(documentId, { anchor: 0, head: 6 });
         const owner = Object.assign(new EventTarget(), { defaultView: { setTimeout: (work: () => void, delay: number) => Number(setTimeout(work, delay)), clearTimeout, performance } });
         // This headless facade exercises controller ownership and notifications. Real DOM/input remains browser coverage.
@@ -124,7 +124,7 @@ for (const lifetime of ["destroyed", "view-disposed"] as const) for (const compo
     });
 
 test("case options retain raw Unicode matches and literal Replace All commits in one shared history entry", () => {
-    const workspace = new Workspace(), original = "K k K_ 𐐀 𐐨 café café SS ß", documentId = workspace.createTextResource({ title: "Source", key: { scope: "find", resource: "case", variant: "working" }, text: original }).id;
+    const workspace = new Workspace(), original = "K k K_ 𐐀 𐐨 café café SS ß", documentId = workspace.createTextResource({ title: "Source", key: { scope: "find", resource: "case", variant: "working" }, text: original }).documentId;
     const view = workspace.createDocumentView(documentId), peer = workspace.createDocumentView(documentId);
     const tasks = new Map<number, () => void>(); let serial = 0;
     const owner = Object.assign(new EventTarget(), { defaultView: { performance,

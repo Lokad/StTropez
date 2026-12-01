@@ -12,8 +12,8 @@ test.describe("scrolling beyond the last line", () => {
             const host = document.createElement("section");
             host.style.cssText = "height:240.4px;width:600.4px;zoom:1.25"; document.body.append(host);
 
-            const editor = mountTextEditor(host, workspace, resource.id, { ariaLabel: "Trailing source" }), viewport = editor.viewport;
-            window.presentationFixture = { workspace, editor, host, resource: resource.id };
+            const editor = mountTextEditor(host, workspace, resource.documentId, { ariaLabel: "Trailing source" }), viewport = editor.viewport;
+            window.presentationFixture = { workspace, editor, host, resource: resource.documentId };
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); viewport.flush();
             const defaults = viewport.settings().scrollBeyondLastLine, ordinary = viewport.metrics(), selection = editor.view.getSnapshot().selectionSet;
             viewport.configure({ scrollBeyondLastLine: true }); viewport.flush();
@@ -34,7 +34,7 @@ test.describe("scrolling beyond the last line", () => {
 
         const scaled = await page.evaluate(async () => {
             const f = window.presentationFixture, viewport = f.editor.viewport, doc = f.workspace.document(f.editor.view.documentId);
-            f.workspace.edit({ documentId: doc.id, expectedRevision: doc.revision, origin: "host", edits: [{ from: 0, to: doc.buffer.length, insert: "x\n".repeat(110000) + "end" }] });
+            f.workspace.edit({ documentId: doc.documentId, expectedRevision: doc.revision, origin: "host", edits: [{ from: 0, to: doc.buffer.length, insert: "x\n".repeat(110000) + "end" }] });
             viewport.element.style.fontSize = "20px"; viewport.element.style.lineHeight = "2"; f.host.style.height = "300.4px";
             viewport.configure({ scrollBeyondLastLine: true }); viewport.flush();
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); viewport.flush();
@@ -42,7 +42,7 @@ test.describe("scrolling beyond the last line", () => {
             viewport.element.scrollTop = viewport.element.scrollHeight;
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); viewport.flush();
             const s = viewport.metrics();
-            const current = f.workspace.document(doc.id), end = current.buffer.length;
+            const current = f.workspace.document(doc.documentId), end = current.buffer.length;
             f.editor.view.setSelection({ expectedRevision: current.revision, selection: { anchor: end, head: end } }); viewport.flush();
             const caret = viewport.coordsAt(end)!, layer = f.host.querySelector(".st-viewport-layer")!.getBoundingClientRect();
             const below = viewport.hitTest(caret.left, layer.bottom - 20);
@@ -78,13 +78,13 @@ test.describe("scrolling beyond the last line", () => {
             const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "aligned-trailing", variant: "text" }, text: "a\nb\nc" });
             const host = document.createElement("section");
             host.style.cssText = "height:500px;width:800px"; document.body.append(host);
-            const comparison = mountTextComparison(host, workspace, { working: resource.id, baseline: { buffer: TextBuffer.from("extra\na\nb\nc"), version: "one" } }, { rowsAligned: true });
-            window.presentationFixture = { workspace, resource: resource.id, host, comparison, editor: comparison.panes.working };
+            const comparison = mountTextComparison(host, workspace, { working: resource.documentId, baseline: { buffer: TextBuffer.from("extra\na\nb\nc"), version: "one" } }, { rowsAligned: true });
+            window.presentationFixture = { workspace, resource: resource.documentId, host, comparison, editor: comparison.panes.working };
         });
         await page.waitForFunction(() => { const c = window.presentationFixture.comparison!;
-            return c.controller.getSnapshot().status === "ready" && c.metrics().rowsAligned && !c.panes.working.viewport.activity().pending && !c.panes.reference.viewport.activity().pending; });
+            return c.controller.getSnapshot().status === "ready" && c.metrics().rowsAligned && !c.panes.working.viewport.activity().pending && !c.panes.baseline.viewport.activity().pending; });
         const result = await page.evaluate(() => {
-            const f = window.presentationFixture, c = f.comparison!, working = c.panes.working.viewport, reference = c.panes.reference.viewport;
+            const f = window.presentationFixture, c = f.comparison!, working = c.panes.working.viewport, reference = c.panes.baseline.viewport;
             working.configure({ scrollBeyondLastLine: true }); working.scrollTo({ top: 1e12 }); working.flush();
             const independent = !reference.settings().scrollBeyondLastLine, grid = working.metrics();
             reference.configure({ scrollBeyondLastLine: true }); reference.scrollTo({ top: 1e12 }); reference.flush();
@@ -106,12 +106,12 @@ test.describe("scrolling beyond the last line", () => {
             const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Empty", key: { scope: "test", resource: "empty-trailing", variant: "text" }, text: "" });
             const host = document.createElement("section");
             host.style.cssText = "height:240.6px;width:600.6px;zoom:1.25"; document.body.append(host);
-            const editor = mountTextEditor(host, workspace, resource.id, { settings: { scrollBeyondLastLine: true } }), viewport = editor.viewport;
+            const editor = mountTextEditor(host, workspace, resource.documentId, { settings: { scrollBeyondLastLine: true } }), viewport = editor.viewport;
             const samples: { width: number; height: number; overflow: boolean; extent: number; lineHeight: number }[] = [];
             for (const value of ["", "single"]) {
                 viewport.configure({ minimap: value === "single" });
-                const doc = workspace.document(resource.id);
-                if (value) workspace.edit({ documentId: doc.id, expectedRevision: doc.revision, origin: "host", edits: [{ from: 0, to: 0, insert: value }] });
+                const doc = workspace.document(resource.documentId);
+                if (value) workspace.edit({ documentId: doc.documentId, expectedRevision: doc.revision, origin: "host", edits: [{ from: 0, to: 0, insert: value }] });
                 for (let i = 0; i < 12; i++) {
                     await new Promise(resolve => requestAnimationFrame(resolve)); viewport.flush(); const s = viewport.metrics(), root = viewport.element;
                     samples.push({ width: root.clientWidth, height: root.clientHeight, overflow: root.scrollWidth > root.clientWidth || root.scrollHeight > root.clientHeight, extent: s.verticalExtent, lineHeight: s.lineHeight });
@@ -134,8 +134,8 @@ test("ligature policy changes native shaping while preserving caret, selection, 
         const host = document.createElement("section");
         host.style.cssText = "height:240px;width:600px;--st-font:StLigatureFixture;--st-font-size:40px"; document.body.append(host);
 
-        const editor = mountTextEditor(host, workspace, resource.id, { ariaLabel: "Ligature source" }), viewport = editor.viewport;
-        window.presentationFixture = { workspace, editor, host, resource: resource.id };
+        const editor = mountTextEditor(host, workspace, resource.documentId, { ariaLabel: "Ligature source" }), viewport = editor.viewport;
+        window.presentationFixture = { workspace, editor, host, resource: resource.documentId };
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); viewport.flush();
         const selection = editor.view.getSnapshot().selectionSet, child = host.querySelector('.st-viewport-row[data-line="0"]')!.firstChild!;
         const sample = () => {
@@ -153,7 +153,7 @@ test("ligature policy changes native shaping while preserving caret, selection, 
         const renders = viewport.metrics().renders; viewport.configure({ fontLigatures: true }); viewport.flush();
         const noOp = { mutations: observer.takeRecords().length, renders: viewport.metrics().renders - renders, pending: viewport.activity().pending }; observer.disconnect();
         return { off, on, restored, again, noOp, enabled: viewport.settings().fontLigatures, sameChild: child === host.querySelector('.st-viewport-row[data-line="0"]')!.firstChild,
-            sameSelection: selection === editor.view.getSnapshot().selectionSet, revision: workspace.document(resource.id).revision };
+            sameSelection: selection === editor.view.getSnapshot().selectionSet, revision: workspace.document(resource.documentId).revision };
     }, Array.from(fontFixture({ ligatures: true })));
     expect(initial).toMatchObject({ enabled: true, sameChild: true, sameSelection: true, revision: 0,
         noOp: { mutations: 0, renders: 0, pending: false }, off: { enabled: false, css: "none" }, on: { enabled: true, css: "normal" } });
@@ -204,12 +204,12 @@ test("column rulers follow measured scroll/font/zoom without changing source geo
         host.style.cssText = "height:240px;width:600px"; document.body.append(host);
         for (const columns of [[0], [-1], [1.5], [Infinity], [NaN], [Number.MAX_SAFE_INTEGER + 1], Array(1), Array(129).fill(80)]) {
             const before = workspace.metrics().views;
-            try { mountTextEditor(host, workspace, resource.id, { settings: { columnRulers: columns } }); throw new Error("Invalid rulers accepted."); }
+            try { mountTextEditor(host, workspace, resource.documentId, { settings: { columnRulers: columns } }); throw new Error("Invalid rulers accepted."); }
             catch (error) { if (!(error instanceof RangeError)) throw error; }
             if (workspace.metrics().views !== before || host.childNodes.length) throw new Error("Invalid mount leaked ownership.");
         }
-        const editor = mountTextEditor(host, workspace, resource.id, { ariaLabel: "Ruler source" }), viewport = editor.viewport;
-        window.presentationFixture = { workspace, editor, host, resource: resource.id };
+        const editor = mountTextEditor(host, workspace, resource.documentId, { ariaLabel: "Ruler source" }), viewport = editor.viewport;
+        window.presentationFixture = { workspace, editor, host, resource: resource.documentId };
         const settle = () => { for (let i = 0; i < 8; i++) { viewport.flush(); if (!viewport.activity().pending) return; } throw new Error("Viewport did not settle."); };
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         settle(); const plain = viewport.metrics(), point = viewport.coordsAt(20)!, row = host.querySelector('.st-viewport-row[data-line="0"]')!, child = row.firstChild;
@@ -266,7 +266,7 @@ test("column rulers follow measured scroll/font/zoom without changing source geo
         const retainedNode = retained === f.host.querySelector('.st-column-ruler[data-column="40"]');
         // The physical scrollbar is capped; rulers continue to use logical source columns.
         const doc = f.workspace.document(f.editor.view.documentId);
-        f.workspace.edit({ documentId: doc.id, expectedRevision: doc.revision, origin: "host", edits: [{ from: 0, to: doc.buffer.length, insert: "x".repeat(500_000) }] });
+        f.workspace.edit({ documentId: doc.documentId, expectedRevision: doc.revision, origin: "host", edits: [{ from: 0, to: doc.buffer.length, insert: "x".repeat(500_000) }] });
         viewport.configure({ columnRulers: [450000] }); settle(); viewport.scrollTo({ left: 450000 * viewport.getSnapshot().columnWidth }); settle();
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); settle();
         const s = viewport.metrics(), guide = f.host.querySelector<HTMLElement>(".st-column-ruler")!, rectangle = f.host.querySelector(".st-viewport-layer")!.getBoundingClientRect();
@@ -302,10 +302,10 @@ test("current-line presentation follows the primary caret through input, folding
         host.style.cssText = "height:400px;width:800px;--st-current-line:#ffffff18";
         style.textContent = ".host-row { background: rgb(30, 45, 65) } .host-color { color: rgb(180, 60, 160) }"; document.body.append(style, host);
 
-        const editor = mountTextEditor(host, workspace, resource.id, { ariaLabel: "Line source" }), viewport = editor.viewport;
+        const editor = mountTextEditor(host, workspace, resource.documentId, { ariaLabel: "Line source" }), viewport = editor.viewport;
         editor.decorations.addProvider({ order: 0, lineClass: () => "host-row",
             provide: line => [{ from: line.from, to: line.to, className: "host-color" }] });
-        window.presentationFixture = { workspace, editor, resource: resource.id, host };
+        window.presentationFixture = { workspace, editor, resource: resource.documentId, host };
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); viewport.flush();
         const defaults = viewport.settings().highlightCurrentLine, point = viewport.coordsAt(1), row = host.querySelector('.st-viewport-row[data-line="0"]')!, child = row.firstChild;
         const extent = [viewport.element.scrollWidth, viewport.element.scrollHeight]; viewport.configure({ highlightCurrentLine: true }); viewport.flush();
@@ -367,9 +367,9 @@ test("current-line presentation follows the primary caret through input, folding
         f.comparison = mountTextComparison(f.host, f.workspace, { working: f.editor.view.documentId, baseline: { buffer: TextBuffer.from("extra\nHEAD\nbody\nmore\nend\n"), version: "one" } }, { rowsAligned: true });
     });
     await page.waitForFunction(() => { const c = window.presentationFixture.comparison!;
-        return c.controller.getSnapshot().status === "ready" && c.metrics().rowsAligned && !c.panes.working.viewport.activity().pending && !c.panes.reference.viewport.activity().pending; });
+        return c.controller.getSnapshot().status === "ready" && c.metrics().rowsAligned && !c.panes.working.viewport.activity().pending && !c.panes.baseline.viewport.activity().pending; });
     const aligned = await page.evaluate(() => {
-        const f = window.presentationFixture, c = f.comparison!, working = c.panes.working, reference = c.panes.reference;
+        const f = window.presentationFixture, c = f.comparison!, working = c.panes.working, reference = c.panes.baseline;
         const current = (editor: TextEditor) => editor.element.querySelector(".st-viewport-layer .st-current-line");
         working.viewport.configure({ highlightCurrentLine: true }); working.viewport.flush();
         const workingClass = current(working)!.className, referenceDefault = reference.viewport.settings().highlightCurrentLine;
@@ -391,7 +391,7 @@ test("current-line presentation follows the primary caret through input, folding
     expect(Math.abs(aligned.height - aligned.lineHeight)).toBeLessThan(.1);
     expect(aligned.edges).toContain("inset"); expect(aligned.fill).not.toBe("rgba(0, 0, 0, 0)");
     await info.attach("current-line-review", { body: await page.screenshot(), contentType: "image/png" });
-    const end = await page.evaluate(() => { const f = window.presentationFixture, c = f.comparison!, reference = c.panes.reference.viewport;
+    const end = await page.evaluate(() => { const f = window.presentationFixture, c = f.comparison!, reference = c.panes.baseline.viewport;
         c.dispose(); f.workspace.release(f.resource, { discard: true });
         return { configured: reference.configure({ highlightCurrentLine: true }), enabled: reference.settings().highlightCurrentLine, children: f.host.childNodes.length,
             views: f.workspace.metrics().views, subscriptions: f.workspace.metrics().subscriptions }; });

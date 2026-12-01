@@ -54,8 +54,8 @@ test("host server authority captures one immutable invocation, refuses other arg
 test("explicit server route retains captured applyEdit ownership and does not authorize unsolicited edits", async t => {
     const f = clientFixture(t), client = actionClient(f.provider, { commandPolicy: () => ({ kind: "server" }) }); t.after(client.dispose);
     f.peer.onRequest("textDocument/codeAction", () => [{ title: "command", command: "host.allowed" }]);
-    const other = f.workspace.document(f.other.id);
-    const snapshots = () => [f.document(), f.workspace.document(other.id)];
+    const other = f.workspace.document(f.other.documentId);
+    const snapshots = () => [f.document(), f.workspace.document(other.documentId)];
     const batch = await client.run({ document: f.document(), project: snapshots(), from: 0, to: 0 }).result;
     const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 5 } };
     const edit = { edit: { changes: {
@@ -68,11 +68,11 @@ test("explicit server route retains captured applyEdit ownership and does not au
     });
     const receipt = await batch.execute(batch.actions[0]!, { ...scopeFor(f), snapshots });
     assert.equal(receipt.decision?.applied, true); assert.equal(f.document().buffer.slice(0, 7), "changed");
-    const changed = f.workspace.document(other.id);
+    const changed = f.workspace.document(other.documentId);
     assert.equal(changed.buffer.line(0).text, "second delta");
-    assert.ok(f.workspace.undo({ documentId: other.id, expectedRevision: changed.revision }).status === "done");
+    assert.ok(f.workspace.undo({ documentId: other.documentId, expectedRevision: changed.revision }).status === "done");
     assert.equal(f.document().buffer.line(0).text, "alpha beta");
-    assert.equal(f.workspace.document(other.id).buffer, other.buffer);
+    assert.equal(f.workspace.document(other.documentId).buffer, other.buffer);
     assert.equal((await f.peer.sendRequest("workspace/applyEdit", edit) as { applied: boolean }).applied, false);
     assert.equal(f.provider.getSnapshot().commandAvailable, true);
 });
@@ -80,8 +80,8 @@ test("explicit server route retains captured applyEdit ownership and does not au
 test("an action command cannot borrow a sibling feature's edit targets on the same scope", async t => {
     const f = clientFixture(t, undefined, undefined, { maxScopes: 1 });
     await f.provider.connect();
-    const owner = retainLspDocument(f.provider, f.source.id);
-    const other = f.workspace.document(f.other.id);
+    const owner = retainLspDocument(f.provider, f.source.documentId);
+    const other = f.workspace.document(f.other.documentId);
     const sibling = owner.replace(new Map(), [other]);
     const client = actionClient(owner);
     t.after(() => {
@@ -107,8 +107,8 @@ test("an action command cannot borrow a sibling feature's edit targets on the sa
     });
     assert.equal(reviewed, false);
     assert.equal(receipt.decision?.applied, false);
-    assert.equal(f.workspace.document(other.id), other);
-    const handle = sibling.get(other.id)!;
+    assert.equal(f.workspace.document(other.documentId), other);
+    const handle = sibling.get(other.documentId)!;
     assert.equal(owner.scope.synchronized(handle)?.document.uri, other.language!.uri);
 });
 

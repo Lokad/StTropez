@@ -56,7 +56,7 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
     const retention = workspace.acquire(documentId);
     let view: DocumentView;
     try { view = options.view ?? workspace.createDocumentView(documentId); } catch (error) { retention.release(); throw error; }
-    const referenceLease = referenceDocument && workspace.acquire(referenceDocument.getSnapshot()!.id);
+    const referenceLease = referenceDocument && workspace.acquire(referenceDocument.getSnapshot()!.documentId);
     const scope = workspace.createNotificationScope(options.onListenerError);
     const state = new Store<ComparisonSnapshot>(Object.freeze({ status: "running", generation: 0, baseline: initialBaseline,
         working: document, hunks: emptyList, progress: null, failure: null }), scope);

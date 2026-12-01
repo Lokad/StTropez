@@ -15,7 +15,7 @@ test("both comparison panes have room for text in an auto-height host", async ({
 test("shared commands keep the initiating pane through focus changes and expire chords on baseline refresh", async ({ page }) => {
     const initial = await page.evaluate(() => {
         const review = window.comparisonFixture.review;
-        const { working, reference } = review.panes;
+        const { working, baseline: reference } = review.panes;
         const field = document.createElement("input");
         field.id = "command-field";
         document.body.append(field);
@@ -65,7 +65,7 @@ test("shared commands keep the initiating pane through focus changes and expire 
     const retired = await page.evaluate(() => {
         const review = window.comparisonFixture.review;
         review.dispose();
-        return [review.commands.run("host.mark"), review.panes.reference.commands.run("host.mark"),
+        return [review.commands.run("host.mark"), review.panes.baseline.commands.run("host.mark"),
             review.panes.working.commands.run("host.mark")];
     });
     expect(retired).toEqual([false, false, false]);
@@ -141,7 +141,7 @@ for (const custom of [false, true]) test(`${custom ? "host" : "built-in"} review
         });
         expect(reserved).toBe(true); await expect(status).toContainText(/change 2 of 3/i);
         await page.evaluate(() => {
-            const keys = window.comparisonFixture.review.panes.reference.keymap;
+            const keys = window.comparisonFixture.review.panes.baseline.keymap;
             keys.unbind("F7"); keys.bind("Alt+j", "comparison.next-change");
         });
         await next.hover(); await expect(next).toHaveAttribute("title", /Alt\+j/);
@@ -150,7 +150,7 @@ for (const custom of [false, true]) test(`${custom ? "host" : "built-in"} review
         await reference.press("Shift+F7"); await expect(status).toContainText(/change 2 of 3/i);
         await expect(reference).toBeFocused();
         await working.press("Control+Home");
-        expect(await page.evaluate(() => window.comparisonFixture.review.panes.reference.commands.run("comparison.next-change"))).toBe(true);
+        expect(await page.evaluate(() => window.comparisonFixture.review.panes.baseline.commands.run("comparison.next-change"))).toBe(true);
         await expect(working).toBeFocused(); await expect(status).toContainText(/change 3 of 3/i);
         await rows("baseline").nth(1).click({ position: { x: 6, y: 8 } });
     }
@@ -264,7 +264,7 @@ test("a column drag released in comparison padding ends on the last source row c
     const gap = (await reference.locator(".st-comparison-padding").boundingBox())!;
     for (const offset of [1, 13]) {
         const [start, end] = await page.evaluate(offset => {
-            const { viewport } = window.comparisonFixture.review.panes.reference;
+            const { viewport } = window.comparisonFixture.review.panes.baseline;
             const point = (at: number) => { const r = viewport.coordsAt(at)!; return { x: r.left + 1, y: r.top + r.height / 2 }; };
             return [point(offset), point(offset + 1)] as const;
         }, offset);
@@ -272,7 +272,7 @@ test("a column drag released in comparison padding ends on the last source row c
         await page.mouse.down(); await page.mouse.move(end.x, gap.y + gap.height / 2); await page.mouse.up();
         await page.keyboard.up("Alt"); await page.keyboard.up("Shift"); await ready(page);
         const result = () => page.evaluate(() => {
-            const { ranges, primary } = window.comparisonFixture.review.panes.reference.view.getSnapshot().selectionSet;
+            const { ranges, primary } = window.comparisonFixture.review.panes.baseline.view.getSnapshot().selectionSet;
             return { ranges: ranges.map(s => [s.anchor, s.head]), primary };
         });
         const expected = offset === 1 ? { ranges: [[1, 2], [5, 6]], primary: 1 } : { ranges: [[9, 10], [13, 14]], primary: 0 };
@@ -369,7 +369,7 @@ test("paired navigation exposes exact whitespace and reverts one hunk through sh
     await ready(page);
     const carets = await page.evaluate(() => {
         const { panes } = window.comparisonFixture.review;
-        return [panes.reference.view.getSnapshot().selection, panes.working.view.getSnapshot().selection];
+        return [panes.baseline.view.getSnapshot().selection, panes.working.view.getSnapshot().selection];
     });
     for (const caret of carets) expect(caret).toMatchObject({ anchor: 0, head: 0 });
     const fitting = await page.locator(".st-comparison-panes .st-viewport").evaluateAll(panes => panes.map(pane => {
@@ -509,7 +509,7 @@ test("custom host controls observe captured selection, alignment, authority and 
     const terminal = await page.evaluate(() => {
         const f = window.comparisonFixture; let notified = false;
         const stop = f.review.subscribe(() => { if (f.review.getSnapshot().disposed) notified = true; });
-        f.review.panes.reference.dispose();
+        f.review.panes.baseline.dispose();
         stop(); const state = f.review.getSnapshot();
         return { notified, disposed: state.disposed, status: state.comparison.status, selected: state.selectedHunk,
             navigate: state.canNavigate, revert: state.canRevert, rejected: f.review.hunkAt(0) === undefined, diagnostics: f.snapshot().diagnostics };

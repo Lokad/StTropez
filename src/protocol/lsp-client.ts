@@ -36,10 +36,10 @@ export type LspDocumentOwner = ReturnType<typeof retainLspDocument> & {
 };
 
 /** Features in a mounted view borrow the same binding. Overlapping projects retain other bindings independently. */
-export function retainLspDocument(provider: LspWorkspace, id: DocumentId) {
+export function retainLspDocument(provider: LspWorkspace, documentId: DocumentId) {
     const scope = provider.createScope();
     let binding: LspDocument;
-    try { binding = scope.attachDocument(id); } catch (error) { scope.dispose(); throw error; }
+    try { binding = scope.attachDocument(documentId); } catch (error) { scope.dispose(); throw error; }
     const references = new Map([[binding, 1]]);
     function release(project: Project) {
         for (const document of project.values()) {
@@ -129,10 +129,10 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
     type Params = (capture: LspDocumentCapture) => Record<string, JsonValue>;
     async function receive(op: Request, { document, project, prepare }: LspProjectRequest, method: LspDocumentFeature,
         params: Params, wireMethod?: ResolveMethod) {
-        if (project && !sameDocument(project.find(snapshot => snapshot.id === document.id), document)) throwStaleRequest();
+        if (project && !sameDocument(project.find(snapshot => snapshot.documentId === document.documentId), document)) throwStaleRequest();
         setDocuments(project ?? [document]);
         op.identities = new Map([...documents.values()].map(document => [document, document.getSnapshot()]));
-        const target = documents.get(document.id);
+        const target = documents.get(document.documentId);
         if (!target) throw new Error("LSP source is outside the captured project.");
         const connection = scope.getSnapshot();
         if (shared ? connection.phase !== "ready" : connection.phase === "disconnected" && connection.epoch !== 0) throw closedConnection("LSP connection requires an explicit host connect or reconnect.");

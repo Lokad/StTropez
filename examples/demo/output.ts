@@ -10,7 +10,7 @@ export function mountDemoOutput(host: HTMLElement, text: string, settings: Edito
         text,
         capabilities: { edit: [], save: false }
     });
-    const editor = mountTextEditor(host, workspace, resource.id, {
+    const editor = mountTextEditor(host, workspace, resource.documentId, {
         ariaLabel: "JavaScript output",
         readOnly: true,
         requestLine: linePrompt(host.ownerDocument),
@@ -23,7 +23,7 @@ export function mountDemoOutput(host: HTMLElement, text: string, settings: Edito
         update: (next: string) => {
             if (disposed || next === text) return;
             if (
-                workspace.adoptSaved(resource.id, {
+                workspace.adoptSaved(resource.documentId, {
                     expectedRevision: "latest",
                     text: next,
                     serverVersion: null,
@@ -36,7 +36,7 @@ export function mountDemoOutput(host: HTMLElement, text: string, settings: Edito
             if (disposed) return;
             disposed = true;
             editor.dispose();
-            workspace.release(resource.id);
+            workspace.release(resource.documentId);
         }
     });
 }

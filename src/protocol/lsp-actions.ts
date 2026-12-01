@@ -35,7 +35,7 @@ export function actionClient(owner: LspWorkspace | LspDocumentOwner, options: Ls
             const captured = request.project ? { ...request, project: [...request.project] } : request;
             return client.request(captured, codeActionMethod, capture => {
                 const index = capture.index;
-                const target = session.attachDocument(document.id);
+                const target = session.attachDocument(document.documentId);
                 const diagnostics = session.observeDiagnostics(target).getSnapshot(), batch = diagnostics.result;
                 // Unknown provider freshness never authorizes version-verified edit context.
                 const known = diagnostics.isCurrent() && batch?.version === capture.version && batch.snapshotRevision === capture.document.revision ? batch.items : [];

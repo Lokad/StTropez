@@ -2,7 +2,7 @@ import type { TextComparison, TextEditor } from "../../src/browser/index.ts";
 
 /** Hide the saved pane without replacing either editor or giving the hidden pane control of scrolling. */
 export function reviewLayout(surface: HTMLElement, review: TextComparison) {
-    const { reference, working } = review.panes;
+    const { baseline: reference, working } = review.panes;
     function hide() {
         const state = review.getSnapshot(),
             active = review.activePane();

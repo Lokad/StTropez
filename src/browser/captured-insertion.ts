@@ -18,7 +18,7 @@ export function captureInsertion(editor: TextEditor, available: () => boolean,
     const finish = () => { if (done) return; done = true; ended(); };
     const cancel = () => { try { capture.cancel(); } finally { finish(); } };
     onAbort(capture.signal, finish);
-    return Object.freeze({ documentId: document.id, revision: document.revision, length: document.buffer.length, selectionSet,
+    return Object.freeze({ documentId: document.documentId, revision: document.revision, length: document.buffer.length, selectionSet,
         signal: capture.signal, isCurrent: capture.isCurrent, cancel, insert: text => {
             if (!capture.isCurrent()) { cancel(); return false; }
             try {

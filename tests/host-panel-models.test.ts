@@ -25,7 +25,7 @@ test("scene identity ignores modal/review traffic while readiness and captured t
     const host = new HostController();
     try {
         const layout = host.layout.getSnapshot(), tab = host.panes.primary.getSnapshot();
-        const derive = (next = layout, target = tab, ready = true) => hostSceneModel(next, target, ready, host.source.id);
+        const derive = (next = layout, target = tab, ready = true) => hostSceneModel(next, target, ready, host.source.documentId);
         const initial = derive(), reviewLayout = { ...layout, navigation: { kind: "review" as const } }, review = derive(reviewLayout);
         assert.equal(review.key, initial.key); assert.equal(review.primaryKey, initial.primaryKey); assert.ok(review.reviewKey);
         const modal = derive({ ...reviewLayout, modal: { kind: "error", message: "Keep typing" } });
@@ -36,7 +36,7 @@ test("scene identity ignores modal/review traffic while readiness and captured t
         assert.notEqual(derive(reviewLayout, { ...tab, generation: tab.generation + 1 }).reviewKey, review.reviewKey);
         for (const unavailable of [derive({ ...reviewLayout, visible: false }), derive({ ...reviewLayout, formFault: true }),
             derive({ ...reviewLayout, primarySurface: "loading" }), derive(reviewLayout, tab, false),
-            hostSceneModel(reviewLayout, undefined, true, host.source.id)]) {
+            hostSceneModel(reviewLayout, undefined, true, host.source.documentId)]) {
             assert.equal(unavailable.primaryKey, undefined); assert.equal(unavailable.reviewKey, undefined);
         }
         const hidden = derive({ ...reviewLayout, visible: false }); assert.equal(hidden.placeholder, undefined); assert.equal(hidden.secondary, false);
@@ -150,9 +150,9 @@ test("rename presentation retains its preview name, confirmation action and chan
         from: 0, to: 6, line: 0, column: 0, before: "symbol", after, get context() { formatted++; return "symbol"; } })]);
     const state: HostRenameSnapshot = Object.freeze({ available: true, connected: true, disconnected: false, pending: false, status: "ready", message: "Captured rename",
         name: "firstName", reviewKey: 3, preview: preview(3, "firstName"), canApply: true, count: 1, page: 0, paging: null, locations: locations("firstName"),
-        changes: Object.freeze([Object.freeze({ document: firstId, title: "First" })]) });
+        changes: Object.freeze([Object.freeze({ documentId: firstId, title: "First" })]) });
     const first = renamePanelModel(tools, state), renamed = renamePanelModel(tools, { ...state, name: "secondName", preview: preview(4, "secondName"),
-        locations: locations("secondName"), changes: [{ document: secondId, title: "Second" }] });
+        locations: locations("secondName"), changes: [{ documentId: secondId, title: "Second" }] });
     assert.equal(formatted, 0); assert.notEqual(first.targets.identity, renamed.targets.identity);
     assert.match(first.targets.items()[0]!.text, /symbol → firstName/); assert.match(renamed.targets.items()[0]!.text, /symbol → secondName/);
     renamed.actions.find(action => action.label === "Apply captured rename")!.invoke!(); first.actions.find(action => action.label === "Apply captured rename")!.invoke!();
@@ -164,14 +164,14 @@ test("action controls invoke the choice and confirmation supplied by their snaps
     const selected: number[] = [], applied: number[] = [], opened: DocumentId[] = [], firstId = "first" as DocumentId, secondId = "second" as DocumentId;
     const state: ActionsSnapshot = Object.freeze({ reviewKey: 1, available: true, connected: true, disconnected: false, reconnectRequired: false, pending: false, canApply: true,
         active: true, confirm: async () => { applied.push(9); return { status: "done", value: [] } as const; }, module: "module", status: "ready", message: "Captured action", title: "Action", disabled: null, command: null, edits: Object.freeze([]),
-        changes: Object.freeze([Object.freeze({ document: firstId, title: "First" })]),
+        changes: Object.freeze([Object.freeze({ documentId: firstId, title: "First" })]),
         choices: Object.freeze([Object.freeze({ index: 0, title: "First action", kind: null, preferred: false, disabled: null, needsResolve: false, select: async () => { selected.push(9); return { status: "stale" } as const; } })]),
         choice: 0, choicePage: 0, choicePaging: null, editPaging: null, resolving: false, page: 0, editCount: 0 });
     const tools: Parameters<typeof actionsPanelModel>[0] = { request: noop, cancel: noop, disconnect: noop,
         reconnect: noop, bindModule: noop, setModule: noop, openChangedDocument: id => { opened.push(id); } };
     const first = actionsPanelModel(tools, state), oldChoice = first.choices.items()[0]!;
     const current = { ...state, confirm: async () => { applied.push(10); return { status: "done", value: [] } as const; }, choices: [{ ...state.choices[0]!, select: async () => { selected.push(10); return { status: "stale" } as const; } }],
-        changes: [{ document: secondId, title: "Second" }] };
+        changes: [{ documentId: secondId, title: "Second" }] };
     const newer = actionsPanelModel(tools, current), newChoice = newer.choices.items()[0]!;
     assert.notEqual(first.choices.identity, newer.choices.identity);
     oldChoice.invoke(); newChoice.invoke(); assert.deepEqual(selected, [9, 10]);
@@ -189,15 +189,15 @@ test("project presentation keeps decisions, edit pages and resources tied to the
         apply: () => { decisions.push(key); }, decline: () => { decisions.push(key); },
         paging: { key, first: 64, next: () => { decisions.push(key); }, previous: () => { decisions.push(key); } } });
     const state: ProjectSnapshot = Object.freeze({ available: true, connected: true, disconnected: false, reconnectRequired: false, registered: true, pending: true,
-        status: "pending", message: "Review captured changes", view: "primary", changes: Object.freeze([Object.freeze({ document: firstId, title: "First" })]),
+        status: "pending", message: "Review captured changes", view: "primary", changes: Object.freeze([Object.freeze({ documentId: firstId, title: "First" })]),
         review: review(5) });
     const first = projectPanelModel(tools, state), statusOnly = projectPanelModel(tools, { ...state, pending: false, message: "Ready" });
     assert.equal(first.changes.identity, statusOnly.changes.identity); assert.equal(first.edits.notes, statusOnly.edits.notes);
-    const newer = projectPanelModel(tools, { ...state, changes: [{ document: secondId, title: "Second" }], review: review(6) });
+    const newer = projectPanelModel(tools, { ...state, changes: [{ documentId: secondId, title: "Second" }], review: review(6) });
     const invoke = (model: typeof first, label: string) => model.actions.find(action => action.label === label)!.invoke!();
     invoke(newer, "Apply captured provider edits"); invoke(first, "Apply captured provider edits"); invoke(first, "Decline captured provider edits");
     invoke(first, "Next provider edits"); invoke(newer, "Previous provider edits");
     newer.changes.items()[0]!.invoke(); first.changes.items()[0]!.invoke();
     assert.deepEqual(decisions, [6, 5, 5, 5, 6]); assert.deepEqual(opened, [secondId, firstId]);
-    assert.equal(state.review!.key, 5); assert.equal(state.changes[0]!.document, firstId);
+    assert.equal(state.review!.key, 5); assert.equal(state.changes[0]!.documentId, firstId);
 });

@@ -26,7 +26,7 @@ test("a host focus change during language startup cannot dispatch from the old p
         const { mountLanguageCommands } = await import(path + "commands.js") as typeof import("../../examples/demo/language-commands.ts");
         const { CleanupScope } = await import(path + "cleanup.js") as typeof import("../../examples/shared/cleanup-scope.ts");
         const ws = new Workspace(), file = ws.createTextResource({ title: "Source", key: { scope: "demo", resource: "file", variant: "working" }, text: "code" });
-        const editor = mountTextEditor(document.querySelector<HTMLElement>("#mount")!, ws, file.id);
+        const editor = mountTextEditor(document.querySelector<HTMLElement>("#mount")!, ws, file.documentId);
         const field = document.createElement("button"); document.body.append(field);
         const focused: boolean[] = [];
         try {

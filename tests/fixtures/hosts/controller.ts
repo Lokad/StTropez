@@ -25,7 +25,7 @@ export class HostController {
     private readonly canRun: (resource: string) => boolean;
     constructor(canRun: (resource: string) => boolean = () => true) { this.canRun = canRun; }
     readonly workspace = new Workspace({ onListenerError: error => this.reportError(error) });
-    readonly source = createWorkingSource(this.workspace, "source", "Primary source", { value: "start", serverVersion: "v0" });
+    readonly source = createWorkingSource(this.workspace, "source", "Primary source", { text: "start", serverVersion: "v0" });
     readonly configurationSave = new ConfigurationSave(error => this.reportError(error));
     readonly connection = this.configurationSave.values;
     readonly transfer = new HostTransfer(error => this.reportError(error));
@@ -37,7 +37,7 @@ export class HostController {
     readonly layout = this.presentation.state;
     readonly activity = this.activityCell.observable;
     readonly settings = this.settingsCell.observable;
-    private readonly services = new HostFixtureServices(this.workspace.document(this.source.id).buffer, activity => this.updateActivity(activity));
+    private readonly services = new HostFixtureServices(this.workspace.document(this.source.documentId).buffer, activity => this.updateActivity(activity));
     private readonly recoveryCell = new HostCell<Readonly<{ visible: boolean; items: readonly RecoveredInput[] }>>({ visible: false, items: [] });
     readonly recovery = this.recoveryCell.observable;
     private readonly sourceReview = new HostSourceReview(this.workspace, this.source, {
@@ -120,9 +120,9 @@ export class HostController {
     readonly previewProposal = (): void => this.previewProposalText("agent proposal");
     readonly previewProposalText = (text: string): void => this.safe(() => {
         if (!this.sourceInputReady()) return;
-        const doc = this.workspace.document(this.source.id);
+        const doc = this.workspace.document(this.source.documentId);
         const preview = { buffer: TextBuffer.from(text), version: `proposal-for-r${doc.revision}` };
-        this.proposal = { documentId: doc.id, revision: doc.revision, original: { buffer: doc.buffer, version: `source-r${doc.revision}` }, preview };
+        this.proposal = { documentId: doc.documentId, revision: doc.revision, original: { buffer: doc.buffer, version: `source-r${doc.revision}` }, preview };
         this.sourceReview.showComparison(preview);
     });
     readonly applyProposal = (): void => this.safe(() => {
@@ -154,7 +154,7 @@ export class HostController {
     readonly finishSave = (): void => { this.services.finishSave(); };
     readonly failSave = (): void => { this.services.failSave(); };
     private async submitRun<R>(submit: (input: SubmittedRun) => Promise<R>): Promise<R> {
-        if (![this.source.id, this.configurationSave.id, this.transfer.save.id].every(id => this.canRun(id))) throw new Error("Run permission denied.");
+        if (![this.source.documentId, this.configurationSave.id, this.transfer.save.id].every(id => this.canRun(id))) throw new Error("Run permission denied.");
         return runWithResources(this.workspace, this.source, this.configurationSave, this.settingsCell.get(), submit);
     }
     readonly run = async (): Promise<void> => {
@@ -177,8 +177,8 @@ export class HostController {
     readonly demonstrateOrdering = (): void => {
         if (this.disposed || !this.sourceInputReady()) return;
         const phases: string[] = [], write = this.settingsCell.enqueue({ mode: "inspect" });
-        const document = this.workspace.document(this.source.id);
-        const result = this.workspace.edit({ documentId: document.id, expectedRevision: document.revision, origin: "host",
+        const document = this.workspace.document(this.source.documentId);
+        const result = this.workspace.edit({ documentId: document.documentId, expectedRevision: document.revision, origin: "host",
             edits: [{ from: document.buffer.length, to: document.buffer.length, insert: "Q" }] });
         phases.push(`edit:${result.status === "done"}`);
         void this.track(this.submitRun(async submission => { phases.push(`run:${submission.settings.mode}`); }).catch(error => this.reportError(error)));
@@ -216,13 +216,13 @@ export class HostController {
     debug() {
         const source = this.source.getSnapshot(), form = this.connection.getSnapshot();
         return { diagnostics: this.workspace.metrics(), layout: this.layout.getSnapshot(), activity: this.activity.getSnapshot(),
-            source: { id: this.source.id, uri: this.workspace.document(this.source.id).language!.uri, revision: source.revision, length: source.state === "ready" ? this.workspace.document(this.source.id).buffer.length : 0,
+            source: { id: this.source.documentId, uri: this.workspace.document(this.source.documentId).language!.uri, revision: source.revision, length: source.state === "ready" ? this.workspace.document(this.source.documentId).buffer.length : 0,
                 serverVersion: source.metadata.serverVersion, dirty: source.metadata.dirty, saveStatus: source.metadata.saveStatus },
             ...this.sourceReview.debug(),
             transfer: { id: this.transfer.save.id, revision: this.transfer.save.values.getSnapshot().revision, dirty: this.transfer.save.values.getSnapshot().dirty, saveStatus: this.transfer.save.values.getSnapshot().saveStatus, serverVersion: this.transfer.save.values.getSnapshot().serverVersion }, transferSave: this.transfer.save.debug(), runResources: this.runResources.debug(),
             ...this.services.debug(),
             lastError: this.reportedError instanceof Error ? { name: this.reportedError.name, message: this.reportedError.message, stack: this.reportedError.stack } : null,
-            history: this.workspace.observeHistory(this.source.id).getSnapshot(),
+            history: this.workspace.observeHistory(this.source.documentId).getSnapshot(),
             configuration: { id: this.configurationSave.id, revision: form.revision, dirty: form.dirty, serverVersion: form.serverVersion, saveStatus: form.saveStatus }, configurationSave: this.configurationSave.debug(),
             proposalTransactionMs: this.proposalTransactionMs, pendingCommands: this.operations.size,
             inputRecovery: this.recoveryCell.get().items.map(item => ({ documentId: item.documentId, expectedRevision: item.expectedRevision, reason: item.reason, contextFrom: item.contextFrom, attemptedUnits: item.attemptedText.length })),

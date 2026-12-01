@@ -583,7 +583,7 @@ presentationTest("fold labels describe the hidden imports and their changes in e
         const { Workspace, TextBuffer } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextComparison } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace();
-        const id = workspace.createTextResource({ title: "source", key: { scope: "review", resource: "source", variant: "working" }, text: "first\nnew\nshared\nlast" }).id;
+        const id = workspace.createTextResource({ title: "source", key: { scope: "review", resource: "source", variant: "working" }, text: "first\nnew\nshared\nlast" }).documentId;
         const host = document.body.appendChild(document.createElement("section"));
         host.style.height = "400px";
         const review = mountTextComparison(host, workspace, { working: id, baseline: { version: "1", buffer: TextBuffer.from("first\nold\nshared\nlast") } }, {
@@ -620,7 +620,7 @@ isolatedTest("discovering an expanded fold while typing preserves one undo group
     await page.keyboard.type("c");
     await page.evaluate(() => {
         const { editor, workspace, source } = window.shadowFocus;
-        const { folding } = editor.view, buffer = workspace.document(source.id).buffer;
+        const { folding } = editor.view, buffer = workspace.document(source.documentId).buffer;
         const from = buffer.offsetAt(0), to = buffer.length;
         if (!folding.setRanges(folding.getSnapshot(), [{ id: "body", from, to }])) throw Error("Fold installation failed");
     });

@@ -112,13 +112,13 @@ test("the handbook's scripted provider opens a document and serves hover", async
     const provider = new LspWorkspace(workspace, { schedule, connect: async () => peer.transport });
     try {
         const scope = provider.createScope();
-        const document = scope.attachDocument(file.id);
+        const document = scope.attachDocument(file.documentId);
         await scope.ensureConnected();
         const reply = await scope.requestDocument("textDocument/hover", document, index => ({ position: index.at(0) })).result;
         assert.deepEqual(reply, { contents: "Fixture documentation" });
     } finally {
         provider.dispose();
         peer.dispose();
-        workspace.release(file.id);
+        workspace.release(file.documentId);
     }
 });

@@ -15,8 +15,8 @@ async function fixture(t: TestContext) {
     const f = clientFixture(t);
     const { workspace, provider } = f;
     const scope = provider.createScope();
-    const binding = scope.attachDocument(f.source.id);
-    const view = workspace.createDocumentView(f.source.id);
+    const binding = scope.attachDocument(f.source.documentId);
+    const view = workspace.createDocumentView(f.source.documentId);
     const lifetime = new AbortController();
     const editor = {
         ...editorState(), workspace, view, document: f.document, signal: lifetime.signal,
@@ -84,7 +84,7 @@ for (const [cause, interrupt] of Object.entries(sourceChanges)) {
         assert.equal(f.provider.metrics().scopes, scopes);
         interrupt(f);
         if (cause === "typing") {
-            const { id, revision } = f.document();
+            const { documentId: id, revision } = f.document();
             assert.ok(f.workspace.undo({ documentId: id, expectedRevision: revision }).status === "done");
         }
         assert.deepEqual(await selected, { status: "stale" });
@@ -135,7 +135,7 @@ test("a direct selection supersedes a pending review and applies the single reso
     assert.deepEqual(await review, { status: "stale" });
     assert.equal(f.document().buffer.text(), "alpha beta");
     held.send();
-    assert.deepEqual(await direct, { status: "done", value: [{ document: f.document().id, title: f.document().title }] });
+    assert.deepEqual(await direct, { status: "done", value: [{ documentId: f.document().documentId, title: f.document().title }] });
     assert.equal(f.document().buffer.text(), "gamma beta");
     assert.equal(f.sent("codeAction/resolve").length, 1);
 });
@@ -203,7 +203,7 @@ test("a rename request returns its preview, refusal or provider error", async t 
     assert.equal(done.value, rename.getSnapshot().preview);
     assert.deepEqual(done.value.readEdits(0, 0), { total: 1, notes: [] });
     assert.equal(f.document(), before);
-    assert.deepEqual(done.value.apply(), { status: "done", value: [{ document: before.id, title: before.title }] });
+    assert.deepEqual(done.value.apply(), { status: "done", value: [{ documentId: before.documentId, title: before.title }] });
     assert.equal(f.document().buffer.slice(0, 4), "next");
 });
 
@@ -233,7 +233,7 @@ test("a rename preview expires when its attachment closes or the provider discon
 
 test("direct rename applies its whole project in one undo step or refuses it", async t => {
     const f = await fixture(t);
-    const other = () => f.workspace.document(f.other.id);
+    const other = () => f.workspace.document(f.other.documentId);
     const { rename } = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, rename: { control: false }, documents: () => [other()] });
     let previews = 0;
     rename.subscribe(() => { if (rename.getSnapshot().preview) previews++; });
@@ -242,18 +242,18 @@ test("direct rename applies its whole project in one undo step or refuses it", a
     f.peer.onRequest("textDocument/rename", () => ({
         changes: { "generic:source": [replacement], "generic:other": [replacement] }
     }));
-    f.workspace.setCapabilities(f.other.id, { edit: ["host"], save: true });
+    f.workspace.setCapabilities(f.other.documentId, { edit: ["host"], save: true });
     assert.deepEqual(await rename.request("next"), { status: "refused", reason: "read-only" });
     assert.deepEqual([f.document().buffer, other().buffer], before.map(doc => doc.buffer));
-    f.workspace.setCapabilities(f.other.id, { edit: ["host", "human"], save: true });
+    f.workspace.setCapabilities(f.other.documentId, { edit: ["host", "human"], save: true });
     const result = await rename.request("next");
     assert.equal(result.status, "done");
-    assert.deepEqual(result.value, before.map(({ id, title }) => ({ document: id, title })));
+    assert.deepEqual(result.value, before.map(({ documentId, title }) => ({ documentId, title })));
     assert.equal(result.value, rename.getSnapshot().changes);
     assert.deepEqual([f.document(), other()].map(doc => doc.buffer.slice(0, 4)), ["next", "next"]);
     assert.deepEqual(await rename.request("next"), { status: "refused", reason: "no-change" });
     assert.equal(previews, 0);
-    assert.ok(f.workspace.undo({ documentId: other().id, expectedRevision: other().revision }).status === "done");
+    assert.ok(f.workspace.undo({ documentId: other().documentId, expectedRevision: other().revision }).status === "done");
     assert.deepEqual([f.document(), other()].map(doc => doc.buffer.text()), before.map(doc => doc.buffer.text()));
 });
 
@@ -305,12 +305,12 @@ for (const method of ["textDocument/codeAction", "textDocument/rename", "textDoc
 
 test("requests expire an obsolete project capture before contacting the provider", async t => {
     const f = await fixture(t);
-    const other = f.workspace.document(f.other.id);
+    const other = f.workspace.document(f.other.documentId);
     const project = { documents: () => [other] };
     const { rename, links, codeActions } = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures,
         ...project, rename: { control: false }, links: { paint: false }, codeActions: { control: false },
     });
-    f.workspace.edit({ documentId: other.id, expectedRevision: other.revision,
+    f.workspace.edit({ documentId: other.documentId, expectedRevision: other.revision,
         edits: [{ from: 0, to: 0, insert: "new " }], origin: "human" });
     assert.deepEqual(await rename.request("next"), { status: "stale" });
     assert.equal(rename.getSnapshot().status, "expired");
@@ -325,7 +325,7 @@ test("requests expire an obsolete project capture before contacting the provider
 
 const colorChanges = {
     ...sourceChanges,
-    "edit authority": (f: Fixture) => f.workspace.setCapabilities(f.source.id, { edit: [], save: true }),
+    "edit authority": (f: Fixture) => f.workspace.setCapabilities(f.source.documentId, { edit: [], save: true }),
 };
 for (const [cause, interrupt] of Object.entries(colorChanges)) {
     test(`a delayed color presentation loses its edit target after ${cause}`, { timeout: 5000 }, async t => {
@@ -353,7 +353,7 @@ for (const [cause, interrupt] of Object.entries(colorChanges)) {
         interrupt(f);
         await settled();
         const source = f.document();
-        const other = f.workspace.document(f.other.id);
+        const other = f.workspace.document(f.other.documentId);
         assert.equal(f.sent("$/cancelRequest").length, 1);
         assert.deepEqual(await pending, { status: "stale" });
         held.send();
@@ -362,7 +362,7 @@ for (const [cause, interrupt] of Object.entries(colorChanges)) {
         assert.deepEqual(oldReview.value.apply(), { status: "stale" });
         assert.deepEqual(choices.value[0]!.select(), { status: "stale" });
         assert.equal(f.document(), source);
-        assert.equal(f.workspace.document(other.id), other);
+        assert.equal(f.workspace.document(other.documentId), other);
     });
 }
 
@@ -402,10 +402,10 @@ test("color choices belong to the presentation request that returned them", { ti
     assert.deepEqual(await item.presentations({ ...red, alpha: 2 }), { status: "refused", reason: "invalid-color" });
     assert.equal(review.value, colors.getSnapshot().review);
     const before = f.document();
-    assert.deepEqual(current.value[1]!.select(), { status: "done", value: [{ document: before.id, title: before.title }] });
+    assert.deepEqual(current.value[1]!.select(), { status: "done", value: [{ documentId: before.documentId, title: before.title }] });
     assert.deepEqual(review.value.apply(), { status: "stale" });
     assert.equal(f.document().buffer.slice(0, 3), "red");
-    assert.ok(f.workspace.undo({ documentId: before.id, expectedRevision: f.document().revision }).status === "done");
+    assert.ok(f.workspace.undo({ documentId: before.documentId, expectedRevision: f.document().revision }).status === "done");
     assert.equal(f.document().buffer.text(), before.buffer.text());
     language.dispose();
 });
@@ -418,7 +418,7 @@ test("a second pane takes over a shared color scan when the first pane closes", 
     const old = holdReply(f, method, [{ range, color: red }]);
     const painted = latch<void>();
     const initial = f.provider.metrics().scopes;
-    const secondView = f.workspace.createDocumentView(f.source.id);
+    const secondView = f.workspace.createDocumentView(f.source.documentId);
     const firstLayers = createDecorationLayers(f.document, () => {}, () => true);
     const secondLayers = createDecorationLayers(f.document, () => painted.resolve(), () => true);
     const first = attachEditorLanguage({ ...f.editor, decorations: firstLayers.handle }, f.provider, { ...disabledLanguageFeatures, colors: { control: false, paint: true } });
@@ -455,7 +455,7 @@ test("a painted link resolves on its clicked pane after the scanning pane closes
     const method = "textDocument/documentLink";
     const scan = holdReply(f, method, [lazy]);
     const painted = latch<void>();
-    const sibling = f.workspace.createDocumentView(f.source.id);
+    const sibling = f.workspace.createDocumentView(f.source.documentId);
     const a = createDecorationLayers(f.document, () => {}, () => true);
     const b = createDecorationLayers(f.document, () => painted.resolve(), () => true);
     const initial = f.provider.metrics().scopes;
@@ -499,17 +499,17 @@ test("a painted link resolves on its clicked pane after the scanning pane closes
 const linkChanges = {
     ...sourceChanges,
     "target edit": (f: Fixture) => {
-        const target = f.workspace.document(f.other.id);
-        f.workspace.edit({ documentId: target.id, expectedRevision: target.revision, origin: "host",
+        const target = f.workspace.document(f.other.documentId);
+        f.workspace.edit({ documentId: target.documentId, expectedRevision: target.revision, origin: "host",
             edits: [{ from: 0, to: 0, insert: "new " }] });
     },
-    "target edit authority": (f: Fixture) => f.workspace.setCapabilities(f.other.id, { edit: [], save: true }),
+    "target edit authority": (f: Fixture) => f.workspace.setCapabilities(f.other.documentId, { edit: [], save: true }),
 };
 for (const [cause, interrupt] of Object.entries(linkChanges)) {
     test(`a delayed link reply leaves no destination after ${cause}`, { timeout: 5000 }, async t => {
         const f = await fixture(t);
         const { links } = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, links: { paint: false },
-            documents: () => [f.workspace.document(f.other.id)],
+            documents: () => [f.workspace.document(f.other.documentId)],
         });
         const answer = [{ range, target: "generic:other" }];
         const held = holdReply(f, "textDocument/documentLink", answer);
@@ -559,7 +559,7 @@ test("cancelling while collecting link targets releases the project and permits 
     const { links } = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, links: { paint: false },
         documents() {
             if (cancel) links.cancel();
-            return [f.workspace.document(f.other.id)];
+            return [f.workspace.document(f.other.documentId)];
         },
     });
     f.peer.onRequest("textDocument/documentLink", () => [{ range, target: "generic:other" }]);
@@ -592,7 +592,7 @@ test("a diagnostic tracks its text through an edit and a fresh push replaces the
     t.after(() => { language.dispose(); layers.dispose(); });
     const marks = () => {
         const doc = f.document();
-        const line = { documentId: doc.id, revision: doc.revision, line: 0, lineStart: 0,
+        const line = { documentId: doc.documentId, revision: doc.revision, line: 0, lineStart: 0,
             from: 0, to: doc.buffer.length, text: doc.text() };
         return layers.present(line).map(({ from, to, className }) => ({ from, to, className }));
     };

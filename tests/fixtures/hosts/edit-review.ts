@@ -21,7 +21,7 @@ export function editPaging(key: number, page: number, count: number, show: (page
 export function changedFiles(label: string, buttonPrefix: string, files: readonly ChangedFile[], disabled: boolean, open: (id: DocumentId) => void) {
     return {
         label, identity: files, disabled,
-        items: () => files.map(({ document, title }) => ({ key: document, label: buttonPrefix + title, invoke: () => open(document) })),
+        items: () => files.map(({ documentId: document, title }) => ({ key: document, label: buttonPrefix + title, invoke: () => open(document) })),
     };
 }
 

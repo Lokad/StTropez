@@ -149,7 +149,7 @@ export class HostDocumentLinks {
             editor.onEditIntent(() => {
                 if (this.presenting) return;
                 const id = editor.view.documentId, uri = this.host.workspace.document(id).language?.uri;
-                if (this.visit?.source.id === id) this.cancel();
+                if (this.visit?.source.documentId === id) this.cancel();
                 else if (uri && this.route?.documents.has(uri)) this.expireResults();
             }, signal);
         }, () => {
@@ -241,7 +241,7 @@ export class HostDocumentLinks {
         const alias = this.aliases.get(module);
         return { from: link.from, to: link.to, open: () => {
             if (!this.sessions.has(origin) || this.disconnected || this.aliases.get(module) !== alias || this.route !== previous
-                || this.host.workspace.document(source.id).revision !== source.revision) return;
+                || this.host.workspace.document(source.documentId).revision !== source.revision) return;
             editor.focus(); this.active = origin;
             const route = current ? previous : this.begin(origin, false, offset);
             if (!route) return;
@@ -252,11 +252,11 @@ export class HostDocumentLinks {
     }
     private place(owner: Route | Visit, doc: DocumentSnapshot, captured: Session | PlainPane | undefined, viewState?: ViewState) {
         const current = () => this.route === owner || this.visit === owner;
-        const live = this.host.workspace.observeDocument(doc.id).getSnapshot();
+        const live = this.host.workspace.observeDocument(doc.documentId).getSnapshot();
         if (!current() || live?.revision !== doc.revision || live.buffer !== doc.buffer) return;
         this.presenting = true;
         try {
-            const editor = this.host.canCapture(doc.id) && presentDocument(this.host, doc.id, captured && this.sessions.has(captured) ? [captured] : []);
+            const editor = this.host.canCapture(doc.documentId) && presentDocument(this.host, doc.documentId, captured && this.sessions.has(captured) ? [captured] : []);
             if (!current()) return;
             if (!editor) { this.publish({ message: unavailablePaneMessage }); return; }
             const placed = viewState ? editor.restoreView(viewState)
@@ -302,7 +302,7 @@ export class HostDocumentLinks {
                 const { origin, source } = route;
                 const release = this.retainOrigin(source);
                 let placed: TextEditor | undefined;
-                try { returnPoint.visit(() => !!(placed = this.place(route, doc, route.targets.get(doc.id)))); }
+                try { returnPoint.visit(() => !!(placed = this.place(route, doc, route.targets.get(doc.documentId)))); }
                 finally { if (!placed) release(); }
                 if (!placed) return;
                 this.releaseVisit();
@@ -316,8 +316,8 @@ export class HostDocumentLinks {
         } finally { events.abort(); }
     }
     private retainOrigin(source: DocumentSnapshot) {
-        const lease = this.host.workspace.acquire(source.id), handle = this.host.workspace.observeDocument(source.id);
-        const metadata = this.host.workspace.resource(source.id).metadata;
+        const lease = this.host.workspace.acquire(source.documentId), handle = this.host.workspace.observeDocument(source.documentId);
+        const metadata = this.host.workspace.resource(source.documentId).metadata;
         const invalidate = () => {
             if (this.visit?.release !== release) return;
             this.visit = undefined;
@@ -352,7 +352,7 @@ export class HostDocumentLinks {
     }
     readonly addCompanion = () => {
         if (this.disposed) return;
-        this.companion ??= createWorkingSource(this.host.workspace, "module-companion", "Module companion", { value: "export const value = 1;\r\n" }).id;
+        this.companion ??= createWorkingSource(this.host.workspace, "module-companion", "Module companion", { text: "export const value = 1;\r\n" }).documentId;
         this.setAlias("sample-utils", this.companion); this.publish({ message: "Module companion registered for sample-utils." });
     };
     debug() { return { ...this.metrics, state: this.cell.get(), companion: this.companion ?? null,

@@ -134,7 +134,7 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
     let literal: { document: DocumentSnapshot; index: FindIndex; query: string; wholeWord: boolean; matchCase: boolean } | undefined;
     let edges: { prefix: number; suffix: number } | undefined;
     let scanMaximum = 0, replaceTransactionMs = 0;
-    const sameOwner = (a: DocumentSnapshot, b: DocumentSnapshot) => a.id === b.id && a.key === b.key;
+    const sameOwner = (a: DocumentSnapshot, b: DocumentSnapshot) => a.documentId === b.documentId && a.key === b.key;
     const valid = () => !disposed && lease.active() && workspace.ownsDocumentView(editor.view)
         && documentChanges.getSnapshot() !== undefined && !editor.activity().disposed;
     let releaseReplacement: (() => void) | undefined;

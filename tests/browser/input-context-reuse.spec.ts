@@ -24,8 +24,8 @@ test("input refresh reuses bounded projections while repairing native state and 
         });
         const host = document.createElement("section");
         host.style.cssText = "height:220px;width:800px;position:fixed;top:0;left:0"; document.body.append(host);
-        const editor = mountTextEditor(host, workspace, source.id), input = editor.element.querySelector("textarea")!;
-        const doc = () => workspace.document(source.id), refresh = () => input.dispatchEvent(new KeyboardEvent("keyup", { key: "Tab", bubbles: true }));
+        const editor = mountTextEditor(host, workspace, source.documentId), input = editor.element.querySelector("textarea")!;
+        const doc = () => workspace.document(source.documentId), refresh = () => input.dispatchEvent(new KeyboardEvent("keyup", { key: "Tab", bubbles: true }));
         const settle = async () => { for (let i = 0; i < 60; i++) {
             await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
             if (!editor.activity().pendingCaret && !editor.viewport.activity().pending) return;
@@ -41,7 +41,7 @@ test("input refresh reuses bounded projections while repairing native state and 
             work.push({ name, sliceUnits: reads.read(buffer).sliceUnits - before });
         };
         const edit = (from: number, to: number, insert: string, origin: "host" | "human" = "host") => {
-            if (workspace.edit({ documentId: source.id, expectedRevision: doc().revision, origin, edits: [{ from, to, insert }] }).status !== "done") throw new Error("Edit rejected");
+            if (workspace.edit({ documentId: source.documentId, expectedRevision: doc().revision, origin, edits: [{ from, to, insert }] }).status !== "done") throw new Error("Edit rejected");
         };
         const reads = observeBufferReads();
         try {
@@ -56,9 +56,9 @@ test("input refresh reuses bounded projections while repairing native state and 
             const capabilities = source.metadata.getSnapshot().capabilities;
             let locked = false, denied = false;
             measure("authority and language refreshes", () => {
-                workspace.setCapabilities(source.id, { ...capabilities, edit: ["host"] }); locked = input.readOnly;
+                workspace.setCapabilities(source.documentId, { ...capabilities, edit: ["host"] }); locked = input.readOnly;
                 denied = !input.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: "Q", cancelable: true, bubbles: true }));
-                workspace.setCapabilities(source.id, capabilities); editor.configure({ language: { tabSize: 8 } });
+                workspace.setCapabilities(source.documentId, capabilities); editor.configure({ language: { tabSize: 8 } });
             });
             const authority = locked && denied && !input.readOnly && exact(compressed);
             editor.view.setSelection({ expectedRevision: doc().revision, selection: { anchor: at, head: at + 5000 } });
@@ -91,7 +91,7 @@ test("input refresh reuses bounded projections while repairing native state and 
             editor.dispose(); const prior = reads.read(doc().buffer).sliceUnits; refresh();
             return { work, compressedExact, repaired, authority, directionChanged, completeSet, newBuffer, expiredComposition, rawCrLf,
                 disposed: !input.isConnected && input.value === "" && reads.read(doc().buffer).sliceUnits === prior };
-        } finally { reads.dispose(); editor.dispose(); workspace.release(source.id, { discard: true }); host.remove(); }
+        } finally { reads.dispose(); editor.dispose(); workspace.release(source.documentId, { discard: true }); host.remove(); }
     });
     await testInfo.attach("input-context-reuse", { body: JSON.stringify(result), contentType: "application/json" });
     for (const item of result.work) expect(item.sliceUnits, item.name).toBe(0);

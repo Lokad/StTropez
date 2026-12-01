@@ -18,7 +18,7 @@ function fixture({ url, defer }: ProtocolFixture) {
         languageId: "fixture",
     }));
     defer(() => assert.equal(workspace.metrics().leases, 0));
-    const documents = () => resources.map(resource => workspace.document(resource.id));
+    const documents = () => resources.map(resource => workspace.document(resource.documentId));
     const endpoint = url;
     const owner = new LspWorkspace(workspace, {
         connect: () => openWebSocketTransport(endpoint),
@@ -44,7 +44,7 @@ test("independent action clients retain repeatable lazy previews on an unchanged
         revision: change.target.document.revision, edits: change.edits }));
     assert.deepEqual(changes((await two.resolve(other)).edit), changes(resolved.edit));
     assert.deepEqual(changes((await one.resolve(action)).edit), changes(resolved.edit));
-    assert.equal(f.workspace.document(source.id).revision, source.revision);
+    assert.equal(f.workspace.document(source.documentId).revision, source.revision);
 }));
 
 test("fixture action retention falls back to eager edits and expires only the changed or closed source", { timeout: 15000 }, async () => withProtocolFixture(async context => {

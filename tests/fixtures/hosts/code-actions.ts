@@ -145,7 +145,7 @@ export class HostActionsTools {
         const origin = this.active, module = this.cell.get().module;
         if (this.disconnected || !origin || !this.available(origin)) { this.publish({ message: "Focus an available source and reconnect first." }); return; }
         const doc = origin.editor.document();
-        if (doc.key.variant !== "working" || this.documents().some(doc => !this.host.canCapture(doc.id))) {
+        if (doc.key.variant !== "working" || this.documents().some(doc => !this.host.canCapture(doc.documentId))) {
             this.publish({ message: "Finish pending input, navigation, table conversion or composition in the captured project first." }); return;
         }
         this.cancel();
@@ -158,7 +158,7 @@ export class HostActionsTools {
         if (keyboard && this.moduleField.element && this.cell.get().pending) { this.moduleField.element.focus(); this.moduleField.element.select(); }
     }
     openChangedDocument(document: DocumentId): void {
-        if (this.disposed || this.cell.get().active || !this.cell.get().changes.some(change => change.document === document)) return;
+        if (this.disposed || this.cell.get().active || !this.cell.get().changes.some(change => change.documentId === document)) return;
         this.publish({ message: openChangedFile(this.host, document, this.sessions.keys()) });
     }
 

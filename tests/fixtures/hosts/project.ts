@@ -75,8 +75,8 @@ export class HostProjectTools {
         try {
             if (!job.capture.isCurrent() || job.providerCurrent && !job.providerCurrent()) return false;
             for (const { document, authority } of job.documents.values()) {
-                if (this.host.workspace.observeDocument(document.id).getSnapshot()?.revision !== document.revision
-                    || this.authority(document.id) !== authority || !this.host.canCapture(document.id)) return false;
+                if (this.host.workspace.observeDocument(document.documentId).getSnapshot()?.revision !== document.revision
+                    || this.authority(document.documentId) !== authority || !this.host.canCapture(document.documentId)) return false;
             }
         } catch { return false; }
         return true;
@@ -94,10 +94,10 @@ export class HostProjectTools {
         capture.signal.addEventListener("abort", () => { if (job.capture === capture) this.changed(job); }, { once: true });
     }
     private retainDocument(job: Job, document: DocumentSnapshot): void {
-        const id = document.id, participant = { document, authority: this.authority(id) };
+        const id = document.documentId, participant = { document, authority: this.authority(id) };
         job.documents.set(id, participant);
-        if (id === job.capture.document.id) return;
-        job.leases.push(this.host.workspace.acquire(document.id));
+        if (id === job.capture.document.documentId) return;
+        job.leases.push(this.host.workspace.acquire(document.documentId));
         job.stops.push(this.host.workspace.onDocumentChange(id, (_change, followUp) => {
             this.changed(job, followUp);
         }));
@@ -218,7 +218,7 @@ export class HostProjectTools {
     readonly requestEdits = (): void => this.start("review");
     readonly requestStatus = (): void => this.start("status");
     openChanged(document: DocumentId): void {
-        if (this.disposed || this.job || !this.changes.some(c => c.document === document)) return;
+        if (this.disposed || this.job || !this.changes.some(c => c.documentId === document)) return;
         this.publish({ message: openChangedFile(this.host, document, this.sessions.values()) });
     }
     private async runReview(editor: TextEditor, commands: ServerCommands, name: string, input: ProjectCommand) {
@@ -249,10 +249,10 @@ export class HostProjectTools {
         if (!this.createClient || this.disconnected || this.job || this.action || !origin || !this.available(origin)) { this.publish({ message: "Focus an available source and reconnect or finish pending work first." }); return; }
         if (kind === "register" ? this.registered : kind !== "status" && !this.registered) { this.publish({ message: "Register the review command before using it; unregister before registering again." }); return; }
         const docs = this.host.workspace.getSnapshot().documents.filter(d => d.key.variant === "working");
-        if (docs.some(d => !this.host.canCapture(d.id))) { this.publish({ message: "Finish pending input, navigation, table conversion or composition first." }); return; }
+        if (docs.some(d => !this.host.canCapture(d.documentId))) { this.publish({ message: "Finish pending input, navigation, table conversion or composition first." }); return; }
         const policy = this.fixture.take();
         let input: ProjectCommand;
-        try { input = validateProjectCommand({ kind, documents: docs.map(d => ({ document: d.id, revision: d.revision, length: d.buffer.length })), ...policy }); }
+        try { input = validateProjectCommand({ kind, documents: docs.map(d => ({ document: d.documentId, revision: d.revision, length: d.buffer.length })), ...policy }); }
         catch (error) { this.publish({ status: "failed", message: error instanceof Error ? error.message : "Invalid provider capture." }); return; }
         if (kind === "review") {
             const commands = this.commands.get(origin.editor);

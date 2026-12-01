@@ -36,7 +36,7 @@ export function startAnalysis(
             const value = await analyze(capture.document.buffer, capture.signal);
             if (!capture.isCurrent()) return undefined;
             return Object.freeze({
-                documentId: capture.document.id, revision: capture.document.revision, value
+                documentId: capture.document.documentId, revision: capture.document.revision, value
             });
         } catch (error) {
             if (!capture.isCurrent()) return undefined;

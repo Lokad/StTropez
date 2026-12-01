@@ -18,7 +18,7 @@ const strings: ControlStrings = location.search === "?locale=fr" ? {
     reviewChanges: count => String(count) + (count === 1 ? " modification" : " modifications"),
     findStatus: state => String(state.count) + " résultats",
 } : {};
-export const editor = mountTextEditor(document.querySelector("main")!, workspace, file.id, { strings });
+export const editor = mountTextEditor(document.querySelector("main")!, workspace, file.documentId, { strings });
 editor.configure<boolean>({ language: { tokenizer: {
     initialState: () => false,
     tokenize(line, insideComment) {
@@ -63,8 +63,8 @@ export function readDefaultShortcuts() {
     const folding = createFoldingController(editor, () => []);
     let comparison: ReturnType<typeof mountTextComparison> | undefined;
     try {
-        comparison = mountTextComparison(container, workspace, { working: file.id, baseline: {
-            buffer: workspace.document(file.id).buffer, version: "saved",
+        comparison = mountTextComparison(container, workspace, { working: file.documentId, baseline: {
+            buffer: workspace.document(file.documentId).buffer, version: "saved",
         } });
         const rows = new Map<string, { id: string; category: string; keys: readonly string[] }>();
         for (const pane of [editor, comparison.panes.working]) {

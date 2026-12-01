@@ -82,7 +82,7 @@ export class HostDocumentColors {
                 this.stopApplied = stop;
             }
             const offline = this.options.provider.getSnapshot().phase === "disconnected";
-            this.publish({ ...initial, value: this.value, status: offline ? "failed" : state.status === "disposed" ? "idle" : state.status, changed: applied && state.changed ? { document: doc.id, title: doc.title } : null,
+            this.publish({ ...initial, value: this.value, status: offline ? "failed" : state.status === "disposed" ? "idle" : state.status, changed: applied && state.changed ? { documentId: doc.documentId, title: doc.title } : null,
                 message: state.message || (offline ? "Color provider disconnected." : applied ? state.changed ? "Applied the reviewed color presentation." : "The presentation already matches." : "Discover fresh colors.") });
             return;
         }
@@ -212,7 +212,7 @@ export class HostDocumentColors {
         });
     };
     readonly openChanged = (id: DocumentId) => {
-        if (this.disposed || this.owner || this.cell.get().changed?.document !== id) return;
+        if (this.disposed || this.owner || this.cell.get().changed?.documentId !== id) return;
         this.publish({ message: openChangedFile(this.host, id, this.sessions.keys()) });
     };
     debug() { return { ...this.metrics, state: this.cell.get(), sessions: this.sessions.size, subscriptions: this.cell.count(), disposed: this.disposed }; }

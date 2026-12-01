@@ -55,7 +55,7 @@ function mountNotes(
         layer = owner.createElement("div"),
         events = new AbortController(),
         nodes = new Map<number, HTMLElement>();
-    const observed = project.workspace.observeDocument(file.resource.id);
+    const observed = project.workspace.observeDocument(file.resource.documentId);
     // Sample-owned linkage: note labels and file names are host policy, not editor syntax.
     const inventory =
         file.name === "workflow.rules"
@@ -84,7 +84,7 @@ function mountNotes(
                     if (destination) {
                         const link = node as HTMLButtonElement,
                             workspace = project.workspace;
-                        const document = workspace.document(destination.resource.id);
+                        const document = workspace.document(destination.resource.documentId);
                         link.type = "button";
                         link.title = `Open ${destination.name}`;
                         link.onclick = () => {
@@ -92,10 +92,11 @@ function mountNotes(
                                 !link.isConnected ||
                                 !isMountedEditor(workspace, editor) ||
                                 !workspace.ownsDocumentView(destination.view) ||
-                                workspace.observeDocument(document.id).getSnapshot()?.revision !== document.revision
+                                workspace.observeDocument(document.documentId).getSnapshot()?.revision !==
+                                    document.revision
                             )
                                 return;
-                            open({ documentId: document.id, revision: document.revision, from: 0, to: 0 });
+                            open({ documentId: document.documentId, revision: document.revision, from: 0, to: 0 });
                         };
                     }
                     nodes.set(note.id, node);

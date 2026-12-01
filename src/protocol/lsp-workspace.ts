@@ -41,7 +41,7 @@ export type LspWorkspaceScope = ScopeAccess & Observable<LspWorkspaceSnapshot> &
     [rawRequest]: WireRequest;
     [beginReadRequest]: (interrupted: () => void, documents: () => Iterable<LspDocument>) => LspReadRequest;
     [bindProject]: (documents: readonly DocumentSnapshot[]) => ReadonlyMap<string, LspDocument>;
-    attachDocument: (id: DocumentId) => LspDocument;
+    attachDocument: (documentId: DocumentId) => LspDocument;
     setDocuments: (documents: readonly DocumentSnapshot[]) => ReadonlyMap<string, LspDocument>;
     /** Read-only handle/snapshot validation, including Workspace edits not yet synchronized. */
     isDocumentCurrent: (document: LspDocument, snapshot: LspDocumentSnapshot) => boolean;
@@ -76,18 +76,18 @@ export type LspWorkspaceOptions = LspSessionOptions & Readonly<{
     /** Authorize an opaque URI and return a project document or read-only contents. */
     resolveTarget?: LspTargetResolver;
     /** Follow workspace language documents and deliver each accepted server report once. */
-    onDiagnosticReport?: (document: DocumentId, report: LspDiagnostics) => void;
+    onDiagnosticReport?: (documentId: DocumentId, report: LspDiagnostics) => void;
     maxScopes?: number;
 }>;
 
 type Handler = Parameters<LspSession["onRequest"]>[1];
-type DocumentEntry = { id: DocumentId; language: DocumentLanguage; binding: LspDocument; lease?: ResourceLease; project: boolean; source: Observable<DocumentSnapshot | undefined>; active: boolean; queued: boolean; stop: () => void; users: Set<() => void>; diagnostics: Store<LspDiagnosticState> };
+type DocumentEntry = { documentId: DocumentId; language: DocumentLanguage; binding: LspDocument; lease?: ResourceLease; project: boolean; source: Observable<DocumentSnapshot | undefined>; active: boolean; queued: boolean; stop: () => void; users: Set<() => void>; diagnostics: Store<LspDiagnosticState> };
 type Scope = { active: boolean; generation: number; close: () => void; interruptions: Set<() => void> };
 type CommandReply = { epoch: number; id?: number; received: boolean };
 type CommandIntent = { scope: Scope; epoch: number; generation: number; registrationGeneration: number; reply?: CommandReply;
     cancelled: boolean; listeners: Set<() => void>; applyEdit: Handler | undefined };
 export function sameDocument(live: DocumentSnapshot | undefined, snapshot: DocumentSnapshot): boolean {
-    return live?.key === snapshot.key && live.id === snapshot.id && live.revision === snapshot.revision && live.buffer === snapshot.buffer && live.language === snapshot.language;
+    return live?.key === snapshot.key && live.documentId === snapshot.documentId && live.revision === snapshot.revision && live.buffer === snapshot.buffer && live.language === snapshot.language;
 }
 
 /** One explicitly owned provider connection and synchronization stream per workspace/configuration.
@@ -173,7 +173,7 @@ export class LspWorkspace {
             }
             entry.diagnostics.set(Object.freeze({ status: "current", result, lastReport: result, isCurrent, isPlacementCurrent: isCurrent }), this.#changed);
             this.#queueDelivery();
-            options.onDiagnosticReport?.(entry.id, result);
+            options.onDiagnosticReport?.(entry.documentId, result);
         }) : undefined;
         if (options.onDiagnosticReport && options.diagnostics !== false) {
             const rejected = new WeakSet<DocumentSnapshot>();
@@ -183,10 +183,10 @@ export class LspWorkspace {
                 pending = false;
                 for (const doc of workspace.getSnapshot().documents) {
                     if (!doc.language) continue;
-                    const entry = this.#documents.get(doc.id);
+                    const entry = this.#documents.get(doc.documentId);
                     if (!entry && !this.#reserve(doc.buffer.length, false)) continue;
                     try {
-                        const binding = entry?.language === doc.language ? entry : this.#document(doc.id);
+                        const binding = entry?.language === doc.language ? entry : this.#document(doc.documentId);
                         binding.project = true;
                     } catch (error) {
                         if (!rejected.has(doc)) {
@@ -265,7 +265,7 @@ export class LspWorkspace {
     /** Read the current host mapping/capabilities without acquiring document participation. */
     queryFeatureOptions(method: LspDocumentFeature, document: DocumentSnapshot): readonly Readonly<Record<string, JsonValue>>[] {
         if (this.#disposed) return emptyList;
-        const current = this.#workspace.observeDocument(document.id).getSnapshot();
+        const current = this.#workspace.observeDocument(document.documentId).getSnapshot();
         if (!sameDocument(current, document)) throwStaleRequest();
         const info = document.language;
         return info ? this.#session.queryFeatureOptions(method, info) : emptyList;
@@ -287,10 +287,10 @@ export class LspWorkspace {
         }
         return false;
     }
-    #document(id: DocumentId, foreground = false): DocumentEntry {
-        this.#writable(); const current = this.#workspace.document(id), info = current.language;
+    #document(documentId: DocumentId, foreground = false): DocumentEntry {
+        this.#writable(); const current = this.#workspace.document(documentId), info = current.language;
         if (!info) throw new Error("Set the document URI and language id with setDocumentLanguage before attaching it.");
-        const old = this.#documents.get(id);
+        const old = this.#documents.get(documentId);
         if (old?.language === info) { this.#synchronize(old, foreground); if (!old.active) throwStaleRequest(); return old; }
         if (old) this.#closeDocument(old);
         const owner = this.#uris.get(info.uri);
@@ -299,11 +299,11 @@ export class LspWorkspace {
             this.#closeDocument(owner);
         }
         if (foreground) this.#reserve(current.buffer.length, true);
-        const binding = this.#session.bindDocument({ ...info, documentId: id, revision: current.revision, buffer: current.buffer });
-        const source = this.#workspace.observeDocument(id);
-        const entry: DocumentEntry = { id, language: info, binding, source, project: false, active: true, queued: false, stop: () => {}, users: new Set(),
+        const binding = this.#session.bindDocument({ ...info, documentId, revision: current.revision, buffer: current.buffer });
+        const source = this.#workspace.observeDocument(documentId);
+        const entry: DocumentEntry = { documentId, language: info, binding, source, project: false, active: true, queued: false, stop: () => {}, users: new Set(),
             diagnostics: new Store<LspDiagnosticState>(emptyDiagnostics, this.#notifications) };
-        this.#documents.set(id, entry); this.#uris.set(info.uri, entry);
+        this.#documents.set(documentId, entry); this.#uris.set(info.uri, entry);
         entry.stop = source.subscribe(() => {
             this.#mapDiagnostics(entry);
             if (!entry.active || entry.queued) return; entry.queued = true;
@@ -342,7 +342,7 @@ export class LspWorkspace {
                 ? { before, ranges: positionChanges(change.mapping), get edits() { return change.edits; } } : undefined);
     }
     #closeDocument(entry: DocumentEntry): void {
-        if (!entry.active) return; entry.active = false; this.#expireDiagnostics(entry); this.#documents.delete(entry.id); this.#uris.delete(entry.binding.getSnapshot().uri);
+        if (!entry.active) return; entry.active = false; this.#expireDiagnostics(entry); this.#documents.delete(entry.documentId); this.#uris.delete(entry.binding.getSnapshot().uri);
         entry.stop(); entry.binding.dispose(); for (const close of [...entry.users]) close();
         this.#releaseLease(entry);
     }
@@ -388,15 +388,15 @@ export class LspWorkspace {
                 doc = source.document;
                 if (doc.language?.uri !== uri) throw new TypeError("Resolved document does not match the requested URI.");
                 if (!isLspIdentityPart(doc.language.languageId)) invalidType("target language ID");
-                if (this.#workspace.document(doc.id) !== doc) throwStaleRequest();
+                if (this.#workspace.document(doc.documentId) !== doc) throwStaleRequest();
                 if (doc.buffer.length > limit) invalidRange("LSP target size");
-                lease = this.#workspace.acquire(doc.id);
+                lease = this.#workspace.acquire(doc.documentId);
             } else {
                 if (context.purpose === "edit") throw new TypeError("An editable target requires a project document.");
                 if (!isLspIdentityPart(source.languageId) || !(typeof source.text === "string" || source.text instanceof TextBuffer)) invalidType("read-only target");
                 if (source.text.length > limit) invalidRange("LSP target size");
                 const buffer = typeof source.text === "string" ? TextBuffer.from(source.text) : source.text;
-                const resource = this.#workspace.createTextResource({
+                const { documentId } = this.#workspace.createTextResource({
                     title: uri,
                     text: buffer,
                     capabilities: { edit: [], save: false },
@@ -404,18 +404,19 @@ export class LspWorkspace {
                     uri,
                     languageId: source.languageId,
                 });
-                lease = this.#workspace.acquire(resource.id);
-                this.#workspace.release(resource.id);
-                doc = this.#workspace.document(resource.id);
+                lease = this.#workspace.acquire(documentId);
+                this.#workspace.release(documentId);
+                doc = this.#workspace.document(documentId);
             }
-            const documents = this.#workspace.observeDocument(doc.id), metadata = this.#workspace.resource(doc.id).metadata, access = metadata.getSnapshot();
+            const { documentId } = doc;
+            const documents = this.#workspace.observeDocument(documentId), metadata = this.#workspace.resource(documentId).metadata, access = metadata.getSnapshot();
             const entry = this.#uris.get(uri);
-            if (entry && entry.id !== doc.id && this.#bindingCurrent(entry)) throwStaleRequest();
+            if (entry && entry.documentId !== documentId && this.#bindingCurrent(entry)) throwStaleRequest();
             const capture = entry && this.#live(entry) ? this.#session.synchronized(entry.binding, didChangeMethod) : undefined;
             const isCurrent = () => {
                 const now = metadata.getSnapshot(), owner = this.#uris.get(uri);
                 return !released && connected() && documents.getSnapshot() === doc && now.capabilities === access.capabilities
-                    && (!owner || owner.id === doc.id) && (!capture || capture.isCurrent());
+                    && (!owner || owner.documentId === documentId) && (!capture || capture.isCurrent());
             };
             let interrupt: (() => void) | undefined;
             const abort = () => interrupt?.();
@@ -430,7 +431,7 @@ export class LspWorkspace {
                 });
                 const index = capture?.index ?? await LspLineIndex.create(doc.buffer, cooperateDuringScan(check, pause, this.#options.now));
                 check();
-                const document = Object.freeze({ ...doc.language!, documentId: doc.id, revision: doc.revision, buffer: doc.buffer });
+                const document = Object.freeze({ ...doc.language!, documentId: doc.documentId, revision: doc.revision, buffer: doc.buffer });
                 return Object.freeze({ target: Object.freeze({ document, index, version: capture?.version ?? null, isCurrent }), release });
             } finally { context.signal.removeEventListener("abort", abort); }
         } catch (error) { release(); throw error; }
@@ -464,13 +465,13 @@ export class LspWorkspace {
             const value = this.#session.synchronized(unwrap(document), method);
             return value && scopedCapture(document, entry, value, scope.generation);
         };
-        const attach = (id: DocumentId): LspDocument => {
-            writable(); const entry = this.#document(id, true), existing = documents.get(id);
+        const attach = (documentId: DocumentId): LspDocument => {
+            writable(); const entry = this.#document(documentId, true), existing = documents.get(documentId);
             if (existing && handles.get(existing) === entry) return existing;
-            entry.lease ??= this.#workspace.acquire(id);
+            entry.lease ??= this.#workspace.acquire(documentId);
             let active = true;
             const close = () => { if (!active) return; active = false; for (const call of documentCalls.get(document) ?? []) call.cancel(); documentCalls.delete(document);
-                handles.delete(document); documents.delete(id); entry.users.delete(close);
+                handles.delete(document); documents.delete(documentId); entry.users.delete(close);
                 if (entry.active && !entry.users.size) {
                     if (entry.project) this.#releaseLease(entry);
                     else this.#closeDocument(entry);
@@ -479,11 +480,11 @@ export class LspWorkspace {
             const document: LspDocument = Object.freeze({ getSnapshot: entry.binding.getSnapshot, dispose: close, update: ({ expectedRevision: expected, revision, buffer }) => {
                 writable();
                 if (!active || !entry.active) throwStaleRequest();
-                const latest = this.#workspace.document(id);
+                const latest = this.#workspace.document(documentId);
                 if (latest.language !== entry.language || latest.revision !== revision || latest.buffer !== buffer) throwStaleRequest();
                 this.#updateBinding(entry.binding, expected, latest);
             } });
-            documents.set(id, document); handles.set(document, entry); entry.users.add(close); return document;
+            documents.set(documentId, document); handles.set(document, entry); entry.users.add(close); return document;
         };
         const listen = (stop: () => void) => { const release = () => { stops.delete(release); stop(); }; stops.add(release); return release; };
         const cancel = () => { if (!scope.active) return; scope.generation++; if (this.#command?.scope === scope) this.#endCommand(this.#command, true); for (const notify of [...scope.interruptions]) notify(); for (const call of [...pending]) call.cancel(); };
@@ -557,18 +558,18 @@ export class LspWorkspace {
                 } });
             },
             [bindProject]: snapshots => {
-                writable(); const ids = new Set(snapshots.map(snapshot => snapshot.id)); if (ids.size !== snapshots.length) throw new Error("Provider project repeats a document.");
+                writable(); const ids = new Set(snapshots.map(snapshot => snapshot.documentId)); if (ids.size !== snapshots.length) throw new Error("Provider project repeats a document.");
                 const uris = new Set<string>();
-                for (const snapshot of snapshots) { const live = this.#workspace.document(snapshot.id), info = live.language;
+                for (const snapshot of snapshots) { const live = this.#workspace.document(snapshot.documentId), info = live.language;
                     if (!sameDocument(live, snapshot)) throwStaleRequest();
                     if (!info || uris.has(info.uri)) throw new Error("Provider project has unavailable or repeated URI mappings."); uris.add(info.uri);
                 }
                 const added: LspDocument[] = [];
                 const selected = new Map<string, LspDocument>();
                 try { for (const snapshot of snapshots) {
-                    const previous = documents.get(snapshot.id);
-                    const document = attach(snapshot.id);
-                    selected.set(snapshot.id, document);
+                    const previous = documents.get(snapshot.documentId);
+                    const document = attach(snapshot.documentId);
+                    selected.set(snapshot.documentId, document);
                     if (previous !== document) added.push(document);
                 } }
                 catch (error) { for (const document of added) document.dispose(); throw error; }
@@ -599,7 +600,7 @@ export class LspWorkspace {
             bindDocument: snapshot => {
                 writable(); const live = this.#workspace.document(snapshot.documentId as DocumentId), info = live.language;
                 if (live.revision !== snapshot.revision || live.buffer !== snapshot.buffer || info?.uri !== snapshot.uri || info.languageId !== snapshot.languageId) throwStaleRequest();
-                return attach(live.id);
+                return attach(live.documentId);
             },
             ensureConnected: async () => { writable(); const generation = scope.generation; await this.connect(); if (!current(generation)) throw cancelledRequest(); },
             cancel, dispose: () => { if (scope.active && !this.#notifications.deferCleanup(scope.close)) scope.close(); },

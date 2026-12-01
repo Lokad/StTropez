@@ -105,7 +105,7 @@ function sameFiles(current: Capture, previous: Capture | undefined): boolean {
         current.every((item, index) => {
             const prior = previous[index]!;
             return (
-                item.document.id === prior.document.id &&
+                item.document.documentId === prior.document.documentId &&
                 item.document.buffer === prior.document.buffer &&
                 item.metadata.dirty === prior.metadata.dirty &&
                 item.metadata.serverVersion === prior.metadata.serverVersion
@@ -198,7 +198,7 @@ export class DemoRecovery {
     private capture(): Capture {
         return this.files.map((file) => ({
             file,
-            document: this.workspace.document(file.resource.id),
+            document: this.workspace.document(file.resource.documentId),
             metadata: file.resource.metadata.getSnapshot()
         }));
     }
@@ -212,7 +212,7 @@ export class DemoRecovery {
                 (item) =>
                     files.includes(item.file) &&
                     this.workspace.ownsDocumentView(item.file.view) &&
-                    this.workspace.document(item.document.id).revision === item.document.revision &&
+                    this.workspace.document(item.document.documentId).revision === item.document.revision &&
                     item.file.resource.metadata.getSnapshot() === item.metadata &&
                     item.metadata.saveStatus !== "saving" &&
                     item.metadata.capabilities.edit.includes("human")
@@ -521,7 +521,7 @@ export class DemoRecovery {
             }
             const result = this.workspace.editDocuments(
                 offer.capture.map((item) => ({
-                    documentId: item.document.id,
+                    documentId: item.document.documentId,
                     expectedRevision: item.document.revision,
                     origin: "host",
                     kind: "replace",

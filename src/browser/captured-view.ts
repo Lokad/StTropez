@@ -75,10 +75,10 @@ export function captureRequest({ workspace, view, signal }: CaptureOwner,
     const { editOrigin, available = () => true } = options;
     if (signal.aborted || !workspace.ownsDocumentView(view) || !available()) return;
     const document = workspace.observeDocument(view.documentId).getSnapshot(); if (!document) return;
-    const resource = workspace.resource(document.id), permission = resource.metadata.getSnapshot();
+    const resource = workspace.resource(document.documentId), permission = resource.metadata.getSnapshot();
     if (permission.state !== "ready" || editOrigin !== undefined && !permission.capabilities.edit.includes(editOrigin)) return;
     const selectionSet = view.getSnapshot().selectionSet, folding = view.folding.getSnapshot();
-    const lease = workspace.acquire(document.id), abort = new AbortController();
+    const lease = workspace.acquire(document.documentId), abort = new AbortController();
     const notifications = workspace.createNotificationScope();
     let active = true; const stops: (() => void)[] = [];
     const detach = () => { active = false; for (const stop of stops.splice(0)) stop(); };
@@ -90,7 +90,7 @@ export function captureRequest({ workspace, view, signal }: CaptureOwner,
     };
     const matches = () => {
         return !signal.aborted && lease.active() && workspace.ownsDocumentView(view)
-            && workspace.observeDocument(document.id).getSnapshot()?.revision === document.revision
+            && workspace.observeDocument(document.documentId).getSnapshot()?.revision === document.revision
             && (!selectionBound || view.getSnapshot().selectionSet === selectionSet && folding.index.sameProjection(view.folding.getSnapshot().index))
             && sameEditAuthority(permission, resource.metadata.getSnapshot()) && available();
     };

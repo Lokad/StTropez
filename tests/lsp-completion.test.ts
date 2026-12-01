@@ -9,7 +9,7 @@ const cancelled = (error: unknown) => error instanceof RpcError && error.code ==
 const range = (from: number, to: number) => ({ start: { line: 0, character: from }, end: { line: 0, character: to } });
 const choice = (label = "alphaNext") => ({ label, data: { token: label }, textEdit: { newText: label, insert: range(0, 2), replace: range(0, 5) } });
 const type = (f: ReturnType<typeof clientFixture>, at = 2, insert = "x") => {
-    const document = f.document(); assert.equal(f.workspace.edit({ documentId: document.id, expectedRevision: document.revision,
+    const document = f.document(); assert.equal(f.workspace.edit({ documentId: document.documentId, expectedRevision: document.revision,
         edits: [{ from: at, to: at, insert }], origin: "human", kind: "typing" }).status, "done");
 };
 
@@ -35,7 +35,7 @@ test("proved prefix adoption reads the actual Core change during notification an
     const f = clientFixture(t), client = completionClient(f.provider); t.after(client.dispose);
     const wire = choice(); f.peer.onRequest("textDocument/completion", () => [wire]);
     const initial = await client.run({ document: f.document(), offset: 2 }).result; let rebased: LspCompletionBatch | undefined;
-    const stop = f.workspace.observeDocument(f.source.id).subscribe(() => {
+    const stop = f.workspace.observeDocument(f.source.documentId).subscribe(() => {
         assert.equal(initial.isCurrent(), false); assert.equal(initial.isBindingCurrent(), true);
         rebased = client.rebase(initial, { ...f.document(), change: null }); // The supplied change cannot replace Core's proof.
     }); t.after(stop);
@@ -92,7 +92,7 @@ test("shortening a typed prefix cancels resolution and stops at the provider's o
     f.peer.onRequest("completionItem/resolve", () => { entered.resolve(); return answer.promise; });
     const old = client.resolve(extended, extended.items[0]!), rejected = assert.rejects(old.result, cancelled);
     await entered.promise;
-    const erase = (from: number, to: number) => f.workspace.edit({ documentId: f.source.id, expectedRevision: f.document().revision,
+    const erase = (from: number, to: number) => f.workspace.edit({ documentId: f.source.documentId, expectedRevision: f.document().revision,
         edits: [{ from, to, insert: "" }], origin: "human", kind: "delete" });
     assert.ok(erase(2, 3).status === "done");
     const shortened = client.rebase(extended, f.document())!;
@@ -107,7 +107,7 @@ test("host edits, copied batches and failed preparation never acquire fresh comp
     f.peer.onRequest("textDocument/completion", () => [choice()]);
     const batch = await client.run({ document: f.document(), offset: 2 }).result;
     assert.throws(() => client.resolve({ ...batch }, batch.items[0]!), stale);
-    const before = f.document(); f.workspace.edit({ documentId: before.id, expectedRevision: before.revision, origin: "host",
+    const before = f.document(); f.workspace.edit({ documentId: before.documentId, expectedRevision: before.revision, origin: "host",
         edits: [{ from: 2, to: 2, insert: "x" }] });
     assert.equal(client.rebase(batch, { ...f.document(), change: { ...f.document().change!, origin: "human", kind: "typing" } }), undefined);
     assert.equal(batch.isCurrent(), false); assert.throws(() => client.resolve(batch, batch.items[0]!), stale);
@@ -151,18 +151,18 @@ test("unsupported lazy snippets omit one choice and preserve current alternative
 test("registration and URI replacement expire retained choices, while cancellation leaves diagnostic participation", async t => {
     const f = clientFixture(t),
         client = completionClient(f.provider), diagnostics = f.provider.createScope();
-    t.after(() => { client.dispose(); diagnostics.dispose(); }); const binding = diagnostics.attachDocument(f.source.id);
+    t.after(() => { client.dispose(); diagnostics.dispose(); }); const binding = diagnostics.attachDocument(f.source.documentId);
     f.peer.onRequest("textDocument/completion", () => [choice()]); const batch = await client.run({ document: f.document(), offset: 2 }).result;
     assert.equal(f.workspace.metrics().leases, 1);
     await f.peer.sendRequest("client/registerCapability", { registrations: [{ id: "completion", method: "textDocument/completion", registerOptions: { documentSelector: null, resolveProvider: true } }] });
     assert.equal(batch.isBindingCurrent(), false); assert.throws(() => client.resolve(batch, batch.items[0]!), stale);
     const fresh = await client.run({ document: f.document(), offset: 2 }).result;
     const original = f.document().language!;
-    f.workspace.setDocumentLanguage(f.source.id, { ...original, languageId: "other" });
-    f.workspace.setDocumentLanguage(f.source.id, original);
+    f.workspace.setDocumentLanguage(f.source.documentId, { ...original, languageId: "other" });
+    f.workspace.setDocumentLanguage(f.source.documentId, original);
     assert.equal(fresh.isBindingCurrent(), false);
     assert.equal(diagnostics.captureBinding(binding), undefined);
-    const replacing = f.provider.createScope(); t.after(replacing.dispose); replacing.attachDocument(f.source.id);
+    const replacing = f.provider.createScope(); t.after(replacing.dispose); replacing.attachDocument(f.source.documentId);
     assert.equal(fresh.isCurrent(), false); assert.throws(() => client.resolve(fresh, fresh.items[0]!), stale);
     const next = await client.run({ document: f.document(), offset: 2 }).result; client.cancel(); assert.equal(next.isCurrent(), false);
     client.dispose(); assert.ok(f.provider.metrics().documents > 0); assert.equal(f.provider.getSnapshot().phase, "ready");

@@ -16,7 +16,7 @@ function excerpt(view: Overview, row: number): PresentedLine | undefined {
     const line = view.index.lineAt(row), { buffer } = view.document, from = buffer.offsetAt(line);
     const end = line + 1 < buffer.lineCount ? buffer.offsetAt(line + 1) : buffer.length;
     const text = buffer.slice(from, Math.min(end, from + 100)).replace(/[\r\n]+$/, "");
-    return { documentId: view.document.id, revision: view.document.revision, line, lineStart: from, from, to: from + text.length, text };
+    return { documentId: view.document.documentId, revision: view.document.revision, line, lineStart: from, from, to: from + text.length, text };
 }
 
 /** Paint actual glyphs into a back buffer. Publish whole images so an edit never blanks the strip. */
