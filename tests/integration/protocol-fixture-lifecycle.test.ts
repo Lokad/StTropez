@@ -1,3 +1,4 @@
+import { requireDone } from "../helpers/require-done.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
@@ -38,7 +39,7 @@ test("a cancelled browser opening releases a late transport and leaves its repla
         await firstReleased;
         assert.equal(sends, 0);
         const scope = provider.createScope();
-        assert.deepEqual(await scope.request("fixture/echo", { fresh: true }).result, { fresh: true });
+        assert.deepEqual(await requireDone(scope.request("fixture/echo", { fresh: true })), { fresh: true });
         await provider.shutdown();
     });
 });

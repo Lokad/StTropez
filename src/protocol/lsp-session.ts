@@ -5,7 +5,7 @@ import { prepareRenameMethod, publishDiagnosticsMethod, applyEditMethod, codeAct
     documentHighlightMethod, documentLinkMethod, executeCommandMethod, foldingRangeMethod,
     hoverMethod, referencesMethod, registerCapabilityMethod, renameMethod, signatureHelpMethod,
     unregisterCapabilityMethod } from "./lsp-methods.ts";
-import { asError, wireLimits, ProtocolDecodeError, isRecord, isLspIdentityPart, isLspUri, rpcCodes, cancelledRequest, staleRequest, closedConnection, RpcError, jsonEqual, jsonSnapshot } from "./wire.ts";
+import { asError, wireLimits, ProtocolDecodeError, isRecord, isLspIdentityPart, isLspUri, rpcCodes, cancelledRequest, throwStaleRequest, closedConnection, RpcError, jsonEqual, jsonSnapshot } from "./wire.ts";
 import type { TextBuffer } from "../core/text-buffer.ts";
 import type { TextEdit } from "../core/changes.ts";
 import { NotificationScope, Store } from "../core/observable.ts";
@@ -402,9 +402,9 @@ export class LspSession {
         const isCurrent = () => this.#epoch === epoch && this.#phase === "ready"
             && this.#registrationVersion(method) === version && permitted();
         const call = this.#ready(epoch).request(executeCommandMethod, { command, arguments: argumentsValue }, timeoutMs);
-        return Object.freeze({ id: call.id, cancel: call.cancel, isCurrent, result: call.result.then(result => { if (!isCurrent()) throw staleRequest(); return result; }) });
+        return Object.freeze({ id: call.id, cancel: call.cancel, isCurrent, result: call.result.then(result => { if (!isCurrent()) throwStaleRequest(); return result; }) });
     }
-    #entry(handle: LspDocument): Entry { const entry = this.#handles.get(handle); if (!entry || this.#documents.get(entry.snapshot.uri) !== entry) throw staleRequest(); return entry; }
+    #entry(handle: LspDocument): Entry { const entry = this.#handles.get(handle); if (!entry || this.#documents.get(entry.snapshot.uri) !== entry) throwStaleRequest(); return entry; }
     capacityFor(length: number, previous?: number) {
         return {
             slots: this.#documents.size + (previous === undefined ? 1 : 0) - this.#maxDocuments,
@@ -437,7 +437,7 @@ export class LspSession {
         getHint: (before: TextBuffer) => ChangeHint | undefined): void {
         this.#writable();
         const entry = this.#entry(handle), before = entry.snapshot;
-        if (before.revision !== expected || !isNonNegativeInteger(revision) || revision <= expected) throw staleRequest();
+        if (before.revision !== expected || !isNonNegativeInteger(revision) || revision <= expected) throwStaleRequest();
         this.#size(buffer.length, before.buffer.length);
         entry.change = this.#phase === "ready" ? getHint(before.buffer) : undefined;
         this.#totalUnits += buffer.length - before.buffer.length;
@@ -560,7 +560,7 @@ export class LspSession {
             let synchronized = true;
             for (const { entry, snapshot } of captures) {
                 if (generation !== this.#syncGeneration || this.#documents.get(snapshot.uri) !== entry
-                    || !latest && entry.snapshot !== snapshot) throw staleRequest();
+                    || !latest && entry.snapshot !== snapshot) throwStaleRequest();
                 const failure = this.#failed(entry); if (failure) throw failure;
                 if (this.#remote.get(snapshot.uri)?.snapshot !== entry.snapshot && this.#syncs(entry)) synchronized = false;
             }
@@ -593,13 +593,13 @@ export class LspSession {
         this.#writable(); this.#ready(); if (this.#documentCalls.size >= (this.#options.rpc?.maxPending ?? wireLimits.pendingRequests)) throw new RpcError(rpcCodes.pendingLimit, "Too many pending document requests.");
         const feature = method === prepareRenameMethod ? renameMethod : method;
         const entry = this.#entry(document), snapshot = entry.snapshot, epoch = this.#epoch, generation = this.#registrationVersion(feature), waiting = this.#waitForSync([entry]); let cancelled = false, call: RpcCall<JsonValue> | undefined;
-        const guard = () => { if (cancelled) throw cancelledRequest(); this.#ready(epoch); if (this.#documents.get(snapshot.uri) !== entry || entry.snapshot !== snapshot || generation !== this.#registrationVersion(feature)) throw staleRequest(); };
+        const guard = () => { if (cancelled) throw cancelledRequest(); this.#ready(epoch); if (this.#documents.get(snapshot.uri) !== entry || entry.snapshot !== snapshot || generation !== this.#registrationVersion(feature)) throwStaleRequest(); };
         const result = (async () => { await waiting.result; guard(); const failure = this.#failed(entry); if (failure) throw failure;
             const supported = method === prepareRenameMethod
                 ? this.featureOptions(renameMethod, document).some(options => options.prepareProvider === true)
                 : this.canRequest(method, document);
             if (!supported) throw new RpcError(rpcCodes.methodNotFound, "LSP feature unavailable for this document.");
-            const capture = this.synchronized(document, feature); if (capture?.document !== snapshot) throw staleRequest();
+            const capture = this.synchronized(document, feature); if (capture?.document !== snapshot) throwStaleRequest();
             const value = params(capture.index, snapshot, capture); guard(); call = this.#ready(epoch).request(method, { ...value, textDocument: { uri: snapshot.uri } }); const response = await call.result; guard(); return response;
         })();
         const handle = Object.freeze({ result, cancel: () => { cancelled = true; waiting.cancel(); call?.cancel(); } }); this.#documentCalls.add(handle);
@@ -626,7 +626,7 @@ export class LspSession {
         };
         const check = () => {
             if (failure) throw failure;
-            if (this.#rpc !== rpc) throw staleRequest();
+            if (this.#rpc !== rpc) throwStaleRequest();
         };
         if (waiting.ready) wire = rpc.request(method, params, timeoutMs);
         const result = (async () => {

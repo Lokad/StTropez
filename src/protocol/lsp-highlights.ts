@@ -1,7 +1,7 @@
 import { emptyList } from "../core/empty-list.ts";
 import { invalidRange, isOffsetRange } from "../core/bounds.ts";
 import { documentHighlightMethod } from "./lsp-methods.ts";
-import { ProtocolDecodeError, staleRequest } from "./wire.ts";
+import { ProtocolDecodeError, throwStaleRequest } from "./wire.ts";
 import { createLspClient, lspFeatureHandle, type LspDocumentOwner, type LspFeatureClient, type LspPositionRequest } from "./lsp-client.ts";
 import { lspRangeOffsets } from "./lsp-features.ts";
 import type { LspDocumentCapture } from "./lsp-session.ts";
@@ -13,7 +13,7 @@ export type LspDocumentHighlights = Readonly<{ items: readonly LspDocumentHighli
 
 /** Complete response validation and an immutable interval index, including overlapping ranges. */
 export function decodeLspDocumentHighlights(value: unknown, capture: LspDocumentCapture): LspDocumentHighlights {
-    if (!capture.isCurrent()) throw staleRequest();
+    if (!capture.isCurrent()) throwStaleRequest();
     if (value !== null && !Array.isArray(value)) throw new ProtocolDecodeError("Expected LSP document highlights.");
     const items = Object.freeze((value ?? []).map((item: unknown): LspDocumentHighlight => {
         if (!item || typeof item !== "object" || Array.isArray(item) || !("range" in item)) throw new ProtocolDecodeError("Malformed LSP document highlight.");

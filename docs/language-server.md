@@ -127,7 +127,7 @@ spanning range.
 | `flush(handles)` | Captured changes reached the wire. Changed revision, binding or sync capability rejects the wait. Analysis may follow. |
 | `synchronized(handle)`, `captureProject()` | Sent snapshot, line index and version for one binding, or synchronized captures by URI. |
 | `requestDocument` | Flushes and checks binding, revision and relevant registrations. |
-| `scope.request(method, params?, timeoutMs?)` | Waits for the latest edits to attached documents. A scope with no documents waits for workspace synchronization. Returns a cancellable call with a `result` promise for the JSON reply. The deadline includes synchronization (−32098). Disconnect can close the connection (−32097). Use `isStaleRequest` for changed content (−32801) or cancellation (−32800). |
+| `scope.request(method, params?, { signal, timeoutMs }?)` | Synchronizes attached documents, or the workspace for an empty scope. A successful outcome carries the JSON reply. Cancellation or reconnect returns `stale`. An offline call returns `refused` with reason `disconnected`. The deadline includes synchronization and returns `failed` with RPC code −32098. |
 | `scope.captureBinding(binding, method?)` | Observes local text without retaining it. Closure, replacement, reconnect, relevant registration change or scope disposal expires the snapshot. |
 | `isBindingCurrent` | Checks identity across edits. Check or map the revision to reuse a range. |
 
@@ -144,7 +144,7 @@ colors, folds and occurrences. [Feature contracts](language-features.md) · [Fol
 
 Registrations validate as a batch. Selectors use language, URI scheme and decoded path, with case-sensitive
 globs by default. For host URI paths use `pathForUri` and rebind or reconnect when it changes.
-`resolveTarget` authorizes and loads out-of-project URIs. Identity is rechecked after loading.
+`resolveTarget` authorizes and loads out-of-project URIs. Pass its `context.signal` to a custom request to cancel a load when its source expires.
 For a server command, an edit outside the captured project needs the resolver's approval even when that file is open.
 
 Use `scope.request` and `notify` for custom messages. `onRequest` and `onNotification` survive reconnect

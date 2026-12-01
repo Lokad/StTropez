@@ -1,6 +1,6 @@
 import type { LspDocumentOwner } from "./lsp-client.ts";
 import { executeCommandMethod } from "./lsp-methods.ts";
-import { asError, cancelledRequest, staleRequest, jsonSnapshot } from "./wire.ts";
+import { asError, cancelledRequest, throwStaleRequest, jsonSnapshot } from "./wire.ts";
 import type { DocumentSnapshot } from "../core/workspace.ts";
 import type { JsonValue } from "./wire.ts";
 import { decodeLspApplyEdit, lspApplyEditUris } from "./lsp-features.ts";
@@ -65,7 +65,7 @@ export function commandRunner(session: LspWorkspaceScope, notify: () => void = (
         const check = () => {
             const now = session.getSnapshot();
             if (disposed || !scope.isCurrent() || start.phase === "ready" && (now.phase !== "ready" || now.epoch !== start.epoch))
-                throw staleRequest();
+                throwStaleRequest();
         };
         check();
         const documents = Array.from(bind(scope.snapshots()).values());
@@ -97,7 +97,7 @@ export function commandRunner(session: LspWorkspaceScope, notify: () => void = (
     };
     const stopState = session.subscribe(changed);
     const run = async (invocation: LspCommand, scope: LspCommandScope, route: LspCommandRoute, allowEdits: boolean): Promise<LspCommandReceipt> => {
-        if (disposed || active || !scope.isCurrent() || !(route.isCurrent?.() ?? true)) throw staleRequest();
+        if (disposed || active || !scope.isCurrent() || !(route.isCurrent?.() ?? true)) throwStaleRequest();
         const captured = Object.freeze({ ...invocation, arguments: commandArguments(invocation.arguments) });
         const state = session.getSnapshot();
         const op: Active = { scope, documents: [], route, allowEdits, epoch: state.epoch, generation: state.registrationVersion(executeCommandMethod) };
@@ -107,7 +107,7 @@ export function commandRunner(session: LspWorkspaceScope, notify: () => void = (
         try {
             scope.prepare?.();
             op.documents = await synchronize(scope);
-            if (!capturedProject(op) || !reservation.isCurrent()) throw staleRequest();
+            if (!capturedProject(op) || !reservation.isCurrent()) throwStaleRequest();
             let value: JsonValue;
             if (route.kind === "server") {
                 if (prepare) {
@@ -118,7 +118,7 @@ export function commandRunner(session: LspWorkspaceScope, notify: () => void = (
                     stopCancel = context.onCancel(cancel);
                     try { await Promise.race([prepare(executeCommandMethod, wire), retired]); }
                     finally { wire.dispose(); stopCancel(); }
-                    if (!context.isCurrent()) throw staleRequest();
+                    if (!context.isCurrent()) throwStaleRequest();
                 }
                 op.call = reservation.requestCommand(captured.command, captured.arguments, 120000, { command: captured.command, arguments: captured.arguments,
                     isCurrent: route.isCurrent ?? (() => true) });
@@ -129,12 +129,12 @@ export function commandRunner(session: LspWorkspaceScope, notify: () => void = (
                 const { onCancel } = context;
                 const cancelled = new Promise<never>((_resolve, reject) => { stopCancel = onCancel(() => reject(cancelledRequest())); });
                 value = jsonSnapshot(await Promise.race([Promise.resolve().then(() => {
-                    if (!isCurrent()) throw staleRequest();
+                    if (!isCurrent()) throwStaleRequest();
                     return route.run(captured, Object.freeze({ snapshots: () => Object.freeze([...scope.snapshots()]), isCurrent, onCancel,
                         applyEdit: request => apply(op, request, context) }));
                 }), cancelled]));
             }
-            if (!capturedProject(op)) throw staleRequest();
+            if (!capturedProject(op)) throwStaleRequest();
             return Object.freeze({ value, decision: op.decision });
         } finally { stopCancel(); op.call?.cancel(); reservation.release(); if (active === op) active = undefined; changed(); }
     };

@@ -25,22 +25,23 @@ export function documentReadContract(document: DocumentSnapshot, view: DocumentV
 
 /** Raw responses establish JSON validity, not a method-specific schema. */
 export function protocolResponseContract(rpc: JsonRpcConnection, session: LspSession, scope: LspWorkspaceScope, document: LspDocument): void {
-    const raw: Promise<JsonValue>[] = [rpc.request("custom/value").result];
+    const raw: Promise<JsonValue>[] = [rpc.request("custom/value").result, session.request("custom/value").result];
     // @ts-expect-error A raw RPC response cannot acquire a caller-selected schema.
     rpc.request<{ title: string }>("custom/value");
     for (const owner of [session, scope]) {
-        raw.push(owner.request("custom/value").result, owner.requestCommand("custom/command").result,
+        raw.push(owner.requestCommand("custom/command").result,
             owner.requestDocument("textDocument/hover", document, () => ({})).result);
-        // @ts-expect-error Session and scope custom responses are JSON until decoded.
-        const title: Promise<{ title: string }> = owner.request("custom/value").result;
         // @ts-expect-error Document requests cannot assert an unchecked result type.
         owner.requestDocument<{ title: string }>("textDocument/hover", document, () => ({}));
         // @ts-expect-error Command authorization does not validate its result schema.
         owner.requestCommand<{ title: string }>("custom/command");
         // @ts-expect-error Custom requests do not accept unchecked type arguments.
         owner.request<{ title: string }>("custom/value");
-        void title;
     }
+    const scoped: Promise<import("../src/index.ts").Outcome<JsonValue, "disconnected">> = scope.request("custom/value");
+    // @ts-expect-error A custom reply must be decoded before reading a method-specific schema.
+    const decoded: Promise<import("../src/index.ts").Outcome<{ title: string }, "disconnected">> = scoped;
+    void decoded;
     void raw;
 }
 

@@ -1,3 +1,4 @@
+import { requireDone } from "../helpers/require-done.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { withProtocolFixture, type ProtocolFixture } from "../helpers/protocol-fixture.ts";
@@ -48,7 +49,7 @@ test("project expiry before registration prevents dispatch and expiry during reg
         await connectedScope.flush(); flushing.resolve(); await resume.promise;
     } }));
     const client = createLspProjectClient({ provider: f.owner, reviewCommand: "fixture.review", statusCommand: "fixture.status",
-        beforeRequest: session => session.request("fixture/reviewRegistration", { registered: true }).result });
+        beforeRequest: session => requireDone(session.request("fixture/reviewRegistration", { registered: true })) });
     environment.defer(() => client.dispose());
     const source = f.workspace.createTextResource({ scope: "project", resource: "source", variant: "working" }, "Source",
         { value: "abc", language: { uri: "generic:source", languageId: "generic" } });
@@ -70,36 +71,41 @@ test("project expiry before registration prevents dispatch and expiry during reg
 
 test("fixture review registration serializes acknowledgements, bounds pending work and distinguishes queued from dispatched cancellation", { timeout: 15000 }, async () => withProtocolFixture(async context => {
     const f = fixture(context, { maxScopes: 2 });
-    const register = (registered: boolean) => f.first.request("fixture/reviewRegistration", { registered });
+    const register = (registered: boolean, abort?: AbortController) =>
+        f.first.request("fixture/reviewRegistration", { registered }, abort && { signal: abort.signal });
     await f.first.ensureConnected(); await f.second.ensureConnected();
     assert.deepEqual(f.owner.commandNames(), ["fixture.status"]);
     const held = f.holdNext(), first = register(true), others = Array.from({ length: 63 }, () => f.second.request("fixture/reviewRegistration", { registered: true }));
-    const results = Promise.allSettled([first, ...others].map(call => call.result));
-    await Promise.race([held.entered, first.result.then(() => assert.fail("Registration completed before its held acknowledgement"))]);
-    await assert.rejects(register(true).result, error => error instanceof RpcError && error.code === -32000);
+    const results = Promise.all([first, ...others]);
+    await Promise.race([held.entered, first.then(() => assert.fail("Registration completed before its held acknowledgement"))]);
+    await assert.rejects(requireDone(register(true)), error => error instanceof RpcError && error.code === -32000);
     assert.deepEqual(f.transitions, ["client/registerCapability"]); held.release();
-    for (const result of await results) { assert.equal(result.status, "fulfilled"); if (result.status === "fulfilled") assert.deepEqual(result.value, { registered: true }); }
+    for (const result of await results) assert.deepEqual(result, { status: "done", value: { registered: true } });
     assert.deepEqual(f.owner.commandNames(), ["fixture.status", "fixture.review"]);
 
     // Cancellation after dispatch cannot release the transition before its acknowledgement.
-    const withdrawing = f.holdNext(), withdraw = register(false), withdrew = assert.rejects(withdraw.result, cancelled);
-    await withdrawing.entered; withdraw.cancel(); await withdrew;
+    const withdrawing = f.holdNext(), abort = new AbortController(), withdraw = register(false, abort);
+    await withdrawing.entered;
+    abort.abort();
+    assert.deepEqual(await withdraw, { status: "stale" });
     let restored = false;
-    const restore = register(true).result.then(value => { restored = true; return value; });
-    const discarded = register(false), rejected = assert.rejects(discarded.result, cancelled); discarded.cancel(); await rejected;
-    await f.second.request("fixture/state").result;
+    const restore = requireDone(register(true)).then(value => { restored = true; return value; });
+    const queued = new AbortController(), discarded = register(false, queued);
+    queued.abort();
+    assert.deepEqual(await discarded, { status: "stale" });
+    await requireDone(f.second.request("fixture/state"));
     assert.equal(restored, false); assert.deepEqual(f.transitions, ["client/registerCapability", "client/unregisterCapability"]);
     withdrawing.release(); assert.deepEqual(await restore, { registered: true });
     // A barrier through the same queue proves the cancelled queued withdrawal never dispatches.
-    assert.deepEqual(await register(true).result, { registered: true });
+    assert.deepEqual(await requireDone(register(true)), { registered: true });
     assert.deepEqual(f.transitions, ["client/registerCapability", "client/unregisterCapability", "client/registerCapability"]);
-    await assert.rejects(f.first.request("fixture/reviewRegistration", { registered: false, _fixture: { delay: 0, fault: "failure" } }).result,
+    await assert.rejects(requireDone(f.first.request("fixture/reviewRegistration", { registered: false, _fixture: { delay: 0, fault: "failure" } })),
         error => error instanceof RpcError && error.code === -32001);
     assert.ok(f.first.commandNames().includes("fixture.review"));
-    assert.deepEqual(await register(false).result, { registered: false });
+    assert.deepEqual(await requireDone(register(false)), { registered: false });
     assert.deepEqual(f.owner.commandNames(), ["fixture.status"]);
     for (const params of [{}, { registered: 1 }, { registered: true, _fixture: { delay: -1 } }]) await assert.rejects(
-        f.first.request("fixture/reviewRegistration", params).result, error => error instanceof RpcError && error.code === -32602);
+        requireDone(f.first.request("fixture/reviewRegistration", params)), error => error instanceof RpcError && error.code === -32602);
 }));
 
 test("fixture command policy preserves authorized arguments, request ids and cancellation without leaking across scopes or reconnect", { timeout: 15000 }, async () => withProtocolFixture(async context => {
@@ -117,7 +123,7 @@ test("fixture command policy preserves authorized arguments, request ids and can
     await assert.rejects(failed.result, error => error instanceof RpcError && error.code === -32001);
     assert.deepEqual(commands().map(packet => packet.params?._fixture), [{ delay: 0 }, { delay: 0, fault: "failure" }]);
     assert.ok(commands().every(packet => JSON.stringify(packet.params?.arguments) === JSON.stringify(args)));
-    const receipt = await f.first.request("fixture/lastCommand").result;
+    const receipt = await requireDone(f.first.request("fixture/lastCommand"));
     assert.ok(receipt !== null && typeof receipt === "object" && "arguments" in receipt); assert.deepEqual(receipt.arguments, args);
 
     await f.owner.prepareCommand(f.first, command, { delay: 0, fault: "failure" });

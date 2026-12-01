@@ -1,7 +1,7 @@
 import { emptyList } from "../core/empty-list.ts";
 import { isNonNegativeInteger } from "../core/bounds.ts";
 import { foldingRangeMethod } from "./lsp-methods.ts";
-import { ProtocolDecodeError, staleRequest } from "./wire.ts";
+import { ProtocolDecodeError, throwStaleRequest } from "./wire.ts";
 import { createLspClient, lspFeatureHandle, type LspFeatureClient, type LspDocumentRequest } from "./lsp-client.ts";
 import type { LspDocumentCapture } from "./lsp-session.ts";
 import type { LspWorkspace } from "./lsp-workspace.ts";
@@ -9,7 +9,7 @@ import type { DiscoveredFold } from "../core/fold-discovery.ts";
 
 /** Complete-line LSP folding; malformed shapes fail the batch, invalid line ranges are ignored. */
 export function decodeLspFoldingRanges(value: unknown, capture: LspDocumentCapture): readonly DiscoveredFold[] {
-    if (!capture.isCurrent()) throw staleRequest();
+    if (!capture.isCurrent()) throwStaleRequest();
     if (value === null) return emptyList;
     if (!Array.isArray(value)) throw new ProtocolDecodeError("Expected LSP folding ranges.");
     const buffer = capture.document.buffer, index = capture.index, result: DiscoveredFold[] = [];

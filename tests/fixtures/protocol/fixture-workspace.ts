@@ -1,3 +1,4 @@
+import { rawRequest } from "../../../src/protocol/lsp-scope-requests.ts";
 import { beginReadRequest, type LspReadRequest } from "../../../src/protocol/lsp-workspace.ts";
 import { BrowserLspWorkspace, type BrowserLspWorkspaceOptions } from "../../../src/browser/index.ts";
 import type { JsonValue, LspDocumentFeature, LspScopeAccess, LspWorkspaceScope } from "../../../src/protocol/index.ts";
@@ -74,11 +75,11 @@ export class FixtureLspWorkspace extends BrowserLspWorkspace {
                 return scope.requestDocument(method, document, (index, snapshot, capture) => ({ ...params(index, snapshot, capture),
                     ...(policy === undefined ? {} : { _fixture: policy }) }));
             },
-            request: (...[method, params]: Parameters<LspReadRequest["request"]>) => {
+            [rawRequest]: (...[method, params, timeoutMs]: Parameters<LspReadRequest[typeof rawRequest]>) => {
                 const policy = take(method);
-                if (policy === undefined) return scope.request(method, params);
+                if (policy === undefined) return scope[rawRequest](method, params, timeoutMs);
                 if (!params || typeof params !== "object" || Array.isArray(params)) throw new Error("Fixture policy requires named request parameters.");
-                return scope.request(method, { ...params, _fixture: policy });
+                return scope[rawRequest](method, { ...params, _fixture: policy }, timeoutMs);
             },
             dispose: (): void => {
                 pending = undefined;

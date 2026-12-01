@@ -1,6 +1,6 @@
 import { emptyList } from "../core/empty-list.ts";
 import { invalidRange, isNonNegativeInteger } from "../core/bounds.ts";
-import { wireLimits, ProtocolDecodeError, isRecord, isLspUint, isLspInteger, staleRequest, isCapturedJson, jsonEqual, decodeJson } from "./wire.ts";
+import { wireLimits, ProtocolDecodeError, isRecord, isLspUint, isLspInteger, throwStaleRequest, isCapturedJson, jsonEqual, decodeJson } from "./wire.ts";
 import { validateTextEdits } from "../core/changes.ts";
 import { positionChanges } from "../core/positions.ts";
 import { lineEnding } from "../core/newlines.ts";
@@ -51,7 +51,7 @@ export type LspColor = Readonly<{ red: number; green: number; blue: number; alph
 export type LspDocumentColor = Readonly<{ from: number; to: number; color: LspColor }>;
 export type LspColorPresentation = Readonly<{ label: string; edits: readonly TextEdit[] }>;
 function invalid(): never { throw new ProtocolDecodeError("Malformed or unsupported LSP feature result."); }
-function current(capture: Pick<LspDocumentCapture, "isCurrent">): void { if (!capture.isCurrent()) throw staleRequest(); }
+function current(capture: Pick<LspDocumentCapture, "isCurrent">): void { if (!capture.isCurrent()) throwStaleRequest(); }
 function text(value: unknown, maximum = Number.MAX_SAFE_INTEGER, budget?: { units: number }): string {
     if (typeof value !== "string" || value.length > maximum || budget && (budget.units -= value.length) < 0) invalid(); return value;
 }
@@ -90,7 +90,7 @@ export function decodeLspDiagnostics(value: unknown, capture: LspDocumentCapture
     current(capture); if (!isRecord(value) || value.uri !== capture.document.uri || !Array.isArray(value.diagnostics)) invalid();
     const version = value.version === undefined ? null : value.version;
     if (version !== null && !isLspUint(version) || value.version === null) invalid();
-    if (version !== null && version !== capture.version) throw staleRequest("Diagnostics refer to another document version.");
+    if (version !== null && version !== capture.version) throwStaleRequest("Diagnostics refer to another document version.");
     const items = value.diagnostics.map((item: unknown): LspDiagnostic => {
         if (!isRecord(item)) invalid(); const wire = range(item.range); let offsets: Readonly<{ from: number; to: number }> | undefined;
         try { offsets = lspRangeOffsets(capture.index, wire); } catch (error) { if (!(error instanceof ProtocolDecodeError)) throw error; }
@@ -222,14 +222,14 @@ export function decodeLspWorkspaceEdit(value: unknown, resolve: (uri: string) =>
         const target = resolve(uri);
         if (!target || target.document.uri !== uri || target.index.buffer !== target.document.buffer) throw new ProtocolDecodeError("LSP edit URI is outside the captured host project.");
         current(target); if (identities.has(target.document.documentId)) throw new ProtocolDecodeError("LSP edits must name each captured document once."); identities.add(target.document.documentId);
-        if (version !== undefined && version !== null && version !== target.version) throw staleRequest("LSP edit refers to another wire document version.");
+        if (version !== undefined && version !== null && version !== target.version) throwStaleRequest("LSP edit refers to another wire document version.");
         const edits = values.map(item => Object.freeze({ ...rangeOffsets(target.index, item.range), insert: item.newText }))
             .sort((a, b) => a.from - b.from || a.to - b.to);
         // Stable sorting preserves the server's order for insertions at the same position.
         decodePlan(() => validateTextEdits(target.document.buffer.length, edits)); return Object.freeze({ target, edits: Object.freeze(edits) });
     });
     const isCurrent = () => documents.every(document => document.target.isCurrent());
-    if (!isCurrent()) throw staleRequest();
+    if (!isCurrent()) throwStaleRequest();
     return Object.freeze({ documents: Object.freeze(documents), isCurrent });
 }
 function applyEditValue(value: unknown) {
@@ -376,7 +376,7 @@ export function decodeLspResolvedCompletion(value: unknown, original: LspComplet
     current(capture);
     if (!isRecord(original.resolve) || !isRecord(value)) invalid();
     if (original.source.uri !== capture.document.uri || original.source.documentId !== capture.document.documentId
-        || original.source.revision !== capture.document.revision || original.source.buffer !== capture.document.buffer) throw staleRequest();
+        || original.source.revision !== capture.document.revision || original.source.buffer !== capture.document.buffer) throwStaleRequest();
     const before = { ...original.resolve }, after = { ...value };
     for (const key of ["detail", "documentation", "additionalTextEdits", "insertText", "textEdit"]) { delete before[key]; delete after[key]; }
     if (!jsonEqual(before, after)) throw new ProtocolDecodeError("Resolved LSP completion changed an immutable item property.");

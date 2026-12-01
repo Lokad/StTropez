@@ -1,3 +1,4 @@
+import { requireDone } from "./helpers/require-done.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
@@ -274,7 +275,7 @@ test("workspace batches and grouped history retain bounded wire edits; skipped r
     const scope = f.provider.createScope(), binding = scope.attachDocument(id); await scope.ensureConnected();
     const uri = binding.getSnapshot().uri, peer = f.peers[0]!;
     const verify = async (bounded: boolean) => {
-        await scope.request("test/barrier").result;
+        await requireDone(scope.request("test/barrier"));
         const doc = f.workspace.document(id), changes = peer.changes.at(-1)!.contentChanges;
         assert.equal(peer.documents.get(uri)!.getText(), doc.buffer.slice(0, doc.buffer.length));
         if (bounded) { assert.equal(changes.length, 2); assert.ok(changes.reduce((sum, change) => sum + change.text.length, 0) < 32); }
@@ -298,7 +299,7 @@ test("workspace batches and grouped history retain bounded wire edits; skipped r
     assert.deepEqual(peer.changes.at(-1)!.contentChanges, [], "A new revision of the acknowledged buffer advances the wire version without copying text.");
     const count = peer.changes.length; f.edit(id, "first"); f.edit(id, "second"); await verify(false);
     assert.equal(peer.changes.length, count + 1, "Skipped local revisions still coalesce into one exact wire update.");
-    f.provider.disconnect(); f.edit(id, "offline"); await f.provider.connect(); await scope.request("test/barrier").result;
+    f.provider.disconnect(); f.edit(id, "offline"); await f.provider.connect(); await requireDone(scope.request("test/barrier"));
     const reopened = f.peers[1]!, doc = f.workspace.document(id);
     assert.equal(reopened.changes.length, 0); assert.equal(reopened.documents.get(uri)!.getText(), doc.buffer.slice(0, doc.buffer.length)); assert.deepEqual(f.errors, []);
 });
@@ -325,7 +326,7 @@ test("a connected workspace reads individual edits only when the compact change 
         assert.equal(binding.getSnapshot().buffer, after.buffer);
         assert.deepEqual(bufferReads(before.buffer), reads);
         await scope.flush();
-        await scope.request("test/barrier").result;
+        await requireDone(scope.request("test/barrier"));
         if (expectedRanges === 1) {
             assert.ok(bufferReads(before.buffer).sliceUnits - reads.sliceUnits < row.length * 4,
                 "Sending a single range must not scan the old text at every edit boundary.");
@@ -349,8 +350,8 @@ test("feature scopes wait for their captured project without flushing unrelated 
     const independent = run().then(() => { completed = true; });
     void other.flush().then(() => { flushed = true; }, () => {});
     await independent;
-    const expiredRequest = other.request("test/barrier", {}, 10);
-    await assert.rejects(expiredRequest.result, error => error instanceof RpcError && error.code === -32098);
+    const timeout = await other.request("test/barrier", {}, { timeoutMs: 10 });
+    assert.ok(timeout.status === "failed" && timeout.error instanceof RpcError && timeout.error.code === -32098);
     assert.equal(completed, true, "The feature's preparation barrier must cover only its captured documents."); assert.equal(flushed, false);
     blocked = false; for (const callback of queued) callback(); queued.clear(); await other.flush();
     assert.equal(flushed, true); assert.deepEqual(f.errors, []);
@@ -363,7 +364,7 @@ test("feature scopes wait for their captured project without flushing unrelated 
 test("provider scopes share one initialize, binding and incremental stream while retaining independent participation", async t => {
     const f = fixture(t), a = f.provider.createScope(), b = f.provider.createScope(), c = f.provider.createScope();
     assert.equal(f.peers.length, 0); const left = a.attachDocument(f.source.id), right = b.attachDocument(f.source.id), other = c.attachDocument(f.companion.id);
-    assert.equal(f.workspace.diagnostics().leases, 2); await Promise.all([a.ensureConnected(), b.ensureConnected(), c.ensureConnected()]); await a.request("test/barrier").result;
+    assert.equal(f.workspace.diagnostics().leases, 2); await Promise.all([a.ensureConnected(), b.ensureConnected(), c.ensureConnected()]); await requireDone(a.request("test/barrier"));
     assert.equal(f.peers.length, 1); const peer = f.peers[0]!, uri = left.getSnapshot().uri;
     assert.equal(peer.events.filter(e => e.method === "initialize").length, 1); assert.equal(peer.events.filter(e => e.method === "open").length, 2);
     assert.equal(left.getSnapshot(), right.getSnapshot()); const old = b.synchronized(right)!, identity = right.getSnapshot();
@@ -371,11 +372,11 @@ test("provider scopes share one initialize, binding and incremental stream while
     f.edit(); f.edit(f.source.id, "second"); f.edit(f.companion.id); assert.equal(old.isCurrent(), false); assert.equal(old.isBindingCurrent!(), true); assert.equal(b.synchronized(right), undefined);
     assert.equal(right.getSnapshot(), identity, "The binding has not received the deferred Workspace update yet.");
     assert.equal(b.isDocumentCurrent(right, identity), false, "An unflushed edit must invalidate a read-only identity check.");
-    await Promise.all([a.flush(), b.flush(), c.flush()]); await a.request("test/barrier").result;
+    await Promise.all([a.flush(), b.flush(), c.flush()]); await requireDone(a.request("test/barrier"));
     assert.equal(peer.events.filter(e => e.method === "change" && e.uri === uri).length, 1);
     assert.equal(peer.documents.get(uri)!.getText(), "a😀\r\nsource!second"); assert.equal(peer.documents.get(other.getSnapshot().uri)!.getText(), "companion!");
     a.dispose(); await b.flush(); assert.equal(peer.events.filter(e => e.method === "close" && e.uri === uri).length, 0); assert.ok(b.synchronized(right)!.isCurrent());
-    right.dispose(); await b.flush(); await c.request("test/barrier").result; assert.equal(peer.events.filter(e => e.method === "close" && e.uri === uri).length, 1);
+    right.dispose(); await b.flush(); await requireDone(c.request("test/barrier")); assert.equal(peer.events.filter(e => e.method === "close" && e.uri === uri).length, 1);
     assert.equal(old.isBindingCurrent!(), false);
     assert.equal(b.isDocumentCurrent(right, identity), false);
     assert.equal(f.provider.snapshot().documents, 1); f.provider.dispose(); await settled();
@@ -401,14 +402,14 @@ test("scope cancellation retains handlers and participation while expiring only 
     a.onRequest("host/retained", () => "still registered"); await a.ensureConnected();
     const exact = a.synchronized(doc)!, peer = f.peers[0]!, before = f.provider.snapshot();
     peer.rpc.onRequest("test/held", () => { entered.resolve(); return answer.promise; });
-    const call = a.request("test/held"), rejected = assert.rejects(call.result, error => error instanceof RpcError && error.code === -32800);
-    await entered.promise; a.cancel(); await rejected;
+    const call = a.request("test/held");
+    await entered.promise; a.cancel(); assert.deepEqual(await call, { status: "stale" });
     assert.equal(exact.isCurrent(), false); assert.equal(f.provider.getSnapshot().phase, "ready");
     assert.equal(f.provider.snapshot().documentParticipants, before.documentParticipants); assert.equal(f.workspace.diagnostics().leases, 1);
     assert.equal(await peer.rpc.sendRequest("host/retained"), "still registered");
-    await b.request("test/barrier").result; await a.request("test/barrier").result;
+    await requireDone(b.request("test/barrier")); await requireDone(a.request("test/barrier"));
     a.dispose(); a.dispose(); a.cancel(); assert.equal(f.provider.snapshot().documentParticipants, 1);
-    assert.throws(() => a.attachDocument(f.source.id), RpcError); await b.request("test/barrier").result;
+    assert.throws(() => a.attachDocument(f.source.id), RpcError); await requireDone(b.request("test/barrier"));
 });
 
 test("owner shutdown flushes latest text, retains participation and silences cancellation after shutdown", async t => {
@@ -422,16 +423,16 @@ test("owner shutdown flushes latest text, retains participation and silences can
     f.edit(); const closing = f.provider.shutdown(); await stopping.promise;
     assert.equal(peer.documents.get(doc.getSnapshot().uri)!.getText(), "a😀\r\nsource!");
     assert.equal(f.provider.getSnapshot().phase, "stopping"); assert.equal(exact.isCurrent(), false);
-    assert.throws(() => b.request("test/barrier"), RpcError); await assert.rejects(b.ensureConnected(), RpcError);
+    assert.deepEqual(await b.request("test/barrier"), { status: "refused", reason: "disconnected" }); await assert.rejects(b.ensureConnected(), RpcError);
     f.edit(f.source.id, "offline"); a.cancel(); await rejected; b.dispose(); await settled();
     assert.deepEqual(peer.sent.slice(peer.sent.indexOf("shutdown") + 1), []);
     finish.resolve(null); await closing; await settled(); assert.deepEqual(peer.sent.slice(-2), ["shutdown", "exit"]);
     assert.equal(f.provider.getSnapshot().phase, "disconnected"); assert.equal(f.provider.snapshot().scopes, 1);
     assert.equal(f.provider.snapshot().documents, 1); assert.equal(f.workspace.diagnostics().leases, 1); assert.equal(f.provider.snapshot().commandQuarantined, false);
-    await a.ensureConnected(); const next = f.peers[1]!; await a.request("test/barrier").result;
+    await a.ensureConnected(); const next = f.peers[1]!; await requireDone(a.request("test/barrier"));
     assert.equal(next.documents.get(doc.getSnapshot().uri)!.getText(), "a😀\r\nsource!offline"); assert.ok(a.synchronized(doc)!.isCurrent());
     assert.equal(next.events.filter(event => event.method === "open").length, 1); assert.equal(next.sent.includes("workspace/executeCommand"), false);
-    commandAnswer.resolve("late"); await settled(); await a.request("test/barrier").result;
+    commandAnswer.resolve("late"); await settled(); await requireDone(a.request("test/barrier"));
     a.dispose(); await settled(); assert.equal(f.workspace.diagnostics().leases, 0);
 });
 
@@ -446,7 +447,7 @@ test("owner shutdown failure and disposal cannot close a replacement connection"
     await f.provider.reconnect(); await rejected; late.resolve(null); await settled();
     assert.equal(f.provider.getSnapshot().phase, "ready");
     for (const previous of f.peers.slice(0, 2)) assert.throws(() => previous.transport.send("{}"), /Closed transport/);
-    assert.equal(f.peers[2]!.sent.includes("exit"), false); await scope.request("test/barrier").result;
+    assert.equal(f.peers[2]!.sent.includes("exit"), false); await requireDone(scope.request("test/barrier"));
     const disposing = latch<void>(); f.peers[2]!.rpc.onRequest("shutdown", () => { disposing.resolve(); return new Promise(() => {}); });
     const pending = f.provider.shutdown(), cancelled = assert.rejects(pending, RpcError); await disposing.promise; f.provider.dispose(); await cancelled; await settled();
     assert.equal(f.provider.getSnapshot().phase, "disposed"); assert.equal(f.provider.snapshot().scopes, 0); assert.equal(f.workspace.diagnostics().leases, 0);
@@ -470,7 +471,7 @@ test("one reconnect reopens latest shared snapshots once and invalidates old cap
     assert.deepEqual(bufferReads(source.buffer), sourceReads, "Offline synchronization only needs the latest buffer.");
     assert.deepEqual(bufferReads(other.buffer), otherReads, "An explicit offline update also skips wire edits.");
     await f.provider.connect();
-    await b.request("test/barrier").result;
+    await requireDone(b.request("test/barrier"));
     assert.equal(before.isCurrent(), false); assert.equal(before.isBindingCurrent!(), false); assert.equal(f.peers.length, 2); const peer = f.peers[1]!;
     assert.equal(peer.events.filter(e => e.method === "initialize").length, 1); assert.equal(peer.events.filter(e => e.method === "open").length, 2);
     assert.equal(peer.events.filter(e => e.method === "change").length, 0); assert.equal(peer.documents.get(doc.getSnapshot().uri)!.getText(), "a😀\r\nsource!");
@@ -532,17 +533,21 @@ test("a rejected oversized update expires associations but preserves unrelated d
 test("custom requests see newly opened documents and edits made while synchronization is pending", async t => {
     const f = fixture(t, { onDiagnosticReport() {} });
     const scope = f.provider.createScope();
+    assert.deepEqual(await scope.request("test/read"), { status: "refused", reason: "disconnected" });
     await scope.ensureConnected();
     const peer = f.peers[0]!, uri = "test:/fresh";
-    peer.rpc.onRequest("test/read", () => peer.documents.get(uri)?.getText() ?? null);
+    let reads = 0;
+    peer.rpc.onRequest("test/read", () => { reads++; return peer.documents.get(uri)?.getText() ?? null; });
+    assert.deepEqual(await scope.request("test/read", {}, { signal: AbortSignal.abort() }), { status: "stale" });
     const file = f.workspace.createTextResource({ scope: "test", resource: "fresh", variant: "working" }, "Fresh",
         { value: "first", language: { uri, languageId: "test" } });
-    assert.equal(await scope.request("test/read").result, "first");
+    assert.deepEqual(await scope.request("test/read"), { status: "done", value: "first" });
+    assert.equal(reads, 1);
     scope.attachDocument(file.id);
     f.edit(file.id, "2");
     const read = scope.request("test/read");
     f.edit(file.id, "3");
-    assert.equal(await read.result, "first23");
+    assert.deepEqual(await read, { status: "done", value: "first23" });
 });
 
 test("a mounted document takes priority over background diagnostics at either capacity limit", async t => {
@@ -552,7 +557,7 @@ test("a mounted document takes priority over background diagnostics at either ca
         await scope.ensureConnected();
         const binding = scope.attachDocument(f.companion.id);
         f.edit(f.companion.id, "!");
-        await scope.request("test/barrier").result;
+        await requireDone(scope.request("test/barrier"));
         const uri = binding.getSnapshot().uri;
         assert.deepEqual([...f.peers[0]!.documents.keys()], [uri]);
         assert.equal(f.peers[0]!.documents.get(uri)!.getText(), "companion!");
@@ -566,7 +571,7 @@ test("shared diagnostic placement preserves unknown freshness and expires on rec
     const a = f.provider.createScope(), b = f.provider.createScope();
     const left = a.attachDocument(f.source.id), right = b.attachDocument(f.source.id);
     const first = a.observeDiagnostics(left), second = b.observeDiagnostics(right); await a.ensureConnected();
-    const send = async (value: unknown) => { f.peers.at(-1)!.rpc.sendNotification("textDocument/publishDiagnostics", value); await a.request("test/barrier").result; };
+    const send = async (value: unknown) => { f.peers.at(-1)!.rpc.sendNotification("textDocument/publishDiagnostics", value); await requireDone(a.request("test/barrier")); };
     const capture = a.synchronized(left)!, range = { start: { line: 1, character: 0 }, end: { line: 1, character: 6 } };
     const message = { uri: capture.document.uri, diagnostics: [{ range, message: "shared warning" }] };
     const companion = f.workspace.document(f.companion.id);
@@ -623,7 +628,7 @@ test("pending diagnostics map consecutive edits and undo without renewing provid
     await scope.ensureConnected(); const capture = scope.synchronized(binding)!;
     const send = async (diagnostics: unknown[], version = capture.version) => {
         f.peers.at(-1)!.rpc.sendNotification("textDocument/publishDiagnostics", { uri: capture.document.uri, version, diagnostics });
-        await scope.request("test/barrier").result;
+        await requireDone(scope.request("test/barrier"));
     };
     const range = (line: number, start: number, end: number) => ({ start: { line, character: start }, end: { line, character: end } });
     await send([{ range: range(1, 0, 6), message: "word" }, { range: range(1, 2, 2), message: "point" }, { range: range(100, 0, 1), message: "unplaced" }]);

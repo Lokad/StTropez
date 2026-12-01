@@ -45,10 +45,11 @@ test("features sharing a mounted scope cancel independently and capture only the
     const customReply = latch<null>();
     f.peer.onRequest("test/custom", () => customReply.promise);
     const custom = access.request("test/custom");
-    const interrupted = Promise.all([assert.rejects(custom.result, cancelled), assert.rejects(retired.result, cancelled)]);
+    const interrupted = assert.rejects(retired.result, cancelled);
     retired.cancel();
     await interrupted;
-    assert.throws(() => access.request("test/late"), cancelled);
+    assert.deepEqual(await custom, { status: "stale" });
+    assert.deepEqual(await access.request("test/late"), { status: "stale" });
     finish.resolve();
     customReply.resolve(null);
     const single = await runHover().result;

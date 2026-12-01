@@ -1,3 +1,4 @@
+import { requireDone } from "../helpers/require-done.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { actionClient } from "../../src/protocol/lsp-actions.ts";
@@ -62,7 +63,7 @@ test("fixture hover policy belongs to the captured request across overlapping sc
     const rejected = assert.rejects(old.result, cancelled); await started.promise; old.cancel(); await rejected;
     const replacement = await first.run({ document: documents[0]!, offset: 8, prepare: session => owner.prepareRequest(session, "textDocument/hover", { delay: 0, fault: "markup" }) }).result;
     assert.ok(replacement?.text.includes("<img")); held.resolve();
-    await scope.request("fixture/state").result;
+    await requireDone(scope.request("fixture/state"));
     assert.equal(packets.filter(packet => packet.method === "textDocument/hover").length, beforeHeld + 1);
 
     // Wait for the actual wire request, not an arbitrary sleep, before cancelling its delay.
@@ -157,8 +158,8 @@ test("fixture link captures retain nested aliases and independent resolve policy
     // Resolve policy belongs to the actual resolve message, independently of discovery.
     const item = batches[0]!.items[0]!, values = item.resolve as Readonly<Record<string, JsonValue>>;
     const responses = await Promise.all([
-        scope.request("documentLink/resolve", { ...values, _fixture: { delay: 0, fault: "outside" } }).result,
-        scope.request("documentLink/resolve", values).result,
+        requireDone(scope.request("documentLink/resolve", { ...values, _fixture: { delay: 0, fault: "outside" } })),
+        requireDone(scope.request("documentLink/resolve", values)),
     ]) as { target: string; _fixture?: unknown }[];
     assert.deepEqual(responses.map(link => link.target), ["host+fixture:outside-project", firstUri]);
     assert.ok(responses.every(link => link._fixture === undefined));
@@ -170,7 +171,7 @@ test("fixture link captures retain nested aliases and independent resolve policy
         await assert.rejects(scope.requestDocument("textDocument/documentLink", binding, () => ({ _fixture: { delay: 0, aliases } })).result,
             error => error instanceof RpcError && error.code === -32602);
     }
-    await assert.rejects(scope.request("documentLink/resolve", { ...values, _fixture: { delay: 0, fault: "failure" } }).result,
+    await assert.rejects(requireDone(scope.request("documentLink/resolve", { ...values, _fixture: { delay: 0, fault: "failure" } })),
         error => error instanceof RpcError && error.code === -32602);
 }));
 

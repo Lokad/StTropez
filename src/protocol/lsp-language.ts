@@ -1,6 +1,6 @@
 import { invalidType } from "../core/bounds.ts";
 import { colorPresentationMethod, documentColorMethod, documentLinkMethod, signatureHelpMethod } from "./lsp-methods.ts";
-import { wireLimits, jsonSnapshot, staleRequest } from "./wire.ts";
+import { wireLimits, jsonSnapshot, throwStaleRequest } from "./wire.ts";
 import { createLspClient, lspFeatureHandle, type LspFeatureClient, type LspDocumentRequest, type LspPositionRequest } from "./lsp-client.ts";
 import type { JsonValue } from "./wire.ts";
 import { decodeLspColor, decodeLspColorPresentations, decodeLspDocumentColors, decodeLspDocumentLinks, decodeLspResolvedDocumentLink, decodeLspSignatureHelp } from "./lsp-features.ts";
@@ -68,7 +68,7 @@ export function linkClient(provider: LspWorkspace | LspDocumentOwner,
     return Object.freeze({ ...lspFeatureHandle(lane),
         run: (request: LspDocumentRequest) => lane.request(request, documentLinkMethod, () => {
             if (!watched) return {};
-            if (!watched.isCurrent()) throw staleRequest();
+            if (!watched.isCurrent()) throwStaleRequest();
             return watched.item.resolve as Record<string, JsonValue>;
         }, result => {
             const { capture, isCurrent } = result;

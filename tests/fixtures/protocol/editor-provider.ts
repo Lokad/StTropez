@@ -1,3 +1,4 @@
+import { requireDone } from "../../helpers/require-done.ts";
 import { openWebSocketTransport } from "../../../src/browser/index.ts";
 import type { LspWorkspace } from "../../../src/protocol/index.ts";
 import { FixtureLspWorkspace } from "./fixture-workspace.ts";
@@ -38,14 +39,14 @@ export function hostLspFactories(owner: Workspace): Readonly<{
         actions: { provider: connection,
             beforeRequest: async (session, configuration) => {
                 await connection.prepareRequest(session, "textDocument/codeAction", configuration);
-                if (!session.commandNames().includes("fixture.review")) await session.request("fixture/reviewRegistration", { registered: true }).result;
+                if (!session.commandNames().includes("fixture.review")) await requireDone(session.request("fixture/reviewRegistration", { registered: true }));
             },
             beforeResolve: (session, configuration) => connection.prepareRequest(session, "codeAction/resolve", configuration) },
         project: changed => createLspProjectClient({ provider: connection, reviewCommand: "fixture.review", statusCommand: "fixture.status",
             beforeRequest: (session, input) => {
                 const policy = { delay: input.delay, ...(input.fault ? { fault: input.fault } : {}) };
                 return input.kind === "register" || input.kind === "unregister"
-                    ? session.request("fixture/reviewRegistration", { registered: input.kind === "register", _fixture: policy }).result
+                    ? requireDone(session.request("fixture/reviewRegistration", { registered: input.kind === "register", _fixture: policy }))
                     : connection.prepareCommand(session, "fixture.status", policy);
             } }, changed),
     });

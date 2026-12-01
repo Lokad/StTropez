@@ -1,7 +1,7 @@
 import { invalidType } from "../core/bounds.ts";
 import { completionMethod } from "./lsp-methods.ts";
 import type { LspDocumentOwner } from "./lsp-client.ts";
-import { cancelledRequest, staleRequest } from "./wire.ts";
+import { cancelledRequest, throwStaleRequest } from "./wire.ts";
 import type { JsonValue } from "./wire.ts";
 import type { DocumentSnapshot } from "../core/workspace.ts";
 import type { InsertionIndentation } from "../core/insertion-text.ts";
@@ -34,7 +34,7 @@ export function completionClient(provider: LspWorkspace | LspDocumentOwner): Lsp
     const cancelPending = () => { sequence++; const old = pending; pending = undefined; old?.cancel(); };
     const current = (batch: Batch) => !disposed && active === batch && sameDocument(batch.binding.getSnapshot(), batch.value.document);
     const requireBatch = (value: LspCompletionBatch) => {
-        const batch = batches.get(value); if (!batch || !current(batch)) throw staleRequest(); return batch;
+        const batch = batches.get(value); if (!batch || !current(batch)) throwStaleRequest(); return batch;
     };
     const publish = (binding: LspBindingCapture, document: DocumentSnapshot, offset: number, choices: LspCompletions, requestedAt = offset): LspCompletionBatch => {
         const batch: Batch = { binding, value: undefined!, requestedAt };
@@ -63,12 +63,12 @@ export function completionClient(provider: LspWorkspace | LspDocumentOwner): Lsp
                 fallback = options.fallback && (typeof options.fallback === "function" ? options.fallback : Object.freeze({ ...options.fallback }));
             if (options.retain) {
                 requireBatch(options.retain);
-                if (!sameDocument(document, options.retain.document) || offset !== options.retain.offset) throw staleRequest();
+                if (!sameDocument(document, options.retain.document) || offset !== options.retain.offset) throwStaleRequest();
             } else active = undefined;
             cancelPending();
             const call = client.request(options, completionMethod, capture => ({ position: capture.index.at(offset), context }), value => value.decode(() => {
                 const binding = client.scope.captureBinding(value.target, completionMethod), local = binding?.getSnapshot();
-                if (!binding || !local || !sameDocument(local, document)) throw staleRequest();
+                if (!binding || !local || !sameDocument(local, document)) throwStaleRequest();
                 const configuration = client.options(document, completionMethod),
                     commitCharacters = configuration.flatMap(option => Array.isArray(option.allCommitCharacters) ? option.allCommitCharacters.filter((value): value is string => typeof value === "string") : []);
                 const choices = decodeLspCompletions(value.response, value.capture, offset, fallback, {
@@ -95,9 +95,9 @@ export function completionClient(provider: LspWorkspace | LspDocumentOwner): Lsp
             if (!value.items.includes(item) || !item.resolve) invalidType("completion choice");
             cancelPending();
             const call = client.request({ document: value.document, prepare }, completionMethod, () => {
-                if (!current(batch)) throw staleRequest(); return item.resolve as Record<string, JsonValue>;
+                if (!current(batch)) throwStaleRequest(); return item.resolve as Record<string, JsonValue>;
             }, response => response.decode(() => {
-                if (!current(batch)) throw staleRequest();
+                if (!current(batch)) throwStaleRequest();
                 let resolved: LspCompletion | null, reason: string | null = null;
                 try { resolved = decodeLspResolvedCompletion(response.response, item, response.capture); }
                 catch (error) { if (!(error instanceof UnsupportedLspSnippetError)) throw error; resolved = null; reason = error.message; }

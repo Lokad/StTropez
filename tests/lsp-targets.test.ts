@@ -146,21 +146,21 @@ test("navigation resolves an opaque target once without synchronizing it, and re
 test("target cancellation and deferred release failures are reported without stopping cleanup", async t => {
     let context!: LspTargetContext, lease!: ReturnType<typeof retained>;
     const f = clientFixture(t, undefined, async (_uri, captured) => {
-        context = captured; context.onCancel(async () => { throw new Error("Target cancellation failure"); }); lease = retained(f);
+        context = captured; context.signal.addEventListener("abort", async () => { throw new Error("Target cancellation failure"); }); lease = retained(f);
         return { ...lease.value, release: async () => { lease.value.release(); throw new Error("Target release failure"); } };
     });
     const client = navigationClient(f.provider); t.after(client.dispose);
     f.peer.onRequest("textDocument/definition", () => [{ uri, range }]); const source = f.document();
     await client.run({ document: source, offset: 6, kind: "definition" }).result; client.cancel();
-    context.onCancel(() => { throw new Error("Late target cancellation failure"); }); await settled();
-    assert.deepEqual(f.errors.splice(0).sort(), ["Late target cancellation failure", "Target cancellation failure", "Target release failure"]);
+    assert.ok(context.signal.aborted); await settled();
+    assert.deepEqual(f.errors.splice(0).sort(), ["Target cancellation failure", "Target release failure"]);
     assert.equal(lease.released, 1); assert.equal(f.workspace.diagnostics().leases, 1); assert.equal(f.provider.getSnapshot().phase, "ready");
     client.dispose(); await settled(); assert.equal(f.workspace.diagnostics().leases, 0);
 });
 
 for (const stop of ["cancel", "dispose", "supersede", "disconnect"] as const) test(`${stop} settles target loading promptly and releases a late host result exactly once`, async t => {
     const entered = latch<void>(), answer = latch<LspTargetSource>(); let cancellations = 0;
-    const f = clientFixture(t, undefined, async (_uri, context) => { context.onCancel(() => cancellations++); entered.resolve(); return answer.promise; });
+    const f = clientFixture(t, undefined, async (_uri, context) => { context.signal.addEventListener("abort", () => cancellations++); entered.resolve(); return answer.promise; });
     const client = navigationClient(f.provider); t.after(client.dispose);
     f.peer.onRequest("textDocument/definition", () => [{ uri, range }]); const source = f.document();
     const call = client.run({ document: source, offset: 6, kind: "definition" }), rejected = assert.rejects(call.result, cancelled); await entered.promise;
@@ -226,7 +226,7 @@ test("switching lazy actions releases a late unopened target and leaves the repl
     const first = assert.rejects(batch.resolve(batch.actions[0]!), cancelled); const context = await entered.promise;
     const lease = retained(f); t.after(() => loaded.resolve(lease.value));
     const next = await batch.resolve(batch.actions[1]!); await first;
-    assert.equal(context.isCurrent(), false); assert.equal(client.isBusy(), false);
+    assert.equal(context.signal.aborted, true); assert.equal(client.isBusy(), false);
     loaded.resolve(lease.value); await settled();
     assert.equal(lease.released, 1); assert.ok(batch.isCurrent()); assert.ok(next.edit!.isCurrent());
     assert.equal(next.edit!.documents[0]!.target.document.documentId, source.id);

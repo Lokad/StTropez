@@ -1,10 +1,11 @@
 import { throwDisposed } from "../core/bounds.ts";
-import { rpcCodes, cancelledRequest, staleRequest, closedConnection, RpcError } from "./wire.ts";
+import { rpcCodes, cancelledRequest, throwStaleRequest, closedConnection, RpcError } from "./wire.ts";
 import { disconnected, refused } from "../core/outcome.ts";
 import { NotificationScope, Store, type Observable, type ObservableListener } from "../core/observable.ts";
 import type { DocumentId, DocumentSnapshot } from "../core/workspace.ts";
 import type { JsonValue } from "./wire.ts";
 import type { LspCall, LspConnectContext, LspDocument, LspDocumentCapture, LspDocumentFeature, LspFeature, LspDocumentSnapshot } from "./lsp-session.ts";
+import { rawRequest } from "./lsp-scope-requests.ts";
 import { beginReadRequest, bindProject, sameDocument, type LspPrepare, type LspScopeAccess, type LspReadRequest, type LspWorkspace, type LspWorkspaceScope, type LspWorkspaceSnapshot } from "./lsp-workspace.ts";
 import { createLspTargets } from "./lsp-targets.ts";
 import type { LspTargetContext } from "./lsp-targets.ts";
@@ -112,7 +113,7 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
     const validate = (request: Request) => {
         guard(request);
         // Validation must not rebind a captured project or miss unflushed Workspace edits.
-        for (const [document, snapshot] of request.identities) if (!scope.isDocumentCurrent(document, snapshot)) throw staleRequest();
+        for (const [document, snapshot] of request.identities) if (!scope.isDocumentCurrent(document, snapshot)) throwStaleRequest();
     };
     const wait = async <T>(request: Request, work: () => Promise<T>, interrupted?: () => boolean) => {
         guard(request);
@@ -128,7 +129,7 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
     type Params = (capture: LspDocumentCapture) => Record<string, JsonValue>;
     async function receive(op: Request, { document, project, prepare }: LspProjectRequest, method: LspDocumentFeature,
         params: Params, wireMethod?: ResolveMethod) {
-        if (project && !sameDocument(project.find(snapshot => snapshot.id === document.id), document)) throw staleRequest();
+        if (project && !sameDocument(project.find(snapshot => snapshot.id === document.id), document)) throwStaleRequest();
         setDocuments(project ?? [document]);
         op.identities = new Map([...documents.values()].map(document => [document, document.getSnapshot()]));
         const target = documents.get(document.id);
@@ -150,9 +151,9 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
         };
         const call = wireMethod ? (() => {
             if (!scope.canRequest(method, target)) throw new RpcError(rpcCodes.methodNotFound, "LSP feature unavailable.");
-            const value = scope.synchronized(target, method); if (!value) throw staleRequest();
+            const value = scope.synchronized(target, method); if (!value) throwStaleRequest();
             const body = captureParams(value); validate(op);
-            return op.wire.request(wireMethod, body);
+            return op.wire[rawRequest](wireMethod, body);
         })() : op.wire.requestDocument(method, target, (_index, _document, value) => captureParams(value));
         const response = await call.result;
         validate(op);
@@ -161,17 +162,17 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
         const targets = createLspTargets(captures!, scope.resolveTarget, { source: capture!.document, isCurrent: isGenerationCurrent, reportError: scope.reportError,
             onCancel: listener => { op.cleanups.add(listener); return () => { op.cleanups.delete(listener); }; } });
         const isCurrent = targets.isCurrent;
-        if (!isCurrent()) throw staleRequest();
+        if (!isCurrent()) throwStaleRequest();
         return Object.freeze({ response, capture: capture!, captures: captures!, target, isCurrent, isGenerationCurrent, targetForUri: targets.get,
             resolveTargets: (uris: readonly string[], purpose: LspTargetContext["purpose"]) => wait(op, async () => {
                 const stop = scope.subscribe(() => { if (!isCurrent()) void Promise.resolve().then(() => {
                     if (current(op) && !isCurrent()) { invalidate(true); notify(); }
                 }); });
-                try { await targets.resolve(uris, purpose); validate(op); if (!isCurrent()) throw staleRequest(); }
+                try { await targets.resolve(uris, purpose); validate(op); if (!isCurrent()) throwStaleRequest(); }
                 finally { stop(); }
             }),
             decode: <T>(read: () => T): T => {
-                try { validate(op); if (!isCurrent()) throw staleRequest(); return read(); }
+                try { validate(op); if (!isCurrent()) throwStaleRequest(); return read(); }
                 catch (error) {
                     if (current(op)) { invalidate(true, error); notify(); }
                     throw error;
@@ -182,7 +183,7 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
                 const check = () => {
                     if (interrupted) throw cancelledRequest();
                     validate(op);
-                    if (!isCurrent()) throw staleRequest();
+                    if (!isCurrent()) throwStaleRequest();
                 };
                 const send = async () => {
                     check();
@@ -192,7 +193,7 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
                     const body = { ...values as Record<string, JsonValue> };
                     delete body.textDocument;
                     const next = feature === wireMethod ? followWire.requestDocument(feature, target, () => { check(); return body; })
-                        : followWire.request(wireMethod, values);
+                        : followWire[rawRequest](wireMethod, values);
                     const result = await next.result;
                     check();
                     return result;

@@ -1,7 +1,8 @@
+import type { Outcome } from "../core/outcome.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { invalidType, invalidRange, isPositiveInteger } from "../core/bounds.ts";
 import { publishDiagnosticsMethod, applyEditMethod, didChangeMethod, executeCommandMethod } from "./lsp-methods.ts";
-import { asError, wireLimits, isLspUri, isLspIdentityPart, ProtocolDecodeError, rpcCodes, cancelledRequest, staleRequest, closedConnection, RpcError } from "./wire.ts";
+import { asError, wireLimits, isLspUri, isLspIdentityPart, ProtocolDecodeError, rpcCodes, cancelledRequest, throwStaleRequest, closedConnection, RpcError } from "./wire.ts";
 import type { DocumentId, DocumentLanguage, DocumentSnapshot, ResourceLease, Workspace } from "../core/workspace.ts";
 import { NotificationScope, Store } from "../core/observable.ts";
 import { anchoredRange, positionChanges } from "../core/positions.ts";
@@ -10,7 +11,7 @@ import { TextBuffer } from "../core/text-buffer.ts";
 import { cooperateDuringScan, LspLineIndex } from "./lsp-positions.ts";
 import { defaultDocumentUnits, LspSession, updateBinding } from "./lsp-session.ts";
 import type { LspDocument, LspDocumentCapture, LspDocumentFeature, LspFeature, LspDocumentSnapshot, LspSessionOptions, LspSessionSnapshot } from "./lsp-session.ts";
-import { readRequest, requestContext, scopeRequestHandler } from "./lsp-scope-requests.ts";
+import { customRequest, rawRequest, readRequest, requestContext, scopeRequestHandler, type WireRequest, type CancelSignal } from "./lsp-scope-requests.ts";
 import type { JsonValue } from "./wire.ts";
 import { decodeLspDiagnostics } from "./lsp-features.ts";
 import type { LspDiagnostics } from "./lsp-features.ts";
@@ -18,10 +19,11 @@ import type { LspResolvedTarget, LspTargetResolver, LspTargetContext, LspTargetS
 
 /** Preparation can synchronize the capture and send custom requests on its behalf. */
 export type LspScopeAccess = Pick<LspSession, "commandNames"> & Readonly<{
-    request: (method: string, params?: JsonValue, timeoutMs?: number) => ReturnType<LspSession["request"]>;
+    request: (method: string, params?: JsonValue, options?: Readonly<{ signal?: CancelSignal; timeoutMs?: number }>) =>
+        Promise<Outcome<JsonValue, "disconnected">>;
     flush: () => Promise<void>;
 }>;
-export type LspReadRequest = LspScopeAccess & Pick<LspSession, "requestDocument"> & Readonly<{ dispose: () => void }>;
+export type LspReadRequest = LspScopeAccess & Pick<LspSession, "requestDocument"> & Readonly<{ [rawRequest]: WireRequest; dispose: () => void }>;
 export const beginReadRequest = Symbol("LSP read request");
 export const bindProject = Symbol("bind captured documents");
 type ScopeAccess = Pick<LspSession, "flush" | "bindDocument" | "synchronized" | "requestDocument" | "canRequest" | "featureOptions" | "commandNames" | "requestCommand" | "notify" | "onRequest" | "onNotification" | "snapshotOwnership"> & Pick<LspScopeAccess, "request"> & Readonly<{
@@ -36,6 +38,7 @@ type ScopeAccess = Pick<LspSession, "flush" | "bindDocument" | "synchronized" | 
 export type LspPrepare = (scope: LspScopeAccess) => Promise<unknown>;
 /** Own document bindings, requests and subscriptions that share a workspace connection. */
 export type LspWorkspaceScope = ScopeAccess & Observable<LspWorkspaceSnapshot> & Readonly<{
+    [rawRequest]: WireRequest;
     [beginReadRequest]: (interrupted: () => void, documents: () => Iterable<LspDocument>) => LspReadRequest;
     [bindProject]: (documents: readonly DocumentSnapshot[]) => ReadonlyMap<string, LspDocument>;
     attachDocument: (id: DocumentId) => LspDocument;
@@ -263,7 +266,7 @@ export class LspWorkspace {
     queryFeatureOptions(method: LspDocumentFeature, document: DocumentSnapshot): readonly Readonly<Record<string, JsonValue>>[] {
         if (this.#disposed) return emptyList;
         const current = this.#workspace.observeDocument(document.id).getSnapshot();
-        if (!sameDocument(current, document)) throw staleRequest();
+        if (!sameDocument(current, document)) throwStaleRequest();
         const info = document.language;
         return info ? this.#session.queryFeatureOptions(method, info) : emptyList;
     }
@@ -288,7 +291,7 @@ export class LspWorkspace {
         this.#writable(); const current = this.#workspace.document(id), info = current.language;
         if (!info) throw new Error("Set the document URI and language id with setDocumentLanguage before attaching it.");
         const old = this.#documents.get(id);
-        if (old?.language === info) { this.#synchronize(old, foreground); if (!old.active) throw staleRequest(); return old; }
+        if (old?.language === info) { this.#synchronize(old, foreground); if (!old.active) throwStaleRequest(); return old; }
         if (old) this.#closeDocument(old);
         const owner = this.#uris.get(info.uri);
         if (owner) {
@@ -365,7 +368,7 @@ export class LspWorkspace {
             return scopeCurrent() && now.phase === "ready" && now.epoch === session.epoch && now.registrationVersion(didChangeMethod) === session.registrationVersion(didChangeMethod);
         };
         if (!isLspUri(uri)) invalidType("target URI");
-        if (!connected() || !context.isCurrent()) throw staleRequest();
+        if (!connected() || context.signal.aborted) throwStaleRequest();
         // A server command gets its edit scope from the host. An open sibling does not extend that scope.
         const open = context.purpose === "edit" && !context.source ? undefined : this.#workspace.documentForUri(uri);
         const source: LspTargetSource | undefined = open ? { document: open } : await this.#options.resolveTarget?.(uri, context);
@@ -378,14 +381,14 @@ export class LspWorkspace {
             }
         };
         try {
-            if (!connected() || !context.isCurrent()) throw staleRequest();
+            if (!connected() || context.signal.aborted) throwStaleRequest();
             const limit = this.#options.maxDocumentUnits ?? defaultDocumentUnits;
             let doc: DocumentSnapshot;
             if ("document" in source) {
                 doc = source.document;
                 if (doc.language?.uri !== uri) throw new TypeError("Resolved document does not match the requested URI.");
                 if (!isLspIdentityPart(doc.language.languageId)) invalidType("target language ID");
-                if (this.#workspace.document(doc.id) !== doc) throw staleRequest();
+                if (this.#workspace.document(doc.id) !== doc) throwStaleRequest();
                 if (doc.buffer.length > limit) invalidRange("LSP target size");
                 lease = this.#workspace.acquire(doc.id);
             } else {
@@ -405,7 +408,7 @@ export class LspWorkspace {
             }
             const documents = this.#workspace.observeDocument(doc.id), metadata = this.#workspace.resource(doc.id).metadata, access = metadata.getSnapshot();
             const entry = this.#uris.get(uri);
-            if (entry && entry.id !== doc.id && this.#bindingCurrent(entry)) throw staleRequest();
+            if (entry && entry.id !== doc.id && this.#bindingCurrent(entry)) throwStaleRequest();
             const capture = entry && this.#live(entry) ? this.#session.synchronized(entry.binding, didChangeMethod) : undefined;
             const isCurrent = () => {
                 const now = metadata.getSnapshot(), owner = this.#uris.get(uri);
@@ -413,20 +416,21 @@ export class LspWorkspace {
                     && (!owner || owner.id === doc.id) && (!capture || capture.isCurrent());
             };
             let interrupt: (() => void) | undefined;
-            const stop = context.onCancel(() => interrupt?.());
+            const abort = () => interrupt?.();
+            context.signal.addEventListener("abort", abort);
             try {
                 const check = () => {
-                    if (!isCurrent() || !context.isCurrent()) throw staleRequest();
+                    if (!isCurrent() || context.signal.aborted) throwStaleRequest();
                 };
-                const pause = () => new Promise<void>((resolve, reject) => {
+                const pause = () => new Promise<void>(resolve => {
                     const cancel = this.#options.schedule(0, () => { interrupt = undefined; resolve(); });
-                    interrupt = () => { cancel(); reject(staleRequest()); };
+                    interrupt = () => { cancel(); resolve(); };
                 });
                 const index = capture?.index ?? await LspLineIndex.create(doc.buffer, cooperateDuringScan(check, pause, this.#options.now));
                 check();
                 const document = Object.freeze({ ...doc.language!, documentId: doc.id, revision: doc.revision, buffer: doc.buffer });
                 return Object.freeze({ target: Object.freeze({ document, index, version: capture?.version ?? null, isCurrent }), release });
-            } finally { stop(); }
+            } finally { context.signal.removeEventListener("abort", abort); }
         } catch (error) { release(); throw error; }
     }
 
@@ -448,7 +452,7 @@ export class LspWorkspace {
             void tracked.result.then(remove, remove);
             return tracked as C;
         };
-        const unwrap = (document: LspDocument) => { const entry = handles.get(document); if (!scope.active || !entry?.active) throw staleRequest(); return entry.binding; };
+        const unwrap = (document: LspDocument) => { const entry = handles.get(document); if (!scope.active || !entry?.active) throwStaleRequest(); return entry.binding; };
         const scopedCapture = (document: LspDocument, entry: DocumentEntry, value: LspDocumentCapture, generation: number): LspDocumentCapture =>
             Object.freeze({ ...value,
                 isBindingCurrent: () => current(generation) && handles.has(document) && this.#bindingCurrent(entry) && (value.isBindingCurrent?.() ?? value.isCurrent()),
@@ -472,9 +476,9 @@ export class LspWorkspace {
             };
             const document: LspDocument = Object.freeze({ getSnapshot: entry.binding.getSnapshot, dispose: close, update: ({ expectedRevision: expected, revision, buffer }) => {
                 writable();
-                if (!active || !entry.active) throw staleRequest();
+                if (!active || !entry.active) throwStaleRequest();
                 const latest = this.#workspace.document(id);
-                if (latest.language !== entry.language || latest.revision !== revision || latest.buffer !== buffer) throw staleRequest();
+                if (latest.language !== entry.language || latest.revision !== revision || latest.buffer !== buffer) throwStaleRequest();
                 this.#updateBinding(entry.binding, expected, latest);
             } });
             documents.set(id, document); handles.set(document, entry); entry.users.add(close); return document;
@@ -489,12 +493,12 @@ export class LspWorkspace {
         const state: Observable<LspWorkspaceSnapshot> = Object.freeze({ getSnapshot: () => closedState ?? this.getSnapshot(), subscribe: listener => { writable(); return listen(this.subscribe(listener)); } });
         const reserve = (applyEdit?: Handler): CommandIntent => {
             writable(); const state = this.#session.getSnapshot();
-            if (state.phase !== "ready" || this.#command || this.#abandoned?.epoch === state.epoch) throw staleRequest("Provider command lane requires an available captured intent or fresh connection.");
+            if (state.phase !== "ready" || this.#command || this.#abandoned?.epoch === state.epoch) throwStaleRequest("Provider command lane requires an available captured intent or fresh connection.");
             const intent: CommandIntent = { scope, epoch: state.epoch, generation: scope.generation, registrationGeneration: state.registrationVersion(executeCommandMethod), cancelled: false, listeners: new Set(), applyEdit };
             this.#command = intent; this.#publishCommand(); return intent;
         };
         const sendCommand = (intent: CommandIntent, ...args: Parameters<LspSession["requestCommand"]>) => {
-            if (intent.reply || !this.#commandCurrent(intent)) throw staleRequest();
+            if (intent.reply || !this.#commandCurrent(intent)) throwStaleRequest();
             const reply: CommandReply = { epoch: intent.epoch, received: false };
             intent.reply = reply;
             let waiting = true;
@@ -511,6 +515,19 @@ export class LspWorkspace {
                 this.#endCommand(intent, false);
                 throw error;
             }
+        };
+        const send: WireRequest = (method, params, timeoutMs) => {
+            writable();
+            if (handles.size) {
+                const bindings = Array.from(handles.values(), entry => {
+                    this.#synchronize(entry);
+                    return entry.binding;
+                });
+                return track(this.#session.request(method, params, timeoutMs, bindings));
+            }
+            this.#followDocuments?.();
+            for (const entry of this.#documents.values()) this.#synchronize(entry);
+            return track(this.#session.request(method, params, timeoutMs));
         };
         const api: LspWorkspaceScope = Object.freeze({ ...state, reportError: error => this.#report(error),
             [beginReadRequest]: (interrupted, documents) => {
@@ -541,7 +558,7 @@ export class LspWorkspace {
                 writable(); const ids = new Set(snapshots.map(snapshot => snapshot.id)); if (ids.size !== snapshots.length) throw new Error("Provider project repeats a document.");
                 const uris = new Set<string>();
                 for (const snapshot of snapshots) { const live = this.#workspace.document(snapshot.id), info = live.language;
-                    if (!sameDocument(live, snapshot)) throw staleRequest();
+                    if (!sameDocument(live, snapshot)) throwStaleRequest();
                     if (!info || uris.has(info.uri)) throw new Error("Provider project has unavailable or repeated URI mappings."); uris.add(info.uri);
                 }
                 const added: LspDocument[] = [];
@@ -564,7 +581,7 @@ export class LspWorkspace {
                 writable();
                 return new Map(Array.from(selected, document => {
                     const value = capture(document, method);
-                    if (!value) throw staleRequest();
+                    if (!value) throwStaleRequest();
                     return [value.document.uri, value] as const;
                 }));
             },
@@ -579,14 +596,14 @@ export class LspWorkspace {
             },
             bindDocument: snapshot => {
                 writable(); const live = this.#workspace.document(snapshot.documentId as DocumentId), info = live.language;
-                if (live.revision !== snapshot.revision || live.buffer !== snapshot.buffer || info?.uri !== snapshot.uri || info.languageId !== snapshot.languageId) throw staleRequest();
+                if (live.revision !== snapshot.revision || live.buffer !== snapshot.buffer || info?.uri !== snapshot.uri || info.languageId !== snapshot.languageId) throwStaleRequest();
                 return attach(live.id);
             },
             ensureConnected: async () => { writable(); const generation = scope.generation; await this.connect(); if (!current(generation)) throw cancelledRequest(); },
             cancel, dispose: () => { if (scope.active && !this.#notifications.deferCleanup(scope.close)) scope.close(); },
             flush: async selected => { writable(); const generation = scope.generation, captured = selected && [...selected];
                 if (captured) {
-                    const bindings = captured.map(document => { const entry = handles.get(document); if (!entry) throw staleRequest(); this.#synchronize(entry); return unwrap(document); });
+                    const bindings = captured.map(document => { const entry = handles.get(document); if (!entry) throwStaleRequest(); this.#synchronize(entry); return unwrap(document); });
                     await this.#session.flush(bindings);
                 } else await this.flush();
                 if (!current(generation)) throw cancelledRequest();
@@ -596,26 +613,15 @@ export class LspWorkspace {
             featureOptions: (method, document) => scope.active && this.#bindingCurrent(handles.get(document)) ? this.#session.featureOptions(method, unwrap(document)) : emptyList,
             commandNames: () => scope.active ? this.commandNames() : emptyList,
             requestDocument: (method: Parameters<LspSession["requestDocument"]>[0], document: LspDocument, params: Parameters<LspSession["requestDocument"]>[2]) => {
-                writable(); const generation = scope.generation, entry = handles.get(document); if (!entry) throw staleRequest(); this.#synchronize(entry);
+                writable(); const generation = scope.generation, entry = handles.get(document); if (!entry) throwStaleRequest(); this.#synchronize(entry);
                 const raw = this.#session.requestDocument(method, unwrap(document), (index, snapshot, captured) =>
                     params(index, snapshot, scopedCapture(document, entry, captured, generation)));
-                const call = track({ ...raw, result: raw.result.then(value => { if (!handles.has(document) || !this.#live(entry)) throw staleRequest(); return value; }) });
+                const call = track({ ...raw, result: raw.result.then(value => { if (!handles.has(document) || !this.#live(entry)) throwStaleRequest(); return value; }) });
                 const calls = documentCalls.get(document) ?? new Set(); documentCalls.set(document, calls); calls.add(call);
                 const settled = () => { calls.delete(call); if (!calls.size) documentCalls.delete(document); }; void call.result.then(settled, settled); return call;
             },
-            request: (method, params, timeoutMs) => {
-                writable();
-                if (handles.size) {
-                    const bindings = Array.from(handles.values(), entry => {
-                        this.#synchronize(entry);
-                        return entry.binding;
-                    });
-                    return track(this.#session.request(method, params, timeoutMs, bindings));
-                }
-                this.#followDocuments?.();
-                for (const entry of this.#documents.values()) this.#synchronize(entry);
-                return track(this.#session.request(method, params, timeoutMs));
-            },
+            [rawRequest]: send,
+            request: customRequest(send, state.getSnapshot, () => scope.active ? scope.generation : undefined),
             notify: (method, params) => { writable(); this.#session.notify(method, params); },
             onRequest: (method, handler) => {
                 writable();

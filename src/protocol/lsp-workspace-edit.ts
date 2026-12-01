@@ -1,7 +1,7 @@
 import { emptyList } from "../core/empty-list.ts";
 import { invalidType, invalidRange, isOffsetRange } from "../core/bounds.ts";
 import { splitsTextPair, textExcerpt } from "../core/utf16.ts";
-import { wireLimits, staleRequest } from "./wire.ts";
+import { wireLimits, throwStaleRequest } from "./wire.ts";
 import type { DocumentId, DocumentSnapshot, DocumentView, EditOrigin, EditRequest, Workspace } from "../core/workspace.ts";
 import type { EditKind } from "../core/history.ts";
 import type { TextEdit } from "../core/changes.ts";
@@ -28,7 +28,7 @@ export type LspWorkspaceEditOptions = Readonly<{
 export function applyLspWorkspaceEdit(workspace: Workspace, edit: LspWorkspaceEdit, {
     origin, source, requiredOrigins, view, historyKind = "replace",
 }: LspWorkspaceEditOptions): readonly DocumentSnapshot[] {
-    if (!edit.isCurrent()) throw staleRequest();
+    if (!edit.isCurrent()) throwStaleRequest();
     if (view && !workspace.ownsDocumentView(view)) throw new Error("LSP edit view does not belong to this workspace.");
     const identities = new Set<DocumentId>();
     const requests: EditRequest[] = [];
@@ -37,7 +37,7 @@ export function applyLspWorkspaceEdit(workspace: Workspace, edit: LspWorkspaceEd
         const document = workspace.document(captured.documentId as DocumentId);
         if (!target.isCurrent() || target.index.buffer !== captured.buffer
             || document.revision !== captured.revision || document.buffer !== captured.buffer) {
-            throw staleRequest();
+            throwStaleRequest();
         }
         if (identities.has(document.id)) invalidType("edit document identity");
         identities.add(document.id);
@@ -51,7 +51,7 @@ export function applyLspWorkspaceEdit(workspace: Workspace, edit: LspWorkspaceEd
     if (!requests.length) return emptyList;
     // The core validates every range, revision, permission, lock and view before publishing.
     const result = workspace.editDocuments(requests);
-    if (result.status === "stale") throw staleRequest();
+    if (result.status === "stale") throwStaleRequest();
     if (result.status === "refused") throw new Error(result.reason);
     return Object.freeze(result.value.flatMap(({ documentId, revision }, i) => {
         return revision === requests[i]!.expectedRevision ? [] : [workspace.document(documentId)];

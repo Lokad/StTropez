@@ -2,7 +2,7 @@ import type { DocumentId } from "../core/workspace.ts";
 import type { LspWorkspaceEdit } from "../protocol/lsp-features.ts";
 import { readLspEditNotes } from "../protocol/lsp-workspace-edit.ts";
 import { retainDocuments } from "./retained-documents.ts";
-import { staleRequest } from "../protocol/wire.ts";
+import { throwStaleRequest } from "../protocol/wire.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 /** The view capture retains the origin. A preview also retains its project and any loaded edit targets. */
@@ -10,7 +10,7 @@ export function retainEditProject(editor: TextEditor, available: (id: DocumentId
     const { workspace, view } = editor, project = retainDocuments(workspace, available, expire, view.documentId);
     function includeEdit(edit: LspWorkspaceEdit) {
         for (const change of edit.documents) {
-            if (!change.target.isCurrent()) throw staleRequest();
+            if (!change.target.isCurrent()) throwStaleRequest();
             project.include(change.target.document);
         }
     }

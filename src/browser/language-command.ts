@@ -9,7 +9,7 @@ import { commandRunner, type LspCommandScope } from "../protocol/lsp-command.ts"
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
 import type { LspApplyEdit, LspWorkspaceEdit } from "../protocol/lsp-features.ts";
 import type { LspDocument, LspRequestContext } from "../protocol/lsp-session.ts";
-import { isStaleRequest, staleRequest, type JsonValue } from "../protocol/wire.ts";
+import { isStaleRequest, throwStaleRequest, type JsonValue } from "../protocol/wire.ts";
 import { captureRequest, isEditorIdle } from "./captured-view.ts";
 import { retainEditProject, writableEdit } from "./edit-project.ts";
 import { controllerObservable } from "./controller-observable.ts";
@@ -79,7 +79,7 @@ export function commandTransaction(editor: TextEditor, captured: CapturedCommand
     const { workspace, view } = editor;
     const changes = new Map<DocumentId, ChangedDocument>();
     function write(edit: LspWorkspaceEdit) {
-        if (!isCurrent() || !writableEdit(editor, edit)) throw staleRequest();
+        if (!isCurrent() || !writableEdit(editor, edit)) throwStaleRequest();
         notifications.batch(() => {
             const documents = applyLspWorkspaceEdit(workspace, edit, {
                 origin: "host", requiredOrigins: ["human"], source, historyKind: "refactor", view

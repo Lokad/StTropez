@@ -11,7 +11,7 @@ import { completionMethod } from "../protocol/lsp-methods.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
 import { completionClient, type LspCompletionBatch, type LspCompletionResolution } from "../protocol/lsp-completion.ts";
 import { controllerObservable } from "./controller-observable.ts";
-import { isStaleRequest, ProtocolDecodeError, staleRequest } from "../protocol/wire.ts";
+import { isStaleRequest, ProtocolDecodeError, throwStaleRequest } from "../protocol/wire.ts";
 import { lspCompletionPlan } from "../protocol/lsp-features.ts";
 import { acceptedTypedText, dispatchTypedText, typedTextEvent } from "./input-events.ts";
 import { completionWordRange, filterCompletions, hasNamedPrefix, isCompletionWord } from "./completion-prefix.ts";
@@ -215,7 +215,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
             };
             owned = job = captured;
             publish("pending");
-            if (!current(captured)) throw staleRequest();
+            if (!current(captured)) throwStaleRequest();
             captured.call = completion.run({
                 document, offset: caret,
                 context: invocation.kind === 2 ? { triggerKind: 2, triggerCharacter: invocation.character! } : { triggerKind: invocation.kind },
@@ -226,12 +226,12 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
                 }, indentation: captured.indentation,
                 ...(previous?.batch ? { retain: previous.batch } : {}),
                 prepare: async () => {
-                    if (captured.listStatus === "cancelled" || !current(captured)) throw staleRequest();
+                    if (captured.listStatus === "cancelled" || !current(captured)) throwStaleRequest();
                 },
             });
             const choices = await captured.call.result;
             if (job !== captured || captured.listStatus === "cancelled") return stale;
-            if (!current(captured) || !choices.isCurrent()) throw staleRequest();
+            if (!current(captured) || !choices.isCurrent()) throwStaleRequest();
             captured.batch = choices;
             captured.listStatus = "ready";
             filter(captured, captured.filterPrefix);

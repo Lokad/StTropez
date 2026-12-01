@@ -295,6 +295,7 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 
 | Export | Kind | Purpose |
 | --- | --- | --- |
+| [`CancelSignal`](../src/protocol/lsp-scope-requests.ts) | interface | Minimal abort-event contract shared by browser and headless hosts. |
 | [`createLspFoldingClient`](../src/protocol/lsp-folding.ts) | function |  |
 | [`createRpcTransportPair`](../src/protocol/json-rpc.ts) | function | In-memory client and server endpoints for scripting a provider with a host-controlled delivery queue. |
 | [`DocumentationContent`](../src/core/documentation.ts) | type |  |

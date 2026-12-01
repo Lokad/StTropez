@@ -25,16 +25,17 @@ async function fixture(count: number, relatedLine?: number) {
     const language = new DemoLanguage(workspace, files, "test", async () => { throw new Error("This fixture supplies captured replies directly."); });
     Object.assign(language, { active: true, config: { documents: Object.fromEntries(files.map(file => [file.name, { uri: `file:///${file.name}` }])), close: async () => {} },
         scope: { flush: async () => {}, captureProject: () => captures, dispose: () => {},
-            request: (_method: string, params: { uri: string; kind: string }) => {
-                calls.push(params); return { id: calls.length, cancel: () => {}, result: Promise.resolve().then(() => {
-                    beforeReply(params.uri);
-                    const related = { line: relatedLine ?? 0, character: 0 };
-                    const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } };
-                    return { success: true, body: [{ range, message: `Diagnostic ${calls.length}`,
-                        relatedInformation: relatedLine === undefined ? [] : [{ message: "See declaration",
-                            location: { uri: "file:///1.ts", range: { start: related, end: related } } }] }] };
-                }) };
-            } } satisfies Pick<LspWorkspaceScope, "flush" | "captureProject" | "dispose"> & { request: unknown } });
+            request: async (_method, params) => {
+                if (!params || typeof params !== "object" || !("uri" in params) || typeof params.uri !== "string"
+                    || !("kind" in params) || typeof params.kind !== "string") throw new Error("Expected diagnostic request.");
+                calls.push({ uri: params.uri, kind: params.kind });
+                await Promise.resolve();
+                beforeReply(params.uri);
+                const related = { line: relatedLine ?? 0, character: 0 };
+                const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } };
+                return { status: "done", value: { success: true, body: [{ range, message: `Diagnostic ${calls.length}`,
+                    relatedInformation: [{ message: "See declaration", location: { uri: "file:///1.ts", range: { start: related, end: related } } }] }] } };
+            } } satisfies Pick<LspWorkspaceScope, "flush" | "captureProject" | "dispose" | "request"> });
     return { workspace, files, language, captures, valid, calls, visits: () => visits,
         beforeReply: (callback: typeof beforeReply) => { beforeReply = callback; },
         check: () => (language as unknown as { check(): Promise<void> }).check(),

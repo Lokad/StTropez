@@ -1,3 +1,4 @@
+import { requireDone } from "../helpers/require-done.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createServer } from "node:http";
@@ -101,10 +102,10 @@ test("real demo provider uses public workspace capture/sync over WebSocket and r
         workspace.edit({ documentId: document.id, expectedRevision: document.revision, origin: "human", edits: [{ from, to: from + "quanity".length, insert: "quantity" }, ...rows] });
         await scope.flush(); assert.equal(captured.isCurrent(), false);
         const uri = config.documents["main.ts"]!.uri;
-        assert.deepEqual(await scope.request("sttropez/readDocument", { uri }).result, { uri, text: workspace.document(document.id).text() });
+        assert.deepEqual(await requireDone(scope.request("sttropez/readDocument", { uri })), { uri, text: workspace.document(document.id).text() });
         const fixed = await scope.requestCommand("typescript.tsserverRequest", ["semanticDiagnosticsSync", { file: config.documents["main.ts"]!.path }, {}]).result;
         assert.doesNotMatch(JSON.stringify(fixed), /2551/);
-        await assert.rejects(scope.request("demo/probe", { uri: "file:///outside-demo.ts" }).result, /Only this demo/);
+        await assert.rejects(requireDone(scope.request("demo/probe", { uri: "file:///outside-demo.ts" })), /Only this demo/);
         await assert.rejects(scope.requestCommand("typescript.tsserverRequest", ["open", { file: config.documents["main.ts"]!.path }, {}]).result, /captured diagnostic commands/);
         await assert.rejects(scope.requestCommand("_typescript.applyRefactoring", [{ file: config.documents["main.ts"]!.path,
             refactor: "Extract Symbol", action: "constant_scope_0" }]).result, /captured diagnostic commands/);

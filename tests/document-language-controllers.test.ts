@@ -1,3 +1,4 @@
+import { requireDone } from "./helpers/require-done.ts";
 import { disabledLanguageFeatures } from "./helpers/language-options.ts";
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
@@ -33,7 +34,7 @@ async function fixture(t: TestContext) {
     await provider.connect();
     return {
         ...f, editor,
-        flush: () => scope.request("test/barrier").result,
+        flush: () => requireDone(scope.request("test/barrier")),
         synchronizedVersion: async () => {
             await scope.flush([binding]);
             return scope.synchronized(binding)!.version;

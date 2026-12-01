@@ -1,3 +1,4 @@
+import { requireDone } from "../../helpers/require-done.ts";
 import { createWorkingSource } from "./working-source.ts";
 import type { Connection, HostController } from "./controller.ts";
 import type { ViewBindings } from "./bindings.ts";
@@ -70,7 +71,7 @@ export function installHostHarness(controller: HostController, bindings: ViewBin
         setTransferReadOnly: (value: boolean) => { if (!transferTarget) throw new Error("No transfer target is mounted.");
             controller.workspace.setCapabilities(transferTarget.id, { edit: value ? ["host"] : ["human", "host"], save: true }); },
         setProviderDelay: (delay: number) => bindings.language.setDelay(delay),
-        providerCustom: (method: string, params: JsonValue) => bindings.projectScope.request(method, params).result,
+        providerCustom: (method: string, params: JsonValue) => requireDone(bindings.projectScope.request(method, params)),
         providerState: () => bindings.language.state.getSnapshot().provider,
         requestProvider: bindings.language.request,
         setDomainDelay: (delay: number) => { if (!Number.isFinite(delay) || delay < 0 || delay > 10000) throw new RangeError("Invalid domain delay."); bindings.domain.fixture.delay = delay; },

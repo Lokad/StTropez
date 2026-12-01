@@ -27,7 +27,8 @@ test("nested shadow focus supports occurrences, automatic completion, deferred a
         await page.evaluate(async () => {
             const scope = window.shadowFocus.provider!.createScope();
             try {
-                await scope.request("fixture/completionStyle", { style: "interactive" }).result;
+                const result = await scope.request("fixture/completionStyle", { style: "interactive" });
+                if (result.status !== "done") throw new Error("Fixture completion setup failed.");
             } finally {
                 scope.dispose();
             }

@@ -1,6 +1,39 @@
-import type { LspDocument, LspRequestContext, LspSession } from "./lsp-session.ts";
-import type { LspReadRequest, LspWorkspaceScope } from "./lsp-workspace.ts";
-import { cancelledRequest } from "./wire.ts";
+import { disconnected, done, failed, stale } from "../core/outcome.ts";
+import type { LspCall, LspDocument, LspRequestContext, LspSession } from "./lsp-session.ts";
+import type { LspReadRequest, LspScopeAccess, LspWorkspaceScope, LspWorkspaceSnapshot } from "./lsp-workspace.ts";
+import { cancelledRequest, isStaleRequest, type JsonValue } from "./wire.ts";
+
+/** Minimal abort-event contract shared by browser and headless hosts. */
+export interface CancelSignal {
+    readonly aborted: boolean;
+    addEventListener(type: "abort", listener: () => void): void;
+    removeEventListener(type: "abort", listener: () => void): void;
+}
+
+export const rawRequest = Symbol("scoped wire request");
+export type WireRequest = (method: string, params?: JsonValue, timeoutMs?: number) => LspCall<JsonValue>;
+
+export function customRequest(send: WireRequest, snapshot: () => LspWorkspaceSnapshot,
+    generation: () => number | undefined): LspScopeAccess["request"] {
+    return async (method, params, { signal, timeoutMs } = {}) => {
+        const captured = generation(), { epoch, phase } = snapshot();
+        const expired = () => signal?.aborted || generation() !== captured || snapshot().epoch !== epoch;
+        if (captured === undefined || signal?.aborted || phase === "disposed") return stale;
+        if (phase !== "ready") return disconnected;
+        let call: LspCall<JsonValue> | undefined;
+        try {
+            call = send(method, params, timeoutMs);
+            signal?.addEventListener("abort", call.cancel);
+            if (signal?.aborted) call.cancel();
+            const value = await call.result;
+            return expired() ? stale : done(value);
+        } catch (error) {
+            return expired() || snapshot().phase !== "ready" || isStaleRequest(error) ? stale : failed(error);
+        } finally {
+            if (call) signal?.removeEventListener("abort", call.cancel);
+        }
+    };
+}
 
 type Subscribe = (listener: () => void) => () => void;
 type Report = (error: unknown) => void;
@@ -92,14 +125,16 @@ export function readRequest(source: LspWorkspaceScope, interruptions: Set<() => 
         void call.result.then(finish, finish);
         return call;
     }
+    const send: WireRequest = (method, params, timeoutMs) => {
+        check();
+        documents();
+        return own(source[rawRequest](method, params, timeoutMs));
+    };
     interruptions.add(interrupt);
     return Object.freeze({
         commandNames: source.commandNames,
-        request(method, params, timeoutMs) {
-            check();
-            documents();
-            return own(source.request(method, params, timeoutMs));
-        },
+        [rawRequest]: send,
+        request: customRequest(send, source.getSnapshot, () => active ? 0 : undefined),
         requestDocument(method, document, params) {
             check();
             return own(source.requestDocument(method, document, params));

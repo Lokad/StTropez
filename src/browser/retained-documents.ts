@@ -1,5 +1,5 @@
 import type { DocumentId, DocumentSnapshot, Workspace } from "../core/workspace.ts";
-import { staleRequest } from "../protocol/wire.ts";
+import { throwStaleRequest } from "../protocol/wire.ts";
 import type { LspDocumentSnapshot } from "../protocol/lsp-session.ts";
 import { sameEditAuthority } from "./captured-view.ts";
 
@@ -30,10 +30,10 @@ export function retainDocuments(workspace: Workspace, available: (id: DocumentId
         const existing = documents.get(id);
         let live: DocumentSnapshot;
         try { live = existing ?? workspace.document(id); }
-        catch { throw staleRequest(); }
+        catch { throwStaleRequest(); }
         if (live.revision !== snapshot.revision
-            || live.buffer !== snapshot.buffer || !available(id) || disposed) throw staleRequest();
-        if (workspace.resource(id).metadata.getSnapshot().inputPending) throw staleRequest();
+            || live.buffer !== snapshot.buffer || !available(id) || disposed) throwStaleRequest();
+        if (workspace.resource(id).metadata.getSnapshot().inputPending) throwStaleRequest();
         if (existing) return;
         const doc = "id" in snapshot ? snapshot : live;
         documents.set(doc.id, doc);

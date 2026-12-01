@@ -3,7 +3,7 @@ import { BrowserLspWorkspace } from "../../src/browser/index.ts";
 import { ProtocolDecodeError, createLspFoldingClient, lspRangeOffsets } from "../../src/protocol/index.ts";
 import type { LspFoldingClient, LspWorkspace } from "../../src/protocol/index.ts";
 import { decodeLspDiagnostics } from "../../src/kernels/index.ts";
-import type { LspWorkspaceScope, LspCall, LspScopeAccess, LspTargetResolver } from "../../src/protocol/index.ts";
+import type { LspWorkspaceScope, LspScopeAccess, LspTargetResolver } from "../../src/protocol/index.ts";
 import { HostCell } from "../shared/observable.ts";
 import type { DemoFile } from "./project.ts";
 import type { DemoProvider, DemoProviderFactory } from "./provider-contract.ts";
@@ -54,10 +54,9 @@ export class DemoLanguage {
     private stopProvider: (() => void) | undefined;
     private readonly stopWorkspace: () => void;
     private timer: ReturnType<typeof setTimeout> | undefined;
-    private readonly calls = new Set<LspCall<unknown>>();
+    private diagnosticAbort: AbortController | undefined;
     private readonly diagnostics = new DemoDiagnosticState();
     private lifecycle = 0;
-    private diagnosticGeneration = 0;
     private active = false;
     private disposed = false;
     private disposal: Promise<void> | undefined;
@@ -93,11 +92,10 @@ export class DemoLanguage {
         if (!this.disposed) this.cell.set({ ...this.cell.get(), ...patch });
     }
     private invalidate(clear = false): void {
-        this.diagnosticGeneration++;
         if (this.timer) clearTimeout(this.timer);
         this.timer = undefined;
-        for (const call of this.calls) call.cancel();
-        this.calls.clear();
+        this.diagnosticAbort?.abort();
+        this.diagnosticAbort = undefined;
         if (clear) this.diagnostics.clear();
         this.publish({ checking: this.active, diagnostics: this.diagnostics.diagnostics });
     }
@@ -165,21 +163,19 @@ export class DemoLanguage {
                         !this.inventory ||
                         this.config !== capturedProvider ||
                         !this.valid(targetLifecycle) ||
-                        !context.isCurrent()
+                        context.signal.aborted
                     )
                         return undefined;
                     let file = this.files.find((file) => file.name === name);
                     if (!file) {
-                        const call = this.scope!.request("sttropez/readDocument", { uri }),
-                            stop = context.onCancel(() => call.cancel());
-                        let response: unknown;
-                        try {
-                            response = await call.result;
-                        } finally {
-                            stop();
-                        }
-                        if (!this.valid(targetLifecycle) || !context.isCurrent())
-                            throw new Error("The target load expired.");
+                        const read = await this.scope!.request(
+                            "sttropez/readDocument",
+                            { uri },
+                            { signal: context.signal }
+                        );
+                        if (read.status === "failed") throw read.error;
+                        if (read.status !== "done" || !this.valid(targetLifecycle) || context.signal.aborted) return;
+                        const response = read.value;
                         if (
                             !object(response) ||
                             response.uri !== uri ||
@@ -260,7 +256,10 @@ export class DemoLanguage {
             throw new Error("The language service is unavailable.");
         const uri = this.workspace.document(file.resource.id).language!.uri;
         for (const kind of ["syntactic", "semantic"] as const) {
-            const value = await session.request("sttropez/diagnostics", { uri, kind }).result;
+            const reply = await session.request("sttropez/diagnostics", { uri, kind });
+            if (reply.status === "failed") throw reply.error;
+            if (reply.status !== "done") throw new Error("The quick-fix context expired.");
+            const value = reply.value;
             if (!this.valid(lifecycle) || this.config !== config) throw new Error("The quick-fix context changed.");
             if (!object(value) || value.success !== true || !Array.isArray(value.body))
                 throw new Error("Current diagnostics are unavailable.");
@@ -269,9 +268,10 @@ export class DemoLanguage {
     private async check(): Promise<void> {
         const scope = this.scope;
         if (!scope || !this.active || this.disposed) return;
-        const generation = this.diagnosticGeneration,
-            lifecycle = this.lifecycle;
-        const current = () => this.valid(lifecycle) && generation === this.diagnosticGeneration && scope === this.scope;
+        this.diagnosticAbort?.abort();
+        this.diagnosticAbort = new AbortController();
+        const { signal } = this.diagnosticAbort;
+        const current = () => !signal.aborted && scope === this.scope;
         try {
             await scope.flush();
             if (!current()) return;
@@ -294,15 +294,11 @@ export class DemoLanguage {
                     }
                     // Semantic diagnostics may change in untouched importers. The demo provider
                     // supplies no dependency proof, so keep the project-wide semantic fallback.
-                    const call = scope.request("sttropez/diagnostics", { uri, kind });
-                    this.calls.add(call);
-                    let response: unknown;
-                    try {
-                        response = await call.result;
-                    } finally {
-                        this.calls.delete(call);
-                    }
-                    if (!current() || !capture.isCurrent()) return;
+                    const reply = await scope.request("sttropez/diagnostics", { uri, kind }, { signal });
+                    if (!current() || !capture.isCurrent() || reply.status === "stale") return;
+                    if (reply.status === "failed") throw reply.error;
+                    if (reply.status === "refused") throw new Error("The language service disconnected.");
+                    const response = reply.value;
                     if (!object(response) || response.success !== true || !Array.isArray(response.body))
                         throw new Error("Invalid TypeScript diagnostics.");
                     // This custom response is correlated to our request/project, but has no provider version.
