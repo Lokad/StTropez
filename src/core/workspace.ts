@@ -614,7 +614,8 @@ export class Workspace {
             dispose: () => {
                 if (this.#scope.deferCleanup(handle.dispose) || !record.views.delete(viewId)) return;
                 if (record.metadata.get().inputPending) this.#publishInput(record);
-                state.close("View");
+                this.#scope.deliver([state]);
+                state.close("View", true);
                 folds.close("View");
                 this.#scheduleRelease(record);
             } });

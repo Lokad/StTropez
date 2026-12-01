@@ -36,8 +36,11 @@ test("document mounts own Find, fold discovery and pending insertions across a r
             },
             finish: () => {
                 const text = workspace.document(source.documentId).buffer.text(), ranges = view.folding.getSnapshot().regions.length;
-                replacement.dispose(); view.dispose(); workspace.release(source.documentId, { discard: true });
-                return { text, ranges, ...workspace.metrics() };
+                view.dispose();
+                const disabled = replacement.getSnapshot().disabled;
+                replacement.dispose();
+                workspace.release(source.documentId, { discard: true });
+                return { text, ranges, disabled, ...workspace.metrics() };
             }
         };
     });
@@ -46,7 +49,9 @@ test("document mounts own Find, fold discovery and pending insertions across a r
     await expect(page.getByRole("textbox", { name: "Source" })).toBeFocused();
     await page.keyboard.type("ok");
     await expect(page.locator(".st-viewport")).toContainText("ok");
-    expect(await fixture.evaluate(f => f.finish())).toMatchObject({ text: "one\n  ok\nend", ranges: 0, views: 0, leases: 0, subscriptions: 0 });
+    expect(await fixture.evaluate(f => f.finish())).toMatchObject({
+        text: "one\n  ok\nend", ranges: 0, disabled: true, views: 0, leases: 0, subscriptions: 0,
+    });
 });
 
 test("cancelling a refresh makes the same selection editable before the stale reply settles", async ({ page }) => {
