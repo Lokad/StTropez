@@ -120,6 +120,70 @@ test("definition lookup uses its attached scope and recovers from a refused moun
     expect(await fixture.evaluate(f => f.ownership())).toEqual({ leases: 0, subscriptions: 0 });
 });
 
+test("location jumps stay in the issuing split and recheck a delayed cross-file open", async ({ page }) => {
+    let target = "fixture:/local";
+    await page.routeWebSocket("**/lsp-fixture", client => {
+        const server = client.connectToServer();
+        client.onMessage(message => {
+            const packet = JSON.parse(message.toString());
+            if (packet.method !== "textDocument/definition") return server.send(message);
+            const position = { line: 0, character: 4 };
+            client.send(JSON.stringify({ jsonrpc: "2.0", id: packet.id,
+                result: [{ uri: target, range: { start: position, end: { ...position, character: 7 } } }] }));
+        });
+    });
+    const fixture = await page.evaluateHandle(async disabled => {
+        const path = "/presentation-fixture/";
+        const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
+        const { BrowserLspWorkspace, attachEditorLanguage, createNavigationHistory, mountTextEditor, openWebSocketTransport } =
+            await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
+        const workspace = new Workspace();
+        function file(name: string) {
+            return workspace.createTextResource({ scope: "jump", resource: name, variant: "working" }, name,
+                { value: "let foo = 1", language: { uri: "fixture:/" + name, languageId: "generic" } });
+        }
+        const local = file("local"), other = file("other");
+        function pane(id: typeof local.id) {
+            const host = document.body.appendChild(document.createElement("main"));
+            host.style.height = "160px";
+            return mountTextEditor(host, workspace, id);
+        }
+        const sibling = pane(local.id), source = pane(local.id), destination = pane(other.id);
+        const provider = new BrowserLspWorkspace(workspace, {
+            connect: signal => openWebSocketTransport("ws://" + location.host + "/lsp-fixture", { signal }),
+        });
+        const history = createNavigationHistory(workspace);
+        let release: (() => void) | undefined, calls = 0;
+        const attachment = attachEditorLanguage(source, provider, {
+            ...disabled, documents: () => [workspace.document(local.id), workspace.document(other.id)],
+            navigation: { history, openDocument() {
+                calls++;
+                return new Promise<typeof source>(resolve => { release = () => resolve(destination); });
+            } },
+        });
+        await provider.connect();
+        return {
+            jump: async () => { await attachment.navigation.request("definition"); },
+            status: () => ({ calls, back: history.getSnapshot().back,
+                heads: [sibling, source, destination].map(editor => editor.view.getSnapshot().selection.head) }),
+            release: () => release?.(),
+            cancel: attachment.navigation.cancel,
+            dispose() { source.dispose(); sibling.dispose(); destination.dispose(); provider.dispose(); history.dispose(); },
+        };
+    }, disabledLanguageFeatures);
+    try {
+        await fixture.evaluate(f => f.jump());
+        expect(await fixture.evaluate(f => f.status())).toEqual({ calls: 0, back: 1, heads: [0, 4, 0] });
+        target = "fixture:/other";
+        await fixture.evaluate(f => f.jump());
+        await fixture.evaluate(f => { f.cancel(); f.release(); });
+        expect(await fixture.evaluate(f => f.status())).toEqual({ calls: 1, back: 1, heads: [0, 4, 0] });
+        await fixture.evaluate(f => f.jump());
+        await fixture.evaluate(f => f.release());
+        await expect.poll(() => fixture.evaluate(f => f.status())).toEqual({ calls: 2, back: 2, heads: [0, 4, 4] });
+    } finally { await fixture.evaluate(f => f.dispose()); }
+});
+
 test("signature help can release focus to a host field and recover from a refused mount", async ({ page }) => {
     const fixture = await page.evaluateHandle(async disabled => {
         const path = "/presentation-fixture/";

@@ -96,7 +96,7 @@ test("language mounting releases partial owners, preserves failures and rejects 
                     if (point === "cleanup" && !cleaned && this.classList.contains("demo-snippet")) { cleaned = true; throw cleanupFailure; }
                 };
                 try {
-                    try { view = mountDemoLanguage(project, file, editor, point === "late" ? delayed : project.language, () => {}, error => errors.push(error), feedback, document.body); }
+                    try { view = mountDemoLanguage(project, file, editor, point === "late" ? delayed : project.language, () => undefined, error => errors.push(error), feedback, document.body); }
                     catch (error) { errors.push(error); }
                     if (point === "late") { view!.dispose(); view!.dispose(); release!(provider); }
                     await frames();
@@ -109,7 +109,7 @@ test("language mounting releases partial owners, preserves failures and rejects 
                     view?.dispose(); view?.dispose();
                 }
             }
-            const view = mountDemoLanguage(project, file, editor, project.language, () => {}, error => { throw error; }, feedback, document.body);
+            const view = mountDemoLanguage(project, file, editor, project.language, () => undefined, error => { throw error; }, feedback, document.body);
             await frames();
             results.push({ point: "retry", panels: panelCounts() }); view.dispose();
         } finally { editor.dispose(); project.dispose(); await project.language.dispose(); }

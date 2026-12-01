@@ -13,7 +13,7 @@ import type { FoldIndex } from "../core/folding.ts";
 import type { SelectionSet } from "../core/selections.ts";
 import { hoverClient, type LspHoverResult } from "../protocol/lsp-hover.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
-import { isStaleRequest } from "../protocol/wire.ts";
+import { asError, isStaleRequest } from "../protocol/wire.ts";
 import type { LspDiagnostic } from "../protocol/index.ts";
 import type { OverlayPosition } from "./anchored-overlay.ts";
 import { mountHoverPopup, type HoverPopupOptions } from "./hover-popup.ts";
@@ -124,7 +124,7 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
         if (current.capture) status("pending", "Reading symbol information.", revision);
         else if (current.failure) {
             const { error } = current.failure;
-            status("failed", error instanceof Error ? error.message : String(error));
+            status("failed", asError(error).message);
         } else {
             // An action-only card still belongs to this source selection.
             if (!(typeof options.control === "object" && options.control.actions)) release();

@@ -1,6 +1,6 @@
 import type { LspDocumentOwner } from "./lsp-client.ts";
 import { executeCommandMethod } from "./lsp-methods.ts";
-import { cancelledRequest, staleRequest, jsonSnapshot } from "./wire.ts";
+import { asError, cancelledRequest, staleRequest, jsonSnapshot } from "./wire.ts";
 import type { DocumentSnapshot } from "../core/workspace.ts";
 import type { JsonValue } from "./wire.ts";
 import { decodeLspApplyEdit, lspApplyEditUris } from "./lsp-features.ts";
@@ -92,7 +92,7 @@ export function commandRunner(session: LspWorkspaceScope, notify: () => void = (
             if (op.decision?.applied !== false) op.decision = decision;
             if (decision.applied && current(op)) { try { op.documents = await synchronize(op.scope); } catch { /* A committed edit is never retried or reported as unapplied. */ } }
             return decision;
-        } catch (error) { return no(error instanceof Error ? error.message : "Invalid workspace edit request."); }
+        } catch (error) { return no(asError(error, "Invalid workspace edit request.").message); }
         finally { targets?.dispose(); incoming = false; changed(); }
     };
     const stopState = session.subscribe(changed);

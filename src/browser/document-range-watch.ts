@@ -50,7 +50,8 @@ export function documentRangeWatch<T extends { from: number; to: number }>(metho
             if (!doc || !pane || !provider.queryFeatureOptions(method, doc).length) return;
             let client: Client<T> | undefined;
             try {
-                client = clientFor(pane[1]);
+                // The shared background scan has no issuing pane or interactive preparation policy.
+                client = clientFor({ ...pane[1], prepare: undefined });
                 pending = { client, layer: pane[0] };
                 const reply = await client.run({ document: doc }).result;
                 if (pending?.client === client && reply.isCurrent()) {

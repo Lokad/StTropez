@@ -84,7 +84,7 @@ test.describe("plain LSP inspection/navigation", () => {
         await destination.click();
         await expect(field(page, "Secondary source")).toBeFocused();
         expect((await snapshot(page)).bindings.views.find(v => v.id === "secondary")!.selection)
-            .toMatchObject({ anchor: 6, head: 15 });
+            .toMatchObject({ anchor: 6, head: 6 });
         await button(page, "Return to navigation origin").click();
         await expect(field(page)).toBeFocused();
         const after = await snapshot(page);

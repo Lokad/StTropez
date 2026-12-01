@@ -547,7 +547,14 @@ function attachLanguage(capturedProject: DemoProject, file: DemoFile, capturedEd
             file,
             capturedEditor,
             capturedProject.language,
-            (target, origin) => openLocation(capturedProject, target, origin),
+            (target) => {
+                const destination = capturedProject.files.find(
+                    (candidate) => candidate.resource.id === target.document.documentId
+                );
+                if (disposed || project !== capturedProject || !destination) return;
+                mountFile(destination);
+                return editor?.view === destination.view ? editor : undefined;
+            },
             report,
             element("language-command-status"),
             element("snippet-controls")

@@ -5,14 +5,12 @@ import type {
     CompletionController,
     CompletionSnippet,
     NavigationController,
-    NavigationOrigin
+    NavigationDestination
 } from "../../src/browser/index.ts";
 import type { LspWorkspace } from "../../src/protocol/index.ts";
 import type { DemoFile, DemoProject } from "./project.ts";
 import type { DemoLanguage } from "./language.ts";
 import { canOpenDemoHelp } from "./diagnostics.ts";
-import { demoSymbolOptions } from "./symbols.ts";
-import type { DemoSymbolTarget } from "./symbols.ts";
 import { demoActionPolicy, mountDemoActions } from "./actions.ts";
 import { mountLanguageCommands } from "./language-commands.ts";
 import { isMountedEditor } from "../shared/language-host.ts";
@@ -24,7 +22,7 @@ export function mountDemoLanguage(
     file: DemoFile,
     editor: TextEditor,
     language: DemoLanguage,
-    open: (target: DemoSymbolTarget, origin: NavigationOrigin) => void,
+    openDocument: (target: NavigationDestination) => TextEditor | undefined,
     reportError: (error: unknown) => void,
     feedback: HTMLElement,
     snippetHost: HTMLElement
@@ -138,7 +136,8 @@ export function mountDemoLanguage(
             try {
                 const idle = () => valid() && isEditorIdle(editor);
                 const tools = attachEditorLanguage(editor, provider, {
-                    ...demoSymbolOptions(scope, project, editor, open, commands.notice),
+                    navigation: { history: project.navigation, openDocument },
+                    rename: { control: { onNotice: (message) => commands.notice(message, listeners.signal) } },
                     ...demoActionPolicy(workspace, file, language, idle),
                     linkPolicy: links,
                     completion: { filterManualCompletions: true },

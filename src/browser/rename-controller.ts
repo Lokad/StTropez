@@ -8,7 +8,7 @@ import { changedTextEdits, changesText } from "../core/changes.ts";
 import { done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
 import { changedDocument, type ChangedDocument } from "./language-command.ts";
 import { renameClient, type LspRenameClient } from "../protocol/lsp-rename.ts";
-import { isStaleRequest } from "../protocol/wire.ts";
+import { asError, isStaleRequest } from "../protocol/wire.ts";
 import type { LspWorkspaceEdit } from "../protocol/lsp-features.ts";
 import { applyLspWorkspaceEdit } from "../protocol/lsp-workspace-edit.ts";
 import type { LspEditNotes } from "../protocol/lsp-workspace-edit.ts";
@@ -48,7 +48,7 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
     }
     function reportFailure(error: unknown) {
         release();
-        publish({ status: "failed", message: error instanceof Error ? error.message : "Rename failed." });
+        publish({ status: "failed", message: asError(error, "Rename failed.").message });
         return failed(error);
     }
     function refusalMessage(hasChanges: boolean) {

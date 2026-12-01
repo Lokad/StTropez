@@ -93,7 +93,7 @@ test("links and definitions retry a failed presentation and keep the requesting 
     await expect(page.getByRole("textbox", { name: "Main", exact: true })).toBeFocused();
     await findDefinition.click();
     await expect(page.getByRole("textbox", { name: "Notes", exact: true })).toHaveCount(0);
-    await expect(page.getByLabel("Symbol navigation status", { exact: true })).toHaveText("Declaration pane is unavailable.");
+    await expect(page.locator("#source .st-control-notice")).toHaveText("Declaration pane is unavailable.");
     await expect(page.getByRole("button", { name: "Return to navigation origin" })).toBeDisabled();
     await findDefinition.click();
     const target = page.getByRole("textbox", { name: "Declaration" });

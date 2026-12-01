@@ -2,12 +2,12 @@ import { disabledLanguageFeatures } from "../../helpers/language-options.ts";
 import type { FixturePolicy } from "../language/fixture-requests.ts";
 import { isMountedEditor } from "../../../examples/shared/language-host.ts";
 import { captureDestinationPanes, presentDocument, type NavigationHost } from "./language-host.ts";
-import { focusSource, onSourceFocus } from "./source-focus.ts";
+import { onSourceFocus } from "./source-focus.ts";
 import { attachPanelSession } from "./editor-attachment.ts";
 import { createWorkingSource } from "./working-source.ts";
 import type { DocumentId } from "../../../src/index.ts";
 import { attachEditorLanguage } from "../../../src/browser/index.ts";
-import type { NavigationController, NavigationSnapshot as ControllerSnapshot, NavigationDestination, NavigationPointerLink, TextEditor } from "../../../src/browser/index.ts";
+import type { NavigationController, NavigationSnapshot as ControllerSnapshot, NavigationPointerLink, TextEditor } from "../../../src/browser/index.ts";
 import type { LspNavigationRequest, LspPrepare, LspWorkspace } from "../../../src/protocol/index.ts";
 import type { NavigationFault } from "../language/navigation.ts";
 import { HostCell } from "../../../examples/shared/observable.ts";
@@ -50,54 +50,37 @@ export class HostNavigationTools {
             status: this.active?.controller?.getSnapshot().status ?? "idle",
             canReturn: this.host.history.getSnapshot() > 0, ...patch });
     }
-    private capture(session: Session, kind: Kind, offset: number) {
-        const { editor } = session;
-        if (!this.available(session) || !this.host.canCapture(editor.view.documentId)) return;
-        if (kind === "definition") {
-            const link = this.options.linkAt?.(editor, offset);
-            if (link) { link.open(); return; }
-        }
-        const source = this.host.workspace.observeDocument(editor.view.documentId);
-        const revision = editor.view.getSnapshot().revision;
-        const point = this.host.history.capture(editor, offset);
-        if (!point) return;
-        const ownsFocus = this.host.claimNavigationFocus();
-        const documents = this.host.workspace.getSnapshot().documents;
-        const targets = captureDestinationPanes(session, this.sessions.keys(), new Set(documents.map(doc => doc.id)));
-        this.requested++;
-        this.publish({ message: "" });
-        return (at: NavigationDestination) => {
-            try {
-                if (!ownsFocus() || !this.available(session)) return;
-                const opened = point.visit(() => {
-                    const id = at.document.documentId as DocumentId;
-                    if (!this.host.canCapture(id)) return false;
-                    const pane = targets.get(id);
-                    if (pane && !this.available(pane)) return false;
-                    const destination = presentDocument(this.host, id, pane ? [pane] : []);
-                    if (!destination || source.getSnapshot()?.revision !== revision || !this.host.canCapture(id)) return false;
-                    const range = kind === "definition" ? { from: at.from, to: at.from } : at;
-                    if (destination.reveal({ ...range, revision: at.document.revision }, { select: true }).status !== "done") return false;
-                    focusSource(destination);
-                    return true;
-                });
-                if (!opened) this.publish({ message: "The destination pane is unavailable." });
-            } catch (error) {
-                this.publish({ message: error instanceof Error ? error.message : "Could not open the destination." });
-            }
-        };
-    }
     attach(id: string, editor: TextEditor) {
         if (this.disposed) throw new Error("Navigation panel is disposed.");
         const { workspace } = this.host;
         const session: Session = { id, editor, controller: undefined };
+        let targets = new Map<DocumentId, Session>();
         const attachment = workspace.document(editor.view.documentId).language && attachEditorLanguage(editor, this.options.provider, { ...disabledLanguageFeatures,
             documents: () => workspace.getSnapshot().documents.filter(doc => doc.language !== null),
             prepare: (method, scope) => this.options.prepare(method === "textDocument/references" ? "references" : "definition", { delay: 0 })(scope),
             navigation: {
                 linkAt: offset => this.options.linkAt?.(editor, offset),
+                history: {
+                    capture: (pane, offset) => {
+                        if (!this.available(session) || !this.host.canCapture(pane.view.documentId)) return;
+                        const origin = this.host.history.capture(pane, offset);
+                        if (!origin) return;
+                        const mayFocus = this.host.claimNavigationFocus();
+                        targets = captureDestinationPanes(session, this.sessions.keys(),
+                            new Set(workspace.getSnapshot().documents.map(doc => doc.id)));
+                        this.requested++;
+                        this.publish({ message: "" });
+                        return { ...origin, visit: open => mayFocus() && origin.visit(open) };
+                    },
+                },
+                openDocument: at => {
+                    const id = at.document.documentId, captured = targets.get(id);
+                    const pane = this.host.canCapture(id) && (!captured || this.available(captured))
+                        ? presentDocument(this.host, id, captured ? [captured] : []) : undefined;
+                    if (!pane) this.publish({ message: "The destination pane is unavailable." });
+                    return pane;
+                },
                 control: {
-                    capture: (kind, offset) => this.capture(session, kind, offset),
                     fileLabel: at => workspace.observeDocument(at.document.documentId as DocumentId).getSnapshot()?.title ?? at.document.uri,
                 },
             },

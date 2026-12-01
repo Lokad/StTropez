@@ -3,7 +3,7 @@ import { transientSurface } from "./transient-surface.ts";
 import { builtinKeyPriority } from "./command-registry.ts";
 import { listenUntil, onAbort } from "./listen.ts";
 import { done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
-import { isStaleRequest } from "../protocol/wire.ts";
+import { asError, isStaleRequest } from "../protocol/wire.ts";
 import { signatureHelpMethod } from "../protocol/lsp-methods.ts";
 import { controllerObservable } from "./controller-observable.ts";
 import { mountSignaturePopup, type SignaturePopupOptions } from "./signature-popup.ts";
@@ -184,7 +184,7 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
                 return stale;
             }
             end();
-            publish({ ...idle, status: "failed", message: error instanceof Error ? error.message : "Signature help failed." });
+            publish({ ...idle, status: "failed", message: asError(error, "Signature help failed.").message });
             return failed(error);
         }
     }

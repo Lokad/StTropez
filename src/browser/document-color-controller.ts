@@ -12,7 +12,7 @@ import type { LspColor, LspColorPresentation, LspDocumentColor } from "../protoc
 import { describeLspEdit, type LspWorkspaceEditNote } from "../protocol/lsp-workspace-edit.ts";
 import { colorClient, type LspColorClient } from "../protocol/lsp-language.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
-import { isStaleRequest } from "../protocol/wire.ts";
+import { asError, isStaleRequest } from "../protocol/wire.ts";
 import type { CapturedViewRequest } from "./captured-view.ts";
 import { retainDocuments } from "./retained-documents.ts";
 import { writableDocument } from "./edit-project.ts";
@@ -91,7 +91,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
         scope.publish(state, Object.freeze({ ...idle, status, ...patch }));
     }
     function fail(error: unknown, discovery?: boolean) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = asError(error).message;
         release();
         if (discovery) swatches?.clear();
         publish("failed", { message });

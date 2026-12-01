@@ -390,7 +390,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, documentId:
         } else {
             const destination = "document" in target ? target.document : undefined;
             if (destination && destination.documentId !== documentId) return stale;
-            const expected = "revision" in target ? target.revision : destination?.revision;
+            const expected = "document" in target ? target.document.revision : target.revision;
             if (!isNonNegativeInteger(expected)) invalidRange("reveal revision");
             if (expected !== revision) return stale;
             if (!Number.isSafeInteger(target.from) || !Number.isSafeInteger(target.to) || target.from > target.to)

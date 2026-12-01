@@ -1,3 +1,4 @@
+import { asError } from "../protocol/wire.ts";
 import { onAbort } from "./listen.ts";
 import { isPositiveInteger } from "../core/bounds.ts";
 import type { RpcTransport } from "../protocol/json-rpc.ts";
@@ -37,7 +38,7 @@ export function openWebSocketTransport(url: string, options: WebSocketTransportO
             if (text.length > maxMessage || socket.bufferedAmount + text.length * 3 > maxBuffered) {
                 const error = new RangeError("Language transport exceeds its message/buffer limit."); end(error, 4009); throw error;
             }
-            try { socket.send(text); } catch (error) { end(error instanceof Error ? error : new Error("Language transport send failed.")); throw reason; }
+            try { socket.send(text); } catch (error) { end(asError(error, "Language transport send failed.")); throw reason; }
         };
         const transport: RpcTransport = Object.freeze({
             send: text => { if (!opened) throw reason; send(text); },
@@ -51,7 +52,7 @@ export function openWebSocketTransport(url: string, options: WebSocketTransportO
         const open = () => {
             if (closed || opening || opened) return; opening = true;
             try { if (preProtocolMessage !== undefined) send(preProtocolMessage); }
-            catch (error) { end(error instanceof Error ? error : new Error("Language transport send failed.")); return; }
+            catch (error) { end(asError(error, "Language transport send failed.")); return; }
             if (closed) return; opened = true; clearTimeout(timer); resolve(transport);
         };
         const message = (event: MessageEvent<unknown>) => {
@@ -60,7 +61,7 @@ export function openWebSocketTransport(url: string, options: WebSocketTransportO
             if (typeof event.data !== "string") { end(new Error("Language transport requires text messages."), 4003); return; }
             if (event.data.length > maxMessage) { end(new RangeError("Language message exceeds the configured limit."), 4009); return; }
             if (!listener) { end(new Error("Language transport received data without an owner.")); return; }
-            try { listener.message(event.data); } catch (error) { end(error instanceof Error ? error : new Error("Language transport receiver failed.")); }
+            try { listener.message(event.data); } catch (error) { end(asError(error, "Language transport receiver failed.")); }
         };
         const error = () => end(new Error("Language WebSocket failed."));
         const close = (event: CloseEvent) => end(new Error(`Language WebSocket closed (${event.code}).`));

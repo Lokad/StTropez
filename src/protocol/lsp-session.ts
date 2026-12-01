@@ -538,7 +538,7 @@ export class LspSession {
     }
     #failDocument(entry: Entry, cause: unknown, epoch: number): void {
         const rpc = this.#ready(epoch); if (rpc.snapshot().disposed) throw cause;
-        const snapshot = entry.snapshot, error = new RpcError(rpcCodes.pendingLimit, `LSP synchronization failed for ${snapshot.uri}: ${cause instanceof Error ? cause.message : String(cause)}`);
+        const snapshot = entry.snapshot, error = new RpcError(rpcCodes.pendingLimit, `LSP synchronization failed for ${snapshot.uri}: ${asError(cause).message}`);
         if (this.#remote.get(snapshot.uri)?.entry === entry) {
             rpc.notify(didCloseMethod, { textDocument: { uri: snapshot.uri } }); this.#remote.delete(snapshot.uri);
         }

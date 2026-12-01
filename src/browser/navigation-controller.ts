@@ -14,6 +14,7 @@ import { isEditorIdle, captureViewRequest } from "./captured-view.ts";
 import { observeProjectDocument } from "./retained-documents.ts";
 import { bindDefinitionPointer } from "./definition-pointer.ts";
 import type { DefinitionHit } from "./definition-pointer.ts";
+import type { NavigationHistory } from "./navigation-history.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 export type NavigationDestination = Omit<LspLocation, "target"> & Readonly<{
@@ -27,6 +28,10 @@ export type NavigationControllerOptions = Readonly<{
     /** A view-bound chooser expires when its source caret or folded projection changes. */
     resultLifetime?: "document" | "view";
     control?: boolean | LocationChooserOptions;
+    /** Open another document and return its mounted editor. Local jumps always use the issuing pane. */
+    openDocument?: (target: NavigationDestination) => TextEditor | undefined | Promise<TextEditor | undefined>;
+    /** Capture the issuing position for Back before looking up the destination. */
+    history?: Pick<NavigationHistory, "capture">;
     /** Handle a modifier click through the host's usual definition command. Call request synchronously to reuse its lookup. */
     onDefinition?: (offset: number) => void;
     /** A document link at this UTF-16 offset takes precedence over a symbol under the pointer. */
@@ -240,7 +245,7 @@ export function mountNavigation(editor: TextEditor, owner: LspDocumentOwner, opt
     }
     const plain = { request, cancel, dispose, ...controllerObservable(state, "Navigation", () => events.signal.aborted) };
     let chooser: ReturnType<typeof mountLocationChooser> | undefined;
-    try { if (options.control) chooser = mountLocationChooser(editor, plain, options.control === true ? {} : options.control, kind => owner.refusal(`textDocument/${kind}`)); }
+    try { if (options.control) chooser = mountLocationChooser(editor, plain, options, kind => owner.refusal(`textDocument/${kind}`)); }
     catch (error) { dispose(); throw error; }
     const controller = Object.freeze(chooser ? { ...plain, request: chooser.request, cancel: chooser.cancel } : plain);
     return controller;

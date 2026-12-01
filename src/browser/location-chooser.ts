@@ -1,3 +1,4 @@
+import { asError } from "../protocol/wire.ts";
 import { locationExcerpt } from "./location-excerpt.ts";
 import { showControlNotice } from "./control-notice.ts";
 import { mountAnchoredOverlay } from "./anchored-overlay.ts";
@@ -5,19 +6,20 @@ import { builtinKeyPriority } from "./command-registry.ts";
 import { choiceRows, moveChoice } from "./choice-rows.ts";
 import { editorElement } from "./editor-element.ts";
 import { failed, refused, stale } from "../core/outcome.ts";
-import type { NavigationController, NavigationDestination, NavigationResult } from "./navigation-controller.ts";
+import type { NavigationController, NavigationControllerOptions, NavigationDestination, NavigationResult } from "./navigation-controller.ts";
+import type { NavigationOrigin } from "./navigation-history.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 type Kind = "definition" | "references";
 export type LocationChooserOptions = Readonly<{
-    /** Capture the host destination handler at the issuing caret, or decline the request. */
-    capture?: (kind: Kind, offset: number) => ((target: NavigationDestination) => void) | undefined;
     fileLabel?: (target: NavigationDestination) => string;
 }>;
 
-export function mountLocationChooser(editor: TextEditor, navigation: NavigationController, options: LocationChooserOptions,
-    refusal: (kind: "definition" | "references") => ReturnType<typeof refused> | undefined) {
+export function mountLocationChooser(editor: TextEditor, navigation: NavigationController, options: NavigationControllerOptions,
+    refusal: (kind: Kind) => ReturnType<typeof refused> | undefined) {
     const { strings } = editor;
+    const label = typeof options.control === "object" ? options.control.fileLabel : undefined;
+    const notice = (error: unknown) => showControlNotice(editor, strings.text(asError(error).message));
     const doc = editor.element.ownerDocument;
     const panel = editorElement(doc, "section", "locations");
     panel.setAttribute("aria-label", strings.text("Symbol locations"));
@@ -31,13 +33,7 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
             if (reason === "focus-leave" || reason === "expired" || reason === "superseded" || reason === "outside-pointerdown") cancel();
         },
     });
-    type Search = { open: (target: NavigationDestination) => void; result?: NavigationResult; index: number };
-    function openInEditor(target: NavigationDestination) {
-        if (target.document.documentId === editor.view.documentId)
-            editor.reveal({ from: target.from, to: target.from, revision: target.document.revision }, { select: true, focus: true,
-                align: "center-if-outside" });
-        else showControlNotice(editor, strings.text("Location is in another document."));
-    }
+    type Search = { origin: NavigationOrigin | undefined; result?: NavigationResult; index: number };
     let active: Search | undefined;
     let disposed = false;
     function hide() { active = undefined; rows.set(0, 0); overlay.hide(); }
@@ -46,8 +42,26 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
         const choice = search.result?.locationAt(index);
         return active === search && !!choice?.open(target => {
             hide();
-            try { search.open(target); }
-            finally { if (!active) navigation.cancel(); }
+            const finish = () => {
+                if (navigation.getSnapshot().result === search.result) navigation.cancel();
+            };
+            const visit = (open: () => boolean) => search.origin ? search.origin.visit(open) : open();
+            const place = (pane: TextEditor | undefined) => {
+                if (!pane) { notice("The destination pane is unavailable."); return false; }
+                return pane.workspace === editor.workspace && pane.reveal({ ...target, to: target.from },
+                    { select: true, focus: true, align: "center-if-outside" }).status === "done";
+            };
+            let pending = false;
+            try {
+                visit(() => {
+                    const pane = editor.view.documentId === target.document.documentId ? editor : options.openDocument?.(target);
+                    if (!pane || !("then" in pane)) return place(pane);
+                    pending = true;
+                    void pane.then(destination => choice.open(() => visit(() => place(destination)))).catch(error => { if (!disposed && navigation.getSnapshot().result === search.result) notice(error); }).finally(finish);
+                    return false;
+                });
+            } catch (error) { notice(error); }
+            finally { if (!pending) finish(); }
         });
     }
     function render(search: Search) {
@@ -58,7 +72,7 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
             const excerpt = locationExcerpt(target);
             const { documentId, uri } = target.document;
             const title = editor.workspace.document(documentId).title;
-            const file = options.fileLabel?.(target) ?? (title && title !== uri ? title :
+            const file = label?.(target) ?? (title && title !== uri ? title :
                 uri.split(/[?#]/, 1)[0]!.split(/[/:]/).filter(Boolean).at(-1) ?? uri);
             button.textContent = strings.location(file, excerpt.line, excerpt.column);
             button.dataset.location = String(index);
@@ -75,13 +89,15 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
         if (disposed) return stale;
         const { selection, revision } = editor.view.getSnapshot();
         const offset = pointed ?? selection.head;
-        let open: Search["open"] | undefined;
-        try { open = options.capture ? options.capture(kind, offset) : openInEditor; }
-        catch (error) { cancel(); return failed(error); }
+        let origin: NavigationOrigin | undefined;
+        try {
+            const link = kind === "definition" && options.linkAt?.(offset);
+            if (link) { cancel(); link.open(); return stale; }
+            origin = options.history?.capture(editor, offset);
+        } catch (error) { cancel(); return failed(error); }
         if (disposed) return stale;
-        if (!open) { cancel(); return refused("unavailable-view"); }
-        // Preserve a prepared modifier-click lookup until the controller consumes it.
-        const search: Search = { open, index: 0 };
+        if (options.history && !origin) { cancel(); return refused("unavailable-view"); }
+        const search: Search = { origin, index: 0 };
         active = search;
         rows.set(0, 0);
         editor.focus();
@@ -94,7 +110,7 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
         if (active === search) {
             if (outcome.status === "failed") {
                 hide();
-                showControlNotice(editor, strings.text(outcome.error instanceof Error ? outcome.error.message : String(outcome.error)));
+                notice(outcome.error);
             }
             else if (outcome.status !== "done") hide();
             else {
@@ -103,7 +119,7 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
                 else if (outcome.value.count) render(search);
                 else {
                     hide();
-                    showControlNotice(editor, strings.text(kind === "definition" ? "No definition found." : "No references found."));
+                    notice(kind === "definition" ? "No definition found." : "No references found.");
                 }
             }
         }

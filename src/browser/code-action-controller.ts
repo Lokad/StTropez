@@ -8,7 +8,7 @@ import { done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
 import type { DocumentId } from "../core/workspace.ts";
 import { actionClient, type LspActionResult } from "../protocol/lsp-actions.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
-import { isStaleRequest } from "../protocol/wire.ts";
+import { asError, isStaleRequest } from "../protocol/wire.ts";
 import type { LspCodeAction, LspCommandPolicy, LspEditNotes } from "../protocol/index.ts";
 import { captureEditCommand, commandTransaction, type CapturedCommand, type ChangedDocument, type CommandEditReviewer } from "./language-command.ts";
 import { writableEdit } from "./edit-project.ts";
@@ -108,7 +108,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
         }
         const outcome = failed(error);
         if (j) j.failure = outcome;
-        finish("failed", error instanceof Error ? error.message : String(error));
+        finish("failed", asError(error).message);
         return outcome;
     };
     const timeout = (j: Job) => {
@@ -153,7 +153,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
             } else if (action.edit) transaction.write(action.edit);
         } catch (error) {
             if (job !== j || j.invalid) return stale;
-            message = error instanceof Error ? error.message : String(error);
+            message = asError(error).message;
             failure = isStaleRequest(error) ? stale : failed(error);
         }
         const status = failure ? "failed" : !action.command || changed.size ? "applied" : "executed";

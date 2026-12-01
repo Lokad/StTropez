@@ -10,7 +10,7 @@ import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
 import { documentRangeWatch } from "./document-range-watch.ts";
 import { linkClient, type LspLinkClient } from "../protocol/lsp-language.ts";
 import type { LspWorkspace } from "../protocol/lsp-workspace.ts";
-import { isStaleRequest } from "../protocol/wire.ts";
+import { asError, isStaleRequest } from "../protocol/wire.ts";
 import type { CapturedViewRequest } from "./captured-view.ts";
 import { retainDocuments } from "./retained-documents.ts";
 import type { TextEditor } from "./text-editor.ts";
@@ -79,7 +79,7 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
             j.failure = failure;
             release();
         }
-        publish("failed", emptyList, error instanceof Error ? error.message : "Document link request failed.");
+        publish("failed", emptyList, asError(error, "Document link request failed.").message);
         return failure;
     }
     function bindCapture(j: Job, source: NonNullable<Job["source"]>) {

@@ -45,7 +45,7 @@ A hover card offers Code actions on a diagnostic or a selection with known fixes
 on swatches and Open link on links accepted by the attachment. `hover.control.actions(point, state)` can
 return host buttons with a `label` and a `run` callback. Stale buttons expire with the card.
 
-`navigation.control.capture(kind, offset)` captures a destination callback or returns `undefined` to decline.
+The location chooser jumps in the issuing pane. For another file it calls `navigation.openDocument(destination)` and reveals the result in the returned editor.
 One result opens directly. For several, the chooser shows file, line and excerpt. Use arrows or Page Up/Down,
 Enter to open and Escape to dismiss. `fileLabel(destination)` supplies the display name for a result, using its document ID or URI. Results expire on focus or selection changes.
 

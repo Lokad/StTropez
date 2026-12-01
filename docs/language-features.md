@@ -15,7 +15,8 @@ check that a controller exists before using it.
 
 Each attachment shares one source binding. Supply `documents()` once for cross-file requests, `onError`
 for listener errors and `prepare(method, scope)` for custom requests after document synchronization.
-The method is the LSP method being sent, including resolve requests. The editor owns the attachment.
+The method is the LSP method being sent, including resolve requests. Background link and swatch scans are
+shared across panes and skip this callback. The editor owns the attachment.
 
 ## Contract
 
@@ -127,17 +128,18 @@ Ctrl/Cmd+hover underlines a symbol. In `onDefinition`, `navigation.request("defi
 lookup. `request("references", offset, false)` excludes declarations. Use the [location chooser](controls.md) or read `locationAt(index)` up to `count`.
 `choice.open(present)` validates the target. `resultLifetime: "view"` expires results on selection or fold changes.
 
-Use `navigation: { control: {} }` for jumps in the current editor. F12 and Shift+F12 place the caret at
-the start of a single result and offer a list for several. To open another file, supply a captured
-handler that opens its document and places the caret at `from`. Use `destination.document.documentId` as the workspace key. The provider's full span ends at `to`; selecting that span would replace the symbol on the next keystroke.
+F12 and Shift+F12 put the caret at a single result and offer a list for several.
+Local results stay in the issuing pane, including when two panes show the same file.
+For other files, return the destination editor from `openDocument`. An asynchronous open rechecks
+the captured choice before moving the caret. Supply `history` to record successful jumps for Back.
 
 ```ts
-import { attachEditorLanguage, type TextEditor, type NavigationDestination } from "sttropez/browser";
+import { attachEditorLanguage, type TextEditor, type NavigationDestination, type NavigationHistory } from "sttropez/browser";
 import type { LspWorkspace } from "sttropez/protocol";
 
-export function attachNavigation(editor: TextEditor, provider: LspWorkspace,
-    open: (destination: NavigationDestination) => void) {
-    return attachEditorLanguage(editor, provider, { navigation: { control: { capture: () => open } } });
+export function attachNavigation(editor: TextEditor, provider: LspWorkspace, history: NavigationHistory,
+    openDocument: (destination: NavigationDestination) => Promise<TextEditor | undefined>) {
+    return attachEditorLanguage(editor, provider, { navigation: { history, openDocument } });
 }
 ```
 
