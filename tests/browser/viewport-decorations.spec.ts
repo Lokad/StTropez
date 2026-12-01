@@ -200,13 +200,22 @@ test("a failed tokenizer seed retries on edit and an offscreen lexer exception p
             const limit = performance.now() + 5_000;
             while (!host.querySelector(distant) && performance.now() < limit)
                 await new Promise(resolve => requestAnimationFrame(resolve));
-            return { plain, painted: host.querySelector(distant)?.textContent, errors };
+            const painted = host.querySelector(distant)?.textContent;
+            editor.configure({ language: { tokenizer: {
+                initialState: () => ({ inside: false }) as never,
+                tokenize: () => { throw new Error("An invalid seed reached the lexer."); },
+            } } });
+            editor.reveal({ line: 0, column: 0 });
+            editor.viewport.flush();
+            return { plain, painted, errors };
         } finally {
             editor.dispose();
             host.remove();
         }
     });
-    expect(result).toEqual({ plain: "body", painted: "body", errors: ["Error: seed", "Error: row"] });
+    expect(result).toEqual({ plain: "body", painted: "body", errors: [
+        "Error: seed", "Error: row", "TypeError: Invalid tokenizer state.",
+    ] });
 });
 
 test("a distant pane receives the correct incoming lexical state after editing or reloading its document", async ({ page }) => {

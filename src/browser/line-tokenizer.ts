@@ -1,4 +1,4 @@
-import { throwDisposed } from "../core/bounds.ts";
+import { invalidType, throwDisposed } from "../core/bounds.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { forwardedChanges } from "../core/positions.ts";
 import type { BufferLine } from "../core/text-buffer.ts";
@@ -13,6 +13,13 @@ export interface LineTokens<State> {
 }
 type CachedRow<State> = LineTokens<State> & { from: number; incoming: State };
 type RowEntry<State> = CachedRow<State> | { incoming: State };
+
+function checkedState<T extends TokenizerState>(state: T): T {
+    if (state !== null && typeof state !== "string" && typeof state !== "number" && typeof state !== "boolean") {
+        invalidType("tokenizer state");
+    }
+    return state;
+}
 
 /** A synchronous line lexer with document offsets. Return identical immutable states when lexing converges. */
 export interface LineTokenizer<State extends TokenizerState> extends Readonly<{
@@ -44,7 +51,10 @@ export function attachLineTokenizer<State extends TokenizerState>(editor: TextEd
         const source = document!;
         const line = source.buffer.line(index);
         let tokenized: LineTokens<State>;
-        try { tokenized = options.tokenize(line, state); }
+        try {
+            tokenized = options.tokenize(line, state);
+            checkedState(tokenized.endState);
+        }
         catch (error) {
             notifications.report(error);
             tokenized = { endState: state, decorations: emptyList };
@@ -54,7 +64,7 @@ export function attachLineTokenizer<State extends TokenizerState>(editor: TextEd
 
     function advance() {
         let state: State;
-        try { state = next ? (rows[next - 1] as CachedRow<State>).endState : options.initialState(); }
+        try { state = next ? (rows[next - 1] as CachedRow<State>).endState : checkedState(options.initialState()); }
         catch (error) {
             // A failed seed has no usable lexical state. Retry from the start on the next change.
             rows = [];

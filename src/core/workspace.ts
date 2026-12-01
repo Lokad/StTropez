@@ -1014,33 +1014,34 @@ export class Workspace {
             used = true;
             try {
                 if (previous) await previous;
-                if (typeof operation !== "function" && operation?.kind === "abandoned") return operation;
+                if (typeof operation !== "function") {
+                    if (operation?.kind === "abandoned") return operation;
+                    if (operation?.kind === "failed") {
+                        status("failed");
+                        return operation;
+                    }
+                }
                 const current = record.metadata.get();
                 const submission = Object.freeze({ id, documentId, key: initial.metadata.key, revision, text: value,
                     expectedServerVersion: reviewedVersion === undefined ? current.serverVersion : reviewedVersion });
-                let response: SaveSettlement;
+                let response: SaveResponse;
                 if (typeof operation === "function") {
                     requireSavePermission(current);
                     status("saving");
                     response = await operation(submission);
                 } else response = operation;
-                if (typeof operation !== "function" && response?.kind === "failed") {
-                    status("failed");
-                    return response;
-                }
-                if (!(response?.kind === "saved" || response?.kind === "conflict"
-                    || response?.kind === "unknown" && typeof response.storedValue === "string")
-                    || typeof response.serverVersion !== "string") {
+                const serverVersion = response?.serverVersion;
+                if (typeof serverVersion !== "string" || !(response.kind === "saved" || response.kind === "conflict"
+                    || response.kind === "unknown" && typeof response.storedValue === "string")) {
                     return invalidType("save response");
                 }
-                if (response.kind === "saved") return Object.freeze({ kind: "saved", receipt: accept(submission, response) });
                 if (response.kind === "unknown") {
-                    if (response.storedValue === value)
-                        return Object.freeze({ kind: "saved", receipt: accept(submission, { ...response, kind: "saved" }) });
-                    if (response.serverVersion === submission.expectedServerVersion) throwError("Save could not be confirmed.");
+                    if (response.storedValue === value) response = { kind: "saved", serverVersion };
+                    else if (serverVersion === submission.expectedServerVersion) throwError("Save could not be confirmed.");
                 }
+                if (response.kind === "saved") return Object.freeze({ kind: "saved", receipt: accept(submission, response) });
                 status("conflict");
-                return Object.freeze({ kind: "conflict", serverVersion: response.serverVersion });
+                return Object.freeze({ kind: "conflict", serverVersion });
             } catch (error) {
                 status("failed");
                 throw error;
