@@ -500,7 +500,7 @@ export function planLanguageEdit(buffer: TextBuffer, input: SelectionSet, comman
                 if (indent) { edits.push(indent); delta += indent.insert.length - (indent.to - indent.from); }
             }
             const atCloser = from === to && closing !== undefined && next === key;
-            if (atCloser && allowed(closing, "close") && command.canOvertype?.(from)) { anchor = head = from + delta + 1; }
+            if (atCloser && command.canOvertype?.(from)) { anchor = head = from + delta + 1; }
             else if (opening && from !== to && allowed(opening, "surround")) {
                 edits.push(textEdit(from, from, opening.open), textEdit(to, to, opening.close));
                 anchor = range.anchor + delta + 1; head = range.head + delta + 1; delta += 2;

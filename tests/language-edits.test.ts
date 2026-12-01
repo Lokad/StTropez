@@ -318,7 +318,8 @@ test("host pairing and Enter rules see exact buffers and can reject string/comme
     const pair = plan("", selection(0), { character: '"' }, config);
     assert.equal(pair.text, '""'); assert.deepEqual(pair.ranges, [[1, 1]]);
     assert.equal(plan(pair.text, pair.value.selectionSet.ranges, { character: '"' }, config).text, '"""');
-    const skip = plan(pair.text, pair.value.selectionSet.ranges, { character: '"', canOvertype: at => at === 1 }, config);
+    const insideString: LanguageConfiguration = { ...config, allowPair: ({ from }) => from === 0 };
+    const skip = plan(pair.text, pair.value.selectionSet.ranges, { character: '"', canOvertype: at => at === 1 }, insideString);
     assert.equal(skip.text, '""'); assert.equal(skip.value.edits.length, 0); assert.deepEqual(skip.ranges, [[2, 2]]);
     const enter = plan("  {}", selection(3), "newline", config);
     assert.equal(enter.text, "  {\n    \n  }"); assert.deepEqual(enter.ranges, [[8, 8]]);
