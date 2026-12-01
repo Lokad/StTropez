@@ -140,6 +140,8 @@ export function mountNavigation(editor: TextEditor, owner: LspDocumentOwner, opt
     async function request(kind: Kind = "definition", offset = view.getSnapshot().selection.head, includeDeclaration = true): Promise<Outcome<NavigationResult>> {
         if (events.signal.aborted) return stale;
         notifications.assertWritable();
+        const refusal = owner.refusal(`textDocument/${kind}`);
+        if (refusal) return refusal;
         const prepared = kind === "definition" && activation && inside(offset, activation.result?.originRange ?? activation.hit) ? activation : undefined;
         if (prepared) activation = undefined;
         let source: Source | undefined;
@@ -242,7 +244,7 @@ export function mountNavigation(editor: TextEditor, owner: LspDocumentOwner, opt
     }
     const plain = { request, cancel, dispose, ...controllerObservable(state, "Navigation", () => events.signal.aborted) };
     let chooser: ReturnType<typeof mountLocationChooser> | undefined;
-    try { if (options.chooser) chooser = mountLocationChooser(editor, plain, options.chooser); }
+    try { if (options.chooser) chooser = mountLocationChooser(editor, plain, options.chooser, kind => owner.refusal(`textDocument/${kind}`)); }
     catch (error) { dispose(); throw error; }
     const controller = Object.freeze(chooser ? { ...plain, request: chooser.request, cancel: chooser.cancel } : plain);
     return controller;

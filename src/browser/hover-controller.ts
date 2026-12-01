@@ -155,6 +155,8 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
     }
     async function request(anchor?: OverlayPosition, mode: "refresh" | "reuse" = "refresh"): Promise<Outcome<HoverSnapshot>> {
         notifications.assertWritable();
+        const refusal = owner.refusal("textDocument/hover");
+        if (refusal) return refusal;
         let owned = inspection;
         try {
             if (!available()) return refused("unavailable-view");
@@ -218,7 +220,8 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
         ...controllerObservable(cell, "Hover", () => disposed, notifications) });
     if (!options.popup) return controller;
     try {
-        const popup = mountHoverPopup(editor, controller, options.popup === true ? {} : options.popup);
+        const popup = mountHoverPopup(editor, controller, options.popup === true ? {} : options.popup,
+            () => !owner.refusal("textDocument/hover"));
         return Object.freeze({ ...controller, request: popup.request, cancel: popup.cancel, dispose: function disposePopup() {
             if (disposed || notifications.deferCleanup(disposePopup)) return;
             popup.dispose();

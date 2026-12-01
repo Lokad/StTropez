@@ -212,6 +212,8 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
     async function request(): Promise<Outcome<readonly DocumentColorChoice[]>> {
         scope.assertWritable();
         if (signal.aborted) return stale;
+        const refusal = owner.refusal("textDocument/documentColor");
+        if (refusal) return refusal;
         release();
         let source: Capture | undefined;
         let pending: Job | undefined;

@@ -170,6 +170,8 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
     async function request(): Promise<Outcome<readonly DocumentLinkChoice[]>> {
         scope.assertWritable();
         if (signal.aborted) return stale;
+        const refusal = owner.refusal(documentLinkMethod);
+        if (refusal) return refusal;
         let pending: Job | undefined;
         try {
             const j = start();

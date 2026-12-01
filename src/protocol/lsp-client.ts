@@ -1,4 +1,5 @@
 import { rpcCodes, cancelledRequest, staleRequest, closedConnection, RpcError } from "./wire.ts";
+import { refused } from "../core/outcome.ts";
 import { NotificationScope, Store, type Observable, type ObservableListener } from "../core/observable.ts";
 import type { DocumentId, DocumentSnapshot } from "../core/workspace.ts";
 import type { JsonValue } from "./wire.ts";
@@ -51,7 +52,11 @@ export function retainLspDocument(provider: LspWorkspace, id: DocumentId) {
         release(previous);
         return project;
     }
-    return { provider, scope, binding, replace, release, dispose: scope.dispose };
+    function refusal(method: LspDocumentFeature, autoConnect = true) {
+        if (scope.getSnapshot().phase !== "ready") return autoConnect ? undefined : refused("disconnected");
+        return scope.canRequest(method, binding) ? undefined : refused("unsupported");
+    }
+    return { provider, scope, binding, replace, release, refusal, dispose: scope.dispose };
 }
 
 /** One latest intent per feature. The editor can own the scope and bindings for several features. */

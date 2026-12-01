@@ -103,6 +103,8 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
     }
     async function prepare(name: string, review: boolean): Promise<Outcome<RenamePreview | Changes>> {
         if (signal.aborted) return stale;
+        const refusal = owner.refusal("textDocument/rename");
+        if (refusal) return refusal;
         release();
         if (!name.length) {
             publish({ message: "Enter a new name." });

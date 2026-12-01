@@ -15,7 +15,8 @@ export type LocationChooserOptions = Readonly<{
     fileLabel?: (target: NavigationDestination) => string;
 }>;
 
-export function mountLocationChooser(editor: TextEditor, navigation: NavigationController, options: LocationChooserOptions) {
+export function mountLocationChooser(editor: TextEditor, navigation: NavigationController, options: LocationChooserOptions,
+    refusal: (kind: "definition" | "references") => ReturnType<typeof refused> | undefined) {
     const { strings } = editor;
     const doc = editor.element.ownerDocument;
     const panel = editorElement(doc, "section", "locations");
@@ -69,6 +70,8 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
         });
     }
     const request: NavigationController["request"] = async (kind = "definition", pointed, includeDeclaration) => {
+        const reason = refusal(kind);
+        if (reason) return reason;
         if (disposed) return stale;
         const { selection, revision } = editor.view.getSnapshot();
         const offset = pointed ?? selection.head;
@@ -128,8 +131,8 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
         overlay.dispose();
     }
     try {
-        register("definition", "Go to definition", "F12", () => { void request("definition"); }, () => !disposed);
-        register("references", "Find references", "Shift+F12", () => { void request("references"); }, () => !disposed);
+        register("definition", "Go to definition", "F12", () => { void request("definition"); }, () => !disposed && !refusal("definition"));
+        register("references", "Find references", "Shift+F12", () => { void request("references"); }, () => !disposed && !refusal("references"));
         for (const [id, label, key, direction, page] of [
             ["previous", "Previous location", "ArrowUp", -1, false], ["next", "Next location", "ArrowDown", 1, false],
             ["pageUp", "Previous locations page", "PageUp", -1, true], ["pageDown", "Next locations page", "PageDown", 1, true],

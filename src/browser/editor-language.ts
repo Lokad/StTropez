@@ -110,7 +110,7 @@ const mounts: Mounts = {
     links: mountDocumentLinks,
 };
 
-type Binding = { owner: LspDocumentOwner; users: number };
+type Binding = { owner: LspDocumentOwner; users: number; features: Set<keyof Features> };
 const bindings = new WeakMap<TextEditor, Map<LspWorkspace, Binding>>();
 
 /** Independently mounted panels on the same editor and provider share its source binding. */
@@ -121,7 +121,14 @@ export function attachEditorLanguage<O extends EditorLanguageOptions>(editor: Te
     const scope = editor.workspace.createNotificationScope();
     scope.assertWritable();
     const providers = bindings.get(editor) ?? new Map<LspWorkspace, Binding>();
-    const binding = providers.get(provider) ?? { owner: retainLspDocument(provider, editor.view.documentId), users: 0 };
+    for (const active of providers.values()) {
+        for (const feature of active.features) if (options[feature]) {
+            throw new Error(`The editor already has a ${feature} attachment. Dispose it before attaching another.`);
+        }
+    }
+    const binding = providers.get(provider) ?? { owner: retainLspDocument(provider, editor.view.documentId), users: 0, features: new Set<keyof Features>() };
+    const owner: LspDocumentOwner = options.autoConnect === false ? { ...binding.owner,
+        refusal: method => binding.owner.refusal(method, false) } : binding.owner;
     bindings.set(editor, providers);
     providers.set(provider, binding);
     binding.users++;
@@ -140,13 +147,15 @@ export function attachEditorLanguage<O extends EditorLanguageOptions>(editor: Te
         const configured = options.autoConnect === false ? { ...settings,
             canCapture: (id: DocumentId) => provider.getSnapshot().phase === "ready" && (canCapture?.(id) ?? true),
         } : settings;
-        features[key] = mounts[key](editor, binding.owner, configured, features, options);
+        features[key] = mounts[key](editor, owner, configured, features, options);
+        binding.features.add(key);
     }
     function dispose() {
         if (disposed || scope.deferCleanup(dispose)) return;
         disposed = true;
         for (const command of commands) command.dispose();
         for (const feature of Object.values(features).reverse()) feature.dispose();
+        for (const key of Object.keys(features) as (keyof Features)[]) binding.features.delete(key);
         if (!--binding.users) {
             providers.delete(provider);
             binding.owner.dispose();

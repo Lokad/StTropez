@@ -17,7 +17,7 @@ export type CodeActionPopupOptions = Readonly<{
 const pageSize = 16;
 
 export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner, actions: CodeActionController,
-    signal: AbortSignal, options: CodeActionPopupOptions) {
+    signal: AbortSignal, options: CodeActionPopupOptions, canList: () => boolean) {
     const { panel, status, list: edits, pages: editPages, showEdits, paging, node, button, text } =
         reviewPanel(editor, signal, "st-code-actions", "Quick fixes");
     const body = node("div"), footer = node("footer");
@@ -166,7 +166,7 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
     onAbort(signal, owner.provider.subscribe(() => { if (shown?.command) render(); }));
     onAbort(signal, editor.view.subscribe(() => { if (open && command) anchor(); }));
     function bind(id: string, label: string, key: string, run: (arg: unknown) => boolean | void, opening = false) {
-        const enabled = () => opening || !panel.hidden && (editor.getSnapshot().focused || panel.matches(":focus-within"));
+        const enabled = () => opening ? canList() : !panel.hidden && (editor.getSnapshot().focused || panel.matches(":focus-within"));
         onAbort(signal, editor.commands.register({ id, label, category: text("Code actions"), owner: "editor", enabled, run },
             { keys: [key], priority: opening ? builtinKeyPriority.open : builtinKeyPriority.quickFix, shared: key !== "Enter", repeat: key !== "Enter" }).dispose);
     }

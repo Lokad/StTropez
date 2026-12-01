@@ -188,6 +188,8 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
             if (disposed) return refused("unavailable-view");
             cancelAuto();
             if (editor.getSnapshot().readOnlyReason) return refused("not-writable");
+            const refusal = ownerConnection.refusal(completionMethod);
+            if (refusal) return refusal;
             if (!available() || !idle()) {
                 publish("busy");
                 return refused("unavailable-view");
@@ -618,7 +620,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
     };
     try {
         register("completion.request", "Show completions", ["Mod+Code:Space"],
-            () => available() && !editor.getSnapshot().readOnlyReason, () => { void request(); });
+            () => available() && !editor.getSnapshot().readOnlyReason && !ownerConnection.refusal(completionMethod), () => { void request(); });
         register("completion.dismiss", "Dismiss completion", ["Escape"], () => !!(snippet || job || inputIntent || autoFrame !== undefined), () => {
             if (snippet && (job || inputIntent)) {
                 cancelAuto();

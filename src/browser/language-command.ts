@@ -139,6 +139,7 @@ export function mountLanguageCommands(editor: TextEditor, owner: LspDocumentOwne
     }
     async function run(name: string, args: readonly JsonValue[] = []): Promise<Outcome<readonly ChangedDocument[]>> {
         if (events.signal.aborted) return stale;
+        if (editor.getSnapshot().readOnlyReason) return refused("read-only");
         if (active || !owner.scope.getSnapshot().commandAvailable || !owner.scope.commandNames().includes(name)) {
             return refused("command-unavailable");
         }

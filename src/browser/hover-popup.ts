@@ -17,7 +17,8 @@ export type HoverPopupOptions = Readonly<{
     beforeInspect?: (trigger: "pointer" | "keyboard") => boolean;
 }>;
 
-export function mountHoverPopup(editor: TextEditor, hover: HoverController, options: HoverPopupOptions & DocumentationOptions) {
+export function mountHoverPopup(editor: TextEditor, hover: HoverController, options: HoverPopupOptions & DocumentationOptions,
+    canInspect: () => boolean) {
     const { element, view, commands } = editor;
     const doc = element.ownerDocument;
     const win = doc.defaultView!;
@@ -111,7 +112,7 @@ export function mountHoverPopup(editor: TextEditor, hover: HoverController, opti
         content.dispose();
     }
     try {
-        stops.push(commands.register({ id: "hover.inspect", label: "Inspect type", owner: "editor", category: "Hover",
+        stops.push(commands.register({ id: "hover.inspect", label: "Inspect type", owner: "editor", category: "Hover", enabled: canInspect,
             run: () => { void inspect(); } }, { keys: ["Mod+k Mod+i"], priority: builtinKeyPriority.editor }).dispose);
         stops.push(commands.register({ id: "hover.dismiss", label: "Dismiss hover", owner: "editor", category: "Hover",
             enabled: () => !!anchor || dwell.isPending(), run: () => {

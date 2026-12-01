@@ -27,6 +27,8 @@ export type CodeActionSnapshot = Readonly<{
     preview: CodeActionPreview | null; changes: readonly ChangedDocument[];
 }>;
 export type CodeActionControllerOptions = LanguageCommandOptions & Readonly<{
+    /** Allow inspecting available fixes in a read-only pane. Applying a fix requires a writable pane. */
+    listWhenReadOnly?: boolean;
     popup?: boolean | CodeActionPopupOptions;
     prepareRequest?: LspPrepare; prepareResolve?: LspPrepare; commandPolicy?: LspCommandPolicy;
     canRunCommand?: () => boolean;
@@ -65,6 +67,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
     const scope = workspace.createNotificationScope(options.onError), cell = new Store(empty, scope);
     const client = actionClient(owner, options), events = new AbortController();
     let job: Job | undefined, disposed = false;
+    const canList = () => !editor.getSnapshot().readOnlyReason || options.listWhenReadOnly === true;
     const publish = (state: CodeActionSnapshot) => scope.publish(cell, Object.freeze(state));
     function current(j: Job): boolean {
         return job === j && !j.invalid && j.capture.current()
@@ -119,6 +122,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
         const action = j?.selection, batch = j?.batch, state = cell.get();
         if (state.status !== "ready" || state.choice !== index || state.preview !== preview) return stale;
         if (!j || !action || !batch || !current(j)) return stale;
+        if (editor.getSnapshot().readOnlyReason) return refused("read-only");
         if (disabled(batch, action) !== null) return refused("disabled");
         if (!writableEdit(editor, action.edit)) return refused("not-writable");
         if (action.command && (!client.getSnapshot().commandAvailable || options.canRunCommand?.() === false)) {
@@ -172,7 +176,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
         if (!current(j)) return stale;
         j.selection = action;
         const reason = disabled(j.batch!, action)
-            ?? (writableEdit(editor, action.edit) ? null : "This action would edit a read-only or locked file.");
+            ?? (!editor.getSnapshot().readOnlyReason && writableEdit(editor, action.edit) ? null : "This action would edit a read-only or locked file.");
         const preview = review ? makePreview(index, action.title, action.command?.command ?? null, reason) : null;
         publish({ ...cell.get(), status: "ready", choice: index, preview, message: reason ?? (review ? "Review the action before applying it." : "") });
         if (!preview) return apply(j, index, null);
@@ -219,8 +223,12 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
         finish("idle", applied ? afterEdits("Action command cancelled.", applied) : "");
     }
     async function request(): Promise<Outcome<readonly CodeActionChoice[]>> {
-        cancel();
         if (disposed) return stale;
+        scope.assertWritable();
+        if (!canList()) return refused("read-only");
+        const refusal = owner.refusal("textDocument/codeAction");
+        if (refusal) return refusal;
+        cancel();
         let pending: Job | undefined;
         try {
             const capture = captureEditCommand(editor, options, () => { if (pending) expire(pending); });
@@ -267,7 +275,8 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
     }
     const controller = Object.freeze({ request, cancel, dispose, ...controllerObservable(cell, "Code action", () => disposed, scope) });
     try {
-        if (options.popup) mountCodeActionPopup(editor, owner, controller, events.signal, options.popup === true ? {} : options.popup);
+        if (options.popup) mountCodeActionPopup(editor, owner, controller, events.signal, options.popup === true ? {} : options.popup,
+            () => canList() && !owner.refusal("textDocument/codeAction"));
         return controller;
     } catch (error) { dispose(); throw error; }
 }

@@ -127,6 +127,8 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
     }
     async function request(context: LspSignatureContext = manual): Promise<Outcome<SignatureSnapshot>> {
         notifications.assertWritable();
+        const refusal = owner.refusal(signatureHelpMethod);
+        if (refusal) return refusal;
         let current: Request | undefined;
         let timedOut = false;
         try {
@@ -276,7 +278,7 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
         if (current && (current.help && !current.help.isCurrent() || cell.get().signature && changedProvider)) queueMicrotask(() => expire(current));
     }));
     try {
-        bind("signature.request", "Show signature help", ["Mod+Shift+Space"], available, () => { void request(); });
+        bind("signature.request", "Show signature help", ["Mod+Shift+Space"], () => available() && !owner.refusal(signatureHelpMethod), () => { void request(); });
         bind("signature.previous", "Previous signature", ["ArrowUp"], canCycle, () => cycle(-1));
         bind("signature.next", "Next signature", ["ArrowDown"], canCycle, () => cycle(1));
         bind("signature.dismiss", "Dismiss signature help", ["Escape"], () => armed, () => { const visible = !!cell.get().anchor; cancel(); return visible; });

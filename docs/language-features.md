@@ -6,6 +6,8 @@ fixes. [Provider setup](language-server.md)
 ## Use
 
 Set the document URI and language ID, then choose controls.
+With `autoConnect: false`, connect the provider before requesting a feature. Requests return
+`disconnected` until it is ready. A feature outside the negotiated capabilities returns `unsupported`.
 
 ```ts
 import { attachEditorLanguage, type EditorLanguageAttachment, type EditorLanguageOptions, type TextEditor } from "sttropez/browser";
@@ -196,6 +198,9 @@ versions and overlapping edits reject the batch. Same-position inserts keep prov
 changed file reverts all.
 
 ### Code actions and commands
+
+A read-only pane refuses server commands and code-action requests. Set `codeActions.listWhenReadOnly`
+to show available fixes on that pane. Applying a fix requires a writable pane.
 
 `codeActions: { popup: true }` binds Ctrl/Cmd+. to selection fixes. Arrows choose, Enter previews or
 applies, Escape closes. `quickfix.show` reuses a diagnostic’s choices. A delayed fix edits its source while

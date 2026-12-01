@@ -198,13 +198,22 @@ isolatedTest("a read-only pane can inspect links and refuses completion on the s
         const host = document.createElement("div"); document.body.append(host);
         const second = mountTextEditor(host, workspace, source.id, { readOnly: true });
         try {
-            const { links, completion } = attachEditorLanguage(second, provider!, { links: {}, completion: { list: true } });
+            const language = attachEditorLanguage(second, provider!, {
+                links: {}, completion: { list: true }, codeActions: { popup: true }, commands: {},
+            });
+            const { links, completion, codeActions, commands } = language;
             editor.dispose();
             await links.request();
-            return { status: links.getSnapshot().status, sameConnection: provider!.getSnapshot().epoch === epoch,
-                offered: second.commands.get("completion.request")?.enabled, completion: await completion.request() };
+            const result = { status: links.getSnapshot().status, sameConnection: provider!.getSnapshot().epoch === epoch,
+                offered: second.commands.get("completion.request")?.enabled, completion: await completion.request(),
+                fixesOffered: second.commands.get("quickfix.show")?.enabled, fixes: await codeActions.request(),
+                command: await commands.run("edit") };
+            language.dispose();
+            const inspection = attachEditorLanguage(second, provider!, { codeActions: { listWhenReadOnly: true } });
+            return { ...result, listing: (await inspection.codeActions.request()).status };
         } finally { second.dispose(); host.remove(); await dispose(); }
     });
     expect(result).toEqual({ status: "ready", sameConnection: true, offered: false,
-        completion: { status: "refused", reason: "not-writable" } });
+        completion: { status: "refused", reason: "not-writable" }, fixesOffered: false,
+        fixes: { status: "refused", reason: "read-only" }, command: { status: "refused", reason: "read-only" }, listing: "done" });
 });
