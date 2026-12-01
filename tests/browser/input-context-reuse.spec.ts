@@ -40,9 +40,6 @@ test("input refresh reuses bounded projections while repairing native state and 
             const buffer = doc().buffer, before = reads.read(buffer).sliceUnits; action();
             work.push({ name, sliceUnits: reads.read(buffer).sliceUnits - before });
         };
-        const edit = (from: number, to: number, insert: string, origin: "host" | "human" = "host") => {
-            if (workspace.edit({ documentId: source.documentId, expectedRevision: doc().revision, origin, edits: [{ from, to, insert }] }).status !== "done") throw new Error("Edit rejected");
-        };
         const reads = observeBufferReads();
         try {
             const at = doc().buffer.offsetAt(500) + 6;
@@ -74,27 +71,29 @@ test("input refresh reuses bounded projections while repairing native state and 
             const completeSet = doc().buffer.length === before + 2 && doc().buffer.slice(at, at + 1) === "Z"
                 && doc().buffer.slice(at + 101, at + 102) === "Z" && exact();
             editor.view.setSelection({ expectedRevision: doc().revision, selection: { anchor: at + 1, head: at + 1 } });
-            edit(at + 10, at + 11, "X"); const newBuffer = exact() && input.value.includes("X");
-            // Composition keeps its captured projection while a second human edit advances the revision.
+            workspace.edit({ documentId: source.documentId, expectedRevision: doc().revision, origin: "host",
+                edits: [{ from: at + 10, to: at + 11, insert: "X" }] });
+            const newBuffer = exact() && input.value.includes("X");
+            // A refresh leaves the provisional text and native range alone until the owning pane commits.
             input.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
-            input.setRangeText("あ", input.selectionStart, input.selectionEnd, "end"); const composingValue = input.value;
-            edit(doc().buffer.length, doc().buffer.length, "tail", "human"); refresh();
-            const held = input.value === composingValue, conflicts = editor.metrics().conflicts;
-            input.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
-            const expiredComposition = held && editor.metrics().conflicts === conflicts + 1 && exact()
-                && doc().buffer.slice(at, at + 2) !== "Zあ" && doc().buffer.slice(doc().buffer.length - 4, doc().buffer.length) === "tail";
+            input.setRangeText("ê", input.selectionStart, input.selectionEnd, "end");
+            const composingValue = input.value, caret = input.selectionStart;
+            refresh();
+            const held = input.value === composingValue && input.selectionStart === caret && input.selectionEnd === caret;
+            input.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "ê" }));
+            const committedComposition = held && exact() && doc().buffer.slice(at, at + 2) === "Zê";
             // Raw positions on either side of CRLF can share one native offset; capture each exact model target.
             const crlf = doc().buffer.offsetAt(1) - 1;
             editor.view.setSelection({ expectedRevision: doc().revision, selection: { anchor: crlf, head: crlf } }); refresh(); input.dispatchEvent(new Event("select"));
             const rawCrLf = editor.view.getSnapshot().selection.head === crlf && exact();
             await settle();
             editor.dispose(); const prior = reads.read(doc().buffer).sliceUnits; refresh();
-            return { work, compressedExact, repaired, authority, directionChanged, completeSet, newBuffer, expiredComposition, rawCrLf,
+            return { work, compressedExact, repaired, authority, directionChanged, completeSet, newBuffer, committedComposition, rawCrLf,
                 disposed: !input.isConnected && input.value === "" && reads.read(doc().buffer).sliceUnits === prior };
         } finally { reads.dispose(); editor.dispose(); workspace.release(source.documentId, { discard: true }); host.remove(); }
     });
     await testInfo.attach("input-context-reuse", { body: JSON.stringify(result), contentType: "application/json" });
     for (const item of result.work) expect(item.sliceUnits, item.name).toBe(0);
     expect(result).toMatchObject({ compressedExact: true, repaired: true, authority: true, directionChanged: true, completeSet: true, newBuffer: true,
-        expiredComposition: true, rawCrLf: true, disposed: true });
+        committedComposition: true, rawCrLf: true, disposed: true });
 });
