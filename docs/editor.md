@@ -187,7 +187,7 @@ export function attachConvertedPaste(
 ### Language configuration
 
 `configure({ language })` changes the supplied rules on one pane. Other language settings carry over. During composition it returns `refused` with reason
-`composition-active`. A disposed editor returns `stale`. Read resolved rules from `editor.settings().language`.
+`input-pending`. A disposed editor returns `stale`. Read resolved rules from `editor.settings().language`.
 
 | Setting | Behavior |
 | --- | --- |

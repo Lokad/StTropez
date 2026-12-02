@@ -134,7 +134,7 @@ test("full selection sets paint bounded ranges and round-trip", async ({ page })
             },
         } });
         const applied = f.capture("secondary").folding!.regions;
-        return { reads, restored: result?.foldsRestored, ids: applied.map(region => region.id), settled: f.settled };
+        return { reads, restored: result.status === "done" && result.value.foldsRestored, ids: applied.map(region => region.id), settled: f.settled };
     }, captured);
     expect(restore).toEqual({ reads: 1, restored: true, ids: ["saved section"], settled: false });
     await ready(page);

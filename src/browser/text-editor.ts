@@ -182,7 +182,7 @@ export interface TextEditor extends Observable<TextEditorSnapshot> {
     /** One synchronous edit planner per view. Its result still passes Workspace validation/history. */
     readonly registerEditTransform: (transform: TextEditorEditTransform) => () => void;
     /** Merge settings into this pane and report if active composition prevents the update. */
-    readonly configure: <State extends TokenizerState>(changes: EditorSettings<State>) => Outcome<void, "composition-active">;
+    readonly configure: <State extends TokenizerState>(changes: EditorSettings<State>) => Outcome<void, "input-pending">;
     /** Access fold discovery when configured for this editor. */
     readonly folding?: FoldingController | undefined;
     /** Read the effective language and viewport settings. */
@@ -206,7 +206,7 @@ export interface TextEditor extends Observable<TextEditorSnapshot> {
     /** Capture selection, folds and scroll anchors for later restoration. */
     readonly captureView: () => ViewState;
     /** Restore the captured pane state against the current document. */
-    readonly restoreView: (state: ViewState, options?: ViewRestoreOptions) => ViewRestoreResult | null;
+    readonly restoreView: (state: ViewState, options?: ViewRestoreOptions) => Outcome<ViewRestoreResult>;
     /** Immutable activity capture, reused while its fields are unchanged. Does not collect metrics. */
     readonly activity: () => TextEditorActivity;
     /** Read diagnostic counters on demand. */
@@ -1605,7 +1605,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         settings,
         configure: changes => {
             if (disposed) return stale;
-            if (composing && changes.language !== undefined) return refused("composition-active");
+            if (composing && changes.language !== undefined) return refused("input-pending");
             const nextLanguage: ResolvedEditorLanguage = changes.language === undefined ? language : resolveLanguageConfiguration({ ...language, ...changes.language });
             const nextPaste = changes.pasteLineEndings === undefined ? pasteLineEndings : pastePolicy(changes.pasteLineEndings);
             const nextBrackets = changes.bracketMatching === undefined ? bracketOptions : matching(changes.bracketMatching);
@@ -1652,8 +1652,9 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         restoreView: (state, options) => {
             const fromRetained = retained && state.folding?.viewId === view.id;
             const result = viewport.restoreView(state, options?.selection || !fromRetained ? options : { selection: "current" });
-            if (result) refresh();
-            return result;
+            if (!result) return stale;
+            refresh();
+            return done(result);
         },
         metrics: () => Object.freeze({ ...activity(), inputUnits: input.value.length, inputEvents, lastInputMs, lastBeforeInputMs, keydownEvents, lastKeydownMs,
             conflicts }),

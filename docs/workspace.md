@@ -84,8 +84,8 @@ includes one of the following reasons.
 
 | Reason | When it occurs |
 | --- | --- |
-| `missing-document` | The target has no live text document. |
-| `not-ready` | A save capture refers to a missing document, or a pending save prevents adopting saved text. |
+| `missing-document` | The edit or save targets an unknown document. Direct accessors require a live ID and throw for an unknown one. |
+| `not-ready` | A pending save prevents adopting saved text. |
 | `read-only` | The resource denies the requested edit origin. |
 | `input-pending` | A pane owns an unfinished input operation. Edits, transactions, replacements and history requests from every origin can retry after it settles. |
 | `history-empty` | There is no entry in the requested Undo or Redo direction. |
@@ -229,7 +229,7 @@ export async function save(workspace: Workspace, id: DocumentId,
 }
 ```
 
-Capture returns `not-ready`, `save-denied` or `input-pending` when the document cannot be saved.
+Capture returns `missing-document`, `save-denied` or `input-pending` when the document cannot be saved.
 For pending input, retry after `metadata.inputPending` clears. This flag covers all panes on the document.
 Submission rechecks save permission. Each press gets its own result.
 If the store normalizes text, compare the stored text with the canonical form of the submission before reporting a lost write as a conflict. If the write reply is lost, read the stored copy and return `{ kind: "unknown", serverVersion, storedValue }`.

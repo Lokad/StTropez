@@ -19,7 +19,7 @@ export function createLspProviderController(editor: TextEditor, options: LspProv
         prepare: (method, session) => method === "textDocument/completion"
             ? options.beforeRequest?.(session, fixture.take()) : undefined,
     });
-    const connect = () => { void options.provider.connect().catch(() => {}); };
+    const connect = () => { void options.provider.connect(); };
     if (options.connectOnOpen !== false) connect();
     const { completion: controller, diagnostics } = language;
     const read = () => ({ ...controller.getSnapshot(), ...diagnostics.getSnapshot() } as const);

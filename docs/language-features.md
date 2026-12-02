@@ -158,7 +158,7 @@ jump clears Forward. Read the available counts from `history.getSnapshot().back`
 
 Call `history.back(current, present)` or `history.forward(current, present)` with the editor being left.
 Both restore the saved selection and scroll, mapped through edits. Pass `{ focus: true }` to resume typing.
-Return the requested view's editor from `present`. A busy or unavailable presentation can be retried.
+Return the requested view's editor from `present`. Travel returns `done` on success, refuses with `empty` or `busy`, and returns `stale` after disposal. A busy presentation can be retried.
 Disposed views are skipped. Pass `undefined` for `current` if no editor is open to record a return position.
 
 ### Rename and workspace edits

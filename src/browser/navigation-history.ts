@@ -1,3 +1,4 @@
+import { completed, refused, stale, type Outcome } from "../core/outcome.ts";
 import { invalidType } from "../core/bounds.ts";
 import { isMountedEditor } from "./captured-view.ts";
 import { Store } from "../core/observable.ts";
@@ -22,7 +23,7 @@ export type NavigationTravel = (
     current: TextEditor | undefined,
     present: (view: DocumentView) => TextEditor | "busy" | undefined,
     options?: Readonly<{ focus?: boolean }>,
-) => "restored" | "busy" | "empty";
+) => Outcome<void, "busy" | "empty">;
 export interface NavigationHistory extends Observable<NavigationDepths> {
     /** Capture the issuing pane and position before navigating elsewhere. */
     readonly capture: (editor: TextEditor, pointedOffset?: number) => NavigationOrigin | undefined;
@@ -104,8 +105,8 @@ export function createNavigationHistory(workspace: Workspace): NavigationHistory
     function travel(from: Entry[], to: Entry[]): NavigationTravel {
         return (current, present, { focus = false } = {}) => {
             if (typeof focus !== "boolean") invalidType("navigation focus option");
-            if (disposed) return "empty";
-            if (navigating || current && (!live(current) || busy(current))) return "busy";
+            if (disposed) return stale;
+            if (navigating || current && (!live(current) || busy(current))) return refused("busy");
             scope.assertWritable();
             navigating = true;
             let departure: Entry | undefined;
@@ -119,20 +120,20 @@ export function createNavigationHistory(workspace: Workspace): NavigationHistory
                     // Presenting another file may dispose the editor we are leaving.
                     if (current) departure = track(current, current.captureView(), current.view.getSnapshot().revision);
                     const editor = present(target.view);
-                    if (disposed) return "empty";
+                    if (disposed) return stale;
                     if (!editor || editor === "busy" || editor.view !== target.view || !live(editor) || busy(editor)
                         || !owns(target) || target.revision !== target.view.getSnapshot().revision
-                        || !editor.restoreView(target.state, { selection: "captured" })) return "busy";
-                    if (disposed) return "empty";
+                        || editor.restoreView(target.state, { selection: "captured" }).status !== "done") return refused("busy");
+                    if (disposed) return stale;
                     from.pop()!.stop();
                     if (departure && owns(departure)) {
                         to.push(departure);
                         departure = undefined;
                     }
                     if (focus) editor.focus();
-                    return "restored";
+                    return completed;
                 }
-                return "empty";
+                return refused("empty");
             } finally {
                 departure?.stop();
                 navigating = false;

@@ -250,7 +250,7 @@ test("save capture validates the whole group before taking ownership", async () 
     const revision = source.getSnapshot()!.revision, foreign = fixture();
     assert.deepEqual(workspace.captureSave(source.documentId, { revision: revision - 1, serverVersion: "v1" }), { status: "stale" });
     assert.throws(() => workspace.captureSave(source.documentId, { revision: -1, serverVersion: "v1" }), /reviewed save/);
-    assert.deepEqual(workspace.captureSaves([source.documentId, foreign.source.documentId]), { status: "refused", reason: "not-ready" });
+    assert.deepEqual(workspace.captureSaves([source.documentId, foreign.source.documentId]), { status: "refused", reason: "missing-document" });
     assert.throws(() => workspace.captureSaves([source.documentId, source.documentId]), /once/);
     assert.equal(workspace.metrics().leases, 0);
     const review = { revision, serverVersion: "v1" };

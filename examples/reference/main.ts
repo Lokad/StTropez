@@ -137,7 +137,7 @@ connect.onclick = () => {
     project.attachDocument(file.documentId);
     languageEnabled = true;
     current.enableLanguage();
-    void provider.connect().catch(renderConnection);
+    void provider.connect();
 };
 disconnect.onclick = () => provider.disconnect();
 const pendingNotice = "An edit is pending. Try again when it finishes.";

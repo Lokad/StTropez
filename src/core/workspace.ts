@@ -163,7 +163,7 @@ type Abandoned = Readonly<{ kind: "abandoned" }>;
 export type SaveResult = Readonly<{ kind: "saved"; receipt: SaveReceipt } | { kind: "conflict"; serverVersion: string }>;
 export type SaveWriter = (submission: SaveSubmission) => SaveResponse | Promise<SaveResponse>;
 export type SaveSettlement = SaveResponse | Readonly<{ kind: "failed"; error: unknown } | { kind: "abandoned" }>;
-export type SaveRefusal = "not-ready" | "save-denied" | "input-pending";
+export type SaveRefusal = "missing-document" | "save-denied" | "input-pending";
 export type SaveCapture<T> = Exclude<Outcome<T, SaveRefusal>, { status: "failed" }>;
 type UnreviewedSave<T> = Exclude<SaveCapture<T>, { status: "stale" }>;
 /** One captured write. Call run for storage I/O or settle with the outcome of an externally sequenced write. */
@@ -848,7 +848,7 @@ export class Workspace {
 
     #saveRefusal(documentId: DocumentId): SaveRefusal | undefined {
         const metadata = this.#records.get(documentId)?.metadata.get();
-        if (metadata?.state !== "ready") return "not-ready";
+        if (!metadata) return "missing-document";
         if (!metadata.capabilities.save) return "save-denied";
         if (metadata.inputPending) return "input-pending";
         return undefined;

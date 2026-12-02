@@ -208,11 +208,11 @@ test("partial async regex plans respect selection, revision, composition, author
             assert.equal(f.text(), replaced ? "dog dog" : "cat cat", change);
             assert.equal(f.workspace.observeHistory(f.source.documentId).getSnapshot().undoDepth, replaced ? 1 : 0, change);
             assert.equal(f.focused(), beforeFocus, change); assert.equal(f.plans[0]!.disposed, true, change);
-            assert.equal(f.find.getSnapshot().reason, { selection: "cancelled", "forwarded edit": "replaced", composition: "composition-active",
+            assert.equal(f.find.getSnapshot().reason, { selection: "cancelled", "forwarded edit": "replaced", composition: "input-pending",
                 authority: "read-only", options: "cancelled", view: "view-unavailable", focus: "replaced" }[change], change);
             if (change === "composition") {
-                assert.deepEqual(f.find.next(), { status: "refused", reason: "composition-active" }); assert.equal(f.find.getSnapshot().reason, "composition-active");
-                assert.notEqual(f.find.replaceCurrent("dog").status, "done"); assert.equal(f.find.getSnapshot().reason, "composition-active");
+                assert.deepEqual(f.find.next(), { status: "refused", reason: "input-pending" }); assert.equal(f.find.getSnapshot().reason, "input-pending");
+                assert.notEqual(f.find.replaceCurrent("dog").status, "done"); assert.equal(f.find.getSnapshot().reason, "input-pending");
             }
         } finally { f.finish(); }
     }

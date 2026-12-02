@@ -157,7 +157,9 @@ export class ViewBindings {
         // Project documents and fixture commands outlive individual panes.
         this.projectScope = lsp.owner.createScope();
         this.projectScope.setDocuments(controller.workspace.getSnapshot().documents.filter(doc => doc.language !== null));
-        const reconnectProvider = () => { void lsp.owner.reconnect().catch(controller.reportError); };
+        const reconnectProvider = () => { void lsp.owner.reconnect().then(result => {
+            if (result.status === "failed") controller.reportError(result.error);
+        }); };
         this.language = new HostLanguageTools(controller.workspace, { providerFactory: lsp.provider });
         this.hover = new HostHoverTools(kind => { if (kind === "pointer") return !this.signature?.state.getSnapshot().visible; this.signature?.dismiss(); return true; }, { ...lsp.hover, canCapture });
         const present = (document: DocumentId) => this.presentNavigationDocument(document);

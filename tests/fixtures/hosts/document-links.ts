@@ -259,7 +259,7 @@ export class HostDocumentLinks {
             if (!editor) { this.publish({ message: unavailablePaneMessage }); return; }
             const placed = viewState ? editor.restoreView(viewState)
                 : editor.reveal({ from: 0, to: 0, revision: doc.revision }, { select: true });
-            if (!placed) return;
+            if (placed.status !== "done") return;
             focusSource(editor); return editor;
         } catch (error) {
             if (current()) this.publish({ message: error instanceof Error ? error.message : "The host could not open the destination." });
@@ -333,7 +333,7 @@ export class HostDocumentLinks {
         if (!this.host.canCapture(visit.destination.view.documentId)) { this.publish({ message: unavailablePaneMessage }); return; }
         if (visit.returnPoint?.isNext()) {
             const result = this.host.back(visit.destination, this.sessions.keys());
-            if (result !== "restored") { this.publish({ message: result === "busy" ? unavailablePaneMessage : "No navigation origin is still open." }); return; }
+            if (result.status !== "done") { this.publish({ message: result.status === "refused" && result.reason === "busy" ? unavailablePaneMessage : "No navigation origin is still open." }); return; }
         } else {
             if (!this.place(visit, visit.source, visit.origin, visit.viewState)) return;
             this.releaseVisit();

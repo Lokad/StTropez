@@ -44,7 +44,9 @@ const language = attachEditorLanguage(editor, provider, {
     },
     hover: { control: true },
 });
-void provider.connect().catch(error => { editor.element.dataset.connectionError = String(error); });
+void provider.connect().then(result => {
+    if (result.status === "failed") editor.element.dataset.connectionError = String(result.error);
+});
 window.addEventListener("pagehide", event => {
     if (event.persisted) return;
     language.dispose();

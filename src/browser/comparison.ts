@@ -440,7 +440,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
                 if (disposed || saved && saved.resource !== state.working?.key) return stale;
                 if (!saved) return viewUnavailable;
                 const current = view && saved.working?.folding?.viewId === view.id && options?.selection !== "captured";
-                if (saved.working && !current && !working.restoreView(saved.working, options)) return viewUnavailable;
+                if (saved.working && !current && working.restoreView(saved.working, options).status !== "done") return viewUnavailable;
                 setRowsAligned(saved.rowsAligned);
                 setScrollLinked(saved.scrollLinked);
                 if (saved.documentId !== referenceId || saved.baseline.buffer !== state.baseline?.buffer
@@ -451,7 +451,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
                     ...(folding && { folding: { ...folding, documentId: reference.view.documentId, revision } }),
                     ...(verticalAnchor && verticalAnchor.revision === folding?.revision && { verticalAnchor: { ...verticalAnchor, revision } }),
                     ...(horizontalAnchor && horizontalAnchor.revision === folding?.revision && { horizontalAnchor: { ...horizontalAnchor, revision } }),
-                }) ? completed : viewUnavailable;
+                }).status === "done" ? completed : viewUnavailable;
             },
             metrics: () => {
                 const { linked, pending } = scroll.snapshot();

@@ -129,12 +129,17 @@ test("remounting after edits uses the retained selection, maps a fresh view or c
             editor = mountTextEditor(host, workspace, id);
             let observedTop: number | undefined;
             const stop = editor.view.subscribe(() => { observedTop = editor.captureView().scrollTop; });
-            const mapped = editor.restoreView({ ...saved, scrollTop: 17 }), first = editor.view.getSnapshot().selectionSet;
+            function restored(state: Parameters<typeof editor.restoreView>[0]) {
+                const result = editor.restoreView(state);
+                if (result.status !== "done") throw new Error(result.status);
+                return result.value;
+            }
+            const mapped = restored({ ...saved, scrollTop: 17 }), first = editor.view.getSnapshot().selectionSet;
             stop();
             editor.dispose();
             workspace.edit({ documentId: id, expectedRevision: 1, origin: "host", edits: [{ from: 2, to: 12, insert: "" }] });
             editor = mountTextEditor(host, workspace, id);
-            const clamped = editor.restoreView(saved), second = editor.view.getSnapshot().selectionSet;
+            const clamped = restored(saved), second = editor.view.getSnapshot().selectionSet;
             const wrong = { ...saved, folding: { ...saved.folding!, documentId: workspace.createTextResource({
                 title: "Other",
                 key: { scope: "test", resource: "other", variant: "working" },
@@ -143,15 +148,15 @@ test("remounting after edits uses the retained selection, maps a fresh view or c
             const foreign = editor.restoreView(wrong);
             editor.dispose();
             editor = mountTextEditor(host, workspace, view);
-            const live = view.getSnapshot().selectionSet, kept = editor.restoreView(saved);
+            const live = view.getSnapshot().selectionSet, kept = restored(saved);
             const retained = live === view.getSnapshot().selectionSet;
             const here = editor.captureView(); view.setSelection({ expectedRevision: 2, selection: { anchor: 1, head: 1 } });
-            const exact = editor.restoreView(here);
+            const exact = restored(here);
             const beforeRewrite = editor.captureView();
             editor.dispose();
             workspace.replaceText(id, "ABCDE", { expectedRevision: 2, origin: "host", history: "record" });
             editor = mountTextEditor(host, workspace, id);
-            const rewritten = editor.restoreView(beforeRewrite);
+            const rewritten = restored(beforeRewrite);
             return { observedTop, mapped: mapped?.selection, mappedAnchors: [mapped?.verticalAnchorRestored, mapped?.horizontalAnchorRestored],
                 droppedAnchors: [clamped?.verticalAnchorRestored, clamped?.horizontalAnchorRestored], first: first.ranges.map(r => [r.anchor, r.head]), primary: first.primary,
                 clamped: clamped?.selection, second: second.ranges.map(r => [r.anchor, r.head]), foreign, kept: kept?.selection,
@@ -160,7 +165,7 @@ test("remounting after edits uses the retained selection, maps a fresh view or c
         } finally { editor.dispose(); view.dispose(); host.remove(); }
     });
     expect(result).toEqual({ observedTop: 17, mapped: "mapped", mappedAnchors: [true, true], droppedAnchors: [false, false], first: [[0, 0], [11, 8]], primary: 1, clamped: "clamped", second: [[1, 1], [2, 2]],
-        foreign: null, kept: "current", retained: true, sameRevision: "current", caret: 1, rewritten: "mapped", restoredCaret: 1 });
+        foreign: { status: "stale" }, kept: "current", retained: true, sameRevision: "current", caret: 1, rewritten: "mapped", restoredCaret: 1 });
 });
 
 test("Back restores the origin selections across edits at a same-file destination", async ({ page }) => {
@@ -205,7 +210,7 @@ test("Back restores the origin selections across edits at a same-file destinatio
         } finally { history.dispose(); editor.dispose(); host.remove(); }
     });
     expect(result.top).toBeGreaterThan(160);
-    expect(result).toEqual({ restored: "restored", primary: 1, ranges: [[13, 7], [16, 16]], depth: 0,
+    expect(result).toEqual({ restored: { status: "done", value: undefined }, primary: 1, ranges: [[13, 7], [16, 16]], depth: 0,
         top: result.top, restoredTop: result.top, visible: true });
 });
 

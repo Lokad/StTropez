@@ -47,7 +47,9 @@ export function attachLanguage(
     onError: (error: unknown) => void
 ) {
     const language = attachEditorLanguage(editor, provider, { onError });
-    void provider.connect().catch(onError);
+    void provider.connect().then(result => {
+        if (result.status === "failed") onError(result.error);
+    });
     return language;
 }
 ```
@@ -181,9 +183,10 @@ export async function reconnectProject(provider: LspWorkspace, document: Documen
     const scope = provider.createScope();
     try {
         scope.attachDocument(document);
-        await provider.connect();
+        const opened = await provider.connect();
+        if (opened.status !== "done") return opened;
         await provider.shutdown();
-        await provider.connect();
+        return provider.connect();
     } finally {
         scope.dispose();
     }

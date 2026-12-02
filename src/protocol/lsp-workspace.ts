@@ -1,4 +1,4 @@
-import type { Outcome } from "../core/outcome.ts";
+import { completed, failed, stale, type Outcome } from "../core/outcome.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { invalidType, invalidRange, isPositiveInteger } from "../core/bounds.ts";
 import { publishDiagnosticsMethod, applyEditMethod, didChangeMethod, executeCommandMethod } from "./lsp-methods.ts";
@@ -145,6 +145,7 @@ export class LspWorkspace {
     #notificationQueued = false;
     #changed = new Set<Store<unknown>>();
     #disposed = false;
+    #disconnectGeneration = 0;
     #command: CommandIntent | undefined;
     #abandoned: CommandReply | undefined;
     /** Read the latest published state synchronously. */
@@ -398,14 +399,32 @@ export class LspWorkspace {
         return this.#session.commandNames();
     }
     #synchronizeAll(): void { for (const entry of [...this.#documents.values()]) this.#synchronize(entry); }
+    #openConnection(): Promise<void> {
+        this.#writable();
+        this.#synchronizeAll();
+        return this.#session.connect();
+    }
     /** Open the transport, negotiate capabilities and synchronize retained documents. */
-    connect(): Promise<void> { this.#writable(); this.#synchronizeAll(); return this.#session.connect(); }
+    async connect(): Promise<Outcome<void>> {
+        if (this.#disposed) return stale;
+        const generation = this.#disconnectGeneration;
+        try {
+            await this.#openConnection();
+            return this.#disposed || generation !== this.#disconnectGeneration ? stale : completed;
+        } catch (error) {
+            return this.#disposed || generation !== this.#disconnectGeneration ? stale : failed(error);
+        }
+    }
     /** Wait until the captured document revisions have reached the transport. */
     flush(): Promise<void> { this.#writable(); this.#followDocuments?.(); this.#synchronizeAll(); return this.#session.flush(); }
     /** Close the connection while retaining local document bindings. */
-    disconnect(): void { this.#writable(); this.#session.disconnect(); }
+    disconnect(): void { this.#writable(); this.#disconnectGeneration++; this.#session.disconnect(); }
     /** Reconnect the provider and synchronize its live documents again. */
-    async reconnect(): Promise<void> { this.disconnect(); await this.connect(); }
+    async reconnect(): Promise<Outcome<void>> {
+        if (this.#disposed) return stale;
+        this.disconnect();
+        return this.connect();
+    }
     /** Ask the server to shut down and close the connection. */
     shutdown(): Promise<void> { this.#writable(); this.#synchronizeAll(); return this.#session.shutdown(); }
 
@@ -651,7 +670,7 @@ export class LspWorkspace {
                 if (live.revision !== snapshot.revision || live.buffer !== snapshot.buffer || info?.uri !== snapshot.uri || info.languageId !== snapshot.languageId) throwStaleRequest();
                 return attach(live.documentId);
             },
-            ensureConnected: async () => { writable(); const generation = scope.generation; await this.connect(); if (!current(generation)) throw cancelledRequest(); },
+            ensureConnected: async () => { writable(); const generation = scope.generation; await this.#openConnection(); if (!current(generation)) throw cancelledRequest(); },
             cancel, dispose: () => { if (scope.active && !this.#notifications.deferCleanup(scope.close)) scope.close(); },
             flush: async selected => { writable(); const generation = scope.generation, captured = selected && [...selected];
                 if (captured) {

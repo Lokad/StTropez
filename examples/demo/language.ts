@@ -121,8 +121,9 @@ export class DemoLanguage {
         if (owner.getSnapshot().phase === "ready") return owner;
         this.publish({ status: "starting", message: "Starting TypeScript…", checking: true });
         try {
-            await owner.connect();
-            if (!this.valid(lifecycle)) throw new Error("Language startup was cancelled.");
+            const result = await owner.connect();
+            if (result.status === "failed") throw result.error;
+            if (result.status !== "done" || !this.valid(lifecycle)) throw new Error("Language startup was cancelled.");
             this.publish({ status: "ready", message: "Language service ready." });
             this.schedule();
             return owner;

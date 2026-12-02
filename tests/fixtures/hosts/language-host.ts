@@ -53,7 +53,7 @@ export function createNavigationHost(
         });
         const depth = history.getSnapshot().back;
         if (visits.get().length !== depth) visits.set(visits.get().slice(0, depth));
-        if (result === "restored" && origin) focusSource(origin);
+        if (result.status === "done" && origin) focusSource(origin);
         return result;
     }
     function claimNavigationFocus() {

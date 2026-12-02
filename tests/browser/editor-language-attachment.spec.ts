@@ -242,7 +242,7 @@ test("location jumps stay in the issuing split and recheck a delayed cross-file 
         await expect(notice).toHaveText("The destination pane is unavailable.");
         await fixture.evaluate(f => f.jump("retire"));
         expect.soft(await fixture.evaluate(f => f.status().back)).toBe(5);
-        expect(await fixture.evaluate(f => f.back())).toEqual({ outcome: "restored", offset: 4 });
+        expect(await fixture.evaluate(f => f.back())).toEqual({ outcome: { status: "done", value: undefined }, offset: 4 });
     } finally { await fixture.evaluate(f => f.dispose()); }
 });
 

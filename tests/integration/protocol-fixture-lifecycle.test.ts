@@ -24,12 +24,12 @@ test("a cancelled browser opening releases a late transport and leaves its repla
             },
         });
         defer(() => provider.dispose());
-        const cancelled = assert.rejects(provider.connect(), { name: "RpcError" });
+        const cancelled = provider.connect();
         await firstStarted;
         const replacement = provider.reconnect();
         assert.equal(signals[0]!.aborted, true);
-        await cancelled;
-        await replacement;
+        assert.deepEqual(await cancelled, { status: "stale" });
+        await requireDone(replacement);
         assert.equal(signals.length, 2);
         assert.notEqual(signals[0], signals[1]);
         assert.equal(signals[1]!.aborted, false);

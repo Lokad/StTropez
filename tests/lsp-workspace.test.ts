@@ -17,6 +17,23 @@ import { latch } from "./helpers/latch.ts";
 import { bufferReads } from "./buffer-reads.ts";
 const settled = async () => { await setImmediate(); await setImmediate(); };
 
+test("connection failures reach the host and disposed connection attempts are stale", async () => {
+    const error = new Error("transport unavailable");
+    const provider = new LspWorkspace(new Workspace(), {
+        connect: () => { throw error; },
+        schedule: (ms, task) => {
+            const timer = setTimeout(task, ms);
+            return () => clearTimeout(timer);
+        },
+    });
+    try {
+        assert.deepEqual(await provider.connect(), { status: "failed", error });
+        assert.deepEqual(await provider.reconnect(), { status: "failed", error });
+    } finally { provider.dispose(); }
+    assert.deepEqual(await provider.connect(), { status: "stale" });
+    assert.deepEqual(await provider.reconnect(), { status: "stale" });
+});
+
 test("a pending hover and its result survive unrelated capability changes", async t => {
     const f = fixture(t), client = hoverClient(f.provider);
     t.after(client.dispose);

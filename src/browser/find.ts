@@ -22,18 +22,17 @@ import { indexedSelection, matchesRange, replacementRange, nextIndexedMatch } fr
 import { visibleFindMatch } from "./find-preview.ts";
 import { humanEditRefusal } from "./input-events.ts";
 const literalBudget = Object.freeze({ units: 4096, matches: 1024, calls: 32 });
-type ReplacementRefusal = EditRefusal | "composition-active";
-const replacementMessages: Partial<Record<ReplacementRefusal, string>> = {
+const replacementMessages: Partial<Record<EditRefusal, string>> = {
     "read-only": "This document is read-only.",
     "not-ready": "The document is unavailable.",
-    "composition-active": "Finish composition before replacing."
+    "input-pending": "Finish pending input before replacing."
 };
 /** Case, whole-word and regular-expression options for one query. */
 export type FindFlags = Readonly<{ wholeWord?: boolean; matchCase?: boolean; regularExpression?: boolean }>;
 /** Choose highlights, an optional regex backend at construction. */
 export type FindControllerOptions = Readonly<{ regularExpressionBackend?: FindBackend; highlightMatches?: boolean }>;
 /** Stable cause of the last published notice, independent of its display message. */
-export type FindReason = EditRefusal | "composition-active" | "backend-unavailable" | "invalid-pattern" | "search-failed"
+export type FindReason = EditRefusal | "backend-unavailable" | "invalid-pattern" | "search-failed"
     | "replacement-failed" | "view-unavailable" | "cancelled" | "replaced";
 type FindNotice = Readonly<{ reason: FindReason | null; message: string; replacedCount: number }>;
 /** Current query, revision, match count and replacement notice. */
@@ -62,7 +61,7 @@ export interface FindMetrics {
     readonly replaceTransactionMs: number;
 }
 /** Immediate effect of a Find command. A queued operation publishes its final state to the controller. */
-type FindAction = Outcome<"selected" | "replaced" | "queued", ReplacementRefusal | "no-preview" | "no-match" | "backend-unavailable" | "no-change">;
+type FindAction = Outcome<"selected" | "replaced" | "queued", EditRefusal | "no-preview" | "no-match" | "backend-unavailable" | "no-change">;
 const selected = done("selected" as const);
 const replaced = done("replaced" as const);
 const queued = done("queued" as const);
@@ -182,7 +181,7 @@ export function createFindController(editor: TextEditor, options: FindController
         }));
     } });
     let layer = store.get().highlightMatches ? addHighlights() : undefined;
-    function refuseReplacement(reason: ReplacementRefusal, planning: boolean) {
+    function refuseReplacement(reason: EditRefusal, planning: boolean) {
         const message = replacementMessages[reason] ?? "Could not apply the replacement.";
         if (planning) {
             stop();
@@ -193,7 +192,7 @@ export function createFindController(editor: TextEditor, options: FindController
     function replacementRefusal(planning = false) {
         const metadata = resource.metadata.getSnapshot();
         const reason = metadata.state !== "ready" ? "not-ready" : editor.getSnapshot().readOnlyReason
-            ?? humanEditRefusal(metadata) ?? (editor.activity().input === "composing" ? "composition-active" : null);
+            ?? humanEditRefusal(metadata) ?? (editor.activity().input === "composing" ? "input-pending" : null);
         return reason ? refuseReplacement(reason, planning) : undefined;
     }
     const observePlanAuthority = (token: number) => { stopPlanAuthority = resource.metadata.subscribe(() => {
@@ -422,7 +421,7 @@ export function createFindController(editor: TextEditor, options: FindController
     function acceptPreview(): FindAction {
         scope.assertWritable();
         if (!valid()) return stale;
-        if (editor.activity().input === "composing") return refused("composition-active");
+        if (editor.activity().input === "composing") return refused("input-pending");
         if (!previewed || store.get().status !== "ready") return refused("no-preview");
         if (previewed.selection !== currentSelection()) return stale;
         return selectMatch(previewed.index, true) ? selected : stale;
@@ -432,8 +431,8 @@ export function createFindController(editor: TextEditor, options: FindController
         pendingNext = undefined;
         if (!valid()) return stale;
         if (editor.activity().input === "composing") {
-            publish(notice("composition-active", "Finish composition before navigating."));
-            return refused("composition-active");
+            publish(notice("input-pending", "Finish composition before navigating."));
+            return refused("input-pending");
         }
         const match = nextMatch(direction);
         if (!match && options?.whenReady && store.get().status === "searching") {
@@ -595,7 +594,7 @@ export function createFindController(editor: TextEditor, options: FindController
     const compositionStarted = () => {
         cancelNavigation();
         if (store.get().status !== "replacing") return;
-        refuseReplacement("composition-active", true);
+        refuseReplacement("input-pending", true);
     };
     const editIntent = editor.onEditIntent(kind => { if (kind === "compositionstart") compositionStarted(); });
     const folds = editor.view.folding;

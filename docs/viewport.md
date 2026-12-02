@@ -171,7 +171,7 @@ Vertical `"center-if-outside"` centers a clipped row. Default affinity is `"afte
 the starting column. Other alignments are `"start"`, `"center"` and `"nearest"`.
 
 Save `captureView()` per document and view. `restoreView(state)` cancels pending reveal and restores
-selection and scroll together. A closed mount or other document returns `null`. The selection result is
+selection and scroll together. A closed mount or other document returns `stale`. On success, `value.selection` is
 `"captured"` for saved ranges, `"current"` for retained edits or an explicit current selection, `"mapped"`
 for a fresh view after one edit, or `"clamped"` for older endpoints brought into bounds.
 

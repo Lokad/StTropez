@@ -108,7 +108,7 @@ export class HostNavigationTools {
     readonly returnToOrigin = () => {
         this.host.claimNavigationFocus();
         const result = this.host.back(this.active?.editor, this.sessions.keys());
-        if (result !== "restored") this.publish({ message: result === "busy" ? "Finish pending input." : "No origin is open." });
+        if (result.status !== "done") this.publish({ message: result.status === "refused" && result.reason === "busy" ? "Finish pending input." : "No origin is open." });
     };
     readonly addCompanion = (): void => {
         if (this.disposed) return; this.cancel();

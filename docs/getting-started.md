@@ -355,7 +355,10 @@ const showLanguage = () => {
 };
 const stopLanguage = completion.subscribe(showLanguage);
 const stopDiagnostics = diagnostics.subscribe(showLanguage);
-button("Connect", () => provider.connect().catch(error => { languageStatus.textContent = String(error); }));
+button("Connect", async () => {
+    const result = await provider.connect();
+    if (result.status === "failed") languageStatus.textContent = String(result.error);
+});
 ```
 
 ## Contract
