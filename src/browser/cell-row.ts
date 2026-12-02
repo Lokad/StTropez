@@ -31,9 +31,9 @@ export function cellRow(from: number, text: string, uniform: boolean, tabSize: n
         },
         nearest(column: number) {
             const cell = (column - padding) / width;
-            // At a glyph's midpoint the native LTR row chooses its leading boundary.
-            const index = stops ? partitionPoint(last, i => (stops![i]! + stops![i + 1]!) / 2 < cell - 1e-8)
-                : clamp(Math.ceil(cell - .5 - 1e-8), 0, last);
+            // An exact half advance reaches the following caret, including at a tab.
+            const index = stops ? partitionPoint(last, i => (stops![i]! + stops![i + 1]!) / 2 <= cell + 1e-8)
+                : clamp(Math.floor(cell + .5 + 1e-8), 0, last);
             const affinity: Affinity = index > 0 && (index === last || (stops?.[index] ?? index) > cell) ? "before" : "after";
             return { offset: from + (offsets?.[index] ?? index), affinity };
         },
