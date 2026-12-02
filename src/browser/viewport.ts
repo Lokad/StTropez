@@ -1379,7 +1379,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         const document = currentDocument();
         const cache = new Map<number, ReturnType<typeof cellRow>>();
         const tab = independentAdvances && Number.isSafeInteger(tabCells) && tabCells > 0 ? tabCells : 0;
-        const widths = new Map<string, boolean>();
+        const widths = new Map<string, "inherited" | "grid" | false>();
         // Bold or colored text can keep the same cell grid. Measure each class once per projection.
         function preservesCells(name: string) {
             const known = widths.get(name);
@@ -1387,7 +1387,6 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             const sample = owner.createElement("div");
             sample.className = "st-viewport-row";
             const styled = owner.createElement("span");
-            styled.className = name;
             const letters = owner.createTextNode(Array.from({ length: 95 }, (_, i) => String.fromCharCode(i + 32)).join(""));
             styled.append(letters);
             const tail = owner.createTextNode("x");
@@ -1395,8 +1394,23 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             commandMeasure.append(sample);
             root.append(commandMeasure);
             try {
-                const style = win.getComputedStyle(styled);
                 const range = owner.createRange();
+                range.selectNodeContents(letters);
+                const plain = range.getBoundingClientRect();
+                range.selectNodeContents(tail);
+                const plainEnd = range.getBoundingClientRect().left;
+                const font = typographyKey(win.getComputedStyle(styled));
+                styled.className = name;
+                const style = win.getComputedStyle(styled);
+                range.selectNodeContents(letters);
+                const decorated = range.getBoundingClientRect();
+                range.selectNodeContents(tail);
+                if (style.display === "inline" && style.position === "static" && style.direction === "ltr"
+                    && style.whiteSpace === "pre" && style.writingMode === "horizontal-tb" && typographyKey(style) === font
+                    && plain.left === decorated.left && plain.width === decorated.width && range.getBoundingClientRect().left === plainEnd) {
+                    widths.set(name, "inherited");
+                    return "inherited";
+                }
                 const origin = sample.getBoundingClientRect().left;
                 const width = columnWidth * cssZoom(root);
                 let same = style.fontVariantLigatures === "none" && style.direction === "ltr";
@@ -1409,8 +1423,9 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
                     const box = range.getBoundingClientRect();
                     same = Math.abs(box.left - origin - i * width) < .1 && Math.abs(box.width - width) < .1;
                 }
-                widths.set(name, same);
-                return same;
+                const kind = same ? "grid" : false;
+                widths.set(name, kind);
+                return kind;
             } finally {
                 sample.remove();
                 commandMeasure.remove();
@@ -1428,8 +1443,9 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             if (decorations.lineClasses(presented)) return;
             let end = span.from;
             for (const mark of decorations.present(presented, false, true)) {
-                if (!uniform || mark.before || mark.afterLine || mark.properties || mark.from < end
-                    || !preservesCells(mark.className)) return;
+                if (mark.before || mark.afterLine || mark.properties || mark.from < end) return;
+                const kind = preservesCells(mark.className);
+                if (!kind || !uniform && kind !== "inherited") return;
                 end = mark.to;
             }
             return cellRow(span.from, text, uniform, tab, columnWidth, padding, characterCells);

@@ -422,7 +422,7 @@ test("horizontal arrows move offscreen carets by grapheme without measuring thei
 
 test("two thousand carets move down before the next typed character", async ({ page }) => {
     const count = 2000;
-    const lines = Array.from({ length: count + 1 }, (_, i) => i % 20 ? "abcd" : "abcd élève € 漢 😀");
+    const lines = Array.from({ length: count + 1 }, (_, i) => i % 20 ? "abcd" : "abcd\tconst élève € 漢 😀");
     await setup(page, lines.join("\n"));
     await page.evaluate(lines => {
         let start = 0;
