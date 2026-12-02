@@ -55,7 +55,7 @@ shared workflows, React owns attachment and render isolation, and a shadow root 
 | Feature | Model owner | Browser owner |
 | --- | --- | --- |
 | Typing and Undo | [Input targets](../tests/input-target.test.ts), [history](../tests/history.test.ts) | [Input events](../tests/browser/input-target.spec.ts), [editing](../tests/browser/editing.spec.ts) |
-| Find and replace | [Match retention](../tests/find-retention.test.ts), [regex](../tests/find-regex.test.ts) | [Search in an editor](../tests/browser/language-find.spec.ts) |
+| Find and replace | [Find controller](../tests/find-controller.test.ts) | [Search in an editor](../tests/browser/language-find.spec.ts) |
 | Shortcuts, completion and navigation | [Keymap](../tests/editor-keymap.test.ts), [completion](../tests/completion-controller.test.ts), [navigation](../tests/navigation-controller.test.ts) | [Controls](../tests/browser/editor-controls.spec.ts), [pane attachments](../tests/browser/editor-language-attachment.spec.ts) |
 | Folding and minimap | [Fold projection](../tests/folding.test.ts), [discovery](../tests/fold-discovery.test.ts) | [Disclosure and Undo](../tests/browser/folding.spec.ts), [minimap gestures and review](../tests/browser/minimap.spec.ts) |
 | Pane lifetime and scroll | [Navigation history](../tests/navigation-history.test.ts) | [Remount and reveal](../tests/browser/editor-view-state.spec.ts), [viewport paint](../tests/browser/viewport-presentation.spec.ts) |
