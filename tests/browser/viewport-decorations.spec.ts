@@ -1,10 +1,5 @@
 import { test, expect } from "./fixtures.ts";
-import { fixtureModules } from "../helpers/fixture-modules.ts";
-
-const serveModules = fixtureModules({
-    core: "src/index.ts",
-    editor: "src/browser/index.ts",
-});
+import { editorModules as serveModules } from "../helpers/fixture-modules.ts";
 
 test.beforeEach(async ({ page }) => {
     await serveModules(page, "/viewport-decorations/");
@@ -15,7 +10,7 @@ test("decorated viewport bounds endpoint reads and preserves overlap order, sele
     const result = await page.evaluate(async () => {
         const path = "/viewport-decorations/";
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
-        const { mountTextEditor } = await import(path + "editor.js") as typeof import("../../src/browser/index.ts");
+        const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace(), source = workspace.createTextResource({ title: "Paint", key: { scope: "test", resource: "paint", variant: "text" }, text: "x".repeat(512) });
         const host = document.createElement("section"), style = document.createElement("style");
         host.style.cssText = "height:200px;width:1000px"; style.textContent = ".paint-first { color: rgb(200, 20, 30) } .paint-second { background-color: rgb(10, 30, 60) }"; document.body.append(host, style);
@@ -55,7 +50,7 @@ test("a retained diagnostic, swatch and point follow typing and history in a scr
     const painted = await page.evaluate(async () => {
         const path = "/viewport-decorations/";
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
-        const { mountTextEditor } = await import(path + "editor.js") as typeof import("../../src/browser/text-editor.ts");
+        const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/text-editor.ts");
         const workspace = new Workspace(), target = 500;
         const lines = Array<string>(1000).fill("const item = 1;");
         lines[target] = "paint red"; lines[target + 1] = "";
@@ -167,7 +162,7 @@ test("a failed tokenizer seed retries on edit and an offscreen lexer exception p
     const result = await page.evaluate(async () => {
         const path = "/viewport-decorations/";
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
-        const { mountTextEditor } = await import(path + "editor.js") as typeof import("../../src/browser/index.ts");
+        const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const errors: string[] = [];
         const workspace = new Workspace({ onListenerError: error => errors.push(String(error)) });
         const id = workspace.createTextResource({
@@ -222,7 +217,7 @@ test("a distant pane receives the correct incoming lexical state after editing o
     const result = await page.evaluate(async () => {
         const path = "/viewport-decorations/";
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
-        const { mountTextEditor } = await import(path + "editor.js") as typeof import("../../src/browser/index.ts");
+        const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace();
         const text = "body\n".repeat(1_500);
         const file = workspace.createTextResource({ title: "Source", key: { scope: "test", resource: "source", variant: "work" }, text });

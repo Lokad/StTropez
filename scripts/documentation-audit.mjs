@@ -3,7 +3,6 @@ import { gfm } from "micromark-extension-gfm";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import GithubSlugger from "github-slugger";
 import { posix } from "node:path";
-import { libraryModules } from "./library-entries.mjs";
 
 /** @typedef {import("mdast").Nodes} MarkdownNode */
 /** @typedef {{path: string, line: number, language: string, code: string, file?: string}} DocumentationExample */
@@ -12,7 +11,6 @@ import { libraryModules } from "./library-entries.mjs";
  * links: {url: string, node: MarkdownNode}[], anchors: Set<string>,
  * prose: {text: string, node: MarkdownNode}[], diagnostics: DocumentationIssue[]}} DocumentationPage */
 
-export const publicEntries = Object.fromEntries(libraryModules.map((entry) => [entry.specifier, entry.source]));
 export const exampleExtensions = new Map([
     ["js", "js"],
     ["javascript", "js"],

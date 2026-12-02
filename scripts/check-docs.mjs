@@ -3,14 +3,9 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promis
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { moduleSpecifiers } from "./module-specifiers.mjs";
+import { libraryModules } from "./library-entries.mjs";
 import { apiIndexPath, renderApiIndex } from "./api-index.mjs";
-import {
-    publicEntries as entries,
-    exampleExtensions,
-    parseDocumentation,
-    auditPage,
-    auditLinks
-} from "./documentation-audit.mjs";
+import { exampleExtensions, parseDocumentation, auditPage, auditLinks } from "./documentation-audit.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -24,7 +19,10 @@ export function documentationExamples(path, markdown) {
 
 /** Compile the examples against public entries. Named files can import a sibling on the same page.
  * @param {ReturnType<typeof parseDocumentation>["examples"]} examples */
-export async function compileDocumentation(examples) {
+export async function compileDocumentation(examples, built = false) {
+    const entries = Object.fromEntries(
+        libraryModules.map((entry) => [entry.specifier, built ? join("dist", entry.types) : entry.source])
+    );
     if (!examples.length) throw new Error("No documentation examples found.");
     const pages = [...new Set(examples.map((example) => example.path))];
     const modules = examples.map((example, index) => {
@@ -160,7 +158,7 @@ async function main() {
             issues.map((issue) => `${issue.path}:${issue.line}: [${issue.code}] ${issue.message}`).join("\n")
         );
     const examples = pages.flatMap((page) => page.examples),
-        result = await compileDocumentation(examples);
+        result = await compileDocumentation(examples, process.argv.includes("--built"));
     if (!result.success) throw new Error(result.output || "Documentation compilation failed.");
     console.log(`Checked ${pages.length} documents. Compiled ${examples.length} example modules.`);
 }

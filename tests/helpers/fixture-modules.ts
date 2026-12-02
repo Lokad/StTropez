@@ -25,5 +25,12 @@ export function fixtureModules(entryPoints: Record<string, string>, plugins: Plu
     };
 }
 
-export const editorModules = fixtureModules({ core: "src/index.ts", browser: "src/browser/index.ts", find: "src/browser/find.ts", sample: "tests/helpers/mount-sample.ts" });
+export const editorModules = fixtureModules({
+    core: "src/index.ts", browser: "src/browser/index.ts", protocol: "src/protocol/index.ts",
+    find: "src/browser/find.ts", sample: "tests/helpers/mount-sample.ts",
+    probe: "tests/observe-buffer-reads.ts", context: "src/browser/input-context.ts",
+    host: "tests/fixtures/hosts/navigation.ts", panel: "tests/fixtures/hosts/navigation-panel.ts",
+    panes: "tests/fixtures/hosts/language-host.ts", links: "tests/fixtures/hosts/document-links.ts",
+    linkPanel: "tests/fixtures/hosts/document-links-panel.ts",
+});
 export const viewportModules = fixtureModules({ core: "src/index.ts", viewport: "src/browser/viewport.ts", editor: "src/browser/index.ts" });

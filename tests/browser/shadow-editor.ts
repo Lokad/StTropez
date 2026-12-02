@@ -1,16 +1,10 @@
 import { disabledLanguageFeatures } from "../helpers/language-options.ts";
-import { fixtureModules } from "../helpers/fixture-modules.ts";
+import { editorModules as serveModules } from "../helpers/fixture-modules.ts";
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import type { Workspace, TextResourceHandle } from "../../src/index.ts";
 import type { TextEditor, CompletionController, OccurrencesController } from "../../src/browser/index.ts";
 import type { LspWorkspace } from "../../src/protocol/index.ts";
-
-const serveModules = fixtureModules({
-    core: "src/index.ts",
-    browser: "src/browser/index.ts",
-    protocol: "src/protocol/index.ts",
-});
 
 type Fixture = { workspace: Workspace; source: TextResourceHandle; editor: TextEditor;
     provider?: LspWorkspace; completion?: CompletionController; highlights?: OccurrencesController;

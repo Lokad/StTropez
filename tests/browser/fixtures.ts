@@ -34,10 +34,13 @@ export const test = base.extend<{ browserErrors: ReturnType<typeof captureBrowse
     }, { auto: true }],
 });
 
-// Protocol journeys own their background process; teardown avoids the unresolved Firefox
-// context-deletion path while still applying the same error guard to their actual context.
-export const isolatedTest = test.extend({ context: async ({ playwright, browserName, baseURL }, use) => {
-    const browser = await playwright[browserName].launch({ headless: true });
-    try { await use(await browser.newContext({ ...(baseURL ? { baseURL } : {}), viewport: { width: 1440, height: 900 } })); }
-    finally { await browser.close(); }
+// Firefox can stall deleting these protocol contexts. Closing its private process also closes its context.
+export const isolatedTest = test.extend({ context: async ({ browser, browserName, baseURL }, use) => {
+    const privateBrowser = browserName === "firefox" ? await browser.browserType().launch({ headless: true }) : undefined;
+    const context = await (privateBrowser ?? browser).newContext({ ...(baseURL ? { baseURL } : {}), viewport: { width: 1440, height: 900 } });
+    try { await use(context); }
+    finally {
+        if (privateBrowser) await privateBrowser.close();
+        else await context.close();
+    }
 } });

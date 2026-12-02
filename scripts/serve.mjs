@@ -149,7 +149,9 @@ export async function startServer(port, { watch = true } = {}) {
     };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-    const server = await startServer(Number(process.env.STTROPEZ_PORT ?? 4173));
+    const server = await startServer(Number(process.env.STTROPEZ_PORT ?? 4173), {
+        watch: !process.argv.includes("--no-watch")
+    });
     console.log(`StTropez: ${server.url}`);
     process.on("SIGINT", async () => {
         await server.close();

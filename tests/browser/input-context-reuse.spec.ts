@@ -1,12 +1,5 @@
 import { test, expect } from "./fixtures.ts";
-import { fixtureModules } from "../helpers/fixture-modules.ts";
-
-const serveModules = fixtureModules({
-    probe: "tests/observe-buffer-reads.ts",
-    core: "src/index.ts",
-    browser: "src/browser/index.ts",
-    context: "src/browser/input-context.ts",
-});
+import { editorModules as serveModules } from "../helpers/fixture-modules.ts";
 
 test("input refresh reuses bounded projections while repairing native state and capturing current targets", async ({ page }, testInfo) => {
     await serveModules(page, "/input-context-reuse/");

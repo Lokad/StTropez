@@ -1,15 +1,5 @@
-import { fixtureModules } from "../helpers/fixture-modules.ts";
+import { editorModules as serveModules } from "../helpers/fixture-modules.ts";
 import { test, expect } from "./fixtures.ts";
-
-const serveModules = fixtureModules({
-    core: "src/index.ts",
-    browser: "src/browser/index.ts",
-    host: "tests/fixtures/hosts/navigation.ts",
-    panel: "tests/fixtures/hosts/navigation-panel.ts",
-    panes: "tests/fixtures/hosts/language-host.ts",
-    links: "tests/fixtures/hosts/document-links.ts",
-    linkPanel: "tests/fixtures/hosts/document-links-panel.ts",
-});
 
 test("links and definitions retry a failed presentation and keep the requesting source", async ({ page }) => {
     const path = "/navigation-target/";
