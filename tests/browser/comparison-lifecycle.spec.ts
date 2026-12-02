@@ -16,7 +16,7 @@ test(`plain retains independent comparison views through close, background edits
     });
     const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
     await click("Open source review"); await waitForReview(page);
-    await click("Capture review acceptance"); await click("Finish review acceptance"); await waitForReview(page);
+    await click("Use working baseline"); await waitForReview(page);
     await page.evaluate(() => {
         const f = window.hostFixture, s = f.snapshot();
         f.editSource(s.source.revision, [{ from: 10000, to: 10001, insert: "CHANGED" }]);
@@ -56,7 +56,7 @@ test(`plain retains independent comparison views through close, background edits
     const reference = page.getByRole("textbox", { name: "Comparison baseline source", exact: true });
     await reference.press("Control+End"); await reference.press("Shift+ArrowLeft"); await waitForReview(page);
     const retained = (await page.evaluate(() => window.hostFixture.snapshot())).bindings.comparison!;
-    await click("Capture review acceptance"); await click("Finish review acceptance"); await waitForReview(page);
+    await click("Use working baseline"); await waitForReview(page);
     const replaced = (await page.evaluate(() => window.hostFixture.snapshot())).bindings.comparison!;
     expect(replaced.viewId).toBe(before.viewId); expect(replaced.selection).toEqual(remounted.selection);
     const shift = replaced.baseline!.length - retained.baseline!.length, selection = retained.referenceViewport!.selection!;

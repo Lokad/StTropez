@@ -29,8 +29,6 @@ export function publicDeclarationIssues(program, exports) {
         "EditorCommands",
         "EditorKeymap",
         "DecorationLayers",
-        "ComparisonTicket",
-        "ComparisonReversion",
         "NavigationResult",
         "NavigationOrigin",
         "CapturedInsertion",

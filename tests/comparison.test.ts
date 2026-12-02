@@ -21,15 +21,14 @@ test("a comparison of two documents follows reference edits and rejects an older
     const reference = workspace.createTextResource({ title: "Reference", key: { scope: "test", resource: "base", variant: "text" }, text: "a\nc\n" }).documentId;
     const comparison = compareText(workspace, working, reference);
     assert.equal(ready(comparison).hunks.length, 1);
-    const revert = comparison.beginReversion();
-    assert.throws(() => comparison.beginRefresh(), /followed reference/);
-    assert.throws(() => comparison.beginAcceptance(), /followed reference/);
+    const hunk = comparison.hunkAt(0)!;
+    assert.throws(() => comparison.replaceBaseline("saved"), /followed reference/);
     workspace.edit({ documentId: reference, expectedRevision: 0, origin: "host", edits: [{ from: 2, to: 3, insert: "b" }] });
     const next = ready(comparison);
     assert.equal(next.baseline?.buffer, workspace.document(reference).buffer);
     assert.equal(next.baseline.epoch, 1);
     assert.equal(next.hunks.length, 0);
-    assert.equal(revert.complete(), false);
+    assert.equal(hunk.revert(), false);
     assert.equal(workspace.document(working).revision, 0);
     comparison.dispose();
     assert.deepEqual([workspace.metrics().leases, workspace.metrics().subscriptions], [0, 0]);
@@ -57,70 +56,6 @@ test("invalid comparison budgets preserve live work and the shared minimum can f
     assert.equal(comparison.hunkAt(0)!.revert(), true);
     assert.equal(workspace.document(resource.documentId).buffer.equals(reference), true);
     unsubscribe(); comparison.dispose(); assert.equal(workspace.metrics().leases, 0);
-});
-
-test("captured whole-review reversion preserves distant changes and complete shared history", () => {
-    const workspace = new Workspace(), text = "first\r\n" + "unchanged value\r\n".repeat(10_000) + "last 😀\r", reference = TextBuffer.from(text);
-    const resource = workspace.createTextResource({
-        title: "Working",
-        key: { scope: "review", resource: "source", variant: "working" },
-        text: reference,
-        serverVersion: "saved-1",
-    });
-    const comparison = compareText(workspace, resource.documentId, { buffer: reference, version: "review-1" }), peer = workspace.createDocumentView(resource.documentId);
-    workspace.edit({ documentId: resource.documentId, expectedRevision: 0, origin: "human", edits: [{ from: 0, to: 5, insert: "different" }, { from: text.length - 8, to: text.length, insert: "tail" }] });
-    ready(comparison); const buffer = workspace.document(resource.documentId).buffer;
-    comparison.view.setSelections({ expectedRevision: 1, ranges: [{ anchor: 8, head: 0 }, { anchor: 70_000, head: 70_003 }, { anchor: buffer.length, head: buffer.length }], primary: 2 });
-    peer.setSelection({ expectedRevision: 1, selection: { anchor: 123456, head: 123460 } }); const before = comparison.view.getSnapshot().selectionSet, peerBefore = peer.getSnapshot().selectionSet, history = workspace.observeHistory(resource.documentId).getSnapshot();
-    const ticket = comparison.beginReversion(); assert.equal(ticket.isCurrent(), true); assert.equal(ticket.complete(), true);
-    assert.equal(workspace.document(resource.documentId).buffer.equals(reference), true); assert.equal(workspace.observeHistory(resource.documentId).getSnapshot().undoDepth, history.undoDepth + 1);
-
-    assert.equal(resource.metadata.getSnapshot().serverVersion, "saved-1"); assert.equal(resource.metadata.getSnapshot().dirty, false);
-    assert.equal(workspace.undo({ documentId: resource.documentId, expectedRevision: 2 }).status, "done");
-    assert.equal(workspace.document(resource.documentId).buffer, buffer); assert.deepEqual(comparison.view.getSnapshot().selectionSet, before); assert.deepEqual(peer.getSnapshot().selectionSet, peerBefore);
-    assert.equal(workspace.redo({ documentId: resource.documentId, expectedRevision: 3 }).status, "done"); assert.equal(workspace.document(resource.documentId).buffer.equals(reference), true);
-    assert.equal(ticket.complete(), false); peer.dispose(); comparison.dispose(); assert.equal(workspace.metrics().leases, 0);
-});
-
-test("delayed whole-review reversion rejects newer typing, selection, reference intent and saved version", () => {
-    for (const change of ["typing", "selection", "refresh-intent", "accept-intent", "reference", "save", "new-reversion", "view", "dispose"] as const) {
-        const f = fixture(); ready(f.comparison); const ticket = f.comparison.beginReversion();
-        if (change === "typing") f.edit("later");
-        if (change === "selection") f.comparison.view.setSelection({ expectedRevision: 0, selection: { anchor: 1, head: 2 } });
-        if (change === "refresh-intent") f.comparison.beginRefresh().cancel();
-        if (change === "accept-intent") f.comparison.beginAcceptance().cancel();
-        if (change === "reference") f.comparison.beginRefresh().complete({ buffer: TextBuffer.from("other"), version: "other" });
-        if (change === "save") { const save = requireCapture(f.workspace.captureSave(f.resource.documentId)); save.settle({ kind: "saved", serverVersion: "saved-2" }); }
-        if (change === "new-reversion") f.comparison.beginReversion().cancel();
-        if (change === "view") f.comparison.view.dispose();
-        if (change === "dispose") f.comparison.dispose();
-        const before = f.workspace.document(f.resource.documentId), history = f.workspace.observeHistory(f.resource.documentId).getSnapshot();
-        assert.equal(ticket.complete(), false, change); assert.equal(f.workspace.document(f.resource.documentId), before, change); assert.deepEqual(f.workspace.observeHistory(f.resource.documentId).getSnapshot(), history, change);
-        f.comparison.dispose(); assert.equal(f.workspace.metrics().leases, 0, change);
-    }
-});
-
-test("restoring permission cannot revive an old discard confirmation", () => {
-    const f = fixture();
-    ready(f.comparison);
-    const ticket = f.comparison.beginReversion();
-    const original = f.resource.metadata.getSnapshot().capabilities;
-    f.workspace.setCapabilities(f.resource.documentId, { edit: ["host"], save: true });
-    f.workspace.setCapabilities(f.resource.documentId, original);
-    const before = f.workspace.document(f.resource.documentId);
-    assert.equal(ticket.complete(), false);
-    assert.equal(f.workspace.document(f.resource.documentId), before);
-    f.comparison.dispose();
-    assert.equal(f.workspace.metrics().leases, 0);
-});
-
-test("cancelled and empty whole-review reversions are inert and release explicit ownership", () => {
-    const f = fixture(); assert.throws(() => f.comparison.beginReversion(), /unavailable/); ready(f.comparison);
-    const cancelled = f.comparison.beginReversion(); cancelled.cancel(); cancelled.finish(); assert.equal(cancelled.complete(), false);
-    const acceptance = f.comparison.beginAcceptance(); acceptance.complete({ buffer: acceptance.capture.working.buffer, version: "same" }); ready(f.comparison);
-    const before = f.workspace.document(f.resource.documentId), history = f.workspace.observeHistory(f.resource.documentId).getSnapshot();
-    assert.equal(f.comparison.beginReversion().complete(), true); assert.equal(f.workspace.document(f.resource.documentId), before); assert.deepEqual(f.workspace.observeHistory(f.resource.documentId).getSnapshot(), history);
-    const pending = f.comparison.beginReversion(); f.comparison.dispose(); assert.equal(pending.complete(), false); assert.equal(f.workspace.metrics().leases, 0); assert.equal(f.workspace.metrics().subscriptions, 0);
 });
 
 test("comparison hunk reversion is revision-guarded, undoable and shared across views", () => {
@@ -151,14 +86,13 @@ test("running comparisons map retained review hunks through consecutive edits wi
             assert.deepEqual(running.hunks[0]!.working, { from, to, lineFrom: after.buffer.lineAt(from), lineTo: from === to ? after.buffer.lineAt(from) : after.buffer.lineAt(to - 1) + 1 });
             assert.equal(running.hunks[0]!.baseline, original[0]!.baseline);
             assert.equal(hunk.revert(), false); assert.equal(f.comparison.hunkAt(0), undefined);
-            assert.throws(() => f.comparison.beginReversion(), /unavailable/);
             assert.ok(Object.isFrozen(running.hunks)); assert.ok(Object.isFrozen(running.hunks[0]!.working));
             prior = running.hunks; before = after;
         }
         const progress = f.comparison.advance(256); assert.equal(progress.status, "running"); assert.equal(progress.hunks, prior);
         assert.equal(JSON.stringify(original), originalJson);
         const final = ready(f.comparison); assert.notEqual(final.hunks, prior);
-        const refresh = f.comparison.beginRefresh(); refresh.complete({ buffer: TextBuffer.from("replacement\n"), version: "other" });
+        f.comparison.replaceBaseline({ buffer: TextBuffer.from("replacement\n"), version: "other" });
         assert.deepEqual(f.comparison.getSnapshot().hunks, [], "old-baseline differences must never decorate a replacement reference");
     } finally { f.comparison.dispose(); assert.equal(f.workspace.metrics().subscriptions, 0); }
 });
@@ -209,32 +143,18 @@ test("unrelated edits leave the comparison snapshot intact and permissions gover
     } finally { controller.dispose(); assert.equal(workspace.metrics().subscriptions, 0); }
 });
 
-test("refresh and acceptance preserve later typing, saved identity, history and explicit versions", () => {
+test("installing a new baseline preserves later typing, saved identity, history and explicit versions", () => {
     const { workspace, resource, comparison, edit } = fixture(); edit("before capture\n");
-    const ticket = comparison.beginAcceptance(), captured = ticket.capture.working.buffer, history = workspace.observeHistory(resource.documentId).getSnapshot();
+    const captured = workspace.document(resource.documentId).buffer, history = workspace.observeHistory(resource.documentId).getSnapshot();
     edit("after capture\n"); const working = workspace.document(resource.documentId), view = comparison.view;
-    assert.equal(ticket.complete({ buffer: captured, version: "reviewed-2" }), true);
+    assert.equal(comparison.replaceBaseline({ buffer: captured, version: "reviewed-2" }), true);
     assert.equal(comparison.getSnapshot().baseline!.buffer, captured); assert.equal(comparison.getSnapshot().baseline!.version, "reviewed-2");
     assert.equal(workspace.document(resource.documentId), working); assert.equal(comparison.view, view);
     assert.equal(resource.metadata.getSnapshot().serverVersion, "saved-1"); assert.equal(resource.metadata.getSnapshot().dirty, true);
     assert.equal(workspace.observeHistory(resource.documentId).getSnapshot().undoDepth, history.undoDepth + 1);
-    const refresh = comparison.beginRefresh(); edit("during refresh\n"); const later = workspace.document(resource.documentId);
-    assert.equal(refresh.complete({ buffer: TextBuffer.from("new reference\r\n"), version: "reference-3" }), true);
+    edit("during refresh\n"); const later = workspace.document(resource.documentId);
+    assert.equal(comparison.replaceBaseline({ buffer: TextBuffer.from("new reference\r\n"), version: "reference-3" }), true);
     assert.equal(workspace.document(resource.documentId), later); assert.equal(ready(comparison).hunks.length > 0, true);
-    assert.equal(ticket.complete({ buffer: captured, version: "duplicate" }), false);
-    comparison.dispose(); assert.equal(workspace.metrics().leases, 0);
-});
-
-test("same-lane and cross-lane races reject stale tickets, permission changes reject acceptance", () => {
-    const { workspace, resource, comparison } = fixture();
-    const old = comparison.beginRefresh(), fresh = comparison.beginRefresh(), acceptance = comparison.beginAcceptance();
-    assert.equal(old.isCurrent(), false); assert.equal(old.complete({ buffer: TextBuffer.from("old"), version: "old" }), false);
-    assert.equal(fresh.complete({ buffer: TextBuffer.from("fresh"), version: "fresh" }), true);
-    assert.equal(acceptance.complete({ buffer: acceptance.capture.working.buffer, version: "stale" }), false);
-    const denied = comparison.beginAcceptance(); workspace.setCapabilities(resource.documentId, { edit: [], save: true });
-    assert.equal(denied.complete({ buffer: denied.capture.working.buffer, version: "denied" }), false);
-    assert.throws(() => comparison.beginAcceptance(), /unavailable/);
-    const allowedRefresh = comparison.beginRefresh(); allowedRefresh.cancel(); allowedRefresh.finish(); assert.equal(allowedRefresh.isCurrent(), false);
     comparison.dispose(); assert.equal(workspace.metrics().leases, 0);
 });
 
@@ -254,24 +174,20 @@ test("supplied views remain owned by the host and buffer resources retain their 
     workspace.release(display.documentId); assert.equal(workspace.metrics().leases, 0);
 });
 
-test("disposal cancels unfinished tickets and repeated long-line work without retaining workspace ownership", () => {
+test("disposal cancels long-line work without retaining workspace ownership", () => {
     const { workspace, resource, comparison } = fixture();
     workspace.edit({ documentId: resource.documentId, expectedRevision: 0, origin: "human", edits: [{ from: 0, to: 0, insert: "x".repeat(100000) }] });
     assert.equal(comparison.advance(512).status, "running");
-    const refresh = comparison.beginRefresh(), acceptance = comparison.beginAcceptance();
     comparison.dispose(); assert.equal(workspace.metrics().leases, 0); assert.equal(workspace.metrics().subscriptions, 0);
-    assert.equal(refresh.complete({ buffer: TextBuffer.from("late"), version: "late" }), false);
-    assert.equal(acceptance.complete({ buffer: acceptance.capture.working.buffer, version: "late" }), false);
     assert.equal(comparison.advance().status, "disposed"); assert.equal(comparison.getSnapshot().working, null);
 });
 
 test("saving a captured revision changes the saved version independently of reference acceptance", () => {
     const { workspace, resource, comparison, edit } = fixture(); edit("captured\n");
-    const acceptance = comparison.beginAcceptance(), save = requireCapture(workspace.captureSave(resource.documentId)); edit("later\n");
+    const buffer = workspace.document(resource.documentId).buffer, save = requireCapture(workspace.captureSave(resource.documentId)); edit("later\n");
     save.settle({ kind: "saved", serverVersion: "saved-2" });
     assert.equal(comparison.getSnapshot().baseline!.version, "reference-1");
-    assert.equal(acceptance.capture.serverVersion, "saved-1");
-    assert.equal(acceptance.complete({ buffer: acceptance.capture.working.buffer, version: "reference-2" }), true);
+    assert.equal(comparison.replaceBaseline({ buffer, version: "reference-2" }), true);
     assert.equal(resource.metadata.getSnapshot().serverVersion, "saved-2"); assert.equal(resource.metadata.getSnapshot().dirty, true);
     const revision = workspace.document(resource.documentId).revision;
     assert.equal(workspace.undo({ documentId: resource.documentId, expectedRevision: revision }).status, "done");
@@ -282,7 +198,7 @@ test("saving a captured revision changes the saved version independently of refe
 test("notification commands reject reentrancy and a disposed supplied view expires cooperative work", () => {
     const { workspace, resource, reference, comparison } = fixture();
     let refusal: unknown;
-    const unsubscribe = comparison.subscribe(() => { try { comparison.beginRefresh(); } catch (error) { refusal = error; } });
+    const unsubscribe = comparison.subscribe(() => { try { comparison.replaceBaseline(reference); } catch (error) { refusal = error; } });
     ready(comparison); assert.match(String(refusal), /Reentrant/); unsubscribe(); comparison.dispose();
     const view = workspace.createDocumentView(resource.documentId), controller = compareText(workspace, resource.documentId, reference, { view });
     view.dispose(); assert.equal(controller.advance().status, "expired"); assert.equal(controller.getSnapshot().baseline, null);

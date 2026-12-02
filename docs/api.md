@@ -30,12 +30,9 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`CharacterWarningLimits`](../src/core/character-warnings.ts) | interface |  |
 | [`CharacterWarningOptions`](../src/core/character-warnings.ts) | interface |  |
 | [`ComparisonBaseline`](../src/core/comparison.ts) | interface |  |
-| [`ComparisonCapture`](../src/core/comparison.ts) | interface |  |
 | [`ComparisonController`](../src/core/comparison.ts) | interface |  |
 | [`ComparisonHunk`](../src/core/comparison.ts) | interface | Exact hunk from one comparison run. |
-| [`ComparisonReversion`](../src/core/comparison.ts) | interface |  |
 | [`ComparisonSnapshot`](../src/core/comparison.ts) | interface |  |
-| [`ComparisonTicket`](../src/core/comparison.ts) | interface |  |
 | [`DiffHunk`](../src/core/diff.ts) | interface |  |
 | [`DiffProgress`](../src/core/diff.ts) | interface |  |
 | [`DiffRange`](../src/core/diff.ts) | interface |  |

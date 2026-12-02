@@ -113,7 +113,7 @@ export function mountPlain(host: HTMLElement, controller: HostController, bindin
         // Record identity before mounting the reference document, which can notify observers.
         reviewKey = key; destroyVariants?.(); destroyVariants = undefined; bindings.comparison(null); review.replaceChildren();
         if (key !== undefined) { const controls = document.createElement("div"), content = document.createElement("div"); review.append(controls, content);
-            destroyVariants = mountVariantPanel(controls, controller, bindings); bindings.comparison(content); }
+            destroyVariants = mountVariantPanel(controls, controller); bindings.comparison(content); }
     };
     // Controller lifecycle commands publish layout after workspace mutations finish; a workspace
     // notification itself cannot synchronously mount/release the comparison's display resources.

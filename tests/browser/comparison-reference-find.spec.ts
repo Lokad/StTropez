@@ -13,7 +13,7 @@ for (const host of ["plain", "react"]) {
             const f = window.hostFixture, source = f.snapshot().source;
             f.editSource(source.revision, [{ from: 0, to: source.length, insert: text }]);
         }, original);
-        for (const name of ["Open source review", "Capture review acceptance", "Finish review acceptance"]) {
+        for (const name of ["Open source review", "Use working baseline"]) {
             await button(name).click();
             await ready(page);
         }

@@ -72,18 +72,15 @@ for (const mode of ["plain", "react"] as const) {
             await page.evaluate(() => window.hostFixture.dispose());
         });
 
-        if (mode === "plain") test("captured review acceptance and saved-reference refresh retain later edits, expire stale responses and survive remount", async ({ page }) => {
+        if (mode === "plain") test("working and saved baselines preserve later edits across remount", async ({ page }) => {
             const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
             await primary.press("End"); await primary.pressSequentially(" A");
             await page.getByRole("button", { name: "Open source review", exact: true }).click();
             await expect(page.getByRole("group", { name: "Source review", exact: true })).toHaveAttribute("data-status", "ready");
-            await page.getByRole("button", { name: "Capture reference refresh", exact: true }).click();
-            await page.getByRole("button", { name: "Capture review acceptance", exact: true }).click();
+            await page.getByRole("button", { name: "Use working baseline", exact: true }).click();
             await primary.press("End"); await primary.pressSequentially("B");
-            await page.getByRole("button", { name: "Finish review acceptance", exact: true }).click();
             expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start A");
-            await page.getByRole("button", { name: "Finish reference refresh", exact: true }).click();
-            await expect(page.getByLabel("Reference operation status", { exact: true })).toHaveText("refresh expired");
+
             expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start A");
             expect((await page.evaluate(() => window.hostFixture.snapshot())).source).toMatchObject({ serverVersion: "v0", dirty: true });
             await page.evaluate(() => window.hostFixture.unmount()); await page.evaluate(() => window.hostFixture.mount());
@@ -93,20 +90,16 @@ for (const mode of ["plain", "react"] as const) {
             await page.evaluate(() => window.hostFixture.finishSave());
             await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().source.serverVersion)).toBe("v1");
             expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start A");
-            await page.getByRole("button", { name: "Capture reference refresh", exact: true }).click();
-            await page.getByRole("button", { name: "Finish reference refresh", exact: true }).click();
+            await page.getByRole("button", { name: "Use saved baseline", exact: true }).click();
             expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start AB");
             await expect(primary).toHaveValue("start ABC");
             await primary.press("Control+z"); await expect(primary).toHaveValue("start AB");
             expect((await page.evaluate(() => window.hostFixture.snapshot())).source.dirty).toBe(false);
             await primary.press("Control+Shift+z"); await expect(primary).toHaveValue("start ABC");
-            await page.getByRole("button", { name: "Capture review acceptance", exact: true }).click();
             await page.getByRole("button", { name: "Replace primary panel", exact: true }).click();
             expect((await page.evaluate(() => window.hostFixture.snapshot())).bindings.comparison).toBeNull();
             await page.getByRole("button", { name: "Reopen primary source", exact: true }).click();
-            await page.getByRole("button", { name: "Finish review acceptance", exact: true }).click();
             expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start AB");
-            expect((await page.evaluate(() => window.hostFixture.snapshot())).bindings.comparison!.pending).toEqual([]);
             await page.evaluate(() => window.hostFixture.dispose());
         });
 

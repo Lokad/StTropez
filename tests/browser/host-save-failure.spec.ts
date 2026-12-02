@@ -68,7 +68,7 @@ test.describe(`plain save failure pilot`, () => {
         expect(saved.activity).toMatchObject({ writes: 1, lastSavedRevision: failed.source.revision });
         await primary.press("Control+z"); await waitForSavedViews(page); expect(await text(page)).toBe(later); expect((await snapshot(page)).source.dirty).toBe(false);
         await primary.press("Control+Shift+z"); await waitForSavedViews(page); expect(await text(page)).toBe(newest); expect((await snapshot(page)).source.dirty).toBe(true);
-        await button("Capture reference refresh").click(); await button("Finish reference refresh").click(); await waitForSavedViews(page);
+        await button("Use saved baseline").click(); await waitForSavedViews(page);
         await expect(page.getByRole("heading", { name: "Baseline · reference:saved-v1", exact: true })).toBeVisible();
         expect(await page.evaluate(length => window.hostFixture.referenceRange(0, length), later.length)).toBe(later);
         expect((await snapshot(page)).bindings.comparison!.baseline!.length).toBe(later.length);

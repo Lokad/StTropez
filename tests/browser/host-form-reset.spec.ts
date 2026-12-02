@@ -23,7 +23,7 @@ test(`plain host form reset preserves source projections, captured save and shar
     const original = "const café = 'é 😀';\r\nconst end = 123;";
     await page.evaluate(text => { const f = window.hostFixture, s = f.snapshot(); f.editSource(s.source.revision, [{ from: 0, to: s.source.length, insert: text }]); }, original);
     await button("Open source review").click(); await waitForViews(page);
-    await button("Capture review acceptance").click(); await button("Finish review acceptance").click(); await waitForViews(page);
+    await button("Use working baseline").click(); await waitForViews(page);
     const offset = original.length;
     expect(await page.evaluate(offset => { const f = window.hostFixture, revision = f.snapshot().source.revision;
         return f.selectSource("primary", revision, { anchor: offset, head: offset }) && f.selectSource("secondary", revision, { anchor: 5, head: 0 });

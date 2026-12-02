@@ -62,7 +62,7 @@ test("independent comparison modules share workspace identity and release retain
         const defaultWorking = one.activePane() === one.panes.working;
         const folded = editor.commands.run("fold.collapse-all"), activeReference = one.activePane() === editor && editor.getSnapshot().focused;
         const retired = one.hunkAt(0)!, next = initial.buffer.replace(initial.buffer.length, initial.buffer.length, "\nneedle");
-        const refresh = (version: string, buffer = next) => one.controller.beginRefresh().complete({ buffer, version });
+        const refresh = (version: string, buffer = next) => one.controller.replaceBaseline({ buffer, version });
         if (!refresh("two")) throw new Error("Reference refresh failed.");
         const revision = workspace.document(editor.view.documentId).revision;
         if (!refresh("three", TextBuffer.from(next.text()))) throw new Error("Equal reference refresh failed.");
@@ -360,9 +360,7 @@ test("review highlights survive every typing paint while exact comparison work i
                 staleRevert: exact.revert(), currentRevert: mounted.controller.hunkAt(0)?.revert() ?? false }; },
             release: () => { TextDiff.prototype.next = next; },
             refresh: () => {
-                const ticket = mounted.controller.beginRefresh();
-                try { return ticket.complete({ buffer: TextBuffer.from("replacement reference"), version: "two" }); }
-                finally { ticket.finish(); }
+                return mounted.controller.replaceBaseline({ buffer: TextBuffer.from("replacement reference"), version: "two" });
             },
             dispose: () => { TextDiff.prototype.next = next; mounted.dispose(); workspace.release(source.documentId, { discard: true }); host.remove(); },
         };

@@ -50,7 +50,7 @@ test("using the editor scrollbar keeps typing in the focused host field", async 
     await page.evaluate(() => {
         const f = window.comparisonFixture;
         f.setText("target\n" + "body\n".repeat(500));
-        f.begin("accept"); f.finish("accept");
+        f.replaceBaseline("working");
         const field = document.createElement("input");
         field.id = "host-query";
         document.body.prepend(field);

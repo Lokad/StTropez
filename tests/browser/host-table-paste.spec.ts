@@ -40,7 +40,7 @@ test("paste after word movement converts the table at the new caret", async ({ p
 
 for (const format of ["TSV", "HTML"]) test(`plain ${format} table paste keeps all selections, shared undo, reference, Save/Run and remount`, async ({ page }) => {
     test.setTimeout(120000); const original = "AA\r\nmiddle\r\nZZ";
-    await setup(page, "plain", original); await button(page, "Open source review").click(); await button(page, "Capture review acceptance").click(); await button(page, "Finish review acceptance").click(); await waitForPaste(page);
+    await setup(page, "plain", original); await button(page, "Open source review").click(); await button(page, "Use working baseline").click(); await waitForPaste(page);
     await page.getByRole("checkbox", { name: "Paste tables as CSV", exact: true }).evaluate(node => { node.dataset.retained = "table-option"; });
     const requests: string[] = []; await page.route("**/table-paste-probe/**", route => { requests.push(route.request().url()); return route.fulfill({ status: 200, body: "" }); });
     await input(page).focus(); await page.evaluate(length => { const f = window.hostFixture; f.selectSourceSet("primary", f.snapshot().source.revision, [{ anchor: 2, head: 0 }, { anchor: length - 2, head: length }], 1);

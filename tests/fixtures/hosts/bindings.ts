@@ -4,7 +4,7 @@ import { focusSource, onSourceFocus } from "./source-focus.ts";
 import { editRefusedEvent, mountTextEditor, mountTextComparison } from "../../../src/browser/index.ts";
 import { inputConflictEvent } from "../../../src/browser/input-events.ts";
 import type { ComparisonViewState, TextEditor, TextComparison, ViewState } from "../../../src/browser/index.ts";
-import type { ComparisonReversion, ComparisonTicket, DocumentId, DocumentView, Selection, Observable } from "../../../src/index.ts";
+import type { DocumentId, DocumentView, Selection, Observable } from "../../../src/index.ts";
 import type { HostController } from "./controller.ts";
 import { EditingPresentation } from "../language/presentation.ts";
 import { comparisonSettled, editorSettled } from "../readiness.ts";
@@ -56,17 +56,11 @@ export class ViewBindings {
     private readonly tools: readonly ViewTool[];
     private reviewScope: CleanupScope | undefined;
     private reviewState: ComparisonViewState | undefined;
-    private reviewStatus: HTMLOutputElement | undefined;
-    private readonly reviewTickets: ComparisonTicket[] = [];
-    private readonly discardTickets: { ticket: ComparisonReversion; variantGeneration: number }[] = [];
     private referenceSerial = 0;
-    private reviewResult = "No reference command";
     private referenceGeneration = -1;
     readonly primary: (host: HTMLDivElement | null) => void;
     readonly secondary: (host: HTMLDivElement | null) => void;
     readonly comparison = (host: HTMLDivElement | null): void => {
-        for (const ticket of this.reviewTickets.splice(0)) ticket.cancel();
-        for (const { ticket } of this.discardTickets.splice(0)) ticket.cancel();
         if (this.review) {
             this.reviewState = this.review.captureView();
             if (this.reviewState) this.retainState("comparison", this.review.panes.working.view.documentId, this.reviewState.working);
@@ -78,9 +72,6 @@ export class ViewBindings {
             // Destruction can emit recovery for unfinished input. Keep these listeners
             // alive until the editor has released that input, including during rollback.
             const listeners = new AbortController(); scope.defer(() => listeners.abort());
-            const status = host.ownerDocument.createElement("output"); status.setAttribute("aria-label", "Reference operation status");
-            status.textContent = this.reviewResult; host.append(status); this.reviewStatus = status;
-            scope.defer(() => { if (this.reviewStatus === status) this.reviewStatus = undefined; status.remove(); });
             const publication = this.controller.comparisonReference.getSnapshot(), baseline = publication.baseline;
             this.referenceGeneration = publication.generation;
             const view = this.retainedView("comparison", this.controller.source.documentId);
@@ -88,6 +79,10 @@ export class ViewBindings {
             const review = mountTextComparison(host, this.controller.workspace, { working: view, baseline }, { ariaLabel: "Source review", requestLine: linePrompt(host.ownerDocument) });
             this.review = review;
             scope.defer(() => { if (this.review === review) this.review = undefined; review.dispose(); });
+            const status = host.ownerDocument.createElement("output");
+            status.setAttribute("aria-label", "Reference operation status");
+            host.append(status);
+            scope.defer(() => status.remove());
             host.addEventListener(editRefusedEvent, event => {
                 status.textContent = event.target === review.panes.baseline.element ? "The comparison reference is read-only." : "This source is read-only.";
             }, { signal: listeners.signal });
@@ -123,54 +118,14 @@ export class ViewBindings {
             enabled: () => pane.getSnapshot() === target && target.documentId === this.controller.source.documentId, run: () => this.controller.save() },
             { keys: ["Mod+s"], shared: true }));
     }
-    private beginReference(kind: "refresh" | "accept"): void {
+    readonly useWorkingBaseline = (): void => {
         if (!this.review) return;
-        try {
-            const ticket = kind === "refresh" ? this.review.controller.beginRefresh() : this.review.controller.beginAcceptance();
-            this.reviewTickets.push(ticket); this.reviewResult = `Captured ${kind} at revision ${ticket.capture.working.revision}`;
-            this.reviewStatus!.textContent = this.reviewResult;
-        } catch (error) { this.controller.reportError(error); }
-    }
-    private finishReference(kind: "refresh" | "accept"): void {
-        const index = this.reviewTickets.findIndex(ticket => ticket.kind === kind);
-        if (index < 0 || !this.review) return;
-        const ticket = this.reviewTickets.splice(index, 1)[0]!;
-        try {
-            const baseline = kind === "refresh" ? this.controller.savedComparisonReference()
-                : { buffer: ticket.capture.working.buffer, version: `reference:accepted-${++this.referenceSerial}-r${ticket.capture.working.revision}` };
-            const applied = ticket.complete(baseline);
-            if (applied) this.controller.retainComparisonReference(this.review.controller.getSnapshot().baseline!);
-            this.reviewResult = `${kind} ${applied ? "applied" : "expired"}`;
-            this.reviewStatus!.textContent = this.reviewResult;
-        } catch (error) { this.controller.reportError(error); } finally { ticket.finish(); }
-    }
-    readonly beginReferenceRefresh = (): void => this.beginReference("refresh");
-    readonly finishReferenceRefresh = (): void => this.finishReference("refresh");
-    readonly beginReviewAcceptance = (): void => this.beginReference("accept");
-    readonly finishReviewAcceptance = (): void => this.finishReference("accept");
-    private composing(): boolean { return this.review?.panes.working.activity().input === "composing" === true || [...this.mounted.values()].some(value => value.editor.activity().input === "composing"); }
-    readonly beginDiscard = (): void => {
-        if (!this.review) return;
-        for (const { ticket } of this.discardTickets.splice(0)) ticket.cancel();
-        if (this.composing() || this.review.controller.getSnapshot().status !== "ready") {
-            this.reviewResult = "Finish composition and wait for the review before discarding changes."; this.reviewStatus!.textContent = this.reviewResult; return;
-        }
-        const { disabled, readOnlyReason } = this.review.panes.working.getSnapshot();
-        if (disabled || readOnlyReason) {
-            this.reviewResult = "The working source is read-only. Changes were retained."; this.reviewStatus!.textContent = this.reviewResult; return;
-        }
-        try { const ticket = this.review.controller.beginReversion(); this.discardTickets.push({ ticket, variantGeneration: this.controller.variants.state.getSnapshot().generation });
-            this.reviewResult = `Confirm discarding the captured changes against ${ticket.capture.baselineVersion}. Undo will restore them.`; this.reviewStatus!.textContent = this.reviewResult;
-        } catch (error) { this.controller.reportError(error); }
+        const working = this.controller.workspace.document(this.review.controller.view.documentId);
+        this.controller.retainComparisonReference({ buffer: working.buffer, version: "working-" + ++this.referenceSerial });
     };
-    readonly finishDiscard = (): void => {
-        const captured = this.discardTickets.shift(); if (!captured) return; const { ticket } = captured;
-        try { const applied = !this.composing() && this.controller.variants.state.getSnapshot().generation === captured.variantGeneration && ticket.complete(); this.reviewResult = applied ? "Discarded the reviewed changes as one undoable command." : "The captured review changed. Later text was retained.";
-            if (this.reviewStatus) this.reviewStatus.textContent = this.reviewResult;
-        } catch (error) { this.controller.reportError(error); } finally { ticket.finish(); }
+    readonly useSavedBaseline = (): void => {
+        if (this.review) this.controller.retainComparisonReference(this.controller.savedComparisonReference());
     };
-    readonly cancelDiscard = (): void => { for (const { ticket } of this.discardTickets.splice(0)) ticket.cancel();
-        this.reviewResult = "Discard cancelled. Working text was retained."; if (this.reviewStatus) this.reviewStatus.textContent = this.reviewResult; };
     referenceRange(from: number, to: number): string | undefined { return this.review?.controller.getSnapshot().baseline?.buffer.slice(from, to); }
     onSourceRender(id: "primary" | "secondary" | "comparison", listener: () => void): () => void {
         const editor = id === "comparison" ? this.review?.panes.working : this.mounted.get(id)?.editor;
@@ -234,9 +189,6 @@ export class ViewBindings {
         if (!review || !current) return;
         const publication = this.controller.comparisonReference.getSnapshot(), next = publication.baseline;
         if (current.buffer === next.buffer && current.version === next.version && this.referenceGeneration === publication.generation) return;
-        // A host reference publication expires older captures; the working view still owns
-        // its input, selection, provider target and pending commands on the same document.
-        for (const ticket of this.reviewTickets.splice(0)) ticket.cancel();
         try {
             if (review.controller.replaceBaseline(next)) {
                 this.reviewState = undefined;
@@ -352,9 +304,8 @@ export class ViewBindings {
                 lineEdits: comparison.progress.lineEdits },
             viewId: this.review!.panes.working.view.id, foldGeneration: this.review!.panes.working.view.folding.getSnapshot().generation, selection: this.review!.panes.working.view.getSnapshot().selection, selectionSet: this.review!.panes.working.view.getSnapshot().selectionSet,
             baseline: comparison.baseline && { version: comparison.baseline.version, epoch: comparison.baseline.epoch, length: comparison.baseline.buffer.length },
-            hunks: comparison.hunks.length, pending: this.reviewTickets.map(ticket => ({ kind: ticket.kind, revision: ticket.capture.working.revision, current: ticket.isCurrent() })),
-            result: this.reviewResult, work: this.review!.metrics(), input: this.review!.panes.working.metrics(), referenceInput: this.review!.panes.baseline.metrics(),
-            discards: this.discardTickets.map(({ ticket, variantGeneration }) => ({ revision: ticket.capture.working.revision, current: ticket.isCurrent() && this.controller.variants.state.getSnapshot().generation === variantGeneration })),
+            hunks: comparison.hunks.length,
+            work: this.review!.metrics(), input: this.review!.panes.working.metrics(), referenceInput: this.review!.panes.baseline.metrics(),
             workingViewport: this.review!.panes.working.viewport.metrics(), referenceViewport: this.review!.panes.baseline.viewport.metrics() } : null,
         views: [...this.mounted].map(([id, { editor, documentId }]) => ({ id, documentId, viewId: editor.view.id, foldGeneration: editor.view.folding.getSnapshot().generation,
             selection: editor.view.getSnapshot().selection, selectionSet: editor.view.getSnapshot().selectionSet, focused: editor.getSnapshot().focused, metrics: { ...editor.metrics(), viewport: editor.viewport.metrics() } })) }; }

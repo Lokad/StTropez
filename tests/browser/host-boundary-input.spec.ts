@@ -15,7 +15,7 @@ test(`plain ${journey} boundaries finish before immediate typing`, async ({ page
     const bodyRows = 128, rowUnits = "const unchanged = 123;\r\n".length;
     const original = "first é😀\r\n" + "const unchanged = 123;\r\n".repeat(bodyRows) + "last\r", bodyStart = original.indexOf("\n") + 1;
     await page.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]); }, original);
-    for (const name of ["Open source review", "Capture review acceptance", "Finish review acceptance"]) await page.getByRole("button", { name, exact: true }).click();
+    for (const name of ["Open source review", "Use working baseline"]) await page.getByRole("button", { name, exact: true }).click();
     await waitForReview(page);
     // Each editor journey owns its deadline; repeating all review/history waits in one body
     // exhausted the whole-test budget even while every individual operation kept progressing.

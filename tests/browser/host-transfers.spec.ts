@@ -15,7 +15,7 @@ test(`plain transfer settings and immutable Run/log inspection retain independen
     const input = p.getByRole("textbox", { name: "Primary source", exact: true }), destination = p.getByRole("textbox", { name: "Transfer destination", exact: true }), batch = p.getByRole("textbox", { name: "Transfer batch size", exact: true }), path = p.getByRole("textbox", { name: "Configuration path", exact: true });
     await expect(input).toBeVisible(); await button(p, "Open source review").click(); const original = "café😀\r\nrow two";
     await p.evaluate(text => { const f = window.hostFixture, s = f.snapshot(); f.editSource(s.source.revision, [{ from: 0, to: s.source.length, insert: text }]); }, original);
-    await button(p, "Capture review acceptance").click(); await button(p, "Finish review acceptance").click(); await waitForReview(p);
+    await button(p, "Use working baseline").click(); await waitForReview(p);
     await destination.fill(" captured.csv "); await batch.fill("1e"); await expect(button(p, "Save transfer settings")).toBeDisabled(); await batch.press("Control+s"); await button(p, "Run captured inputs").click();
     expect((await snapshot(p)).activity.pendingRuns).toBe(0); await expect(batch).toHaveValue("1e"); await button(p, "Dismiss message").click(); await batch.fill("2000"); await batch.press("Control+s");
     await expect(button(p, "Finish transfer settings save")).toBeEnabled(); const transferCapture = await p.evaluate(() => window.hostFixture.transferCapture()); expect(transferCapture?.value.destination).toBe(" captured.csv ");

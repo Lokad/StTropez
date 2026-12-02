@@ -194,7 +194,7 @@ test.describe(`plain integrated pilot commands`, () => {
     test("large backward clipboard ranges preserve CRLF, reference identity and undo-to-saved across host remount", async ({ page }) => {
         const original = "const sample = 1234567;\r\n".repeat(4000), from = 1000, to = original.length - 1000;
         await setSource(page, original); await page.getByRole("button", { name: "Open source review", exact: true }).click();
-        await page.getByRole("button", { name: "Capture review acceptance", exact: true }).click(); await page.getByRole("button", { name: "Finish review acceptance", exact: true }).click(); await ready(page);
+        await page.getByRole("button", { name: "Use working baseline", exact: true }).click(); await ready(page);
         await primary(page).focus(); await page.evaluate(({ from, to }) => { const f = window.hostFixture; if (!f.selectSource("primary", f.snapshot().source.revision, { anchor: to, head: from })) throw new Error("Selection setup failed."); }, { from, to });
         const before = await snapshot(page);
         expect(await clipboard(primary(page), "copy")).toBe(original.slice(from, to));

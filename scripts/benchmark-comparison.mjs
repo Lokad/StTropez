@@ -102,8 +102,7 @@ try {
                 text.slice(0, Math.floor(text.length / 2)) + "changed\r\n" + text.slice(Math.floor(text.length / 2));
         await harness.page.evaluate((text) => {
             window.comparisonFixture.setText(text);
-            window.comparisonFixture.begin("accept");
-            window.comparisonFixture.finish("accept");
+            window.comparisonFixture.replaceBaseline("working");
         }, text);
         await harness.page.waitForFunction(() => window.comparisonFixture.snapshot().status === "ready");
         const warmup = id === "single-line" ? 0 : 2,

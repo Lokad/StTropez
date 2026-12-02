@@ -68,7 +68,7 @@ test.describe(`plain save-conflict pilot`, () => {
         expect((await page.evaluate(() => window.hostFixture.snapshot())).source.dirty).toBe(true);
         await primary.press("Control+a"); await primary.pressSequentially("start local");
         expect((await page.evaluate(() => window.hostFixture.snapshot())).source.dirty).toBe(false);
-        await button("Capture review acceptance").click(); await button("Finish review acceptance").click();
+        await button("Use working baseline").click();
         await page.evaluate(() => window.hostFixture.dispose());
     });
 

@@ -14,13 +14,11 @@ test(`react review typing retains unchanged labels and controls while new refere
     await expect(input).toBeVisible();
     await page.getByRole("button", { name: "Open source review", exact: true }).click(); await waitForReview(page);
     await page.evaluate(text => { const f = window.hostFixture, state = f.snapshot(); f.editSource(state.source.revision, [{ from: 0, to: state.source.length, insert: text }]); }, original);
-    await page.getByRole("button", { name: "Capture review acceptance", exact: true }).click();
-    await page.getByRole("button", { name: "Finish review acceptance", exact: true }).click(); await waitForReview(page);
+    await page.getByRole("button", { name: "Use working baseline", exact: true }).click(); await waitForReview(page);
     await page.getByRole("button", { name: "Save source", exact: true }).click();
     await expect.poll(async () => (await snapshot(page)).pendingSaves.length).toBe(1); await page.evaluate(() => window.hostFixture.finishSave());
     await expect.poll(async () => (await snapshot(page)).pendingCommands).toBe(0);
-    await page.getByRole("button", { name: "Capture reference refresh", exact: true }).click();
-    await page.getByRole("button", { name: "Finish reference refresh", exact: true }).click(); await waitForReview(page);
+    await page.getByRole("button", { name: "Use saved baseline", exact: true }).click(); await waitForReview(page);
     const reference = page.getByRole("heading", { name: "Baseline · reference:saved-v1", exact: true }); await expect(reference).toBeVisible();
     expect((await snapshot(page)).bindings.comparison!.referenceIsWorkingBuffer).toBe(false);
     await input.press("Control+Home"); for (let i = 0; i < 8; i++) await input.press("ArrowRight");
@@ -53,8 +51,7 @@ test(`react review typing retains unchanged labels and controls while new refere
     await page.getByRole("button", { name: "Save source", exact: true }).click();
     await expect.poll(async () => (await snapshot(page)).pendingSaves.length).toBe(1); await page.evaluate(() => window.hostFixture.finishSave());
     await expect.poll(async () => (await snapshot(page)).pendingCommands).toBe(0);
-    await page.getByRole("button", { name: "Capture reference refresh", exact: true }).click();
-    await page.getByRole("button", { name: "Finish reference refresh", exact: true }).click(); await waitForReview(page);
+    await page.getByRole("button", { name: "Use saved baseline", exact: true }).click(); await waitForReview(page);
     await expect(page.getByRole("heading", { name: "Baseline · reference:saved-v2", exact: true })).toBeVisible();
     expect((await snapshot(page)).source.dirty).toBe(false); expect((await snapshot(page)).bindings.comparison!.hunks).toBe(0);
     await page.evaluate(() => window.hostFixture.dispose());

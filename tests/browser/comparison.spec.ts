@@ -55,7 +55,7 @@ test("shared commands keep the initiating pane through focus changes and expire 
     await page.evaluate(() => {
         const { controller } = window.comparisonFixture.review;
         const buffer = controller.getSnapshot().baseline!.buffer;
-        controller.beginRefresh().complete({ buffer, version: "second" });
+        controller.replaceBaseline({ buffer, version: "second" });
     });
     await reference.press("Control+j");
     await expect(field).toHaveValue("WR");
@@ -106,7 +106,7 @@ for (const custom of [false, true]) test(`${custom ? "host" : "built-in"} review
     if (custom) { await page.goto("/comparison/?controls=host"); await ready(page); }
     const base = "top\nold 1\nkeep A\nold 2\nkeep B\nold 3\nend", work = base.replaceAll("old", "new");
     await page.evaluate(({ base, work }) => {
-        const f = window.comparisonFixture; f.setText(base); f.begin("accept"); f.finish("accept"); f.setText(work);
+        const f = window.comparisonFixture; f.setText(base); f.replaceBaseline("working"); f.setText(work);
     }, { base, work }); await ready(page);
     const working = page.getByRole("textbox", { name: "Comparison working source", exact: true });
     const reference = page.getByRole("textbox", { name: "Comparison baseline source", exact: true });
@@ -127,8 +127,7 @@ for (const custom of [false, true]) test(`${custom ? "host" : "built-in"} review
     await page.mouse.down();
     await page.evaluate(() => {
         const controller = window.comparisonFixture.review.controller, baseline = controller.getSnapshot().baseline!;
-        const refresh = controller.beginRefresh(); try { refresh.complete({ buffer: baseline.buffer, version: "refreshed" }); }
-        finally { refresh.finish(); }
+        controller.replaceBaseline({ buffer: baseline.buffer, version: "refreshed" });
     }); await ready(page);
     await expect(status).toContainText(/change 2 of 3/i); await expect(restore).toBeEnabled();
     await page.mouse.up(); await ready(page);
@@ -168,7 +167,7 @@ test("paired rows highlight their own changed text and restore together", async 
     const base = ["price 12, qty 2", "read 😀 now", "name=end", long + "A", "end"].join("\r\n");
     const work = base.replace("12", "15").replace("😀", "😁").replace("name=", "name=x").replace("A\r", "B\r");
     await page.evaluate(({ base, work }) => {
-        const f = window.comparisonFixture; f.setText(base); f.begin("accept"); f.finish("accept"); f.setText(work);
+        const f = window.comparisonFixture; f.setText(base); f.replaceBaseline("working"); f.setText(work);
     }, { base, work }); await ready(page);
     const sections = page.locator(".st-comparison-panes > section"), baseline = sections.first(), working = sections.last();
     await expect(baseline.locator(".st-comparison-removed")).toHaveText(["2", "😀"]);
@@ -220,7 +219,7 @@ test("forced colors distinguish changed rows, characters, empty changes and the 
     test.skip(!await page.evaluate(() => matchMedia("(forced-colors: active)").matches), "Engine does not emulate forced colors");
     await page.evaluate(() => {
         const f = window.comparisonFixture;
-        f.setText("value = 1;\nkeep\nlast"); f.begin("accept"); f.finish("accept"); f.setText("value = 9;\nkeep\nextra\nlast");
+        f.setText("value = 1;\nkeep\nlast"); f.replaceBaseline("working"); f.setText("value = 9;\nkeep\nextra\nlast");
         f.review.setRowsAligned(true); f.review.panes.working.configure({ highlightCurrentLine: true });
         f.select({ anchor: 0, head: 0 }); f.focus();
     }); await ready(page);
@@ -256,7 +255,7 @@ test("forced colors distinguish changed rows, characters, empty changes and the 
 test("a column drag released in comparison padding ends on the last source row crossed", async ({ page }) => {
     await page.evaluate(() => {
         const f = window.comparisonFixture;
-        f.setText("a12\nb12\nc12\nd12"); f.begin("accept"); f.finish("accept");
+        f.setText("a12\nb12\nc12\nd12"); f.replaceBaseline("working");
         f.setText("a12\nb12\nextra\nc12\nd12");
         f.review.setRowsAligned(true);
     }); await ready(page);
@@ -291,7 +290,7 @@ test("a one-sided change marks the empty range without tinting its unchanged nei
     const inserted = prefix + "🙂";
     const original = "first\nmiddle\nlast\n" + tail;
     await page.evaluate(text => {
-        const f = window.comparisonFixture; f.setText(text); f.begin("accept"); f.finish("accept");
+        const f = window.comparisonFixture; f.setText(text); f.replaceBaseline("working");
         for (const pane of Object.values(f.review.panes)) pane.configure({ minimap: true });
     }, original);
     const sections = page.locator(".st-comparison-panes > section");
@@ -335,7 +334,7 @@ test("a one-sided change marks the empty range without tinting its unchanged nei
         expect(await page.evaluate(length => window.comparisonFixture.range(0, length), working.length)).toBe(working);
     }
     await page.evaluate(() => {
-        const f = window.comparisonFixture; f.setText("first\r\nlast"); f.begin("accept"); f.finish("accept"); f.setText("first\rX\nlast");
+        const f = window.comparisonFixture; f.setText("first\r\nlast"); f.replaceBaseline("working"); f.setText("first\rX\nlast");
     }); await ready(page);
     const edge = sections.first().locator('.st-viewport-row[data-line="0"] .st-comparison-anchor');
     expect(await edge.evaluate(marker => {
@@ -353,7 +352,7 @@ test("the two saved revisions stay read-only while navigating their changes", as
     await page.getByRole("button", { name: "Next change" }).click();
     await expect(page.locator(".st-comparison-controls output")).toContainText("Change 1 of");
     await expect(page.getByRole("button", { name: "Use baseline", exact: true })).toBeDisabled();
-    await expect(page.getByRole("button", { name: "Capture working acceptance" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Use working baseline" })).toHaveCount(0);
     const state = await page.evaluate(() => window.comparisonFixture.snapshot());
     expect(state.baseline?.version).toBe("saved-1");
     expect(state.working.metadata.serverVersion).toBe("saved-2");
@@ -390,7 +389,7 @@ test("paired navigation exposes exact whitespace and reverts one hunk through sh
     expect(await page.evaluate(() => window.comparisonFixture.range(0, 24))).toContain("Working");
     await page.evaluate(() => window.comparisonFixture.setText("a\nb\n")); await ready(page);
     const revision = await page.evaluate(() => {
-        const f = window.comparisonFixture; f.begin("accept"); f.finish("accept"); f.select({ anchor: 4, head: 0 }); f.focus();
+        const f = window.comparisonFixture; f.replaceBaseline("working"); f.select({ anchor: 4, head: 0 }); f.focus();
         return f.snapshot().working.revision;
     });
     await page.getByRole("textbox", { name: "Comparison working source" }).evaluate(input => {
@@ -408,13 +407,12 @@ test("paired navigation exposes exact whitespace and reverts one hunk through sh
     expect(await page.locator(".st-comparison-line-working").count()).toBeGreaterThan(0);
 });
 
-test("acceptance captures a revision while later keyboard input, focus and history survive", async ({ page }) => {
+test("a replacement baseline preserves focus and later input history", async ({ page }) => {
     const identity = await page.evaluate(() => { const s = window.comparisonFixture.snapshot(); window.comparisonFixture.select({ anchor: s.working.length, head: s.working.length }); window.comparisonFixture.focus(); return s; });
     await page.keyboard.type("before"); await ready(page);
-    await page.evaluate(() => window.comparisonFixture.begin("accept"));
+    await page.evaluate(() => window.comparisonFixture.replaceBaseline("working"));
     const captured = await page.evaluate(() => window.comparisonFixture.snapshot());
     await page.keyboard.type("after"); await ready(page);
-    await page.evaluate(() => window.comparisonFixture.finish("accept")); await ready(page);
     const final = await page.evaluate(() => window.comparisonFixture.snapshot());
     expect(final.baseline!.length).toBe(captured.working.length); expect(final.working.length).toBe(captured.working.length + 5);
     expect(final.working.id).toBe(identity.working.id); expect(final.viewId).toBe(identity.viewId);
@@ -425,14 +423,13 @@ test("acceptance captures a revision while later keyboard input, focus and histo
     expect((await page.evaluate(() => window.comparisonFixture.snapshot())).working.length).toBe(identity.working.length);
 });
 
-test("out-of-order refresh rejects old results and never replaces the mounted working editor", async ({ page }) => {
+test("replacing the baseline retains the mounted working editor", async ({ page }) => {
     await page.getByRole("textbox", { name: "Comparison working source", exact: true }).evaluate(input => { input.dataset.retained = "yes"; });
-    const before = await page.evaluate(() => { const s = window.comparisonFixture.snapshot(); window.comparisonFixture.begin("refresh"); window.comparisonFixture.begin("refresh"); return s; });
-    expect(await page.evaluate(() => window.comparisonFixture.finish("refresh", true))).toBe(true); await ready(page);
-    const fresh = await page.evaluate(() => window.comparisonFixture.snapshot());
-    expect(await page.evaluate(() => window.comparisonFixture.finish("refresh"))).toBe(false); await ready(page);
+    const before = await page.evaluate(() => window.comparisonFixture.snapshot());
+    expect(await page.evaluate(() => window.comparisonFixture.replaceBaseline("refresh"))).toBe(true);
+    await ready(page);
     const after = await page.evaluate(() => window.comparisonFixture.snapshot());
-    expect(after.baseline).toEqual(fresh.baseline); expect(after.working).toEqual(before.working); expect(after.viewId).toBe(before.viewId);
+    expect(after.baseline!.version).not.toBe(before.baseline!.version); expect(after.working).toEqual(before.working); expect(after.viewId).toBe(before.viewId);
     await expect(page.getByRole("textbox", { name: "Comparison working source", exact: true })).toHaveAttribute("data-retained", "yes");
     expect(after.diagnostics).toMatchObject({ documents: 2, views: 2, leases: 3 });
 });
@@ -494,7 +491,7 @@ test("custom host controls observe captured selection, alignment, authority and 
     await expect(later).toBeFocused();
     const beforeRefresh = await page.evaluateHandle(() => window.comparisonFixture.review.hunkAt(0)!);
     expect(await page.evaluate(() => {
-        const f = window.comparisonFixture; f.begin("refresh"); f.finish("refresh");
+        const f = window.comparisonFixture; f.replaceBaseline("refresh");
         return f.review.getSnapshot().selectedHunk === null;
     })).toBe(true); await ready(page);
     expect(await beforeRefresh.evaluate(hunk => hunk.select())).toBe(false);
@@ -520,21 +517,17 @@ test("custom host controls observe captured selection, alignment, authority and 
     await expect(controls).toHaveCount(0);
 });
 
-test("a remounted comparison rejects both baseline replies captured by its predecessor", async ({ page }) => {
+test("a remounted comparison isolates its baseline from calls on its predecessor", async ({ page }) => {
     const result = await page.evaluate(() => {
         const fixture = window.comparisonFixture;
         const previous = fixture.review.controller;
-        const refresh = previous.beginRefresh();
-        const accept = previous.beginAcceptance();
         fixture.dispose();
         const replacement = fixture.mount();
         try {
-            const late = { buffer: refresh.capture.working.buffer, version: "obsolete" };
-            return { refresh: refresh.complete(late), acceptance: accept.complete(late),
-                baseline: replacement.controller.getSnapshot().baseline?.version };
+            return { applied: previous.replaceBaseline("saved"), baseline: replacement.controller.getSnapshot().baseline?.version };
         } finally { replacement.dispose(); }
     });
-    expect(result).toEqual({ refresh: false, acceptance: false, baseline: "reference-1" });
+    expect(result).toEqual({ applied: false, baseline: "reference-1" });
     const state = await page.evaluate(() => window.comparisonFixture.snapshot());
     expect(state.status).toBe("disposed");
     expect(state.reference).toMatchObject({ disposed: true, revision: null, rows: 0 });
@@ -550,7 +543,7 @@ for (const kind of ["long", "unique", "unbalanced"] as const)
             let working = many ? text.replace(/^row (\d+)$/gm, (line, n: string) => Number(n) % 10 === 0 ? "changed " + n : line) : text.replace("unchanged", "modified") + "tail";
             if (kind === "unbalanced") working = working.replaceAll("row 11\n", "row 11\nrow 11\n");
             const at = kind === "unbalanced" ? working.indexOf("changed ", Math.floor(working.length / 2)) + 3 : working.length;
-            const f = window.comparisonFixture; f.setText(text); f.begin("accept"); f.finish("accept"); f.setText(working);
+            const f = window.comparisonFixture; f.setText(text); f.replaceBaseline("working"); f.setText(working);
             f.select({ anchor: at, head: at }); f.focus(); return { length: working.length, at };
         }, kind);
         if (kind === "unbalanced") await ready(page); // Retain the completed review before editing an unmatched row.

@@ -23,7 +23,7 @@ async function mount(page: Page, host: string, text: string): Promise<void> {
      await page.goto(`/hosts/${host}/`);
     await page.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]); }, text);
     await page.getByRole("button", { name: "Open source review", exact: true }).click(); await ready(page);
-    for (const name of ["Capture review acceptance", "Finish review acceptance"]) await page.getByRole("button", { name, exact: true }).click();
+    await page.getByRole("button", { name: "Use working baseline", exact: true }).click();
     await ready(page); await input(page).evaluate(n => n.focus({ preventScroll: true }));
 }
 function replace(text: string, ranges: readonly Selection[], insert: string): { text: string; ranges: Selection[] } {

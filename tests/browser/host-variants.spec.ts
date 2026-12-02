@@ -10,11 +10,11 @@ async function exact(page: Page, value: string, reference = false): Promise<void
 async function mount(page: Page, host: string, text: string): Promise<void> {
      await page.goto(`/hosts/${host}/`);
     await page.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]); }, text);
-    await click(page, "Open source review"); await ready(page); await click(page, "Capture review acceptance"); await click(page, "Finish review acceptance"); await ready(page);
+    await click(page, "Open source review"); await ready(page); await click(page, "Use working baseline"); await ready(page);
 }
 async function append(page: Page, text: string): Promise<void> { await input(page).press("Control+End"); await ready(page); await page.keyboard.insertText(text); await ready(page); }
 
-test(`plain selected versions, discard and saved history stay independent of working Save and Run`, async ({ page }) => {
+test(`plain selected versions, hunk restore and saved history stay independent of working Save and Run`, async ({ page }) => {
     test.setTimeout(120000);
     const original = "base alpha\r\nstable beta\r\nlast 😀";
     await mount(page, "plain", original); const initial = await snapshot(page), sourceId = initial.source.id;
@@ -26,12 +26,10 @@ test(`plain selected versions, discard and saved history stay independent of wor
     await click(page, "Keep draft version"); await append(page, " human"); await version(page, "draft"); expect((await snapshot(page)).variants.status).toBe("loading");
     await append(page, " later"); await click(page, "Finish version load"); await ready(page); const changed = original + " human later";
     await exact(page, changed); await exact(page, original, true); expect((await snapshot(page)).source.serverVersion).toBe("v0");
-    const beforeDiscard = await snapshot(page); await click(page, "Discard reviewed changes"); expect((await snapshot(page)).bindings.comparison!.discards).toHaveLength(1);
-    await click(page, "Confirm reviewed discard"); await ready(page); await exact(page, original);
-    expect((await snapshot(page)).history.undoDepth).toBe(beforeDiscard.history.undoDepth + 1); expect((await snapshot(page)).source.dirty).toBe(true);
-    await input(page, "Secondary source").press("Control+z"); await ready(page); await exact(page, changed);
-    expect((await snapshot(page)).bindings.comparison!.selectionSet).toEqual(beforeDiscard.bindings.comparison!.selectionSet);
-    await input(page, "Comparison working source").press("Control+Shift+z"); await ready(page); await exact(page, original);
+    await click(page, "Next change");
+    await click(page, "Use baseline");
+    await ready(page);
+    await exact(page, original);
     await input(page).press("Control+s"); await expect.poll(async () => (await snapshot(page)).pendingSaves.length).toBe(1);
     await append(page, " after save"); await click(page, "Finish save"); await expect.poll(async () => (await snapshot(page)).source.serverVersion).toBe("v1"); await ready(page);
     expect((await snapshot(page)).source.dirty).toBe(true); await input(page, "Secondary source").press("Control+z"); await ready(page); await exact(page, original); expect((await snapshot(page)).source.dirty).toBe(false);
@@ -55,32 +53,18 @@ test(`plain selected versions, discard and saved history stay independent of wor
     await page.evaluate(() => window.hostFixture.dispose());
 });
 
-test(`plain stale version loads and discard confirmations preserve later typing, stale proposals and composition`, async ({ page }) => {
+test(`plain stale version loads and proposals preserve later typing`, async ({ page }) => {
     test.setTimeout(90000); const original = "human source\r\nkept"; await mount(page, "plain", original); await click(page, "Keep draft version");
     await page.evaluate(() => window.hostFixture.externalWrite("remote")); await version(page, "server");
     await click(page, "Replace primary panel"); await click(page, "Reopen primary source"); await ready(page); const baseline = (await snapshot(page)).bindings.comparison!.baseline;
     await click(page, "Finish version load"); await ready(page); expect((await snapshot(page)).variants.status).toBe("expired"); expect((await snapshot(page)).bindings.comparison!.baseline).toEqual(baseline); await exact(page, original);
     await version(page, "draft"); await version(page, "server"); await click(page, "Finish version load"); expect((await snapshot(page)).variants.status).toBe("loading");
     await click(page, "Finish version load"); await ready(page); await exact(page, "remote", true);
-    await click(page, "Discard reviewed changes"); await append(page, " later"); const later = original + " later", before = await snapshot(page);
-    await click(page, "Confirm reviewed discard"); await ready(page); await exact(page, later); expect((await snapshot(page)).history).toEqual(before.history);
-    await click(page, "Discard reviewed changes"); await version(page, "saved"); await click(page, "Cancel version load"); await click(page, "Confirm reviewed discard"); await ready(page); await exact(page, later);
-    await click(page, "Discard reviewed changes"); await version(page, "server"); await click(page, "Preview proposal");
-    await append(page, " human"); const corrected = later + " human"; await click(page, "Apply proposal"); await click(page, "Finish version load"); await click(page, "Confirm reviewed discard"); await ready(page); await exact(page, corrected);
+    await append(page, " later"); const later = original + " later";
+    await version(page, "server"); await click(page, "Preview proposal");
+    await append(page, " human"); const corrected = later + " human";
+    await click(page, "Apply proposal"); await click(page, "Finish version load"); await ready(page); await exact(page, corrected);
     await click(page, "Preview proposal"); await click(page, "Apply proposal"); await ready(page);
     await exact(page, "agent proposal"); await input(page, "Secondary source").press("Control+z"); await ready(page); await exact(page, corrected);
-    await input(page).press("Control+End"); await ready(page);
-    await input(page).evaluate(node => {
-        if (!(node instanceof HTMLTextAreaElement)) throw new Error("Expected the bounded native input.");
-        node.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true, data: "" }));
-        node.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, cancelable: true, inputType: "insertCompositionText", data: "é", isComposing: true }));
-        node.setRangeText("é", node.selectionStart, node.selectionEnd, "end"); node.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertCompositionText", data: "é", isComposing: true }));
-    });
-    await click(page, "Discard reviewed changes"); expect((await snapshot(page)).bindings.comparison!.discards).toHaveLength(0); await exact(page, corrected);
-    await input(page).evaluate(node => node.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "é" }))); await ready(page); await exact(page, corrected + "é");
-    await click(page, "Discard reviewed changes"); await page.evaluate(() => { window.hostFixture.setSourceReadOnly(true); window.hostFixture.setSourceReadOnly(false); });
-    await click(page, "Confirm reviewed discard"); await ready(page); await exact(page, corrected + "é");
-    await click(page, "Discard reviewed changes"); await page.evaluate(() => { window.hostFixture.unmount(); window.hostFixture.mount(); }); await ready(page);
-    await click(page, "Confirm reviewed discard"); await ready(page); await exact(page, corrected + "é");
     await page.evaluate(() => window.hostFixture.dispose());
 });

@@ -102,7 +102,7 @@ for (const backward of [false, true]) test(`plain ${backward ? "backward" : "for
             await page.keyboard.press("Control+Shift+z"); await exact(page, edited); expect((await snapshot(page)).source.dirty).toBe(true);
 
             await activate(page, "Open source review"); await waitForViews(page);
-            await activate(page, "Capture review acceptance"); await activate(page, "Finish review acceptance"); await waitForViews(page);
+            await activate(page, "Use working baseline"); await waitForViews(page);
             const accepted = await snapshot(page); expect(accepted.bindings.comparison?.referenceIsWorkingBuffer).toBe(true);
             expect(accepted.bindings.comparison?.hunks).toBe(0); const baseline = accepted.bindings.comparison!.baseline!.version;
             await keyboardFocus(page, primary(page)); await page.keyboard.press("Control+End"); await page.keyboard.type("q"); await waitForViews(page);

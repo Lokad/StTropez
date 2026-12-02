@@ -22,7 +22,7 @@ test(`plain linked review scroll preserves captured rows, selections, history, r
     const rows = Array.from({ length: 900 }, (_, i) => `row ${i.toString().padStart(6, "0")}: café😀;ok;\r\n`); rows[9] = "long " + "x".repeat(1000) + "\r\n";
     const raw = rows.join(""), offset = (line: number) => rows.slice(0, line).join("").length;
     await p.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]); }, raw);
-    for (const name of ["Open source review", "Capture review acceptance", "Finish review acceptance"]) { await button(p, name).click(); await waitForReview(p); }
+    for (const name of ["Open source review", "Use working baseline"]) { await button(p, name).click(); await waitForReview(p); }
     const edits = [{ from: offset(20) + 4, to: offset(20) + 4, insert: "XYZ" }, { from: offset(80), to: offset(80), insert: "inserted\r\n".repeat(5) }, { from: offset(140), to: offset(147), insert: "" }];
     let working = raw; for (const edit of edits.slice().reverse()) working = working.slice(0, edit.from) + edit.insert + working.slice(edit.to);
     await p.evaluate(edits => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, edits); }, edits); await waitForReview(p);
@@ -78,8 +78,7 @@ test(`plain linked review scroll preserves captured rows, selections, history, r
     await p.getByRole("textbox", { name: "Secondary source", exact: true }).press("Control+z"); await waitForReview(p); await exact(p, working);
     await input.press("Control+Shift+z"); await waitForReview(p); await exact(p, working + "H");
     await input.press("Control+s"); await button(p, "Finish save").click(); await waitForReview(p); const saved = await snapshot(p); expect(saved.source.dirty).toBe(false);
-    await button(p, "Capture review acceptance").click();
-    await p.locator(".st-comparison-panes .st-viewport").first().evaluate(node => { node.scrollTop = 3000; node.dispatchEvent(new Event("scroll")); const buttons = [...node.ownerDocument.querySelectorAll<HTMLButtonElement>("button")]; buttons.find(b => b.textContent === "Finish review acceptance")!.click(); });
+    await p.locator(".st-comparison-panes .st-viewport").first().evaluate(node => { node.scrollTop = 3000; node.dispatchEvent(new Event("scroll")); const buttons = [...node.ownerDocument.querySelectorAll<HTMLButtonElement>("button")]; buttons.find(b => b.textContent === "Use working baseline")!.click(); });
     await waitForReview(p); c = (await snapshot(p)).bindings.comparison!; expect(c.referenceIsWorkingBuffer).toBe(true); expect(c.workingViewport.scrollTop).toBeCloseTo(c.referenceViewport!.scrollTop, 0);
     expect(c.workingViewport.rows).toBeLessThan(100); expect(c.referenceViewport!.rows).toBeLessThan(100);
     const disposed = await p.locator(".st-comparison-panes .st-viewport").last().evaluate(async node => { node.scrollTop = 5000; node.dispatchEvent(new Event("scroll")); await window.hostFixture.dispose(); return window.hostFixture.snapshot(); });

@@ -48,22 +48,20 @@ test("scene identity ignores modal/review traffic while readiness and captured t
 test("review presentation pins captured versions across catalogue replacement and uses the supplied reference", () => {
     const chosen: string[] = [];
     const variants: Parameters<typeof variantPanelModel>[0] = { review: id => { chosen.push(id); return true; }, keepDraft: noop, finishNext: () => false, failNext: noop, cancel: noop };
-    const bindings = { beginDiscard: noop, finishDiscard: noop, cancelDiscard: noop };
     const captured = Object.freeze({ id: "server", kind: "server" as const, label: "Server version", version: "remote-1" });
     const state: VariantReviewSnapshot = { generation: 1, choices: [captured], selected: null, requested: captured, status: "loading", pending: 1, message: "Loading" };
     const reference = { generation: 3, baseline: { version: "old-reference", buffer: TextBuffer.from("old") } };
-    const first = variantPanelModel(variants, bindings, state, reference);
-    const newer = variantPanelModel(variants, bindings, { ...state, choices: [{ ...captured, version: "remote-2" }] }, reference);
+    const first = variantPanelModel(variants, state, reference);
+    const newer = variantPanelModel(variants, { ...state, choices: [{ ...captured, version: "remote-2" }] }, reference);
     assert.equal(first.value, "server"); assert.equal(newer.value, "__captured"); assert.match(newer.captured.label, /remote-1/);
     assert.equal(newer.choices[0]!.key, first.choices[0]!.key); assert.match(newer.choices[0]!.label, /remote-2/);
     newer.choose(""); newer.choose("__captured"); newer.choose("missing"); assert.deepEqual(chosen, []);
     newer.choose("server"); assert.deepEqual(chosen, ["server"]);
-    const completed = variantPanelModel(variants, bindings, { ...state, requested: null, selected: captured, pending: 0, status: "ready" },
+    const completed = variantPanelModel(variants, { ...state, requested: null, selected: captured, pending: 0, status: "ready" },
         { ...reference, baseline: { ...reference.baseline, version: "remote-1" } });
     assert.match(first.status.text, /old-reference/); assert.match(completed.status.text, /remote-1/);
     assert.equal(first.actions.find(action => action.label === "Finish version load")!.disabled, false);
     assert.equal(completed.actions.find(action => action.label === "Finish version load")!.disabled, true);
-    assert.equal(completed.actions.find(action => action.label === "Confirm reviewed discard")!.invoke, bindings.finishDiscard);
 });
 
 test("domain annotation callbacks retain session and revision when another view reuses the annotation ID", () => {

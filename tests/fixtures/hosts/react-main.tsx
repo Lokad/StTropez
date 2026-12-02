@@ -126,7 +126,7 @@ function SourceReview() {
         ? <section className="host-review" aria-label="Source review surface"><ReviewVersions /><div key={model.reviewKey} ref={bindings.comparison} /></section> : null;
 }
 function ReviewVersions() {
-    const model = variantPanelModel(controller.variants, bindings, useObserved(controller.variants.state), useObserved(controller.comparisonReference));
+    const model = variantPanelModel(controller.variants, useObserved(controller.variants.state), useObserved(controller.comparisonReference));
     return <div><label>{model.label} <select aria-label={model.label} value={model.value} onChange={event => model.choose(event.currentTarget.value)}>
         <option value="">{model.empty}</option><option value={model.captured.key} disabled hidden={model.captured.hidden}>{model.captured.label}</option>
         {model.choices.map(choice => <option key={choice.key} value={choice.key}>{choice.label}</option>)}

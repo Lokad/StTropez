@@ -1,9 +1,7 @@
 import type { HostController } from "./controller.ts";
-import type { ViewBindings } from "./bindings.ts";
 import type { VariantReviewSnapshot } from "./variants.ts";
 
 export function variantPanelModel(variants: Pick<HostController["variants"], "review" | "keepDraft" | "finishNext" | "failNext" | "cancel">,
-    bindings: Pick<ViewBindings, "beginDiscard" | "finishDiscard" | "cancelDiscard">,
     state: VariantReviewSnapshot, reference: ReturnType<HostController["comparisonReference"]["getSnapshot"]>) {
     const selected = state.requested ?? state.selected;
     const pinned = selected !== null && !state.choices.some(choice => choice.id === selected.id && choice.version === selected.version);
@@ -19,16 +17,13 @@ export function variantPanelModel(variants: Pick<HostController["variants"], "re
             { label: "Finish version load", invoke: variants.finishNext, disabled: state.pending === 0 },
             { label: "Fail version load", invoke: variants.failNext, disabled: state.pending === 0 },
             { label: "Cancel version load", invoke: variants.cancel, disabled: state.pending === 0 },
-            { label: "Discard reviewed changes", invoke: bindings.beginDiscard, disabled: false },
-            { label: "Confirm reviewed discard", invoke: bindings.finishDiscard, disabled: false },
-            { label: "Cancel reviewed discard", invoke: bindings.cancelDiscard, disabled: false },
         ],
     };
 }
 
-export function mountVariantPanel(host: HTMLElement, controller: HostController, bindings: ViewBindings): () => void {
+export function mountVariantPanel(host: HTMLElement, controller: HostController): () => void {
     const owner = host.ownerDocument, listeners = new AbortController(), label = owner.createElement("label"), select = owner.createElement("select"), status = owner.createElement("output");
-    const read = () => variantPanelModel(controller.variants, bindings, controller.variants.state.getSnapshot(), controller.comparisonReference.getSnapshot());
+    const read = () => variantPanelModel(controller.variants, controller.variants.state.getSnapshot(), controller.comparisonReference.getSnapshot());
     let model = read();
     const empty = owner.createElement("option"), captured = owner.createElement("option"); empty.value = ""; empty.textContent = model.empty;
     captured.value = model.captured.key; captured.disabled = true; select.append(empty, captured);

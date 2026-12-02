@@ -71,39 +71,7 @@ Bind a row to `hunkAt(index)`. `select()` unfolds both sides. `revert()` restore
 places the working caret at its start. Invalid indices and pending diffs yield no handle. Editing either
 side or closing expires it. Commands check composition, and revert requires write access.
 
-| Ticket | When to use it |
-| --- | --- |
-| `replaceBaseline(baseline)` | Install an external baseline you already have. |
-| `beginRefresh()` | Before fetching an external baseline. Complete with its buffer and version. |
-| `beginAcceptance()` | Complete with the captured working buffer and a version. Later edits remain visible. |
-| `beginReversion()` | Before confirming reversion of all reviewed hunks in one transaction. |
-
-```ts
-import type { ComparisonBaseline, ComparisonCapture, ComparisonController } from "sttropez";
-
-export async function refreshBaseline(
-    controller: ComparisonController,
-    load: (capture: ComparisonCapture) => Promise<ComparisonBaseline>
-): Promise<boolean> {
-    const ticket = controller.beginRefresh();
-    try {
-        return ticket.complete(await load(ticket.capture));
-    } finally {
-        ticket.finish();
-    }
-}
-```
-
-New refreshes supersede refreshes, acceptances supersede acceptances, and a new baseline epoch expires older
-tickets. Acceptance checks edit permission at capture and completion. Refresh and acceptance leave
-persistence, dirty state and Undo alone.
-
-Reversion captures both versions, generation, working selections and edit authority. Renew confirmation if
-any change, including withdrawal and restoration of edit permission. A new baseline request or target replacement also
-expires it. Empty reversion adds no history.
-
-Unavailable capture can throw. Stale completion returns `false`. Complete, cancel or `finish()` each ticket.
-`finish()` is idempotent. Cancel host fetches separately.
+When an asynchronous baseline arrives, check that it belongs to the intended review before calling `replaceBaseline`. Replacing the baseline preserves working text and history.
 
 ### Baseline views and decoration
 
@@ -151,7 +119,6 @@ recompute. Alignment waits for input and gestures to settle. A ready diff can pr
 
 ## Host responsibilities
 
-Retain the baseline. Target Save and Run at the working resource regardless of focus. Finish tickets and
-dispose the comparison before releasing retained views.
+Retain the baseline. Target Save and Run at the working resource regardless of focus. Dispose the comparison before releasing retained views.
 
 The host supplies three-way merging and conflict resolution. [Review support](README.md#support-matrix)

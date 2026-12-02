@@ -31,7 +31,7 @@ async function mount(page: Page, text: string): Promise<void> {
         fixture.editSource(state.source.revision, [{ from: 0, to: state.source.length, insert: text }]);
     }, text);
     await button(page, "Open source review").click(); await waitForReview(page);
-    await button(page, "Capture review acceptance").click(); await button(page, "Finish review acceptance").click(); await waitForReview(page);
+    await button(page, "Use working baseline").click(); await waitForReview(page);
     await button(page, "Save source").click(); await expect.poll(async () => (await snapshot(page)).pendingSaves.length).toBe(1);
     await page.evaluate(() => {
         const listeners = new AbortController(), records: ClipboardRecord[] = [];

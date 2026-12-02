@@ -23,7 +23,7 @@ async function begin(page: Page, host: string, axis: Axis, sign: -1 | 1) {
     await page.getByRole("button", { name: "Open source review", exact: true }).click(); await waitForReview(page);
     await page.getByRole("button", { name: "Save source", exact: true }).click(); await expect.poll(async () => (await snapshot(page)).pendingSaves.length).toBe(1);
     await page.evaluate(() => window.hostFixture.finishSave()); await expect.poll(async () => (await snapshot(page)).source.serverVersion).toBe("v1");
-    await page.getByRole("button", { name: "Capture reference refresh", exact: true }).click(); await page.getByRole("button", { name: "Finish reference refresh", exact: true }).click(); await waitForReview(page);
+    await page.getByRole("button", { name: "Use saved baseline", exact: true }).click(); await waitForReview(page);
     await input(page).press("Control+Home");
     if (axis === "x" || sign < 0) {
         await page.evaluate(offset => { const f = window.hostFixture; f.selectSource("primary", f.snapshot().source.revision, { anchor: offset, head: offset }); }, axis === "x" ? 24000 : 500 * (line.length + 2));
