@@ -128,7 +128,7 @@ const mounts: Mounts = {
                     && features.codeActions?.getSnapshot().choices.some(choice => choice.disabled === null);
                 if (hasFix && features.codeActions && editor.commands.get("code-actions.show")?.enabled) {
                     actions.push({ label: "Code actions", run() {
-                        if (!inSelection && editor.reveal({ from: point.offset, to: point.offset, revision: point.revision },
+                        if (!inSelection && editor.reveal({ from: point.offset, revision: point.revision },
                             { select: true }).status !== "done") return;
                         editor.commands.run("code-actions.show");
                     } });
@@ -204,7 +204,7 @@ export function attachEditorLanguage(editor: TextEditor, provider: LspWorkspace,
             atCaret("links.open", "Open link", at => linkAction(features, options.linkPolicy, at)?.open);
         }
         if (features.colors && options.colors !== false && options.colors?.control !== false) atCaret("colors.edit", "Edit color", at => {
-            const mark = !editor.getSnapshot().readOnlyReason && features.colors?.colorAt(at);
+            const mark = !editor.getSnapshot().readOnly && features.colors?.colorAt(at);
             if (mark) return () => { features.colors?.openPicker(mark); };
         });
         onAbort(editor.signal, dispose);

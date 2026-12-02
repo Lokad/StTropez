@@ -94,7 +94,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
     const scope = workspace.createNotificationScope(options.onError), cell = new Store(empty, scope);
     const client = actionClient(owner, options), events = new AbortController();
     let job: Job | undefined, disposed = false;
-    const canList = () => !editor.getSnapshot().readOnlyReason;
+    const canList = () => !editor.getSnapshot().readOnly;
     const publish = (state: CodeActionSnapshot) => scope.publish(cell, Object.freeze(state));
     function current(j: Job): boolean {
         return job === j && !j.invalid && j.capture.current()
@@ -145,7 +145,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
         const action = j?.selection, batch = j?.batch, state = cell.get();
         if (state.status !== "ready" || state.choice !== index || state.preview !== preview) return stale;
         if (!j || !action || !batch || !current(j)) return stale;
-        if (editor.getSnapshot().readOnlyReason) return readOnlyRefusal;
+        if (editor.getSnapshot().readOnly) return readOnlyRefusal;
         if (disabled(batch, action) !== null) return refused("disabled");
         if (!writableEdit(editor, action.edit)) return readOnlyRefusal;
         if (action.command && !client.getSnapshot().commandAvailable) {
@@ -199,7 +199,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
         if (!current(j)) return stale;
         j.selection = action;
         const reason = disabled(j.batch!, action)
-            ?? (!editor.getSnapshot().readOnlyReason && writableEdit(editor, action.edit) ? null : "This action would edit a read-only or locked file.");
+            ?? (!editor.getSnapshot().readOnly && writableEdit(editor, action.edit) ? null : "This action would edit a read-only or locked file.");
         const preview = review ? makePreview(index, action.title, action.command?.command ?? null, reason) : null;
         publish({ ...cell.get(), status: "ready", choice: index, preview, message: reason ?? (review ? "Review the action before applying it." : "") });
         if (!preview) return apply(j, index, null);

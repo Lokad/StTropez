@@ -431,7 +431,7 @@ test("disposing fold discovery releases its shortcuts and a conflicting remount 
         f.keymap.bind("Ctrl+Shift+] F8", "host.bracket");
         let conflict = "";
         const before = editor.settings();
-        try { editor.configure({ minimap: !before.minimap, language: { folds: {} } }); } catch (error) { conflict = String(error); }
+        try { editor.configure({ minimap: !before.minimap, language: { folds: true } }); } catch (error) { conflict = String(error); }
         const settingsRetained = editor.settings() === before;
         const partial = f.commands.list().filter(entry => entry.id.startsWith("fold."));
         const retired = f.commands.get(id) !== undefined;

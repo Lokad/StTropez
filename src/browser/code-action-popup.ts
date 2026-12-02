@@ -169,8 +169,8 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
     onAbort(signal, editor.view.subscribe(() => { if (open && command) anchor(); }));
     function bind(id: string, label: string, key: string, run: (arg: unknown) => boolean | void, opening = false) {
         const enabled = () => opening ? canList() : !panel.hidden && (editor.getSnapshot().focused || panel.matches(":focus-within"));
-        onAbort(signal, editor.commands.register({ id, label, category: "Code actions", owner: "editor", enabled, run },
-            { keys: [key], priority: opening ? builtinKeyPriority.open : builtinKeyPriority.quickFix, shared: key !== "Enter", repeat: key !== "Enter" }));
+        editor.commands.register({ id, label, category: "Code actions", owner: "editor", enabled, run },
+            { keys: [key], priority: opening ? builtinKeyPriority.open : builtinKeyPriority.quickFix, shared: key !== "Enter", repeat: key !== "Enter", signal });
     }
     bind("code-actions.show", "Show quick fixes", "Mod+.", show, true);
     bind("code-actions.dismiss", "Dismiss quick fixes", "Escape", close);

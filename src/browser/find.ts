@@ -191,8 +191,8 @@ export function createFindController(editor: TextEditor, options: FindController
     }
     function replacementRefusal(planning = false) {
         const metadata = resource.metadata.getSnapshot();
-        const reason = metadata.state !== "ready" ? "not-ready" : editor.getSnapshot().readOnlyReason
-            ?? humanEditRefusal(metadata) ?? (editor.activity().input === "composing" ? "input-pending" : null);
+        const reason = metadata.state !== "ready" ? "not-ready" : editor.getSnapshot().readOnly ? "read-only"
+            : humanEditRefusal(metadata) ?? (editor.activity().input === "composing" ? "input-pending" : null);
         return reason ? refuseReplacement(reason, planning) : undefined;
     }
     const observePlanAuthority = (token: number) => { stopPlanAuthority = resource.metadata.subscribe(() => {

@@ -580,7 +580,7 @@ test("a diagnostic tracks its text through an edit and a fresh push replaces the
         decorations: layers.handle,
         reveal: (range, options) => {
             reveals.push([range, options]);
-            return "revision" in range ? { status: "done", value: range } : { status: "stale" };
+            return "revision" in range ? { status: "done", value: { ...range, to: range.to ?? range.from } } : { status: "stale" };
         },
     };
     const before = f.provider.metrics();

@@ -54,7 +54,11 @@ const file = workspace.createTextResource({
     languageId: "typescript"
 });
 const view = workspace.createDocumentView(file.documentId);
-const settings = { minimap: true, bracketMatching: true, language: { tabSize: 4, lineComment: "//", folds: {} } };
+const settings = {
+    minimap: true,
+    bracketMatching: true,
+    language: { tabSize: 4, lineComment: "//", folds: true as const }
+};
 const provider = new BrowserLspWorkspace(workspace, {
     connect(signal) {
         const url = new URL("/lsp-fixture", location.href);

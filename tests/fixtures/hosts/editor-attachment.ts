@@ -5,7 +5,7 @@ import { CleanupScope } from "../../../examples/shared/cleanup-scope.ts";
 export function captureEditorCommand(editor: TextEditor, editOrigin?: "human") {
     const source = captureViewRequest(editor, {
         ...(editOrigin && { editOrigin }),
-        available: () => isEditorIdle(editor) && (!editOrigin || editor.getSnapshot().readOnlyReason === null)
+        available: () => isEditorIdle(editor) && (!editOrigin || !editor.getSnapshot().readOnly)
     });
     if (source)
         editor.onEditIntent((kind) => {
@@ -23,10 +23,9 @@ export function detachWithEditor(editor: TextEditor, signal: AbortSignal, detach
 
 /** Register commands for one host attachment. Either owner can release the shortcuts. */
 export function scopedCommands(editor: TextEditor, signal: AbortSignal) {
-    return (...args: Parameters<TextEditor["commands"]["register"]>): void => {
-        signal.throwIfAborted();
-        const command = editor.commands.register(...args);
-        signal.addEventListener("abort", command, { once: true, signal: editor.signal });
+    return (command: Parameters<TextEditor["commands"]["register"]>[0],
+        options?: Parameters<TextEditor["commands"]["register"]>[1]): void => {
+        editor.commands.register(command, { ...options, signal });
     };
 }
 

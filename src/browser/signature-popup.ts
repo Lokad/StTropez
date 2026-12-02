@@ -45,7 +45,7 @@ export function mountSignaturePopup(editor: TextEditor, source: Observable<Signa
                 const button = owner.createElement("button");
                 button.type = "button";
                 button.textContent = command.label;
-                button.title = editor.keymap.getShortcuts(id).join(", ").replace(/arrowup/gi, "↑").replace(/arrowdown/gi, "↓");
+                button.title = editor.keymap.getShortcuts(id).join(", ");
                 button.disabled = !command.enabled;
                 button.onclick = () => { if (source.getSnapshot() === state) editor.commands.run(id); };
                 controls.append(button);

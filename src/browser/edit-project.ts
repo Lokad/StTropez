@@ -25,7 +25,7 @@ export function writableEdit(editor: TextEditor, edit: LspWorkspaceEdit | null) 
 }
 
 export function writableDocument(editor: TextEditor, documentId: DocumentId) {
-    if (documentId === editor.view.documentId && editor.getSnapshot().readOnlyReason !== null) return false;
+    if (documentId === editor.view.documentId && editor.getSnapshot().readOnly) return false;
     const metadata = editor.workspace.resource(documentId).metadata.getSnapshot();
     return !metadata.inputPending && metadata.capabilities.edit.includes("human") && metadata.capabilities.edit.includes("host");
 }

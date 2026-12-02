@@ -48,7 +48,7 @@ Literal matches occupy nonoverlapping UTF-16 ranges. LF and CRLF match across li
 
 ### When a match can be replaced
 
-Enable Replace All when editable, `status === "ready"` and `count > 0`. Observe `readOnlyReason`. The saved
+Enable Replace All when editable, `status === "ready"` and `count > 0`. Observe `readOnly`. The saved
 comparison pane allows navigation only.
 
 Replace replaces a selected or previewed match, otherwise it navigates. Confirmed literal

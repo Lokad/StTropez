@@ -47,13 +47,13 @@ Set `readOnly: true` at mount for navigation, copy and Find. This protects one p
 and `settings()` for display and editing options.
 [Viewport settings](viewport.md#viewport-settings) · [Character warnings](unicode.md#character-warnings)
 
-`getSnapshot()` and `subscribe()` report focus, composition, disabled state and `readOnlyReason`.
+`getSnapshot()` and `subscribe()` report focus, composition, disabled state and `readOnly`.
 `editor.focus()` resumes typing without scrolling. Disabled input cannot take focus.
 
 ### Reveal a destination
 
 `reveal` takes zero-based `{ line, column }`, directed `{ start, end }` or ordered `{ revision, from, to }`
-UTF-16 coordinates. It clamps integers, opens folds and scrolls.
+UTF-16 coordinates. Omit `to` to reveal a single offset. It clamps integers, opens folds and scrolls.
 
 ```ts
 import type { TextEditor } from "sttropez/browser";
@@ -95,7 +95,7 @@ Each comparison pane numbers its own lines and leaves alignment gaps blank.
 ### Shortcuts
 
 `Mod` is Cmd on Apple and Ctrl elsewhere. The word modifier is Option on Apple and Ctrl elsewhere.
-`editor.keymap.getShortcuts(id)` lists the active shortcuts, including host bindings.
+`editor.keymap.getShortcuts(id)` returns platform-specific display labels for the active shortcuts, including host bindings.
 
 The [default bindings](#default-key-bindings) list the keys installed by each control. In a writable pane,
 Tab indents selected lines and Backspace in indentation removes a tab stop. In a read-only pane Tab moves
@@ -214,7 +214,7 @@ export function undoMenuItem(editor: TextEditor) {
 }
 ```
 
-`commands.register(command, { keys, priority })` returns a function that removes the command and its shortcuts.
+`commands.register(command, { keys, priority })` returns a function that removes the command and its shortcuts. Pass `signal` in the same options to remove them when a host feature closes.
 For a host chord, choose a free sequence such as `editor.keymap.bind("Mod+k Mod+y", id)`.
 `keymap.unbind(keys)` clears those keys. Join modifiers with `+` and separate chord strokes with a space.
 Use a character, a named editing or function key, or `Code:` followed by a physical key code.
@@ -298,133 +298,118 @@ install their bindings when attached. Popup commands act while their control is 
 
 <!-- default shortcuts -->
 
-| Category | Command | Keys | Platform |
+| Category | Command | Windows/Linux | Apple |
 | --- | --- | --- | --- |
-| Code actions | `code-actions.apply` | `Enter` | All |
-| Code actions | `code-actions.dismiss` | `Escape` | All |
-| Code actions | `code-actions.next` | `ArrowDown` | All |
-| Code actions | `code-actions.previous` | `ArrowUp` | All |
-| Code actions | `code-actions.show` | `Mod+.` | All |
-| Comparison | `comparison.next-change` | `F7` | All |
-| Comparison | `comparison.previous-change` | `Shift+F7` | All |
-| Completion | `completion.dismiss` | `Escape` | All |
-| Completion | `completion.insert` | `Tab` | All |
-| Completion | `completion.move-left` | `ArrowLeft` | All |
-| Completion | `completion.move-right` | `ArrowRight` | All |
-| Completion | `completion.next` | `ArrowDown` | All |
-| Completion | `completion.page-next` | `PageDown` | All |
-| Completion | `completion.page-previous` | `PageUp` | All |
-| Completion | `completion.previous` | `ArrowUp` | All |
-| Completion | `completion.replace` | `Enter`, `Alt+Enter` | All |
-| Completion | `completion.request` | `Mod+Code:Space` | All |
-| Completion | `snippet.choice-next` | `Alt+ArrowDown`, `Alt+Shift+ArrowDown` | All |
-| Completion | `snippet.choice-previous` | `Alt+ArrowUp`, `Alt+Shift+ArrowUp` | All |
-| Completion | `snippet.next` | `Tab` | All |
-| Completion | `snippet.previous` | `Shift+Tab` | All |
-| Editing | `add-caret-above` | `Mod+Alt+ArrowUp` | All |
-| Editing | `add-caret-below` | `Mod+Alt+ArrowDown` | All |
-| Editing | `add-line-comment` | `Mod+k Mod+c` | All |
-| Editing | `block-comment` | `Alt+Shift+a` | All |
-| Editing | `block-comment` | `Alt+Shift+Code:KeyA` | Apple |
-| Editing | `copy-line-down` | `Alt+Shift+ArrowDown` | All |
-| Editing | `copy-line-up` | `Alt+Shift+ArrowUp` | All |
-| Editing | `delete-backward` | `Backspace`, `Shift+Backspace` | All |
-| Editing | `delete-forward` | `Delete` | All |
-| Editing | `delete-lines` | `Mod+Shift+k` | All |
-| Editing | `delete-word-backward` | `Ctrl+Backspace`, `Ctrl+Shift+Backspace` | All |
-| Editing | `delete-word-backward` | `Alt+Backspace`, `Alt+Shift+Backspace` | Apple |
-| Editing | `delete-word-forward` | `Ctrl+Delete`, `Ctrl+Shift+Delete` | All |
-| Editing | `delete-word-forward` | `Alt+Delete`, `Alt+Shift+Delete` | Apple |
-| Editing | `go-to-line` | `Mod+g` | All |
-| Editing | `indent` | `Tab` | All |
-| Editing | `indent-lines` | `Mod+]` | All |
-| Editing | `insert-line-above` | `Mod+Shift+Enter` | All |
-| Editing | `insert-line-below` | `Mod+Enter` | All |
-| Editing | `jump-to-bracket` | `Mod+Shift+\` | All |
-| Editing | `line-comment` | `Mod+/` | All |
-| Editing | `move-down` | `ArrowDown` | All |
-| Editing | `move-left` | `ArrowLeft` | All |
-| Editing | `move-line-down` | `Alt+ArrowDown` | All |
-| Editing | `move-line-up` | `Alt+ArrowUp` | All |
-| Editing | `move-page-down` | `PageDown` | All |
-| Editing | `move-page-up` | `PageUp` | All |
-| Editing | `move-right` | `ArrowRight` | All |
-| Editing | `move-to-document-end` | `Mod+End` | All |
-| Editing | `move-to-document-end` | `Meta+ArrowDown` | Apple |
-| Editing | `move-to-document-start` | `Mod+Home` | All |
-| Editing | `move-to-document-start` | `Meta+ArrowUp` | Apple |
-| Editing | `move-to-line-end` | `End` | All |
-| Editing | `move-to-line-end` | `Meta+ArrowRight` | Apple |
-| Editing | `move-to-line-start` | `Home` | All |
-| Editing | `move-to-line-start` | `Meta+ArrowLeft` | Apple |
-| Editing | `move-up` | `ArrowUp` | All |
-| Editing | `move-word-backward` | `Ctrl+ArrowLeft` | All |
-| Editing | `move-word-backward` | `Alt+ArrowLeft` | Apple |
-| Editing | `move-word-forward` | `Ctrl+ArrowRight` | All |
-| Editing | `move-word-forward` | `Alt+ArrowRight` | Apple |
-| Editing | `newline` | `Enter`, `Shift+Enter` | All |
-| Editing | `outdent` | `Shift+Tab`, `Mod+[` | All |
-| Editing | `redo` | `Mod+Shift+z`, `Ctrl+y` | All |
-| Editing | `remove-line-comment` | `Mod+k Mod+u` | All |
-| Editing | `scroll-line-down` | `Ctrl+ArrowDown` | All |
-| Editing | `scroll-line-up` | `Ctrl+ArrowUp` | All |
-| Editing | `scroll-page-down` | `Alt+PageDown` | All |
-| Editing | `scroll-page-up` | `Alt+PageUp` | All |
-| Editing | `select-all` | `Mod+a` | All |
-| Editing | `select-all-occurrences` | `Mod+Shift+l` | All |
-| Editing | `select-down` | `Shift+ArrowDown` | All |
-| Editing | `select-left` | `Shift+ArrowLeft` | All |
-| Editing | `select-line` | `Mod+l` | All |
-| Editing | `select-next-occurrence` | `Mod+d` | All |
-| Editing | `select-page-down` | `Shift+PageDown` | All |
-| Editing | `select-page-up` | `Shift+PageUp` | All |
-| Editing | `select-right` | `Shift+ArrowRight` | All |
-| Editing | `select-to-document-end` | `Mod+Shift+End` | All |
-| Editing | `select-to-document-end` | `Meta+Shift+ArrowDown` | Apple |
-| Editing | `select-to-document-start` | `Mod+Shift+Home` | All |
-| Editing | `select-to-document-start` | `Meta+Shift+ArrowUp` | Apple |
-| Editing | `select-to-line-end` | `Shift+End` | All |
-| Editing | `select-to-line-end` | `Meta+Shift+ArrowRight` | Apple |
-| Editing | `select-to-line-start` | `Shift+Home` | All |
-| Editing | `select-to-line-start` | `Meta+Shift+ArrowLeft` | Apple |
-| Editing | `select-up` | `Shift+ArrowUp` | All |
-| Editing | `select-word-backward` | `Ctrl+Shift+ArrowLeft` | All |
-| Editing | `select-word-backward` | `Alt+Shift+ArrowLeft` | Apple |
-| Editing | `select-word-forward` | `Ctrl+Shift+ArrowRight` | All |
-| Editing | `select-word-forward` | `Alt+Shift+ArrowRight` | Apple |
-| Editing | `undo` | `Mod+z` | All |
-| Editing | `undo-caret` | `Mod+u` | All |
-| Find | `find.close` | `Escape` | All |
-| Find | `find.insert-line-break` | `Mod+Enter` | All |
-| Find | `find.next` | `F3` | All |
-| Find | `find.open` | `Mod+f` | All |
-| Find | `find.previous` | `Shift+F3` | All |
-| Find | `find.query-next` | `Enter` | All |
-| Find | `find.query-previous` | `Shift+Enter` | All |
-| Find | `find.replace` | `Mod+h` | All |
-| Find | `find.replace-all` | `Ctrl+Alt+Enter` | All |
-| Find | `find.replace-current` | `Enter` | All |
-| Find | `find.toolbar-close` | `Escape` | All |
-| Folding | `fold.collapse` | `Mod+Shift+[` | All |
-| Folding | `fold.expand` | `Mod+Shift+]` | All |
-| General | `navigation.definition` | `F12` | All |
-| General | `navigation.dismiss` | `Escape` | All |
-| General | `navigation.next` | `ArrowDown` | All |
-| General | `navigation.open` | `Enter` | All |
-| General | `navigation.page-down` | `PageDown` | All |
-| General | `navigation.page-up` | `PageUp` | All |
-| General | `navigation.previous` | `ArrowUp` | All |
-| General | `navigation.references` | `Shift+F12` | All |
-| Hover | `hover.dismiss` | `Escape` | All |
-| Hover | `hover.inspect` | `Mod+k Mod+i` | All |
-| Rename | `rename.dismiss` | `Escape` | All |
-| Rename | `rename.preview` | `Mod+Enter` | All |
-| Rename | `rename.start` | `F2` | All |
-| Rename | `rename.submit` | `Enter` | All |
-| Signature help | `signature.dismiss` | `Escape` | All |
-| Signature help | `signature.next` | `ArrowDown` | All |
-| Signature help | `signature.previous` | `ArrowUp` | All |
-| Signature help | `signature.request` | `Mod+Shift+Space` | All |
+| Code actions | `code-actions.apply` | `Enter` | `Enter` |
+| Code actions | `code-actions.dismiss` | `Escape` | `Escape` |
+| Code actions | `code-actions.next` | `↓` | `↓` |
+| Code actions | `code-actions.previous` | `↑` | `↑` |
+| Code actions | `code-actions.show` | `Ctrl+.` | `Cmd+.` |
+| Comparison | `comparison.next-change` | `F7` | `F7` |
+| Comparison | `comparison.previous-change` | `Shift+F7` | `Shift+F7` |
+| Completion | `completion.dismiss` | `Escape` | `Escape` |
+| Completion | `completion.insert` | `Tab` | `Tab` |
+| Completion | `completion.move-left` | `←` | `←` |
+| Completion | `completion.move-right` | `→` | `→` |
+| Completion | `completion.next` | `↓` | `↓` |
+| Completion | `completion.page-next` | `PageDown` | `PageDown` |
+| Completion | `completion.page-previous` | `PageUp` | `PageUp` |
+| Completion | `completion.previous` | `↑` | `↑` |
+| Completion | `completion.replace` | `Enter`, `Alt+Enter` | `Enter`, `Alt+Enter` |
+| Completion | `completion.request` | `Ctrl+Space` | `Cmd+Space` |
+| Completion | `snippet.choice-next` | `Alt+↓`, `Alt+Shift+↓` | `Alt+↓`, `Alt+Shift+↓` |
+| Completion | `snippet.choice-previous` | `Alt+↑`, `Alt+Shift+↑` | `Alt+↑`, `Alt+Shift+↑` |
+| Completion | `snippet.next` | `Tab` | `Tab` |
+| Completion | `snippet.previous` | `Shift+Tab` | `Shift+Tab` |
+| Editing | `add-caret-above` | `Ctrl+Alt+↑` | `Cmd+Alt+↑` |
+| Editing | `add-caret-below` | `Ctrl+Alt+↓` | `Cmd+Alt+↓` |
+| Editing | `add-line-comment` | `Ctrl+K Ctrl+C` | `Cmd+K Cmd+C` |
+| Editing | `block-comment` | `Alt+Shift+A` | `Alt+Shift+A` |
+| Editing | `copy-line-down` | `Alt+Shift+↓` | `Alt+Shift+↓` |
+| Editing | `copy-line-up` | `Alt+Shift+↑` | `Alt+Shift+↑` |
+| Editing | `delete-backward` | `Backspace`, `Shift+Backspace` | `Backspace`, `Shift+Backspace` |
+| Editing | `delete-forward` | `Delete` | `Delete` |
+| Editing | `delete-lines` | `Ctrl+Shift+K` | `Cmd+Shift+K` |
+| Editing | `delete-word-backward` | `Ctrl+Backspace`, `Ctrl+Shift+Backspace` | `Ctrl+Backspace`, `Ctrl+Shift+Backspace`, `Alt+Backspace`, `Alt+Shift+Backspace` |
+| Editing | `delete-word-forward` | `Ctrl+Delete`, `Ctrl+Shift+Delete` | `Ctrl+Delete`, `Ctrl+Shift+Delete`, `Alt+Delete`, `Alt+Shift+Delete` |
+| Editing | `go-to-line` | `Ctrl+G` | `Cmd+G` |
+| Editing | `indent` | `Tab` | `Tab` |
+| Editing | `indent-lines` | `Ctrl+]` | `Cmd+]` |
+| Editing | `insert-line-above` | `Ctrl+Shift+Enter` | `Cmd+Shift+Enter` |
+| Editing | `insert-line-below` | `Ctrl+Enter` | `Cmd+Enter` |
+| Editing | `jump-to-bracket` | `Ctrl+Shift+\` | `Cmd+Shift+\` |
+| Editing | `line-comment` | `Ctrl+/` | `Cmd+/` |
+| Editing | `move-down` | `↓` | `↓` |
+| Editing | `move-left` | `←` | `←` |
+| Editing | `move-line-down` | `Alt+↓` | `Alt+↓` |
+| Editing | `move-line-up` | `Alt+↑` | `Alt+↑` |
+| Editing | `move-page-down` | `PageDown` | `PageDown` |
+| Editing | `move-page-up` | `PageUp` | `PageUp` |
+| Editing | `move-right` | `→` | `→` |
+| Editing | `move-to-document-end` | `Ctrl+End` | `Cmd+End`, `Cmd+↓` |
+| Editing | `move-to-document-start` | `Ctrl+Home` | `Cmd+Home`, `Cmd+↑` |
+| Editing | `move-to-line-end` | `End` | `End`, `Cmd+→` |
+| Editing | `move-to-line-start` | `Home` | `Home`, `Cmd+←` |
+| Editing | `move-up` | `↑` | `↑` |
+| Editing | `move-word-backward` | `Ctrl+←` | `Ctrl+←`, `Alt+←` |
+| Editing | `move-word-forward` | `Ctrl+→` | `Ctrl+→`, `Alt+→` |
+| Editing | `newline` | `Enter`, `Shift+Enter` | `Enter`, `Shift+Enter` |
+| Editing | `outdent` | `Shift+Tab`, `Ctrl+[` | `Shift+Tab`, `Cmd+[` |
+| Editing | `redo` | `Ctrl+Shift+Z`, `Ctrl+Y` | `Cmd+Shift+Z`, `Ctrl+Y` |
+| Editing | `remove-line-comment` | `Ctrl+K Ctrl+U` | `Cmd+K Cmd+U` |
+| Editing | `scroll-line-down` | `Ctrl+↓` | `Ctrl+↓` |
+| Editing | `scroll-line-up` | `Ctrl+↑` | `Ctrl+↑` |
+| Editing | `scroll-page-down` | `Alt+PageDown` | `Alt+PageDown` |
+| Editing | `scroll-page-up` | `Alt+PageUp` | `Alt+PageUp` |
+| Editing | `select-all` | `Ctrl+A` | `Cmd+A` |
+| Editing | `select-all-occurrences` | `Ctrl+Shift+L` | `Cmd+Shift+L` |
+| Editing | `select-down` | `Shift+↓` | `Shift+↓` |
+| Editing | `select-left` | `Shift+←` | `Shift+←` |
+| Editing | `select-line` | `Ctrl+L` | `Cmd+L` |
+| Editing | `select-next-occurrence` | `Ctrl+D` | `Cmd+D` |
+| Editing | `select-page-down` | `Shift+PageDown` | `Shift+PageDown` |
+| Editing | `select-page-up` | `Shift+PageUp` | `Shift+PageUp` |
+| Editing | `select-right` | `Shift+→` | `Shift+→` |
+| Editing | `select-to-document-end` | `Ctrl+Shift+End` | `Cmd+Shift+End`, `Cmd+Shift+↓` |
+| Editing | `select-to-document-start` | `Ctrl+Shift+Home` | `Cmd+Shift+Home`, `Cmd+Shift+↑` |
+| Editing | `select-to-line-end` | `Shift+End` | `Shift+End`, `Cmd+Shift+→` |
+| Editing | `select-to-line-start` | `Shift+Home` | `Shift+Home`, `Cmd+Shift+←` |
+| Editing | `select-up` | `Shift+↑` | `Shift+↑` |
+| Editing | `select-word-backward` | `Ctrl+Shift+←` | `Ctrl+Shift+←`, `Alt+Shift+←` |
+| Editing | `select-word-forward` | `Ctrl+Shift+→` | `Ctrl+Shift+→`, `Alt+Shift+→` |
+| Editing | `undo` | `Ctrl+Z` | `Cmd+Z` |
+| Editing | `undo-caret` | `Ctrl+U` | `Cmd+U` |
+| Find | `find.close` | `Escape` | `Escape` |
+| Find | `find.insert-line-break` | `Ctrl+Enter` | `Cmd+Enter` |
+| Find | `find.next` | `F3` | `F3` |
+| Find | `find.open` | `Ctrl+F` | `Cmd+F` |
+| Find | `find.previous` | `Shift+F3` | `Shift+F3` |
+| Find | `find.query-next` | `Enter` | `Enter` |
+| Find | `find.query-previous` | `Shift+Enter` | `Shift+Enter` |
+| Find | `find.replace` | `Ctrl+H` | `Cmd+H` |
+| Find | `find.replace-all` | `Ctrl+Alt+Enter` | `Ctrl+Alt+Enter` |
+| Find | `find.replace-current` | `Enter` | `Enter` |
+| Find | `find.toolbar-close` | `Escape` | `Escape` |
+| Folding | `fold.collapse` | `Ctrl+Shift+[` | `Cmd+Shift+[` |
+| Folding | `fold.expand` | `Ctrl+Shift+]` | `Cmd+Shift+]` |
+| General | `navigation.definition` | `F12` | `F12` |
+| General | `navigation.dismiss` | `Escape` | `Escape` |
+| General | `navigation.next` | `↓` | `↓` |
+| General | `navigation.open` | `Enter` | `Enter` |
+| General | `navigation.page-down` | `PageDown` | `PageDown` |
+| General | `navigation.page-up` | `PageUp` | `PageUp` |
+| General | `navigation.previous` | `↑` | `↑` |
+| General | `navigation.references` | `Shift+F12` | `Shift+F12` |
+| Hover | `hover.dismiss` | `Escape` | `Escape` |
+| Hover | `hover.inspect` | `Ctrl+K Ctrl+I` | `Cmd+K Cmd+I` |
+| Rename | `rename.dismiss` | `Escape` | `Escape` |
+| Rename | `rename.preview` | `Ctrl+Enter` | `Cmd+Enter` |
+| Rename | `rename.start` | `F2` | `F2` |
+| Rename | `rename.submit` | `Enter` | `Enter` |
+| Signature help | `signature.dismiss` | `Escape` | `Escape` |
+| Signature help | `signature.next` | `↓` | `↓` |
+| Signature help | `signature.previous` | `↑` | `↑` |
+| Signature help | `signature.request` | `Ctrl+Shift+Space` | `Cmd+Shift+Space` |
 
 <!-- end default shortcuts -->
 

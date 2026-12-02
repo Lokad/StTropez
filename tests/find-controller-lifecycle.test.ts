@@ -95,7 +95,7 @@ for (const lifetime of ["destroyed", "view-disposed"] as const) for (const compo
         const owner = Object.assign(new EventTarget(), { defaultView: { setTimeout: (work: () => void, delay: number) => Number(setTimeout(work, delay)), clearTimeout, performance } });
         // This headless facade exercises controller ownership and notifications. Real DOM/input remains browser coverage.
         let inactive = false;
-        const editor = { view, element: { ownerDocument: owner }, ...editorState({ readOnlyReason: "read-only" }), activity: () => ({ input: inactive && composing ? "composing" : "idle" }),
+        const editor = { view, element: { ownerDocument: owner }, ...editorState({ readOnly: true }), activity: () => ({ input: inactive && composing ? "composing" : "idle" }),
             viewport: { revealRange: () => { assert.equal(inactive, false, "Inactive view must not be revealed."); } },
             focus: () => { assert.equal(inactive, false, "Inactive editor must not receive focus."); } } satisfies FindTestPane;
         const find = findController(workspace, editor); let stop = () => {};

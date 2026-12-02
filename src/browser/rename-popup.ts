@@ -197,10 +197,10 @@ export function mountRenamePopup(editor: TextEditor, owner: LspDocumentOwner, re
     onAbort(signal, () => hide(false));
     onAbort(signal, review.subscribe(render));
     function bind(id: string, label: string, key: string, enabled: () => boolean, run: (arg: unknown) => boolean | void, priority: number) {
-        onAbort(signal, commands.register({ id, label, owner: "editor", category: "Rename", enabled, run },
-            { keys: [key], priority, shared: true }));
+        commands.register({ id, label, owner: "editor", category: "Rename", enabled, run },
+            { keys: [key], priority, shared: true, signal });
     }
-    bind("rename.start", "Rename symbol", "F2", () => editor.getSnapshot().readOnlyReason === null && !owner.refusal(renameMethod), open, builtinKeyPriority.open);
+    bind("rename.start", "Rename symbol", "F2", () => !editor.getSnapshot().readOnly && !owner.refusal(renameMethod), open, builtinKeyPriority.open);
     bind("rename.dismiss", "Dismiss rename", "Escape", () => !!source, arg => close(arg !== false), builtinKeyPriority.renameDismiss);
     bind("rename.submit", "Rename symbol", "Enter", () => isFocused(name), () => {
         if (shown) accept(shown);

@@ -103,8 +103,8 @@ test("language shortcuts follow their panel and editor through attachment failur
             for (const [feature, discover, shortcut] of [
                 ["links", "links.discover", "F4"], ["colors", "colors.discover", "F6"],
                 ["navigation", "navigation.definition", "F12"], ["rename", "rename.start", "F2"],
-                ["actions", "actions.request", "Mod+."], ["hover", "hover.inspect", "Mod+k Mod+i"],
-                ["signature", "signature.request", "Mod+Shift+Space"],
+                ["actions", "actions.request", "Ctrl+."], ["hover", "hover.inspect", "Ctrl+K Ctrl+I"],
+                ["signature", "signature.request", "Ctrl+Shift+Space"],
             ] as const) {
                 const panel = feature === "hover" ? bindings.signature : bindings[feature];
                 const first = mountTextEditor(host, controller.workspace, documentId);

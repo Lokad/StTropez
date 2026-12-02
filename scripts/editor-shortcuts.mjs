@@ -40,21 +40,15 @@ try {
     const commands = new Map([...standard, ...apple].map((row) => [row.id, row.category]));
     const standardKeys = new Map(standard.map((row) => [row.id, row.keys]));
     const appleKeys = new Map(apple.map((row) => [row.id, row.keys]));
-    const lines = ["", "| Category | Command | Keys | Platform |", "| --- | --- | --- | --- |"];
+    const lines = ["", "| Category | Command | Windows/Linux | Apple |", "| --- | --- | --- | --- |"];
     const ordered = [...commands].sort(([a, x], [b, y]) => x.localeCompare(y, "en") || a.localeCompare(b, "en"));
     for (const [id, category] of ordered) {
         const keys = standardKeys.get(id) ?? [];
         const mac = appleKeys.get(id) ?? [];
-        const bindings = [
-            { platform: "All", keys: keys.filter((key) => mac.includes(key)) },
-            { platform: "Windows/Linux", keys: keys.filter((key) => !mac.includes(key)) },
-            { platform: "Apple", keys: mac.filter((key) => !keys.includes(key)) }
-        ];
-        for (const binding of bindings) {
-            if (!binding.keys.length) continue;
-            const keys = binding.keys.map((key) => "`" + key + "`").join(", ");
-            lines.push(`| ${category} | \`${id}\` | ${keys} | ${binding.platform} |`);
-        }
+        if (!keys.length && !mac.length) continue;
+        /** @param {readonly string[]} labels */
+        const show = (labels) => labels.map((label) => "`" + label + "`").join(", ") || "—";
+        lines.push(`| ${category} | \`${id}\` | ${show(keys)} | ${show(mac)} |`);
     }
     await update(file, begin, end, [...lines, ""]);
     const ids = [...commands.keys()].sort();

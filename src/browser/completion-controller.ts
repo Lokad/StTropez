@@ -214,7 +214,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
         try {
             if (disposed) return stale;
             cancelAuto();
-            if (editor.getSnapshot().readOnlyReason) return readOnlyRefusal;
+            if (editor.getSnapshot().readOnly) return readOnlyRefusal;
             const refusal = ownerConnection.refusal(completionMethod);
             if (refusal) return refusal;
             if (!available() || !idle()) {
@@ -334,7 +334,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
     const apply = (captured: Job, mode: "insert" | "replace", character?: string): boolean => {
         const completion = captured.visible[captured.choice];
         if (!completion) return false;
-        if (!current(captured) || !bindingCurrent(captured) || editor.getSnapshot().readOnlyReason) { closeList("expired"); return false; }
+        if (!current(captured) || !bindingCurrent(captured) || editor.getSnapshot().readOnly) { closeList("expired"); return false; }
         if (completion.resolve || captured.resolution) { resolveSelected(captured); publish("resolving"); return false; }
         const parent = snippet;
         let plan, fieldPlan;
@@ -377,7 +377,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
     const accept = (mode: "insert" | "replace", id?: number): boolean => {
         const captured = job, item = captured?.visible[captured.choice];
         if (!captured?.batch || !item || id !== undefined && captured.id !== id) return false;
-        if (!current(captured) || !bindingCurrent(captured) || editor.getSnapshot().readOnlyReason) { closeList("expired"); return false; }
+        if (!current(captured) || !bindingCurrent(captured) || editor.getSnapshot().readOnly) { closeList("expired"); return false; }
         stopListRefresh(captured);
         if (!item.resolve && !captured.resolution) return apply(captured, mode);
         captured.acceptance = { id: captured.id, item, mode };
@@ -400,7 +400,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
     const cancel = () => { cancelAuto(); release();
         if (snippet) { snippet = undefined; if (available() && editor.activity().input !== "composing") view.setSelection({ expectedRevision: currentDocument().revision, selection: currentView().selection }); }
         publish("idle"); };
-    const snippetCurrent = (captured: SnippetSession) => snippet === captured && available() && !editor.getSnapshot().readOnlyReason && indentationCurrent(captured.indentation) && authorityCurrent(captured.authority) && currentDocument().revision === captured.revision;
+    const snippetCurrent = (captured: SnippetSession) => snippet === captured && available() && !editor.getSnapshot().readOnly && indentationCurrent(captured.indentation) && authorityCurrent(captured.authority) && currentDocument().revision === captured.revision;
     function revealCaret(head: number) {
         editor.viewport.revealRange(head, head);
         editor.focus();
@@ -471,7 +471,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
         autoFrame = clock.requestAnimationFrame(() => {
             autoFrame = undefined;
             const intent = inputIntent, state = editor.getSnapshot();
-            if (!intent || currentView() !== intent.target || !available() || !state.focused || state.readOnlyReason || state.input === "composing") { cancelAuto(); return; }
+            if (!intent || currentView() !== intent.target || !available() || !state.focused || state.readOnly || state.input === "composing") { cancelAuto(); return; }
             if (!idle()) {
                 if (++autoTurns < 120) scheduleAuto(); else cancelAuto();
                 return;
@@ -642,7 +642,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
     };
     try {
         register("completion.request", "Show completions", ["Mod+Code:Space"],
-            () => available() && !editor.getSnapshot().readOnlyReason && !ownerConnection.refusal(completionMethod), () => { void request(); });
+            () => available() && !editor.getSnapshot().readOnly && !ownerConnection.refusal(completionMethod), () => { void request(); });
         register("completion.dismiss", "Dismiss completion", ["Escape"], () => !!(snippet || job || inputIntent || autoFrame !== undefined), () => {
             if (snippet && (job || inputIntent)) {
                 cancelAuto();

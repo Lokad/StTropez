@@ -60,8 +60,8 @@ export const builtinKeyPriority = {
 } as const;
 /** Register, inspect and run commands on a specific editor mount. */
 export interface EditorCommands {
-    /** Register a command and its optional shortcuts until the returned teardown runs. */
-    readonly register: (command: EditorCommand, shortcuts?: KeyBindingOptions & { readonly keys: readonly string[] }) => () => void;
+    /** Register a command until its signal aborts or the returned teardown runs. */
+    readonly register: (command: EditorCommand, options?: KeyBindingOptions & { readonly keys?: readonly string[]; readonly signal?: AbortSignal }) => () => void;
     /** Dispatch a registered command if it is enabled. */
     readonly run: (id: CommandId, argument?: unknown) => boolean;
     /** Read a registered command’s current label and enabled state. */
@@ -75,12 +75,24 @@ export interface EditorKeymap {
     readonly bind: (keys: string, id: CommandId, options?: KeyBindingOptions) => () => void;
     /** Remove a shortcut binding from this editor. */
     readonly unbind: (keys: string) => void;
-    /** Configured sequences for this command on this mount, including shared shortcuts. */
+    /** Display labels for active shortcuts on this platform, including shared bindings. */
     readonly getShortcuts: (id: CommandId) => readonly string[];
     /** Dispatch shared bindings from a host-owned control. Editor input dispatches its own keys. */
     readonly handle: (event: KeyboardEvent) => boolean;
 }
 
+const displayKeys = new Map([
+    ["code:bracketleft", "["], ["code:bracketright", "]"], ["code:backslash", "\\"], ["code:keya", "A"],
+    ["code:space", "Space"], ["arrowup", "↑"], ["arrowdown", "↓"], ["arrowleft", "←"], ["arrowright", "→"],
+]);
+function shortcutLabel(sequence: string, apple: boolean): string {
+    return sequence.replace(/[^+\s]+/g, key => {
+        const lower = key.toLowerCase();
+        if (lower === "mod") return apple ? "Cmd" : "Ctrl";
+        if (apple && lower === "meta") return "Cmd";
+        return displayKeys.get(lower) ?? (key.length === 1 ? key.toUpperCase() : key);
+    });
+}
 const modifiers = ["ctrl", "meta", "alt", "shift"];
 const namedKey = /^(?:enter|tab|space|plus|escape|backspace|delete|insert|home|end|page(?:up|down)|arrow(?:up|down|left|right)|f[1-9]\d?|contextmenu|pause|printscreen|clear|help|capslock|scrolllock|numlock|copy|cut|paste|undo|redo|select|find|cancel|audiovolume(?:up|down|mute)|media(?:playpause|stop|tracknext|trackprevious))$/;
 export function isModifierKey(key: string): boolean {
@@ -118,8 +130,10 @@ type CommandScope = {
     removeBindings: (id: string) => void;
 };
 
-export function commandRegistration(entries: Map<string, EditorCommand>, scopes: readonly CommandScope[]): EditorCommands["register"] {
+export function commandRegistration(entries: Map<string, EditorCommand>, scopes: readonly CommandScope[], owner: () => AbortSignal): EditorCommands["register"] {
     return (command, shortcuts) => {
+        const signal = shortcuts?.signal;
+        signal?.throwIfAborted();
         const entry = Object.freeze({ ...command });
         if (!entry.id.trim() || !entry.label.trim() || scopes.some(scope => scope.conflicts(entry.id))) {
             throw new Error(`Cannot register command: ${entry.id}`);
@@ -127,6 +141,7 @@ export function commandRegistration(entries: Map<string, EditorCommand>, scopes:
         entries.set(entry.id, entry);
         function unregister() {
             if (entries.get(entry.id) !== entry) return;
+            signal?.removeEventListener("abort", unregister);
             entries.delete(entry.id);
             for (const scope of scopes) scope.removeBindings(entry.id);
         }
@@ -134,6 +149,7 @@ export function commandRegistration(entries: Map<string, EditorCommand>, scopes:
             for (const keys of shortcuts?.keys ?? []) {
                 for (const scope of scopes) scope.bind(keys, entry.id, shortcuts);
             }
+            signal?.addEventListener("abort", unregister, { once: true, signal: owner() });
         } catch (error) {
             unregister();
             throw error;
@@ -187,7 +203,7 @@ export function createCommandRegistry(apple: boolean, available: () => boolean, 
         },
     };
     const commands: EditorCommands = Object.freeze<EditorCommands>({
-        register: commandRegistration(entries, [scope]),
+        register: commandRegistration(entries, [scope], () => pane().signal),
         run(id, argument) {
             const entry = lookup(id);
             if (!entry) {
@@ -288,7 +304,10 @@ export function createCommandRegistry(apple: boolean, available: () => boolean, 
             const keys: string[] = [];
             for (const group of bindings.values()) for (const choices of group.values()) {
                 const binding = choices.find(choice => choice.id === id);
-                if (binding) keys.push(binding.keys);
+                if (binding) {
+                    const label = shortcutLabel(binding.keys, apple);
+                    if (!keys.includes(label)) keys.push(label);
+                }
             }
             return Object.freeze(keys);
         },

@@ -44,7 +44,7 @@ export class HostDomainTools {
     }
     private editable(session: Session): boolean {
         const state = session.editor.getSnapshot();
-        return !state.disabled && state.readOnlyReason === null;
+        return !state.disabled && !state.readOnly;
     }
     private publish(patch: Partial<DomainSnapshot> = {}): void {
         const session = this.active, valid = session && this.available(session), data = valid ? session.data : undefined;

@@ -256,7 +256,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
         const selectedHunk = ready && epoch === comparison.baseline?.epoch && comparison.hunks.length ? caretPosition(comparison, activePane()).selected : null;
         const metadata = comparison.working ? workspace.resource(comparison.working.documentId).metadata.getSnapshot() : undefined;
         const access = working.getSnapshot();
-        const canRevert = canNavigate && selectedHunk !== null && access.readOnlyReason === null && !access.disabled
+        const canRevert = canNavigate && selectedHunk !== null && !access.readOnly && !access.disabled
             && metadata?.capabilities.edit.includes("human") === true;
         return Object.freeze({ comparison, selectedHunk, canNavigate, canRevert, scrollLinked: scroll.snapshot().linked, alignment: alignment.snapshot(), disposed });
     }
@@ -380,7 +380,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
         return Object.freeze({ ...hunk, revert: () => {
             stateScope.assertWritable();
             const access = working.getSnapshot();
-            return !disposed && !composing() && access.readOnlyReason === null && !access.disabled && hunk.revert();
+            return !disposed && !composing() && !access.readOnly && !access.disabled && hunk.revert();
         } });
     }
     // A document notification can paint the working viewport before the scheduled controls.
@@ -414,7 +414,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
             editor.element.addEventListener("focusin", () => { lastFocused = editor; publishState(); }, { signal: editor.signal });
         }
         const commands: EditorCommands = Object.freeze<EditorCommands>({
-            register: commandRegistration(sharedCommands, commandScopes),
+            register: commandRegistration(sharedCommands, commandScopes, () => working.signal),
             get: (id, arg) => activePane().commands.get(id, arg),
             run: (id, arg) => activePane().commands.run(id, arg),
             list: () => activePane().commands.list(),

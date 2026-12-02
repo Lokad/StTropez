@@ -53,7 +53,7 @@ window.addEventListener("pagehide", event => {
 export function readDefaultShortcuts() {
     const container = document.createElement("div");
     document.body.append(container);
-    editor.configure({ language: { folds: {} } });
+    editor.configure({ language: { folds: true } });
     let comparison: ReturnType<typeof mountTextComparison> | undefined;
     try {
         comparison = mountTextComparison(container, workspace, { working: file.documentId, baseline: {

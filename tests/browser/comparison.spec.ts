@@ -143,7 +143,7 @@ for (const custom of [false, true]) test(`${custom ? "host" : "built-in"} review
             const keys = window.comparisonFixture.review.panes.baseline.keymap;
             keys.unbind("F7"); keys.bind("Alt+j", "comparison.next-change");
         });
-        await next.hover(); await expect(next).toHaveAttribute("title", /Alt\+j/);
+        await next.hover(); await expect(next).toHaveAttribute("title", /Alt\+J/);
         await reference.press("F7"); await expect(status).toContainText(/change 2 of 3/i);
         await reference.press("Alt+j"); await expect(status).toContainText(/change 3 of 3/i);
         await reference.press("Shift+F7"); await expect(status).toContainText(/change 2 of 3/i);

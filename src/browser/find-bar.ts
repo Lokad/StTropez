@@ -181,7 +181,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
     }
     function render() {
         const state = find?.getSnapshot();
-        const readOnly = !!target?.getSnapshot().readOnlyReason;
+        const readOnly = target?.getSnapshot().readOnly ?? false;
         const label = target && (options.targetLabel?.(target) ?? target.document().title);
         name.textContent = readOnly ? label + " · " + "read-only" : "";
         const message = state ? findStatus(state) : "";
@@ -249,7 +249,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         bar.hidden = false;
         placeOverlay();
         search()?.setHighlightMatches(true);
-        const input = focusReplacement && query.value && !target.getSnapshot().readOnlyReason ? replacement : query;
+        const input = focusReplacement && query.value && !target.getSnapshot().readOnly ? replacement : query;
         input.focus();
         input.select();
     }
@@ -347,11 +347,11 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
             overlaySize?.observe(editor.element);
             editor.element.addEventListener("focusin", () => setTarget(editor), { signal });
             editor.signal.addEventListener("abort", detach, { once: true, signal });
-            let reason = editor.getSnapshot().readOnlyReason;
+            let readOnly = editor.getSnapshot().readOnly;
             const stop = editor.subscribe(() => {
-                const next = editor.getSnapshot().readOnlyReason;
-                if (reason !== next && target === editor && find) render();
-                reason = next;
+                const next = editor.getSnapshot().readOnly;
+                if (readOnly !== next && target === editor && find) render();
+                readOnly = next;
             });
             onAbort(signal, stop);
             if (!target) setTarget(editor);

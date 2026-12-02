@@ -4,7 +4,7 @@ Folding hides a block’s body in one pane. Its text, offsets and Undo history s
 
 ## Use
 
-Set `settings.language.folds` at mount or with `configure`. Indentation and marker discovery use the
+Set `settings.language.folds` to `true` for indentation folding, or supply discovery options at mount or with `configure`. Indentation and marker discovery use the
 language’s tab size. A custom discovery callback receives the document, cancellation signal and tab size.
 Pass `initiallyCollapseGroup: "regions"` to `mountTextEditor` to collapse that group on the view’s first
 successful discovery. A fold containing the caret stays open. Remounting a retained view preserves its

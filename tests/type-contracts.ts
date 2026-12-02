@@ -73,7 +73,7 @@ export function guardedEditorCalls(host: HTMLElement, workspace: Workspace, edit
     mountTextComparison(host, workspace, { working: documentId, baseline: saved });
     // @ts-expect-error Only the baseline side accepts an immutable comparison buffer.
     mountTextComparison(host, workspace, { working: saved, baseline: documentId });
-    editor.reveal({ from: 0, to: 0, revision });
+    editor.reveal({ from: 0, revision });
     // @ts-expect-error Offset targets must name the revision at which they were captured.
     editor.reveal({ from: 0, to: 0 });
     // @ts-expect-error Replacing a working document requires a captured revision or an explicit latest policy.

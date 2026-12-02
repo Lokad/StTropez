@@ -140,7 +140,7 @@ test("minimap projects comparison gaps and follows linked and independent scroll
         const reference = c.panes.baseline, doc = window.presentationFixture.workspace.document(reference.view.documentId);
         reference.view.folding.setRanges(reference.view.folding.getSnapshot(), [{ id: "saved", from: 0, to: doc.buffer.offsetAt(39), collapsed: true }]);
         reference.viewport.flush(); c.panes.working.viewport.flush();
-        return { workingTop: c.panes.working.viewport.getSnapshot().scrollTop, readOnly: reference.getSnapshot().readOnlyReason === "read-only", selection: reference.view.getSnapshot().selectionSet };
+        return { workingTop: c.panes.working.viewport.getSnapshot().scrollTop, readOnly: reference.getSnapshot().readOnly, selection: reference.view.getSnapshot().selectionSet };
     });
     expect(independent.readOnly).toBe(true);
     await saved.click({ position: { x: 5, y: 1 } });

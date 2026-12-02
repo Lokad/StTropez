@@ -377,7 +377,7 @@ test("current-line presentation follows the primary caret through input, folding
         const referenceClass = current(reference)!.className;
         working.view.setSelection({ expectedRevision: f.workspace.document(working.view.documentId).revision, selection: { anchor: 6, head: 6 } }); working.viewport.flush();
         const row = current(working)!, backdrop = working.element.querySelector(".st-current-line-background")!, background = backdrop.getBoundingClientRect();
-        const result = { workingClass, referenceDefault, referenceClass, referenceReadOnly: reference.getSnapshot().readOnlyReason === "read-only", padding: working.viewport.metrics().paddingRows,
+        const result = { workingClass, referenceDefault, referenceClass, referenceReadOnly: reference.getSnapshot().readOnly, padding: working.viewport.metrics().paddingRows,
             line: row.getAttribute("data-line"), rowGap: (working.viewport.rowBounds(1)!.top - working.viewport.rowBounds(0)!.top) / working.viewport.getSnapshot().lineHeight, topError: Math.abs(background.top - row.getBoundingClientRect().top),
             height: background.height, lineHeight: working.viewport.getSnapshot().lineHeight,
             edges: getComputedStyle(backdrop).boxShadow, fill: getComputedStyle(backdrop, "::before").backgroundColor };

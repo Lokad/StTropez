@@ -1,6 +1,5 @@
 import { captureViewRequest, type TextEditor } from "../../../src/browser/index.ts";
 import { isUnmodifiedShortcut } from "../../../examples/shared/host-shortcuts.ts";
-import { shortcutHint } from "../../../examples/shared/shortcut-hint.ts";
 
 export function registerCommandPalette(editor: TextEditor): () => void {
     let dismiss: (() => void) | undefined;
@@ -17,7 +16,7 @@ export function registerCommandPalette(editor: TextEditor): () => void {
         dialog.append(label, list, controls);
         editor.focus();
         const choices = editor.commands.list().filter(command => command.id !== "host.commands")
-            .map(command => ({ ...command, shortcut: shortcutHint(editor.keymap.getShortcuts(command.id)) }))
+            .map(command => ({ ...command, shortcut: editor.keymap.getShortcuts(command.id).join(" or ") }))
             .sort((a, b) => a.label.localeCompare(b.label));
 
         function render() {

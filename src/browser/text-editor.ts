@@ -93,7 +93,7 @@ export interface TextEditorSnapshot {
     /** The input is unavailable after the pane closes or loses its view. */
     readonly disabled: boolean;
     readonly input: EditorInput;
-    readonly readOnlyReason: "read-only" | null;
+    readonly readOnly: boolean;
 }
 export type TextEditorCommand = EditingCommand | ViewCommand | DeletionCommand | "undo" | "redo";
 /** Ask the host for a one-based line number and cancel the prompt if its target expires. */
@@ -102,7 +102,7 @@ export type LinePrompt = (request: Readonly<{ currentLine: number; lineCount: nu
 /** Editing rules, line coloring and fold discovery for a language. */
 export interface LanguageConfiguration<State extends TokenizerState = null> extends EditingRules {
     readonly tokenizer?: LineTokenizer<State> | undefined;
-    readonly folds?: FoldDiscovery | Omit<IndentationFoldingOptions, "tabSize"> | undefined;
+    readonly folds?: true | FoldDiscovery | Omit<IndentationFoldingOptions, "tabSize"> | undefined;
 }
 export interface ResolvedEditorLanguage extends LanguageConfiguration<TokenizerState> {
     readonly tabSize: number;
@@ -126,7 +126,7 @@ export interface LocatedRange {
     readonly from: number;
     readonly to: number;
 }
-export type EditorRevealTarget = BufferPosition | LocatedRange | NavigationDestination | Readonly<{ start: BufferPosition; end: BufferPosition }>;
+export type EditorRevealTarget = BufferPosition | Readonly<{ revision: number; from: number; to?: number }> | NavigationDestination | Readonly<{ start: BufferPosition; end: BufferPosition }>;
 /** Set scrolling, selection and focus behavior for a destination. */
 export interface EditorRevealOptions {
     /** Choose where to place the revealed range within the viewport. */
@@ -242,7 +242,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         return attachFolding(editor, (doc, signal, tabSize) => {
             const folds = language.folds;
             return typeof folds === "function" ? folds(doc, signal, tabSize)
-                : discoverIndentationFolds(doc.buffer, { ...folds, tabSize });
+                : discoverIndentationFolds(doc.buffer, folds === true ? { tabSize } : { ...folds, tabSize });
         }, options.initiallyCollapseGroup);
     }
     function updatePresentation(previous?: ResolvedEditorLanguage): void {
@@ -265,7 +265,6 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     const paired = autoClosedPairs();
     const automaticIndent = automaticIndentation();
     const readOnly = options.readOnly === true;
-    let readOnlyReason: EditRefusedDetail["reason"] | undefined;
     const resource = workspace.resource(documentId);
     const view = retained ? target : workspace.createDocumentView(documentId);
     const source = workspace.observeDocument(documentId);
@@ -302,14 +301,14 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     let revision = initialDocument.revision, context: InputContext = inputContext(contextBuffer, contextSelection);
     let disposed = false, composing = false, selecting = false, committing = false;
     const notifications = workspace.createNotificationScope();
-    const editorState = new Store<TextEditorSnapshot>(Object.freeze({ focused: false, disabled: false, input: "idle", readOnlyReason: null }), notifications);
+    const editorState = new Store<TextEditorSnapshot>(Object.freeze({ focused: false, disabled: false, input: "idle", readOnly: false }), notifications);
 
     const inputState = (): EditorInput => composing ? "composing" : hostInsertion ? "host-insertion" : "idle";
     function publishState(): void {
         const prior = editorState.get(), focused = !disposed && isFocused(input), disabled = disposed || input.disabled;
-        const reason = readOnlyReason ?? null, state = inputState();
-        if (prior.focused !== focused || prior.disabled !== disabled || prior.input !== state || prior.readOnlyReason !== reason)
-            notifications.publish(editorState, Object.freeze({ focused, disabled, input: state, readOnlyReason: reason }));
+        const readOnly = input.readOnly, state = inputState();
+        if (prior.focused !== focused || prior.disabled !== disabled || prior.input !== state || prior.readOnly !== readOnly)
+            notifications.publish(editorState, Object.freeze({ focused, disabled, input: state, readOnly }));
     }
     let escapeSelection: SelectionSet | undefined;
     let editTransform: TextEditorEditTransform | undefined;
@@ -379,8 +378,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         const metadata = resource.metadata.getSnapshot(), disabled = !live();
         if (disabled) contextBuffer = undefined;
         const reason = readOnly ? "read-only" : humanEditRefusal(metadata);
-        if (reason !== readOnlyReason || disabled !== input.disabled) {
-            readOnlyReason = reason;
+        if (input.readOnly !== (reason !== undefined) || disabled !== input.disabled) {
             input.readOnly = reason !== undefined;
             if (reason) root.dataset.readOnly = reason;
             else delete root.dataset.readOnly;
@@ -426,8 +424,8 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     }
     function refuseEdit(event: Event): void {
         if (event.cancelable) event.preventDefault();
-        if (readOnlyReason && !input.disabled && live()) root.dispatchEvent(new CustomEvent<EditRefusedDetail>(editRefusedEvent,
-            { bubbles: true, detail: Object.freeze({ documentId, reason: readOnlyReason }) }));
+        if (input.readOnly && !input.disabled && live()) root.dispatchEvent(new CustomEvent<EditRefusedDetail>(editRefusedEvent,
+            { bubbles: true, detail: Object.freeze({ documentId, reason: "read-only" }) }));
     }
     const conflict = (reason: string, edit?: TextEdit, expectedRevision = revision, contextFrom = context.from, attemptedText = input.value, cause?: unknown) => {
         conflicts++;
@@ -479,10 +477,11 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
             const expected = "document" in target ? target.document.revision : target.revision;
             if (!isNonNegativeInteger(expected)) invalidRange("reveal revision");
             if (expected !== revision) return stale;
-            if (!Number.isSafeInteger(target.from) || !Number.isSafeInteger(target.to) || target.from > target.to)
+            const end = target.to === undefined ? target.from : target.to;
+            if (!Number.isSafeInteger(target.from) || !Number.isSafeInteger(end) || target.from > end)
                 invalidRange("reveal range");
             from = clamp(target.from, 0, buffer.length);
-            to = clamp(target.to, 0, buffer.length);
+            to = clamp(end, 0, buffer.length);
         }
         const applied = revealScope.batch(() => {
             if (select && !selectRange({ anchor: from, head: to }, revision)) return false;

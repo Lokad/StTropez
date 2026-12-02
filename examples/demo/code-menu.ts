@@ -1,11 +1,10 @@
 import type { TextEditor } from "../../src/browser/index.ts";
-import { shortcutHint } from "../shared/shortcut-hint.ts";
 
 export function showMenuShortcut(button: HTMLButtonElement, keys: readonly string[]) {
-    const hint = shortcutHint(keys);
+    const hint = keys.join(" or ");
     if (button.title === hint) return;
     button.title = hint;
-    if (hint) button.dataset.shortcut = hint.split(" or ", 1)[0]!;
+    if (keys.length) button.dataset.shortcut = keys[0]!;
     else delete button.dataset.shortcut;
 }
 

@@ -738,7 +738,7 @@ test("a rebound chord belongs to its editor and leaves host field editing local"
     expect(keys).toEqual({ prefix: true, chord: true, afterBlur: false, afterMove: false, local: false, composing: false, disabled: false,
         shiftedDigit: true, listed: { id: "sample.action", label: "Sample action", owner: "host", category: "General", enabled: false },
         retired: expect.stringContaining("Unknown command: sample.action"), calls: 2,
-        initial: ["Ctrl+k Ctrl+j"], frozen: true, unbound: [], rebound: ["Ctrl+k Ctrl+j"], disposed: [] });
+        initial: ["Ctrl+K Ctrl+J"], frozen: true, unbound: [], rebound: ["Ctrl+K Ctrl+J"], disposed: [] });
 });
 
 test("popup bindings fall back in priority order and roll back conflicts without replacing the owner", async ({ page }) => {

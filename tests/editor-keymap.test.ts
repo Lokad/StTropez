@@ -42,6 +42,24 @@ test("malformed named keys and comma-separated chords roll back the registration
     registry.dispose();
 });
 
+test("command registration follows the attachment signal and can be replaced under the same id", () => {
+    const pane = new AbortController();
+    const registry = createCommandRegistry(true, () => true, () => () => true, () => ({ signal: pane.signal } as TextEditor));
+    const host = new AbortController();
+    const action = { id: "host.test", label: "Test", run() {} };
+    try {
+        const remove = registry.commands.register(action, { keys: ["Mod+ArrowLeft"], signal: host.signal });
+        assert.deepEqual(registry.keymap.getShortcuts(action.id), ["Cmd+←"]);
+        host.abort();
+        assert.equal(registry.commands.get(action.id), undefined);
+        assert.deepEqual(registry.keymap.getShortcuts(action.id), []);
+        assert.throws(() => registry.commands.register(action, { signal: host.signal }), { name: "AbortError" });
+        registry.commands.register(action);
+        remove();
+        assert.ok(registry.commands.get(action.id));
+    } finally { pane.abort(); registry.dispose(); }
+});
+
 test("registered and separately bound host shortcuts repeat only on opt-in", () => {
     const registry = createCommandRegistry(false, () => true, () => () => true, () => ({} as TextEditor));
     let runs = 0;
@@ -150,7 +168,7 @@ for (const layout of ["US QWERTY and US International", "French AZERTY"]) {
         }
         // The editing browser test dispatches both strokes and checks which lines they change.
         for (const [id, suffix] of [["add-line-comment", "c"], ["remove-line-comment", "u"]] as const) {
-            assert.ok(registry.keymap.getShortcuts(id).includes("Mod+k Mod+" + suffix));
+            assert.ok(registry.keymap.getShortcuts(id).includes("Ctrl+K Ctrl+" + suffix.toUpperCase()));
         }
     });
 }
