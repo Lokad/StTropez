@@ -911,10 +911,11 @@ export class Workspace {
             // The save reservation keeps this document ready until settlement.
             const current = record.document.get()!, metadata = record.metadata.get();
             const savedBuffer = savedValue === value ? capturedBuffer : TextBuffer.from(savedValue);
+            const differs = !record.buffer!.equals(savedBuffer);
             const canonicalApplied = current.revision === revision && metadata.capabilities.edit.includes("host")
                 && !metadata.inputPending
                 && response.applyCanonical !== false
-                && !record.buffer!.equals(savedBuffer);
+                && differs;
             const canonical = canonicalApplied ? record.buffer!.apply([textDifference(current.text(), savedValue)!]) : undefined;
             const text = canonical ? this.#prepareText(record, canonical.buffer, canonical.mapping, { wholeText: true }) : undefined;
             if (canonical && text) this.#history.record([historyChange(text, canonical.changedUnits)], "host", "canonical");
@@ -923,7 +924,7 @@ export class Workspace {
             record.saved.set(savedBaseline(savedBuffer, response.serverVersion), changed);
             const saved = { serverVersion: response.serverVersion, saveStatus: record.saveReservations > 1 ? "saving" : "idle" } as const;
             if (text) this.#commitText(text, "host", "canonical", ++this.#nextTransaction, changed);
-            this.#setMetadata(record, { ...record.metadata.get(), ...saved, dirty: !record.buffer!.equals(savedBuffer) }, changed);
+            this.#setMetadata(record, { ...record.metadata.get(), ...saved, dirty: differs && !canonicalApplied }, changed);
             this.#history.seal(record.handle.documentId);
             this.#publishHistory(changed); return receipt;
         };

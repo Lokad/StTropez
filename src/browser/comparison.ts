@@ -319,8 +319,8 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
         if (current.status === "running") {
             if (measuredGeneration !== current.generation) { measuredGeneration = current.generation; steps = advances = maxStepMs = totalStepMs = 0; }
             const start = win!.performance.now();
-            runner.slice(() => { const next = controller.advance(4096); advances++; return next; },
-                next => !disposed && next.status === "running" && next.generation === current.generation, 32);
+            stateScope.batch(() => runner.slice(() => { const next = controller.advance(4096); advances++; return next; },
+                next => !disposed && next.status === "running" && next.generation === current.generation, 32));
             const elapsed = win!.performance.now() - start;
             steps++; totalStepMs += elapsed; maxStepMs = Math.max(maxStepMs, elapsed);
         }
