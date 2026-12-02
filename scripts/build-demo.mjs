@@ -104,7 +104,6 @@ await writeFile(
         {
             schemaVersion: 1,
             libraryManifestSha256: hash(await readFile("dist/manifest.json")),
-            librarySourceCompilation: false,
             compilerVersion: compilerMetadata.version,
             inputs: Object.keys(result.metafile.inputs),
             assets: await Promise.all(

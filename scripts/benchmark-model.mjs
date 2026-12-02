@@ -125,7 +125,6 @@ export async function benchmarkModel() {
             revisions: expectedRevision,
             finalRevision: workspace.document(documentId).revision,
             notifications,
-            routineWholeTextExports: 0,
             retention,
             modelTransactionMs: distribution(samples),
             undoMs: distribution(undo),

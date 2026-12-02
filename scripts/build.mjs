@@ -58,11 +58,6 @@ export async function buildLibrary() {
     await copyFile(libraryCss.source, `dist/${libraryCss.output}`);
     await copyFile("LICENSE.txt", "dist/LICENSE.txt");
     await copyFile("licenses/Unicode-3.0.txt", "dist/UNICODE-LICENSE.txt");
-    await mkdir("artifacts", { recursive: true });
-    await writeFile(
-        "artifacts/bundle.json",
-        JSON.stringify({ bytes, gzipBytes, inputs, workers: [regexWorker.output] }, null, 2)
-    );
     console.log(`Runtime JavaScript: ${bytes} bytes; ${gzipBytes} bytes gzip. No external inputs.`);
 }
 await buildLibrary();

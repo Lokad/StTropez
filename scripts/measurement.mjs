@@ -28,30 +28,7 @@ export function distribution(samples) {
     };
 }
 
-/**
- * Small batches describe their observed maximum, not an inferred latency tail.
- * @param {Pick<ReturnType<typeof distribution>, "n" | "p50" | "p95" | "max">} value
- */
-export function timingSummary({ n, p50, p95, max }) {
-    return { n, p50, max, ...(n >= 20 ? { p95 } : {}) };
-}
-
 export async function sourceIdentity() {
-    if (process.env.STTROPEZ_SOURCE_MANIFEST) {
-        const manifest = JSON.parse(await readFile(process.env.STTROPEZ_SOURCE_MANIFEST, "utf8"));
-        const hash = createHash("sha256");
-        for (const file of manifest.files) {
-            if (file.path.startsWith("/") || file.path.includes("..") || file.path.includes(":"))
-                throw new Error("Invalid source manifest path.");
-            const sha256 = createHash("sha256")
-                .update(await readFile(file.path))
-                .digest("hex");
-            if (sha256 !== file.sha256) throw new Error(`Campaign source mismatch: ${file.path}`);
-            hash.update(file.path).update("\0").update(sha256).update("\0");
-        }
-        if (hash.digest("hex") !== manifest.sha256) throw new Error("Campaign source manifest mismatch.");
-        return manifest;
-    }
     // Index entries survive an unstaged deletion. Exclude only Git's known removals;
     // a later disappearance or any other read failure still rejects the capture.
     const deleted = new Set(

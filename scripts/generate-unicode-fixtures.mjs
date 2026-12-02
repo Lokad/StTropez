@@ -84,7 +84,6 @@ console.log(
         unicode: "18.0.0",
         check,
         intervalRecords: ranges.length,
-        sourceBytes: Buffer.byteLength(source),
-        copiedImplementation: false
+        sourceBytes: Buffer.byteLength(source)
     })
 );
