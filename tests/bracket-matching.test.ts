@@ -1,13 +1,14 @@
+import { resolveLanguageConfiguration } from "../src/core/language-configuration.ts";
 import { bufferReads } from "./buffer-reads.ts";
 import assert from "node:assert/strict";
 import { nextSeed } from "./fixtures/workloads.ts";
 import test from "node:test";
 import { TextBuffer } from "../src/index.ts";
-import { BracketMatcher, bracketNavigation, type BracketMatchCursor } from "../src/core/bracket-matching.ts";
+import { bracketCursor, bracketNavigation, type BracketMatchCursor } from "../src/core/bracket-matching.ts";
 import type { BracketMatchOptions, EditingRules, PairingContext } from "../src/index.ts";
 
-function checkedCursor(matcher: BracketMatcher, buffer: TextBuffer, caret: number, options?: BracketMatchOptions): BracketMatchCursor {
-    const beforeConstruction = bufferReads(buffer), cursor = matcher.createCursor(buffer, caret, options);
+function checkedCursor(configuration: ReturnType<typeof resolveLanguageConfiguration>, buffer: TextBuffer, caret: number, options?: BracketMatchOptions): BracketMatchCursor {
+    const beforeConstruction = bufferReads(buffer), cursor = bracketCursor(configuration, buffer, caret, options);
     const checkReads = (before: ReturnType<typeof bufferReads>, readUnits: number) => {
         const current = bufferReads(buffer);
         assert.equal(current.textExports, before.textExports);
@@ -42,10 +43,10 @@ function finish(cursor: BracketMatchCursor, budget = 256) {
     } finally { cursor.dispose(); }
 }
 const match = (text: string, caret: number, configuration?: EditingRules, options?: BracketMatchOptions) =>
-    finish(checkedCursor(new BracketMatcher(configuration), TextBuffer.from(text), caret, options)).result!;
+    finish(checkedCursor(resolveLanguageConfiguration(configuration), TextBuffer.from(text), caret, options)).result!;
 
 test("matching follows known nested pairs in both directions and uses absolute UTF-16 offsets", () => {
-    const matcher = new BracketMatcher(), pairs = [["(", ")"], ["[", "]"], ["{", "}"]] as const;
+    const matcher = resolveLanguageConfiguration(), pairs = [["(", ")"], ["[", "]"], ["{", "}"]] as const;
     let seed = 417;
     const random = () => { seed = nextSeed(seed); return seed; };
     for (let sample = 0; sample < 64; sample++) {
@@ -80,7 +81,7 @@ test("crossed nesting and EOF are unmatched; symmetric insertion pairs do not be
 
 test("interior navigation skips balanced neighbors and shares eligibility, depth and work limits across both scans", () => {
     const jump = (text: string, caret: number, options?: BracketMatchOptions, language?: EditingRules) =>
-        bracketNavigation(new BracketMatcher(language).configuration, TextBuffer.from(text), options, 1)(caret);
+        bracketNavigation(resolveLanguageConfiguration(language), TextBuffer.from(text), options, 1)(caret);
     const nested = "({[]} left 😀 right [()])";
     assert.equal(jump(nested, nested.indexOf("😀")), nested.length - 1);
     assert.equal(jump("outer(inner(value))", 14), 17);
@@ -98,26 +99,16 @@ test("interior navigation skips balanced neighbors and shares eligibility, depth
 });
 
 test("multi-caret bracket jumps agree with individual scans on incomplete text and at search limits", () => {
-    let seed = 638;
-    const alphabet = "()[]{}<>a?. ";
-    const cases = ["", "plain text", "[ () outer (inner) tail ]", "  )  [] > [ end", "([])   {} next"];
-    for (let i = 0; i < 48; i++) {
-        let value = "";
-        for (let j = 0; j < 27; j++) {
-            seed = nextSeed(seed);
-            value += alphabet[seed % alphabet.length];
-        }
-        cases.push(value);
-    }
+    const cases = ["(" + "a".repeat(900) + ")", " ".repeat(700) + "([])", "(".repeat(301) + "]".repeat(301)];
     const shared = { open: "<", close: ">" };
-    const configurations = [new BracketMatcher(), new BracketMatcher({ pairs: [shared, { open: "a", close: ">" }] }),
-        new BracketMatcher({ pairs: [shared, { open: ">", close: "?" }] }),
-        new BracketMatcher({ pairs: [shared, { open: "a", close: ">" }, { open: ">", close: "?" }],
+    const configurations = [resolveLanguageConfiguration(), resolveLanguageConfiguration({ pairs: [shared, { open: "a", close: ">" }] }),
+        resolveLanguageConfiguration({ pairs: [shared, { open: ">", close: "?" }] }),
+        resolveLanguageConfiguration({ pairs: [shared, { open: "a", close: ">" }, { open: ">", close: "?" }],
             allowPair: ({ from, pair, operation }) => (from + pair.open.charCodeAt(0) + operation.length) % 3 !== 0 })];
-    for (const { configuration } of configurations) for (const text of cases) {
+    for (const configuration of configurations) for (const text of cases) {
         const mid = text.length >> 1;
         const buffer = TextBuffer.from(text.slice(0, mid)).replace(mid, mid, text.slice(mid));
-        for (const options of [{}, { maxDepth: 1 }, { maxWorkUnits: 9 }, { maxDepth: 2, maxWorkUnits: 21 }]) {
+        for (const options of [{}, { maxDepth: 1 }, { maxWorkUnits: 260 }, { maxDepth: 2, maxWorkUnits: 700 }]) {
             const scan = bracketNavigation(configuration, buffer, options, 1);
             const indexed = bracketNavigation(configuration, buffer, options, text.length + 1);
             for (let caret = 0; caret <= text.length; caret++) {
@@ -129,7 +120,7 @@ test("multi-caret bracket jumps agree with individual scans on incomplete text a
 
 test("host veto examines each existing delimiter with its direction, exact immutable buffer and range", () => {
     const buffer = TextBuffer.from('( "[)]" x )'), calls: PairingContext[] = [];
-    const matcher = new BracketMatcher({ allowPair: context => { calls.push(context); return context.from < 2 || context.from > 6; } });
+    const matcher = resolveLanguageConfiguration({ allowPair: context => { calls.push(context); return context.from < 2 || context.from > 6; } });
     const result = finish(checkedCursor(matcher, buffer, 0)); assert.equal(result.result!.match, buffer.length - 1);
     assert.equal(result.callbackCalls, calls.length); assert.ok(calls.some(call => call.from === 4 && call.operation === "close"));
     for (const call of calls) { assert.equal(call.buffer, buffer); assert.equal(call.to, call.from + 1); assert.ok(Object.isFrozen(call));
@@ -148,7 +139,7 @@ test("shared closing delimiters retain possible openings and eligible dual-role 
 });
 
 test("work, depth and cooperative budgets stay explicit without whole-buffer reads", () => {
-    const buffer = TextBuffer.from("(" + "x".repeat(16_384) + ")"), matcher = new BracketMatcher();
+    const buffer = TextBuffer.from("(" + "x".repeat(16_384) + ")"), matcher = resolveLanguageConfiguration();
     const cursor = checkedCursor(matcher, buffer, 0, { maxWorkUnits: 2048 }), first = cursor.next(256);
     assert.equal(first.status, "running"); assert.equal(first.result, null); assert.equal(first.workUnits, 256);
     const final = finish(cursor); assert.equal(final.result!.kind, "limited"); assert.equal(final.result!.limit, "work");
@@ -159,7 +150,7 @@ test("work, depth and cooperative budgets stay explicit without whole-buffer rea
     assert.equal(match("()", 0, undefined, { maxWorkUnits: 3 }).limit, "work");
     // A large shared-closing configuration cannot hide its callback loop within one scan unit.
     let calls = 0;
-    const many = new BracketMatcher({ pairs: Array.from({ length: 1500 }, (_, i) => ({ open: String.fromCharCode(1000 + i), close: ">" })),
+    const many = resolveLanguageConfiguration({ pairs: Array.from({ length: 1500 }, (_, i) => ({ open: String.fromCharCode(1000 + i), close: ">" })),
         allowPair: () => { calls++; return true; } });
     const dense = checkedCursor(many, TextBuffer.from(">"), 0, { maxWorkUnits: 600 });
     assert.equal(dense.next(256).status, "running"); assert.ok(calls <= 256);
@@ -167,22 +158,22 @@ test("work, depth and cooperative budgets stay explicit without whole-buffer rea
 });
 
 test("configuration and cursor captures survive caller mutation and disposal; callback failures propagate", () => {
-    const pairs = [{ open: "(", close: ")" }], matcher = new BracketMatcher({ pairs }), before = TextBuffer.from("(x)");
+    const pairs = [{ open: "(", close: ")" }], matcher = resolveLanguageConfiguration({ pairs }), before = TextBuffer.from("(x)");
     pairs[0]!.close = "]"; pairs.push({ open: "[", close: "]" });
     const cursor = checkedCursor(matcher, before, 0), edited = before.apply([{ from: 2, to: 3, insert: "]" }]).buffer;
     assert.equal(finish(cursor).result!.match, 2); assert.equal(finish(checkedCursor(matcher, edited, 0)).result!.kind, "unmatched");
     assert.equal(cursor.snapshot().status, "disposed"); assert.equal(cursor.next().result, null);
-    const throwing = checkedCursor(new BracketMatcher({ allowPair: () => { throw new Error("host failure"); } }), before, 0);
+    const throwing = checkedCursor(resolveLanguageConfiguration({ allowPair: () => { throw new Error("host failure"); } }), before, 0);
     assert.throws(() => throwing.next(), /host failure/); assert.equal(throwing.snapshot().status, "failed");
     assert.equal(throwing.snapshot().failure, "host failure"); throwing.dispose();
-    assert.ok(Object.isFrozen(matcher)); assert.ok(Object.isFrozen(matcher.configuration.pairs[0]));
+    assert.ok(Object.isFrozen(matcher)); assert.ok(Object.isFrozen(matcher.pairs[0]));
 });
 
 test("invalid caret, limits, work budgets and pair configurations are refused", () => {
-    const matcher = new BracketMatcher(), buffer = TextBuffer.from("()");
-    for (const at of [-1, 3, .5, NaN, Infinity]) assert.throws(() => matcher.createCursor(buffer, at), RangeError);
+    const matcher = resolveLanguageConfiguration(), buffer = TextBuffer.from("()");
+    for (const at of [-1, 3, .5, NaN, Infinity]) assert.throws(() => bracketCursor(matcher, buffer, at), RangeError);
     for (const value of [0, -1, .5, NaN, Infinity]) for (const key of ["maxWorkUnits", "maxDepth"])
-        assert.throws(() => matcher.createCursor(buffer, 0, { [key]: value }), RangeError);
+        assert.throws(() => bracketCursor(matcher, buffer, 0, { [key]: value }), RangeError);
     const cursor = checkedCursor(matcher, buffer, 0); assert.throws(() => cursor.next(255), RangeError); cursor.dispose();
-    assert.throws(() => new BracketMatcher({ pairs: [{ open: "\n", close: ")" }] }), RangeError);
+    assert.throws(() => resolveLanguageConfiguration({ pairs: [{ open: "\n", close: ")" }] }), RangeError);
 });

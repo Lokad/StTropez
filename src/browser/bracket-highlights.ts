@@ -1,5 +1,5 @@
 import { emptyList } from "../core/empty-list.ts";
-import { BracketMatcher, bracketNavigation } from "../core/bracket-matching.ts";
+import { bracketCursor, bracketNavigation } from "../core/bracket-matching.ts";
 import type { BracketMatchCursor, BracketMatchOptions, BracketMatchProgress, BracketMatchResult } from "../core/bracket-matching.ts";
 import type { ResolvedLanguageConfiguration } from "../core/language-edits.ts";
 import { Store } from "../core/observable.ts";
@@ -33,7 +33,7 @@ export function mountBracketHighlights(workspace: Workspace, view: DocumentView,
     const notifications = workspace.createNotificationScope(), runner = createCooperativeRunner(win);
     const cell = new Store<BracketHighlightSnapshot>(Object.freeze({ status: "disabled", documentId, revision: workspace.document(documentId).revision,
         caret: null, result: null, failure: null, workUnits: 0, readUnits: 0, callbackCalls: 0 }), notifications);
-    let disposed = false, limits: Required<BracketMatchOptions> | undefined, matcher: BracketMatcher | undefined, language: ResolvedLanguageConfiguration | undefined;
+    let disposed = false, limits: Required<BracketMatchOptions> | undefined;
     let events: AbortController | undefined;
     const stops: (() => void)[] = [];
     type Job = { cursor: BracketMatchCursor; current: () => boolean; revision: number; caret: number; running: boolean };
@@ -41,11 +41,6 @@ export function mountBracketHighlights(workspace: Workspace, view: DocumentView,
     const layer = viewport.decorations.add({ order: 100, minimap: false });
     const focused = () => isFocused(input);
     const available = () => !disposed && !!limits && !input.disabled && workspace.ownsDocumentView(view) && focused();
-    function cursor(buffer: TextBuffer, at: number): BracketMatchCursor {
-        const configured = configuration();
-        if (configured !== language) { language = configured; matcher = new BracketMatcher(configured); }
-        return matcher!.createCursor(buffer, at, limits);
-    }
     const publish = (status: BracketHighlightSnapshot["status"], revision = cell.get().revision, caret: number | null = null, progress?: BracketMatchProgress) => {
         const result = progress?.result ?? null;
         const next = result?.kind === "matched" ? [result.at!, result.match!].sort((a, b) => a - b)
@@ -91,7 +86,7 @@ export function mountBracketHighlights(workspace: Workspace, view: DocumentView,
         const document = workspace.document(documentId), selections = view.getSnapshot().selectionSet, selected = selections.ranges[selections.primary]!;
         if (selected.anchor !== selected.head) { publish("idle", document.revision); return; }
         const configured = configuration();
-        const captured: Job = { cursor: cursor(document.buffer, selected.head), revision: document.revision, caret: selected.head, running: false,
+        const captured: Job = { cursor: bracketCursor(configured, document.buffer, selected.head, limits), revision: document.revision, caret: selected.head, running: false,
             current: () => available() && idle() && configuration() === configured && workspace.document(documentId).revision === document.revision
                 && workspace.document(documentId).buffer === document.buffer && view.getSnapshot().selectionSet === selections };
         current = captured.current; job = captured; publish("pending", document.revision, selected.head);
@@ -103,7 +98,7 @@ export function mountBracketHighlights(workspace: Workspace, view: DocumentView,
         const next = value === false ? undefined : value;
         if (limits?.maxDepth === next?.maxDepth && limits?.maxWorkUnits === next?.maxWorkUnits) return true;
         limits = next;
-        if (!limits) { events?.abort(); events = undefined; stops.splice(0).forEach(stop => stop()); matcher = undefined; language = undefined; }
+        if (!limits) { events?.abort(); events = undefined; stops.splice(0).forEach(stop => stop()); }
         else if (!events) {
             events = new AbortController();
             for (const name of ["focus", "blur", "compositionstart", "compositionend", "input", "keyup"] as const) input.addEventListener(name, observed, { signal: events.signal });
@@ -118,5 +113,5 @@ export function mountBracketHighlights(workspace: Workspace, view: DocumentView,
     return Object.freeze({ handle, configure, refresh: observed,
         navigation: (buffer: TextBuffer, count: number, current: () => boolean) =>
             bracketNavigation(configuration(), buffer, limits, count, current),
-        dispose: () => { if (disposed) return; disposed = true; current = undefined; cancel(); events?.abort(); stops.splice(0).forEach(stop => stop()); matcher = undefined; language = undefined; publish("disposed"); layer.dispose(); } });
+        dispose: () => { if (disposed) return; disposed = true; current = undefined; cancel(); events?.abort(); stops.splice(0).forEach(stop => stop()); publish("disposed"); layer.dispose(); } });
 }

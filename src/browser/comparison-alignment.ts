@@ -1,4 +1,4 @@
-import { ComparisonRowsCursor } from "../core/comparison-rows.ts";
+import { createComparisonRows } from "../core/comparison-rows.ts";
 import type { ComparisonRows } from "../core/comparison-rows.ts";
 import type { ComparisonSnapshot } from "../core/comparison.ts";
 import type { FoldingSnapshot } from "../core/folding.ts";
@@ -20,7 +20,7 @@ export function createComparisonAlignment(win: Window, panes: ComparisonPanes,
     getComparison: () => ComparisonSnapshot, changed: () => void, panesIdle: () => boolean) {
     let serial = 0;
     const workingMount = panes.working, working = workingMount.editor, reference = panes.reference, runner = createCooperativeRunner(win);
-    let enabled = false, disposed = false, scheduled = false, cursor: ComparisonRowsCursor | undefined, capture: Capture | undefined, result: ComparisonRows | undefined;
+    let enabled = false, disposed = false, scheduled = false, cursor: ReturnType<typeof createComparisonRows> | undefined, capture: Capture | undefined, result: ComparisonRows | undefined;
     let status: "idle" | "building" | "waiting" | "ready" | "failed" = "idle", failure: string | undefined, work = 0, installedPitch = 0;
     let events: AbortController | undefined, stopObserving: (() => void) | undefined, stopReference: (() => void) | undefined;
     const pointers = new Set<number>();
@@ -61,7 +61,7 @@ export function createComparisonAlignment(win: Window, panes: ComparisonPanes,
             cancel(); result = undefined; installedPitch = 0; work = 0; failure = undefined;
             capture = { state, reference: next, a: next.editor.view.folding.getSnapshot(), b: working.view.folding.getSnapshot() };
             // An equal-text baseline update can retain the displayed document’s buffer.
-            cursor = new ComparisonRowsCursor(next.editor.document().buffer, state.working.buffer, state.hunks, capture.a.index, capture.b.index);
+            cursor = createComparisonRows(next.editor.document().buffer, state.working.buffer, state.hunks, capture.a.index, capture.b.index);
             status = "building"; schedule(); changed();
         } else if (result && (status === "waiting" || pitch(capture) !== installedPitch)) publish(capture);
     }

@@ -14,7 +14,7 @@ test("viewport maps retained source rows through newline edits without stale con
         const path = "/row-retention/";
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountViewport } = await import(path + "viewport.js") as typeof import("../../src/browser/viewport.ts");
-        const { ComparisonRowsCursor } = await import(path + "rows.js") as typeof import("../../src/core/comparison-rows.ts");
+        const { createComparisonRows } = await import(path + "rows.js") as typeof import("../../src/core/comparison-rows.ts");
         const workspace = new Workspace(), source = workspace.createTextResource({
             title: "Rows",
             key: { scope: "test", resource: "retained-rows", variant: "text" },
@@ -85,7 +85,7 @@ test("viewport maps retained source rows through newline edits without stale con
             run("changed neighboring contents", () => { const from = doc().buffer.offsetAt(target - 1); edit([{ from, to: from + 5, insert: "other" }]); });
             viewport.view.folding.setRanges(viewport.view.folding.getSnapshot(), [{ id: "fold", from: doc().buffer.offsetAt(target - 5), to: doc().buffer.offsetAt(target - 2), collapsed: true }]); settle();
             run("mapped folds", () => { edit([{ from: 0, to: 0, insert: "header\r\n" }]); target++; });
-            const folds = viewport.view.folding.getSnapshot(), buffer = doc().buffer, cursor = new ComparisonRowsCursor(buffer, buffer, Object.freeze([]), folds.index, folds.index);
+            const folds = viewport.view.folding.getSnapshot(), buffer = doc().buffer, cursor = createComparisonRows(buffer, buffer, Object.freeze([]), folds.index, folds.index);
             let alignment = cursor.next(4096); while (!alignment.result) alignment = cursor.next(4096); cursor.dispose();
             setComparisonRows({ documentId: source.documentId, revision: doc().revision, foldGeneration: folds.generation, id: 1,
                 lineHeight: viewport.getSnapshot().lineHeight + 2, index: alignment.result.working }); settle();

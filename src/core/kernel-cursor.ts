@@ -14,13 +14,13 @@ export function validateWorkBudget(budget: number, label: string): void {
 
 /** Shared synchronous driver; kernels charge work and must not yield during cleanup. The host schedules calls. */
 export function kernelCursor<R, P>(iterator: Generator<void, R | null> | null, work: () => number,
-    progress: (status: KernelStatus, result: R | null, failure: string | null) => P, label: string): KernelCursor<P> {
+    progress: (status: KernelStatus, result: R | null, failure: string | null) => P, label: string, defaultBudget = 4096): KernelCursor<P> {
     let active: Generator<void, R | null> | null = iterator, result: R | null = null;
     let status: KernelStatus = active ? "running" : "disposed", failure: string | null = null, busy = false; iterator = null;
     const snapshot = () => progress(status, result, failure);
     const close = () => { const pending = active; active = null; pending?.return(null); };
     return Object.freeze({ snapshot,
-        next: (workBudget = 4096) => {
+        next: (workBudget = defaultBudget) => {
             if (busy) throw new Error(`${label} cursor is busy.`);
             validateWorkBudget(workBudget, label);
             busy = true;

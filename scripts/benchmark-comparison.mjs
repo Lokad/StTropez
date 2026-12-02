@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { TextBuffer } from "../src/index.ts";
 import { applyTextEdits } from "../src/core/changes.ts";
-import { TextDiff } from "../src/core/diff.ts";
+import { createTextDiff } from "../src/core/diff.ts";
 import { corpus } from "../tests/fixtures/workloads.ts";
 import { openHarness } from "./browser-harness.mjs";
 import { distribution, environment, sourceIdentity } from "./measurement.mjs";
@@ -47,7 +47,7 @@ for (const { id, text, edits } of cases) {
         expected = applyTextEdits(text, edits),
         samples = [];
     for (let iteration = 0; iteration < 13; iteration++) {
-        const job = new TextDiff(a, b);
+        const job = createTextDiff(a, b);
         let result,
             maxStepMs = 0,
             steps = 0;

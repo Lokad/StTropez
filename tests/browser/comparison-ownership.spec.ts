@@ -1,13 +1,19 @@
+import { resolve } from "node:path";
 import { test, expect } from "./fixtures.ts";
 import { fixtureModules } from "../helpers/fixture-modules.ts";
 
 const serveModules = fixtureModules({
     core: "src/index.ts",
-    diff: "src/core/diff.ts",
+    diff: "tests/fixtures/comparison/controlled-diff.ts",
     find: "src/browser/find.ts",
     comparison: "src/browser/comparison.ts",
     tools: "src/browser/index.ts",
-});
+}, [{
+    name: "controlled-diff",
+    setup(builder) {
+        builder.onResolve({ filter: /^\.\/diff\.ts$/ }, () => ({ path: resolve("tests/fixtures/comparison/controlled-diff.ts") }));
+    },
+}]);
 
 test.beforeEach(async ({ page }) => {
     await serveModules(page, "/comparison-ownership/");
@@ -153,9 +159,9 @@ test("browser comparison work yields within its time and iteration limits and ca
     const results = await page.evaluate(async () => {
         const path = "/comparison-ownership/";
         const { Workspace, TextBuffer } = await import(path + "core.js") as typeof import("../../src/index.ts");
-        const { TextDiff } = await import(path + "diff.js") as typeof import("../../src/core/diff.ts");
+        const { diffStep } = await import(path + "diff.js") as typeof import("../fixtures/comparison/controlled-diff.ts");
         const { mountTextComparison } = await import(path + "comparison.js") as typeof import("../../src/browser/comparison.ts");
-        const timeout = window.setTimeout, clear = window.clearTimeout, next = TextDiff.prototype.next;
+        const timeout = window.setTimeout, clear = window.clearTimeout, next = diffStep.next;
         const clock = Object.getOwnPropertyDescriptor(performance, "now"), tasks = new Map<number, () => void>();
         let serial = 0, now = 0, calls = 0, work = 0, clockRate = 1;
         window.setTimeout = ((callback: TimerHandler) => {
@@ -166,7 +172,7 @@ test("browser comparison work yields within its time and iteration limits and ca
         Object.defineProperty(performance, "now", { configurable: true, value: () => now });
         // A controlled cost per work unit exposes whether a large advance can prevent
         // the browser owner from checking its clock. No machine-speed timing assertion.
-        TextDiff.prototype.next = function(budget = 32768) {
+        diffStep.next = function(budget = 32768) {
             now += budget / 1024 * clockRate; calls++; work += budget;
             return Object.freeze({ status: "running", work, readUnits: 0, lineEdits: 0, hunks: Object.freeze([]), failure: null });
         };
@@ -192,7 +198,7 @@ test("browser comparison work yields within its time and iteration limits and ca
                 } finally { mounted.dispose(); workspace.release(source.documentId, { discard: true }); host.remove(); }
             }
         } finally {
-            window.setTimeout = timeout; window.clearTimeout = clear; TextDiff.prototype.next = next;
+            window.setTimeout = timeout; window.clearTimeout = clear; diffStep.next = next;
             if (clock) Object.defineProperty(performance, "now", clock); else Reflect.deleteProperty(performance, "now");
         }
         return results;
@@ -273,7 +279,7 @@ test("review highlights survive every typing paint while exact comparison work i
     await page.evaluate(async () => {
         const path = "/comparison-ownership/";
         const { Workspace, TextBuffer } = await import(path + "core.js") as typeof import("../../src/index.ts");
-        const { TextDiff } = await import(path + "diff.js") as typeof import("../../src/core/diff.ts");
+        const { diffStep } = await import(path + "diff.js") as typeof import("../fixtures/comparison/controlled-diff.ts");
         const { mountTextComparison } = await import(path + "comparison.js") as typeof import("../../src/browser/comparison.ts");
         const workspace = new Workspace(), source = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "paint", variant: "working" }, text: "old\n" + "unchanged\n".repeat(4000) });
         const host = document.createElement("section");
@@ -282,8 +288,8 @@ test("review highlights survive every typing paint while exact comparison work i
         await new Promise<void>(resolve => { const stop = mounted.controller.subscribe(() => { if (mounted.controller.getSnapshot().status === "ready") { stop(); resolve(); } }); });
         const exact = mounted.hunkAt(0)!;
         mounted.panes.working.view.setSelection({ expectedRevision: 0, selection: { anchor: 1, head: 1 } }); mounted.panes.working.focus();
-        const next = TextDiff.prototype.next;
-        TextDiff.prototype.next = function() { return Object.freeze({ status: "running", work: 0, readUnits: 0, lineEdits: 0, hunks: Object.freeze([]), failure: null }); };
+        const next = diffStep.next;
+        diffStep.next = function() { return Object.freeze({ status: "running", work: 0, readUnits: 0, lineEdits: 0, hunks: Object.freeze([]), failure: null }); };
         const paints: { revision: number; text: string; color: string }[] = [];
         mounted.panes.working.viewport.onRender(() => {
             const revision = workspace.document(source.documentId).revision; if (!revision) return;
@@ -293,11 +299,11 @@ test("review highlights survive every typing paint while exact comparison work i
         window.comparisonPresentation = {
             capture: () => { const s = mounted.controller.getSnapshot(); return { status: s.status, revision: s.working!.revision, hunks: s.hunks.length, paints,
                 staleRevert: exact.revert(), currentRevert: mounted.controller.hunkAt(0)?.revert() ?? false }; },
-            release: () => { TextDiff.prototype.next = next; },
+            release: () => { diffStep.next = next; },
             refresh: () => {
                 return mounted.controller.replaceBaseline({ text: TextBuffer.from("replacement reference"), version: "two" });
             },
-            dispose: () => { TextDiff.prototype.next = next; mounted.dispose(); workspace.release(source.documentId, { discard: true }); host.remove(); },
+            dispose: () => { diffStep.next = next; mounted.dispose(); workspace.release(source.documentId, { discard: true }); host.remove(); },
         };
     });
     try {

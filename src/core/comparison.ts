@@ -1,7 +1,7 @@
 import { throwError } from "./bounds.ts";
 import { emptyList } from "./empty-list.ts";
 import { TextBuffer } from "./text-buffer.ts";
-import { TextDiff } from "./diff.ts";
+import { createTextDiff } from "./diff.ts";
 import type { DiffHunk, DiffProgress } from "./diff.ts";
 import { Store } from "./observable.ts";
 import { validateWorkBudget } from "./kernel-cursor.ts";
@@ -62,7 +62,7 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
     const scope = workspace.createNotificationScope(options.onListenerError);
     const state = new Store<ComparisonSnapshot>(Object.freeze({ status: "running", generation: 0, baseline: initialBaseline,
         working: document, hunks: emptyList, progress: null, failure: null }), scope);
-    let job: TextDiff | undefined = new TextDiff(initialBaseline.text, document.buffer), disposed = false;
+    let job: ReturnType<typeof createTextDiff> | undefined = createTextDiff(initialBaseline.text, document.buffer), disposed = false;
     const publish = (next: ComparisonSnapshot) => { scope.publish(state, Object.freeze(next)); };
     const live = () => !disposed && state.get().baseline !== null && workspace.ownsDocumentView(view)
         && (!referenceDocument || !!referenceDocument.getSnapshot());
@@ -75,7 +75,7 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
         const previous = state.get(), change = working.change;
         const hunks = previous.baseline === reference && previous.working && change?.previousRevision === previous.working.revision
             ? mapComparisonHunks(reference.text, previous.working.buffer, working.buffer, change.mapping, previous.hunks) : emptyList;
-        job?.dispose(); job = new TextDiff(reference.text, working.buffer);
+        job?.dispose(); job = createTextDiff(reference.text, working.buffer);
         publish({ status: "running", generation: previous.generation + 1, baseline: reference, working, hunks, progress: null, failure: null });
     }
     const update = () => {

@@ -15,7 +15,7 @@ test("viewport skips unchanged row work while consuming scheduled notifications 
         const path = "/viewport-paint/";
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountViewport } = await import(path + "viewport.js") as typeof import("../../src/browser/viewport.ts");
-        const { ComparisonRowsCursor } = await import(path + "rows.js") as typeof import("../../src/core/comparison-rows.ts");
+        const { createComparisonRows } = await import(path + "rows.js") as typeof import("../../src/core/comparison-rows.ts");
         const { observeBufferReads } = await import(path + "probe.js") as typeof import("../observe-buffer-reads.ts");
         const workspace = new Workspace(), source = workspace.createTextResource({ title: "Paint", key: { scope: "test", resource: "paint-captures", variant: "text" }, text: "const sample = 123;\r\n".repeat(1000) });
         const host = document.createElement("section");
@@ -64,7 +64,7 @@ test("viewport skips unchanged row work while consuming scheduled notifications 
             changes.push(work("folds", () => { const buffer = documentState().buffer;
                 viewport.view.folding.setRanges(viewport.view.folding.getSnapshot(), [{ id: "fold", from: buffer.offsetAt(500), to: buffer.offsetAt(504), collapsed: true }]); }));
             const folded = viewport.metrics().collapsedFolds, folds = viewport.view.folding.getSnapshot(), buffer = documentState().buffer;
-            const cursor = new ComparisonRowsCursor(buffer, buffer, Object.freeze([]), folds.index, folds.index); let aligned = cursor.next(4096);
+            const cursor = createComparisonRows(buffer, buffer, Object.freeze([]), folds.index, folds.index); let aligned = cursor.next(4096);
             while (!aligned.result) aligned = cursor.next(4096); cursor.dispose();
             changes.push(work("comparison rows", () => { setComparisonRows({ documentId: source.documentId, revision: 1, foldGeneration: folds.generation,
                 id: 1, lineHeight: middle.lineHeight + 4, index: aligned.result!.working }); }));

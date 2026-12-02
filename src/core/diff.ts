@@ -247,16 +247,9 @@ function* compare(a: TextBuffer, b: TextBuffer, stats: Stats): Generator<void, r
     return Object.freeze(hunks);
 }
 
-export class TextDiff {
-    private readonly driver: KernelCursor<DiffProgress>;
-    constructor(baseline: TextBuffer, working: TextBuffer) {
-        const stats: Stats = { work: 0, yielded: 0, readUnits: 0, lineEdits: 0 };
-        const empty: readonly DiffHunk[] = emptyList;
-        this.driver = kernelCursor(compare(baseline, working, stats), () => stats.work,
-            (status, result, failure): DiffProgress => Object.freeze({ status, work: stats.work, readUnits: stats.readUnits,
-                lineEdits: stats.lineEdits, hunks: result ?? empty, failure }), "Comparison");
-    }
-    next(workBudget = 32_768): DiffProgress { return this.driver.next(workBudget); }
-    snapshot(): DiffProgress { return this.driver.snapshot(); }
-    dispose(): void { this.driver.dispose(); }
+export function createTextDiff(baseline: TextBuffer, working: TextBuffer): KernelCursor<DiffProgress> {
+    const stats: Stats = { work: 0, yielded: 0, readUnits: 0, lineEdits: 0 };
+    return kernelCursor(compare(baseline, working, stats), () => stats.work,
+        (status, result, failure): DiffProgress => Object.freeze({ status, work: stats.work, readUnits: stats.readUnits,
+            lineEdits: stats.lineEdits, hunks: result ?? emptyList, failure }), "Comparison", 32_768);
 }

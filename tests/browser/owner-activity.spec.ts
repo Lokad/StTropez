@@ -18,7 +18,7 @@ test("owner activity retains immutable captures without collecting metrics and f
         const { mountEditor } = await import(path + "browser.js") as typeof import("../../src/browser/text-editor.ts");
         const { isEditorIdle } = await import(path + "captures.js") as typeof import("../../src/browser/captured-view.ts");
         const { editorSettled, viewportSettled } = await import(path + "readiness.js") as typeof import("../fixtures/readiness.ts");
-        const { ComparisonRowsCursor } = await import(path + "rows.js") as typeof import("../../src/core/comparison-rows.ts");
+        const { createComparisonRows } = await import(path + "rows.js") as typeof import("../../src/core/comparison-rows.ts");
         const workspace = new Workspace(), source = workspace.createTextResource({ title: "Activity", key: { scope: "test", resource: "activity", variant: "text" }, text: "const sample = 123;\n".repeat(100) });
         const host = document.createElement("section");
         host.style.cssText = "height:220px;width:800px;position:fixed;top:0;left:0"; document.body.append(host);
@@ -68,7 +68,7 @@ test("owner activity retains immutable captures without collecting metrics and f
             editor.view.folding.setRanges(editor.view.folding.getSnapshot(), [{ id: "fold", from: buffer.offsetAt(3), to: buffer.offsetAt(8), collapsed: true }]); state("fold queued");
             const foldStale = viewport.activity().foldGeneration !== editor.view.folding.getSnapshot().generation;
             await settle(); state("fold painted");
-            const folds = editor.view.folding.getSnapshot(), cursor = new ComparisonRowsCursor(buffer, buffer, Object.freeze([]), folds.index, folds.index);
+            const folds = editor.view.folding.getSnapshot(), cursor = createComparisonRows(buffer, buffer, Object.freeze([]), folds.index, folds.index);
             let alignment = cursor.next(4096); while (!alignment.result) alignment = cursor.next(4096); cursor.dispose();
             setComparisonRows({ documentId: source.documentId, revision: 1, foldGeneration: folds.generation, id: 42,
                 lineHeight: viewport.getSnapshot().lineHeight, index: alignment.result.working }); state("alignment queued");

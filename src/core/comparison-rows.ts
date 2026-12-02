@@ -162,15 +162,10 @@ function* plan(a: TextBuffer, b: TextBuffer, hunks: readonly DiffHunk[], af: Fol
 
 type ComparisonRowsProgress = Readonly<{ status: KernelStatus; work: number; result: ComparisonRows | null; failure: string | null }>;
 /** Charges collapsed-fold, hunk and span operations, independent of expanded folds or unchanged/padded row counts. */
-export class ComparisonRowsCursor {
-    readonly #driver: KernelCursor<ComparisonRowsProgress>;
-    constructor(a: TextBuffer, b: TextBuffer, hunks: readonly DiffHunk[], af = new FoldIndex(a.lineCount), bf = new FoldIndex(b.lineCount)) {
-        if (!Object.isFrozen(hunks) || af.lineCount !== a.lineCount || bf.lineCount !== b.lineCount) invalidState("comparison capture");
-        const work = { units: 0 };
-        this.#driver = kernelCursor(plan(a, b, hunks, af, bf, work), () => work.units,
-            (status, result, failure): ComparisonRowsProgress => Object.freeze({ status, work: work.units, result, failure }), "Alignment");
-    }
-    next(budget = 256): ComparisonRowsProgress { return this.#driver.next(budget); }
-    snapshot(): ComparisonRowsProgress { return this.#driver.snapshot(); }
-    dispose(): void { this.#driver.dispose(); }
+export function createComparisonRows(a: TextBuffer, b: TextBuffer, hunks: readonly DiffHunk[],
+    af = new FoldIndex(a.lineCount), bf = new FoldIndex(b.lineCount)): KernelCursor<ComparisonRowsProgress> {
+    if (!Object.isFrozen(hunks) || af.lineCount !== a.lineCount || bf.lineCount !== b.lineCount) invalidState("comparison capture");
+    const work = { units: 0 };
+    return kernelCursor(plan(a, b, hunks, af, bf, work), () => work.units,
+        (status, result, failure): ComparisonRowsProgress => Object.freeze({ status, work: work.units, result, failure }), "Alignment", 256);
 }
