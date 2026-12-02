@@ -1,4 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
+import { format, resolveConfig } from "prettier";
 import { openHarness } from "./browser-harness.mjs";
 
 const file = new URL("../docs/editor.md", import.meta.url);
@@ -52,17 +53,14 @@ try {
     }
     await update(file, begin, end, [...lines, ""]);
     const ids = [...commands.keys()].sort();
-    const declaration = ["export type BuiltinCommandId ="];
-    let line = "";
-    for (const id of ids) {
-        const member = ` | "${id}"`;
-        if (line && line.length + member.length > 118) {
-            declaration.push(line);
-            line = "";
+    const declaration = await format(
+        `export type BuiltinCommandId = ${ids.map((id) => JSON.stringify(id)).join(" | ")};`,
+        {
+            ...(await resolveConfig(registry)),
+            parser: "typescript"
         }
-        line = (line || "   ") + member;
-    }
-    await update(registry, typeBegin, typeEnd, [...declaration, line + ";"]);
+    );
+    await update(registry, typeBegin, typeEnd, declaration.trimEnd().split("\n"));
     console.log(`Read default shortcuts for ${commands.size} commands.`);
 } finally {
     await harness.close();
