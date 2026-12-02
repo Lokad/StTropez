@@ -27,7 +27,7 @@ export function installHostHarness(controller: HostController, bindings: ViewBin
         }
     };
     const inactiveDocuments = () => [...inactive].map(resource => ({
-        id: resource.documentId, revision: resource.getSnapshot().revision, dirty: resource.metadata.getSnapshot().dirty
+        id: resource.documentId, revision: resource.getSnapshot()!.revision, dirty: resource.metadata.getSnapshot().dirty
     }));
     const transferSnapshot = (): TransferTargetSnapshot => {
         if (!transferTarget) throw new Error("No transfer target is mounted.");

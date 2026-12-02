@@ -1229,7 +1229,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
                 folding: Object.freeze({ documentId, viewId: view.id, revision: folds.revision, generation: folds.generation, get regions() { return folds.regions; } }),
                 ...(horizontal ? { horizontalAnchor: Object.freeze({ ...horizontal }) } : {}) }); },
         restoreView: (state, options = {}) => {
-            if (disposed || !live() || resource.getSnapshot().state !== "ready") return null;
+            if (disposed || !live()) return null;
             const document = workspace.document(documentId), saved = state.folding;
             if (saved && saved.documentId !== documentId) return null;
             let value = state.horizontalAnchor, vertical = state.verticalAnchor;

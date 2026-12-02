@@ -383,9 +383,9 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     function refresh(): void {
         if (escapeSelection && escapeSelection !== currentSelections()) escapeState(false);
         if (disposed || selecting || committing) return;
-        const state = resource.getSnapshot(), disabled = !live() || state.state !== "ready";
+        const metadata = resource.metadata.getSnapshot(), disabled = !live();
         if (disabled) contextBuffer = undefined;
-        const reason = readOnly ? "read-only" : humanEditRefusal(state.metadata);
+        const reason = readOnly ? "read-only" : humanEditRefusal(metadata);
         if (reason !== readOnlyReason || disabled !== input.disabled) {
             readOnlyReason = reason;
             input.readOnly = reason !== undefined;
@@ -461,7 +461,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         validateRevealAlignment(align);
         if (typeof select !== "boolean" || typeof takeFocus !== "boolean") invalidType("reveal flags");
         if (disposed || !live()) return stale;
-        if (input.disabled || resource.getSnapshot().state !== "ready" || composing || hostInsertion) {
+        if (input.disabled || composing || hostInsertion) {
             return viewUnavailable;
         }
         const { revision, buffer } = currentDocument();
@@ -1652,7 +1652,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
             conflicts }),
         dispose: () => {
             if (disposed || notifications.deferCleanup(editor.dispose)) return;
-            if (retained && live() && resource.getSnapshot().state === "ready") retainedViews.set(view, viewport.captureView());
+            if (retained && live()) retainedViews.set(view, viewport.captureView());
             disposed = true; activitySnapshot = undefined; editTransform = undefined;
             cancelLineRequest();
             registry.dispose(); brackets!.dispose(); paired.clear(); automaticIndent.clear();

@@ -47,7 +47,7 @@ const unsubscribe = documentState.subscribe(status); status();
 const fixture = { ready: true, load, edit, background,
     bindLanguage: (uri: string) => workspace.setDocumentLanguage(source.documentId, { uri, languageId: "typescript" }),
     get settled() { return !disposed && viewportSettled(views.primary) && viewportSettled(views.secondary); },
-    reload: (value: string) => workspace.beginLoad(source.documentId).accept({ text: value }),
+    reload: (value: string) => workspace.adoptSaved(source.documentId, { text: value, serverVersion: null, expectedRevision: "latest", history: "reset" }).status === "done",
     select: (which: "primary" | "secondary", ranges: readonly Selection[], primary = 0) => views[which].view.setSelections({ expectedRevision: workspace.document(source.documentId).revision, ranges, primary }),
     capture: (which: "primary" | "secondary") => views[which].captureView(),
     restore: (which: "primary" | "secondary", state: ViewState) => views[which].restoreView(state),

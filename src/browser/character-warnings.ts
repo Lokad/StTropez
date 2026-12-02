@@ -17,10 +17,10 @@ export interface CharacterWarningHighlights {
 
 /** Internal view owner: no document scans, subscriptions or asynchronous work. */
 export function mountCharacterWarnings(workspace: Workspace, view: DocumentView, viewport: TextViewport, initial?: CharacterWarnings) {
-    const documentId = view.documentId, resource = workspace.resource(documentId);
+    const documentId = view.documentId;
     let classifier = initial, disposed = false;
     const rows = new Map<number, Readonly<{ from: number; text: string; decorations: readonly InlineDecoration[] }>>();
-    const available = () => !disposed && workspace.ownsDocumentView(view) && resource.getSnapshot().state === "ready";
+    const available = () => !disposed && workspace.ownsDocumentView(view);
     const handle: CharacterWarningHighlights = Object.freeze<CharacterWarningHighlights>({
         query: (from, to, limits) => {
             if (!classifier || !available()) return null;

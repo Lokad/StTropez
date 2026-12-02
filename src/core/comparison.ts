@@ -65,7 +65,7 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
     let job: TextDiff | undefined = new TextDiff(initialBaseline.buffer, document.buffer), disposed = false;
     const publish = (next: ComparisonSnapshot) => { scope.publish(state, Object.freeze(next)); };
     const live = () => !disposed && state.get().baseline !== null && workspace.ownsDocumentView(view)
-        && resource.getSnapshot().state === "ready" && (!referenceDocument || !!referenceDocument.getSnapshot());
+        && (!referenceDocument || !!referenceDocument.getSnapshot());
     const canAccept = () => live() && resource.metadata.getSnapshot().capabilities.edit.includes("human");
     function expire(): void {
         job?.dispose(); job = undefined;
@@ -90,12 +90,17 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
         }
     };
     const stopDocument = resource.subscribe(update);
+    let stopSaved = followSaved ? workspace.onSavedBaseline(documentId, update) : undefined;
     const stopReference = referenceDocument?.subscribe(update);
     function install(reference: ComparisonBaseline, follow = false): boolean {
         const next = baseline(reference, state.get().baseline!.epoch + 1);
         return scope.batch(() => {
             if (projectReference && !projectReference(next)) return false;
-            followSaved = follow;
+            if (followSaved !== follow) {
+                stopSaved?.();
+                stopSaved = follow ? workspace.onSavedBaseline(documentId, update) : undefined;
+                followSaved = follow;
+            }
             restart(next, workspace.document(documentId));
             return true;
         });
@@ -136,7 +141,7 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
     dispose: function dispose() {
         if (disposed || scope.deferCleanup(dispose)) return;
         retention.dispose();
-        disposed = true; stopDocument(); stopReference?.(); referenceLease?.dispose(); job?.dispose(); job = undefined;
+        disposed = true; stopDocument(); stopSaved?.(); stopReference?.(); referenceLease?.dispose(); job?.dispose(); job = undefined;
         if (!options.view) view.dispose();
         publish({ status: "disposed", generation: state.get().generation + 1, baseline: null, working: null, hunks: emptyList, progress: null, failure: null });
         state.close("Comparison");

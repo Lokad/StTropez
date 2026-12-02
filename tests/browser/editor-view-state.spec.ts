@@ -54,28 +54,6 @@ test("document mounts own Find, fold discovery and pending insertions across a r
     });
 });
 
-test("cancelling a refresh makes the same selection editable before the stale reply settles", async ({ page }) => {
-    const fixture = await page.evaluateHandle(async () => {
-        const path = "/presentation-fixture/";
-        const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
-        const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
-        const workspace = new Workspace();
-        const source = workspace.createTextResource({ title: "Source", key: { scope: "test", resource: "refresh", variant: "working" }, text: "left middle right" });
-        const host = document.createElement("main"); document.body.append(host);
-        const editor = mountTextEditor(host, workspace, source.documentId);
-        editor.view.setSelection({ expectedRevision: 0, selection: { anchor: 11, head: 5 } });
-        const refresh = workspace.beginLoad(source.documentId);
-        return { cancel: refresh.dispose, late: () => refresh.accept({ text: "obsolete" }), dispose: editor.dispose };
-    });
-    const input = page.getByRole("textbox", { name: "Source" });
-    await expect(input).toBeDisabled(); await fixture.evaluate(f => f.cancel());
-    await expect(input).toBeEnabled();
-    await input.focus(); await page.keyboard.type("X"); await expect(input).toHaveValue("left X right");
-    expect(await fixture.evaluate(f => f.late())).toBe(false);
-    await input.press("Control+z"); await expect(input).toHaveValue("left middle right");
-    await fixture.evaluate(f => f.dispose()); await fixture.dispose();
-});
-
 test("a narrower pane keeps a previously visible caret in view and preserves deliberate scrolling away", async ({ page }) => {
     const result = await page.evaluate(async () => {
         const path = "/presentation-fixture/";
@@ -272,14 +250,11 @@ test("revealing a source range in a read-only editor aligns the painted rows and
             editor.restoreView(origin); viewport.flush();
             const returned = viewport.getSnapshot().scrollTop === origin.scrollTop && view.getSnapshot().selection.anchor === 5 && view.getSnapshot().selection.head === 1
                 && view.getSnapshot().selectionSet.ranges.length === 2;
-            const refresh = workspace.beginLoad(resource.documentId);
-            const unavailable = editor.reveal(row, { select: true });
-            refresh.dispose();
             editor.dispose();
             const released = editor.reveal(row);
-            return { stale, unavailable, released, rejected, untouched, preview, kept, center, chosen, full: full.status === "done" && full.value.from === 0 && full.value.to === buffer.length, returned };
+            return { stale, released, rejected, untouched, preview, kept, center, chosen, full: full.status === "done" && full.value.from === 0 && full.value.to === buffer.length, returned };
         } finally { editor.dispose(); other.remove(); host.remove(); }
     });
-    expect(result).toEqual({ stale: { status: "stale" }, unavailable: { status: "refused", reason: "view-unavailable" },
+    expect(result).toEqual({ stale: { status: "stale" },
         released: { status: "stale" }, rejected: true, untouched: true, preview: true, kept: true, center: true, chosen: true, full: true, returned: true });
 });

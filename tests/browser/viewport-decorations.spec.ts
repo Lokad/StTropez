@@ -273,8 +273,8 @@ test("a distant pane receives the correct incoming lexical state after editing o
             await waitForPaint("plain");
             workspace.undo({ documentId: file.documentId, expectedRevision: 4 });
             workspace.undo({ documentId: file.documentId, expectedRevision: 5 });
-            const load = workspace.beginLoad(file.documentId);
-            load.accept({ text: "/*" + text });
+            workspace.adoptSaved(file.documentId, { text: "/*" + text, expectedRevision: "latest",
+                serverVersion: null, history: "reset" });
             jump();
             await waitForPaint("block");
             reads.length = 0;

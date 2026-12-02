@@ -615,7 +615,7 @@ test("shared diagnostic placement preserves unknown freshness and expires on rec
     assert.equal(beforeReuse.status, "pending"); assert.equal(beforeReuse.isPlacementCurrent(), true); left.dispose(); right.dispose(); await settled();
     const buffer = f.workspace.document(f.source.documentId).buffer; assert.equal(buffer.slice(0, buffer.length), "a😀\r\nsource!?"); assert.deepEqual(f.errors, []);
     f.workspace.release(f.source.documentId, { discard: true });
-    assert.equal(f.source.getSnapshot().state, "released");
+    assert.equal(f.source.metadata.getSnapshot().state, "released");
     assert.equal(beforeReuse.isCurrent(), false); assert.equal(beforeReuse.isPlacementCurrent(), false); assert.equal(verified.isCurrent(), false);
     const file = f.workspace.createTextResource({
         title: "Replacement",
@@ -675,10 +675,6 @@ test("pending diagnostics map consecutive edits and undo without renewing provid
     assert.equal(beforeReconnect.isPlacementCurrent(), false); assert.equal(state.getSnapshot().status, "expired");
     await scope.flush(); await send([], scope.synchronized(binding)!.version);
     assert.equal(state.getSnapshot().status, "current"); assert.equal(state.getSnapshot().isCurrent(), true); assert.deepEqual(state.getSnapshot().result!.items, []);
-    const beforeLoad = state.getSnapshot(), load = f.workspace.beginLoad(f.source.documentId);
-    assert.equal(load.accept({ text: "replacement source" }), true); await scope.flush();
-    assert.equal(beforeLoad.isPlacementCurrent(), false); assert.equal(state.getSnapshot().status, "expired"); assert.equal(state.getSnapshot().result, null);
-    assert.equal(state.getSnapshot().lastReport, null);
 });
 
 test("feature requests require explicit reconnect after transport loss", async t => {

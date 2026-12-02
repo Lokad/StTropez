@@ -142,12 +142,13 @@ let closing;
 button("Review close", () => {
     if (!notesTab) return;
     const state = notes.getSnapshot();
+    if (!state) return;
     closing = { tab: notesTab, revision: state.revision };
-    output.textContent = state.metadata.dirty ? "Close notes and keep the draft?" : "Close notes?";
+    output.textContent = notes.metadata.getSnapshot().dirty ? "Close notes and keep the draft?" : "Close notes?";
 });
 button("Close notes", () => {
     if (!closing || !editsReady(notes)) return;
-    const current = closing.tab === notesTab && closing.revision === notes.getSnapshot().revision;
+    const current = closing.tab === notesTab && closing.revision === notes.getSnapshot()?.revision;
     closing = undefined;
     if (!current) { output.textContent = "Notes changed. Review close again."; return; }
     notesTab?.editor.dispose();
@@ -299,7 +300,7 @@ const marker = "- [ ] ";
 button("Run", () => {
     if (!checklistReady()) return;
     const draft = file.getSnapshot();
-    if (draft.state !== "ready") return;
+    if (!draft) return;
     const count = draft.text().split("\n").filter(line => line.startsWith(marker)).length;
     output.textContent = `${count} open tasks`;
 });

@@ -49,14 +49,14 @@ export class ReviewVariants {
         this.refreshCatalog();
     }
     readonly keepDraft = (): void => {
-        if (this.disposed || this.source.getSnapshot().state !== "ready") return;
+        if (this.disposed || this.source.metadata.getSnapshot().state !== "ready") return;
         if (this.draft) this.remember(this.draft);
         const current = this.workspace.document(this.source.documentId);
         this.draft = Object.freeze({ buffer: current.buffer, version: `reference:draft-${++this.serial}-r${current.revision}` });
         this.cell.set({ ...this.cell.get(), choices: this.choices(), message: "Kept the current committed text as an immutable draft." });
     };
     review(id: string): boolean {
-        if (this.disposed || this.source.getSnapshot().state !== "ready") return false;
+        if (this.disposed || this.source.metadata.getSnapshot().state !== "ready") return false;
         const choice = this.choices().find(item => item.id === id), baseline = id === "saved" ? this.ports.saved() : id === "server" ? this.ports.server() : id === "draft" ? this.draft : this.history.get(id);
         if (!choice || !baseline) { this.cell.set({ ...this.cell.get(), generation: this.cell.get().generation + 1, status: "expired", message: "That version is no longer available." }); return false; }
         const presentation = this.ports.presentation.getSnapshot();

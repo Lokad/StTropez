@@ -47,9 +47,9 @@ export class HostLayout {
         if (this.cell.get().primarySurface === "closed") return;
         const resource = target.documentId ? this.workspace.resource(target.documentId)
             : this.configuration;
-        const revision = resource.getSnapshot().revision;
+        const revision = resource.getSnapshot()?.revision;
         this.closeIfCurrent = () => {
-            if (this.primary.get() !== target || resource.getSnapshot().revision !== revision) return false;
+            if (this.primary.get() !== target || resource.getSnapshot()?.revision !== revision) return false;
             this.targetText(null);
             return true;
         };

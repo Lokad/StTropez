@@ -204,3 +204,16 @@ test("notification commands reject reentrancy and a disposed supplied view expir
     view.dispose(); assert.equal(controller.advance().status, "expired"); assert.equal(controller.getSnapshot().baseline, null);
     controller.dispose(); assert.equal(workspace.metrics().leases, 0);
 });
+
+test("a saved comparison follows each acknowledgement when only the canonical text changes", async () => {
+    const { workspace, resource, comparison, edit } = fixture();
+    comparison.replaceBaseline("saved");
+    edit(" local");
+    const tickets = Array.from({ length: 3 }, () => requireCapture(workspace.captureSave(resource.documentId)));
+    for (const [index, ticket] of tickets.entries()) {
+        const canonical = "canonical " + index;
+        await ticket.settle({ kind: "saved", serverVersion: "saved-1", canonical, applyCanonical: false });
+        assert.equal(comparison.getSnapshot().baseline!.buffer.text(), canonical);
+    }
+    comparison.dispose();
+});

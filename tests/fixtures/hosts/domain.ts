@@ -36,12 +36,11 @@ export class HostDomainTools {
     private available(session: Session): boolean {
         const { editor } = session;
         return !this.disposed && this.sessions.get(session.token) === session && editor.element.isConnected && !editor.activity().disposed
-            && this.workspace.ownsDocumentView(editor.view)
-            && this.workspace.resource(editor.view.documentId).getSnapshot().state === "ready";
+            && this.workspace.ownsDocumentView(editor.view);
     }
     private authority(session: Session): string {
-        const state = this.workspace.resource(session.editor.view.documentId).getSnapshot();
-        return JSON.stringify([state.state, state.metadata.capabilities.edit.includes("human")]);
+        const state = this.workspace.resource(session.editor.view.documentId).metadata.getSnapshot();
+        return JSON.stringify([state.state, state.capabilities.edit.includes("human")]);
     }
     private editable(session: Session): boolean {
         const state = session.editor.getSnapshot();

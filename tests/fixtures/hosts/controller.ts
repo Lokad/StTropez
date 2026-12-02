@@ -214,10 +214,10 @@ export class HostController {
         this.timer = setInterval(() => this.updateActivity({ background: this.activityCell.get().background + 1 }), 50);
     }
     debug() {
-        const source = this.source.getSnapshot(), form = this.connection.getSnapshot();
+        const source = this.workspace.document(this.source.documentId), metadata = this.source.metadata.getSnapshot(), form = this.connection.getSnapshot();
         return { diagnostics: this.workspace.metrics(), layout: this.layout.getSnapshot(), activity: this.activity.getSnapshot(),
-            source: { id: this.source.documentId, uri: this.workspace.document(this.source.documentId).language!.uri, revision: source.revision, length: source.state === "ready" ? this.workspace.document(this.source.documentId).buffer.length : 0,
-                serverVersion: source.metadata.serverVersion, dirty: source.metadata.dirty, saveStatus: source.metadata.saveStatus },
+            source: { id: this.source.documentId, uri: this.workspace.document(this.source.documentId).language!.uri, revision: source.revision, length: source.buffer.length,
+                serverVersion: metadata.serverVersion, dirty: metadata.dirty, saveStatus: metadata.saveStatus },
             ...this.sourceReview.debug(),
             transfer: { id: this.transfer.save.id, revision: this.transfer.save.values.getSnapshot().revision, dirty: this.transfer.save.values.getSnapshot().dirty, saveStatus: this.transfer.save.values.getSnapshot().saveStatus, serverVersion: this.transfer.save.values.getSnapshot().serverVersion }, transferSave: this.transfer.save.debug(), runResources: this.runResources.debug(),
             ...this.services.debug(),

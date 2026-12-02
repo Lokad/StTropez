@@ -72,7 +72,6 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`KernelCursor`](../src/core/kernel-cursor.ts) | interface |  |
 | [`KernelStatus`](../src/core/kernel-cursor.ts) | type |  |
 | [`LanguageEditContext`](../src/core/language-configuration.ts) | interface |  |
-| [`LoadedResource`](../src/core/workspace.ts) | interface |  |
 | [`MappedPosition`](../src/core/positions.ts) | interface |  |
 | [`Observable`](../src/core/observable.ts) | interface |  |
 | [`ObservableListener`](../src/core/observable.ts) | type |  |
@@ -82,9 +81,7 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`PositionMapping`](../src/core/positions.ts) | interface |  |
 | [`ResourceKey`](../src/core/workspace.ts) | interface | Persistent host key for a resource, scoped by project and variant. |
 | [`ResourceLease`](../src/core/workspace.ts) | interface | Keeps a document in its workspace until the lease is disposed. |
-| [`ResourceLoad`](../src/core/workspace.ts) | interface | Accept or reject the result of one load while it owns the resource. |
-| [`ResourceMetadata`](../src/core/workspace.ts) | interface | Loading, permission, dirty and save state available without reading the document text. |
-| [`ResourceSnapshot`](../src/core/workspace.ts) | type |  |
+| [`ResourceMetadata`](../src/core/workspace.ts) | interface | Permissions, dirty and save state available without reading the document text. |
 | [`ResourceVisibility`](../src/core/workspace.ts) | type |  |
 | [`runSaveBatch`](../src/core/workspace.ts) | function | Write a group from captureSaves after earlier reservations on every participating document have settled. |
 | [`SaveCapture`](../src/core/workspace.ts) | type |  |
@@ -102,8 +99,8 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`TextBuffer`](../src/core/text-buffer.ts) | class | Immutable persistent piece tree. |
 | [`textDifference`](../src/core/changes.ts) | function | Minimal single replacement for explicit whole-text boundaries such as native input or canonical saves. |
 | [`TextEdit`](../src/core/changes.ts) | interface | Offsets are UTF-16 code units in the original document. |
-| [`TextResourceHandle`](../src/core/workspace.ts) | interface | Observe one resource from its creation through release, including periods when its text is unavailable. |
-| [`TextResourceOptions`](../src/core/workspace.ts) | type | Omit text to open a loading document. |
+| [`TextResourceHandle`](../src/core/workspace.ts) | interface | Observe document revisions through release. |
+| [`TextResourceOptions`](../src/core/workspace.ts) | interface | Passing a TextBuffer retains its immutable contents directly. |
 | [`TextTransaction`](../src/core/text-transaction.ts) | interface |  |
 | [`TextTransactionOptions`](../src/core/workspace.ts) | interface |  |
 | [`TextWriteResult`](../src/core/workspace.ts) | type | Success carries the current revision and whether the text changed. |

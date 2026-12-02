@@ -33,7 +33,7 @@ Use the handle’s `documentId` to edit, read metadata, acquire a lease or relea
 Across awaits, keep the issuing document id and revision. Views of one document share text and history.
 Local revision tracks edits. Server version identifies the saved baseline.
 
-Pass a string or an immutable `TextBuffer` as `text`. Omit it to create a loading resource.
+Pass a string or an immutable `TextBuffer` as `text`.
 An omitted key allocates a distinct resource even when two documents have the same title.
 
 `ownsDocumentView(view)` checks that the view belongs to this workspace. To target one mount,
@@ -85,7 +85,7 @@ includes one of the following reasons.
 | Reason | When it occurs |
 | --- | --- |
 | `missing-document` | The target has no live text document. |
-| `not-ready` | Loading or failure prevents editing, or a pending save or protected load prevents adopting saved text. |
+| `not-ready` | A save capture refers to a missing document, or a pending save prevents adopting saved text. |
 | `read-only` | The resource denies the requested edit origin. |
 | `input-pending` | A pane owns an unfinished input operation. Edits, transactions, replacements and history requests from every origin can retry after it settles. |
 | `history-empty` | There is no entry in the requested Undo or Redo direction. |
@@ -173,11 +173,11 @@ history through it in every participant.
 
 ### Loading and resource lifetime
 
-Call `workspace.beginLoad(documentId)` before starting a read. Complete it with `accept({ text, serverVersion })`
-or `fail(message)`. Call `dispose()` to abandon it and restore the previous state. A superseded read releases
-its lease immediately and ignores late replies. Acceptance resets selections, folds and linked history.
+The host owns the loading screen and reads the text before calling `createTextResource`.
+If the user leaves the tab during the read, discard the reply. A live resource handle observes the same
+document snapshot as `observeDocument(id)`. Subscribe to `resource.metadata` for changes to capabilities
+or save state. Views and leases acquired with `workspace.acquire(id)` retain the resource.
 
-Views and leases retain resources. `acquire(id, { preventReload: true })` blocks refresh until the lease’s `dispose()`.
 Call `workspace.release(id)` after last use. The workspace releases the document when its final view or lease closes. A dirty edit cancels release when discard is forbidden.
 Pass `{ releaseLanguageUri: true }` to free the URI while existing views finish closing. Add `discard: true`
 only when the host has decided to discard unsaved work.

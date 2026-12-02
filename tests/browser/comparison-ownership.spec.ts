@@ -76,9 +76,9 @@ test("independent comparison modules share workspace identity and release retain
         one.dispose(); one.dispose(); two.dispose(); stopInventory();
         const afterDestroy = { children: host.childElementCount, controllers: [one.controller.getSnapshot().status, two.controller.getSnapshot().status],
             leases: workspace.metrics().leases, views: workspace.metrics().views, subscriptions: workspace.metrics().subscriptions,
-            retained: [old.getSnapshot().state, current.getSnapshot().state] };
+            retained: [old.metadata.getSnapshot().state, current.metadata.getSnapshot().state] };
         oldLease.dispose(); currentLease.dispose(); await Promise.resolve();
-        const afterRelease = { documents: workspace.metrics().documents, retained: [old.getSnapshot().state, current.getSnapshot().state] };
+        const afterRelease = { documents: workspace.metrics().documents, retained: [old.metadata.getSnapshot().state, current.metadata.getSnapshot().state] };
         view.dispose(); workspace.release(source.documentId); host.remove(); secondHost.remove();
         return { distinct, internal, hiddenThroughout, afterRefresh, afterDestroy, afterRelease, leases: workspace.metrics().leases };
     });

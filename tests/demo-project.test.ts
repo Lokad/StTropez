@@ -39,8 +39,7 @@ test("source notes follow every edit in a workspace batch", async () => {
     assert.deepEqual(state.notes.map(({ text, range }) => [text, range.from, range.to]), [["keep", 5, 8]]);
     const save = requireCapture(workspace.captureSave(resource.documentId));
     await save.settle({ kind: "saved", serverVersion: "saved" });
-    const reload = workspace.beginLoad(resource.documentId);
-    reload.accept({ text: "different text", serverVersion: "external" });
+    workspace.adoptSaved(resource.documentId, { text: "different text", serverVersion: "external", expectedRevision: "latest", history: "reset" });
     assert.deepEqual(notes.state.getSnapshot(), { revision: workspace.document(documentId).revision, notes: [] });
     workspace.release(resource.documentId, { discard: true });
     assert.deepEqual(notes.state.getSnapshot(), { revision: null, notes: [] });

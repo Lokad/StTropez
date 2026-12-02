@@ -199,7 +199,7 @@ test("fold commands capture view/revision/generation and keep source, history an
         const folds = f.view.folding, before = folds.getSnapshot(), document = f.model.document(f.source.documentId), history = f.model.observeHistory(f.source.documentId).getSnapshot();
         assert.equal(folds.setRanges(before, [{ id: "block", from: 0, to: document.buffer.offsetAt(3), collapsed: true }]), true);
         assert.equal(folds.setCollapsed(before, "block", false), false); assert.equal(folds.getSnapshot().index.visibleLineCount, 2); assert.equal(f.peer.folding.getSnapshot().regions.length, 0);
-        assert.equal(f.model.document(f.source.documentId), document); assert.equal(f.source.getSnapshot().metadata.dirty, false); assert.deepEqual(f.model.observeHistory(f.source.documentId).getSnapshot(), history);
+        assert.equal(f.model.document(f.source.documentId), document); assert.equal(f.source.metadata.getSnapshot().dirty, false); assert.deepEqual(f.model.observeHistory(f.source.documentId).getSnapshot(), history);
         const current = folds.getSnapshot(); assert.equal(folds.setRanges(current, [{ id: "block", from: 0, to: document.buffer.offsetAt(3) }]), true); assert.equal(folds.getSnapshot(), current);
         assert.throws(() => folds.setRanges(current, [{ id: "a", from: 0, to: document.buffer.offsetAt(2) }, { id: "b", from: document.buffer.offsetAt(1), to: document.buffer.length }]), /nest/);
         assert.equal(folds.getSnapshot(), current); assert.ok(Object.isFrozen(current.regions)); assert.ok(Object.isFrozen(current.regions[0]));
@@ -298,7 +298,7 @@ for (const origin of ["edit", "proposal", "canonical"] as const) test(`${origin}
             const result = await ticket.settle({ kind: "saved", serverVersion: "saved", canonical: updated });
             assert.ok(result.kind === "saved" && result.receipt.canonicalApplied);
         }
-        else if (origin === "proposal") assert.equal(model.edit({ documentId: source.documentId, expectedRevision: source.getSnapshot().revision, origin: "agent", kind: "proposal", edits }).status, "done");
+        else if (origin === "proposal") assert.equal(model.edit({ documentId: source.documentId, expectedRevision: source.getSnapshot()!.revision, origin: "agent", kind: "proposal", edits }).status, "done");
         else assert.equal(model.edit({ documentId: source.documentId, expectedRevision: 0, origin: "host", edits }).status, "done");
         expectedRevision = 2; assert.equal(model.undo({ documentId: source.documentId, expectedRevision: 1 }).status, "done");
         expectedRevision = 3; assert.equal(model.redo({ documentId: source.documentId, expectedRevision: 2 }).status, "done");

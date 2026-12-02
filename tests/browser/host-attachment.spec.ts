@@ -59,13 +59,13 @@ test("failed host attachments unwind acquired owners and can mount and edit agai
                     };
                     mount(host);
                     const input = host.querySelector<HTMLTextAreaElement>(id === "comparison" ? 'textarea:not([readonly])' : "textarea")!;
-                    const revision = controller.source.getSnapshot().revision;
+                    const revision = controller.source.getSnapshot()!.revision;
                     if (input.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: "x", bubbles: true, cancelable: true }))) {
                         input.setRangeText("x", input.selectionStart, input.selectionEnd, "end");
                         input.dispatchEvent(new InputEvent("input", { inputType: "insertText", data: "x", bubbles: true }));
                     }
                     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-                    edited = controller.source.getSnapshot().revision === revision + 1;
+                    edited = controller.source.getSnapshot()!.revision === revision + 1;
                     try { mount(null); } catch (error) { detachFailure = messages(error); }
                     mount(null);
                     if (id === "secondary") { bindings.colors.attach = colors; mount(host); mount(null); }

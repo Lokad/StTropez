@@ -100,7 +100,7 @@ test("loaded drafts remain reachable until explicit discard and clean loads resp
     };
     try {
         const before = host.debug().diagnostics; host.beginDeferredLoad(); host.finishLoad(); const clean = loaded(), lease = host.workspace.acquire(clean.documentId);
-        host.replacePrimary(); assert.equal(clean.getSnapshot().state, "ready"); lease.dispose(); host.collectLoadedDocument(); assert.equal(clean.getSnapshot().state, "released");
+        host.replacePrimary(); assert.equal(clean.metadata.getSnapshot().state, "ready"); lease.dispose(); host.collectLoadedDocument(); assert.equal(clean.metadata.getSnapshot().state, "released");
         host.reopenPrimary(); assert.deepEqual(host.debug().diagnostics, before);
         host.beginDeferredLoad(); host.finishLoad(); const draft = loaded(), d = host.workspace.document(draft.documentId);
         host.workspace.edit({ documentId: d.documentId, expectedRevision: d.revision, origin: "human", edits: [{ from: d.buffer.length, to: d.buffer.length, insert: " unsaved café😀\r\n" }] });
@@ -108,14 +108,14 @@ test("loaded drafts remain reachable until explicit discard and clean loads resp
         host.beginDeferredLoad(); assert.equal(host.debug().loadPending, false); assert.equal(host.workspace.document(d.documentId), snapshot);
         host.reopenLoaded(); assert.equal(loaded(), draft); assert.equal(host.workspace.document(d.documentId), snapshot);
         host.openClosePrompt(); host.confirmClose(); host.reopenLoaded(); assert.equal(loaded(), draft);
-        const pending = host.workspace.acquire(draft.documentId); host.discardLoadedSource(); assert.equal(draft.getSnapshot().state, "ready");
+        const pending = host.workspace.acquire(draft.documentId); host.discardLoadedSource(); assert.equal(draft.metadata.getSnapshot().state, "ready");
         host.workspace.edit({ documentId: d.documentId, expectedRevision: snapshot.revision, origin: "host", edits: [{ from: 0, to: 0, insert: "later correction " }] });
-        pending.dispose(); host.collectLoadedDocument(); assert.equal(draft.getSnapshot().state, "ready");
+        pending.dispose(); host.collectLoadedDocument(); assert.equal(draft.metadata.getSnapshot().state, "ready");
         host.reopenLoaded(); assert.match(host.workspace.document(d.documentId).text(), /^later correction /);
         const stop = host.registerDetachedDocumentCleanup(id => { const current = host.workspace.document(id); host.workspace.edit({ documentId: id, expectedRevision: current.revision, origin: "host", edits: [{ from: 0, to: 0, insert: "cleanup correction " }] }); });
-        try { host.discardLoadedSource(); assert.equal(draft.getSnapshot().state, "ready"); assert.match(host.workspace.document(d.documentId).text(), /^cleanup correction /); }
+        try { host.discardLoadedSource(); assert.equal(draft.metadata.getSnapshot().state, "ready"); assert.match(host.workspace.document(d.documentId).text(), /^cleanup correction /); }
         finally { stop(); }
-        host.discardLoadedSource(); assert.equal(draft.getSnapshot().state, "released");
+        host.discardLoadedSource(); assert.equal(draft.metadata.getSnapshot().state, "released");
         assert.deepEqual(host.debug().diagnostics, before); assert.equal(host.workspace.document(host.source.documentId).text(), "start");
         host.openClosePrompt(); host.confirmClose(); host.beginDeferredLoad(); assert.equal(host.debug().loadPending, true); host.finishLoad();
         host.openClosePrompt(); host.confirmClose(); host.reopenPrimary(); assert.deepEqual(host.debug().diagnostics, before);
@@ -247,7 +247,7 @@ test("host disposal retains an applied proposal as an ordinary unsaved document"
     const host = new HostController(); host.previewProposalText("unsaved proposal"); host.applyProposal();
     await host.dispose();
     assert.equal(host.debug().diagnostics.leases, 0);
-    assert.equal(host.source.getSnapshot().state, "ready");
+    assert.equal(host.source.metadata.getSnapshot().state, "ready");
     assert.equal(host.workspace.document(host.source.documentId).text(), "unsaved proposal"); assert.equal(host.debug().source.dirty, true);
 });
 

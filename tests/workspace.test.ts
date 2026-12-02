@@ -50,12 +50,10 @@ test("URI lookup selects one visible ready document and release belongs to its c
     const options = language;
     const first = workspace.createTextResource({ title: "Work", key: key("work"), text: "one", ...options });
     workspace.createTextResource({ title: "Preview", key: key("internal"), text: "copy", ...options, visibility: "internal" });
-    const loading = workspace.createTextResource({ title: "Loading", key: key("loading"), ...options });
     const events: string[] = [];
     const watch = (id: typeof first.documentId) => workspace.onDocumentChange(id, change => events.push(change.kind),
         after => { events.push("released " + id); after(() => events.push("after " + id)); });
     const stop = watch(first.documentId);
-    const stopLoading = watch(loading.documentId);
     const unsubscribe = watch(first.documentId);
     unsubscribe();
     assert.equal(workspace.documentForUri(language.uri), workspace.document(first.documentId));
@@ -82,11 +80,7 @@ test("URI lookup selects one visible ready document and release belongs to its c
     assert.equal(workspace.documentForUri(language.uri)?.documentId, replacement.documentId);
     workspace.replaceText(replacement.documentId, "fresh", { expectedRevision: "latest", origin: "host", history: "record" });
     await Promise.resolve();
-    workspace.release(loading.documentId);
-    stopLoading();
-    await Promise.resolve();
-    assert.deepEqual(events, ["replace", "released " + first.documentId, "after " + first.documentId,
-        "released " + loading.documentId]);
+    assert.deepEqual(events, ["replace", "released " + first.documentId, "after " + first.documentId]);
     stop();
 });
 
