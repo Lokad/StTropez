@@ -53,7 +53,7 @@ export class HostDocumentLinks {
     private companion: DocumentId | undefined;
     private readonly linkList = createPanelKeyBinding<HTMLElement>(() => this.listEditor());
     private disposed = false;
-    private disconnected = false;
+    private get disconnected() { return this.options.provider.getSnapshot().phase === "disconnected"; }
     private presenting = false;
     readonly fixture = fixtureRequests<LinkFault>("links");
     private readonly metrics = { requested: 0, opened: 0, returned: 0 };
@@ -89,15 +89,6 @@ export class HostDocumentLinks {
         this.publish({ ...initial, status: "expired", message: expiredMessage });
     }
     readonly cancel = () => { this.release(); this.publish({ ...initial, message: "Module links dismissed." }); };
-    readonly disconnect = () => {
-        this.disconnected = true;
-        this.cancel();
-    };
-    readonly reconnect = () => {
-        this.disconnected = false;
-        this.cancel();
-        this.host.reconnect?.();
-    };
     private listEditor() {
         const route = this.route;
         return route && this.sessions.has(route.origin) ? route.origin.editor : this.visit?.destination;

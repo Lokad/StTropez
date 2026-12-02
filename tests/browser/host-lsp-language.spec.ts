@@ -120,7 +120,7 @@ test.describe("selected LSP features", () => {
         expect((await snapshot(page)).bindings.colors.state.status).toBe("failed"); await expect(colors.locator("li")).toHaveCount(0); await expect(page.locator(".st-color-swatch")).toHaveCount(0);
         await discoverColors(); await expect(colors.getByRole("button")).toHaveCount(1); await page.evaluate(fault => window.hostFixture.faultColorsNext(fault), fault); await preview();
         expect((await snapshot(page)).bindings.colors.state).toMatchObject({ status: "failed", choices: [], canApply: false }); await expect(apply).toBeDisabled();
-        await expect(button(page, "Reconnect color provider")).toBeEnabled();
+        await expect(button(page, "Reconnect provider")).toBeEnabled();
         if (fault !== "incomplete") {
             await page.evaluate(fault => window.hostFixture.faultSignatureNext(fault), fault); await signature();
             expect((await snapshot(page)).bindings.signature.presentation.status).toBe("failed"); await expect(popup).toBeHidden(); await expect(field(page)).toBeFocused();
@@ -170,12 +170,12 @@ test.describe("selected LSP features", () => {
         await expect(popup).toBeHidden(); await settledColorsAndLinks(page);
         await expect(apply).toBeDisabled(); await expect(links.locator("li")).toHaveCount(0);
         expect((await snapshot(page)).bindings.links.state.connected).toBe(false); expect((await snapshot(page)).bindings.colors.state.choices).toHaveLength(0);
-        await expect(button(page, "Reconnect color provider")).toBeEnabled();
+        await expect(button(page, "Reconnect provider")).toBeEnabled();
         const completionRequests = methods.filter(method => method === "textDocument/completion").length;
         await field(page).press("Control+End"); await field(page).pressSequentially("H"); await ready(page); await exact(page, raw + "H");
         await expect(completionStatus).toContainText("provider disconnected");
         expect(methods.filter(method => method === "initialize")).toHaveLength(1);
-        await button(page, "Reconnect signature provider").click();
+        await button(page, "Reconnect provider").click();
         await expect(completionStatus).toContainText("provider connected");
         await expect(swatches.first()).toBeVisible();
         await expect(paintedLinks).toHaveText("sample-utils");
@@ -183,7 +183,8 @@ test.describe("selected LSP features", () => {
         await page.evaluate(at => { const f = window.hostFixture; f.selectSourceSet("primary", f.snapshot().source.revision, [{ anchor: at, head: at }]); }, raw.indexOf(")"));
         await signature(); await expect(popup).toBeVisible(); await button(page, "Discover module links").click(); await settledColorsAndLinks(page); await expect(links.getByRole("button")).toHaveCount(1);
         await discoverColors(); await preview(); await expect(apply).toBeEnabled(); await exact(page, raw + "H");
-        for (const name of ["signature", "link", "color"]) await button(page, `Disconnect ${name} provider`).click();
+        await button(page, "Disconnect provider").click();
+        await expect(completionStatus).toContainText("provider disconnected");
         const requests = methods.filter(method => /^(textDocument\/(signatureHelp|documentLink|documentColor|colorPresentation))$/.test(method));
         await field(page).press("Control+End"); await field(page).pressSequentially("X"); await field(page).press("Control+Shift+Space"); await field(page).press("F4"); await field(page).press("F6"); await ready(page);
         expect(methods.filter(method => /^(textDocument\/(signatureHelp|documentLink|documentColor|colorPresentation))$/.test(method))).toEqual(requests); await exact(page, raw + "HX");

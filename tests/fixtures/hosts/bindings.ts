@@ -171,7 +171,7 @@ export class ViewBindings {
         this.colors = new HostDocumentColors(languageHost, lsp.colors);
         this.actions = new HostActionsTools(languageHost, lsp.actions, this.project);
         this.rename = new HostRenameTools(languageHost, lsp.owner);
-        this.signature = new HostSignatureTools(canCapture, this.hover, lsp.signature, reconnectProvider);
+        this.signature = new HostSignatureTools(canCapture, this.hover, lsp.signature);
         this.tools = [this.language, this.signature, this.domain, this.navigation, this.project,
             this.rename, this.actions, this.links, this.colors];
         this.stopInputCapture = controller.registerInputCaptureGuard(() => !this.tablePaste.hasPendingInput(controller.source.documentId) && this.review?.panes.working.activity().input !== "host-insertion"

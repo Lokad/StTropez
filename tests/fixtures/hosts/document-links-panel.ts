@@ -1,7 +1,7 @@
 import type { HostDocumentLinks, LinkNote, DocumentLinksSnapshot } from "./document-links.ts";
 import { pageActions } from "../../../examples/shared/panel-actions.ts";
 import { createDestinationList, createToolPanel } from "./tool-panel.ts";
-type DocumentLinksPanelTools = Pick<HostDocumentLinks, "discover" | "returnToOrigin" | "cancel" | "addCompanion" | "disconnect" | "reconnect" | "bindList">;
+type DocumentLinksPanelTools = Pick<HostDocumentLinks, "discover" | "returnToOrigin" | "cancel" | "addCompanion" | "bindList">;
 function documentLinkActions(tools: DocumentLinksPanelTools, s: DocumentLinksSnapshot) {
     return [
         { label: "Discover module links", invoke: tools.discover, disabled: !s.available || s.disconnected || s.pending },
@@ -9,8 +9,6 @@ function documentLinkActions(tools: DocumentLinksPanelTools, s: DocumentLinksSna
         { label: "Dismiss module links", invoke: tools.cancel, disabled: s.requestView === null },
         ...pageActions("module links", s.status === "ready" ? s.paging : null),
         { label: "Add module companion", invoke: tools.addCompanion, disabled: s.pending },
-        { label: "Disconnect link provider", invoke: tools.disconnect, disabled: !s.connected && !s.pending },
-        { label: "Reconnect link provider", invoke: tools.reconnect, disabled: !s.disconnected && s.status !== "failed" }
     ];
 }
 export const documentLinkDescription = 'Press F12 on an import path or Ctrl/Cmd+click it to open the module. F4 lists imports. Shift+F4 returns to the source and selection.';

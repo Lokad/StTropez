@@ -1,15 +1,13 @@
 import type { HostSignatureTools, HostSignatureSnapshot } from "./signature.ts";
 
-type SignatureCommandsTools = Pick<HostSignatureTools, "command" | "disconnect" | "reconnect">;
-function signatureActions(tools: SignatureCommandsTools, s: HostSignatureSnapshot) {
+type SignatureCommandsTools = Pick<HostSignatureTools, "command">;
+function signatureActions(tools: SignatureCommandsTools) {
     return [
         tools.command("signature.request"), tools.command("signature.previous"), tools.command("signature.next"), tools.command("signature.dismiss"),
-        { label: "Disconnect signature provider", invoke: tools.disconnect, disabled: !s.connected && !s.pending },
-        { label: "Reconnect signature provider", invoke: tools.reconnect, disabled: s.connected && s.status !== "failed" }
     ] as const;
 }
 export function signatureCommandsModel(tools: SignatureCommandsTools, s: HostSignatureSnapshot) {
-    return { label: "Signature commands", title: "Signature help", status: { label: "Signature help status", text: s.message }, actions: signatureActions(tools, s) } as const;
+    return { label: "Signature commands", title: "Signature help", status: { label: "Signature help status", text: s.message }, actions: signatureActions(tools) } as const;
 }
 export function mountSignaturePanel(host: HTMLElement, tools: HostSignatureTools): () => void {
     const initial = signatureCommandsModel(tools, tools.state.getSnapshot());

@@ -1,13 +1,11 @@
 import type { HostDocumentColors, ColorNote, DocumentColorsSnapshot } from "./document-colors.ts";
 import { pageActions, renderPanelButton } from "../../../examples/shared/panel-actions.ts";
 import { bindChoiceList, createPanelTextField, createToolPanel } from "./tool-panel.ts";
-type DocumentColorsPanelTools = Pick<HostDocumentColors, "discover" | "cancel" | "disconnect" | "reconnect" | "bindList" | "bindValue" | "setValue" | "preview" | "openChanged">;
+type DocumentColorsPanelTools = Pick<HostDocumentColors, "discover" | "cancel" | "bindList" | "bindValue" | "setValue" | "preview" | "openChanged">;
 function documentColorActions(tools: DocumentColorsPanelTools, s: DocumentColorsSnapshot) { return [
     { label: "Discover document colors", invoke: tools.discover, disabled: !s.available || s.disconnected || s.pending },
     { label: "Dismiss document colors", invoke: tools.cancel, disabled: s.view === null },
     ...pageActions("document colors", s.paging),
-    { label: "Disconnect color provider", invoke: tools.disconnect, disabled: !s.connected && !s.pending },
-    { label: "Reconnect color provider", invoke: tools.reconnect, disabled: !s.disconnected && s.status !== "failed" }
 ]; }
 export const documentColorDescription = "Click a swatch or press F6 to choose a color. Enter a value, preview its edits and choose Apply. This example recognizes hex and RGB/RGBA literals, including in strings and comments.";
 export const documentColorLabel = (color: ColorNote) => `Inspect ${color.label} at ${color.line}:${color.column}`;

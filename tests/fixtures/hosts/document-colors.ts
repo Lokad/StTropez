@@ -45,7 +45,7 @@ export class HostDocumentColors {
     private readonly valueField = createPanelKeyBinding<HTMLInputElement>(this.panelEditor);
     private readonly colorList = createPanelKeyBinding<HTMLElement>(this.panelEditor);
     private disposed = false;
-    private disconnected = false;
+    private get disconnected() { return this.options.provider.getSnapshot().phase === "disconnected"; }
     readonly fixture = fixtureRequests<ColorFault>("color");
     private readonly metrics = { requested: 0, previews: 0, applied: 0, unchanged: 0 };
     private readonly cell = new HostCell(initial);
@@ -117,12 +117,6 @@ export class HostDocumentColors {
         this.stopApplied?.(); this.stopApplied = undefined;
         const owner = this.owner; this.owner = undefined; this.displayed = undefined; this.value = ""; owner?.controller.cancel();
         this.publish({ ...initial, message: "Color preview dismissed." });
-    };
-    readonly disconnect = () => { this.disconnected = true; this.cancel(); };
-    readonly reconnect = () => {
-        this.disconnected = false;
-        this.cancel();
-        this.host.reconnect?.();
     };
     readonly bindList = this.colorList.bind;
     readonly bindValue = this.valueField.bind;
