@@ -1,3 +1,4 @@
+import { throwStaleRequest } from "../../../src/protocol/wire.ts";
 import type { LspScopeAccess, LspWorkspace } from "../../../src/protocol/index.ts";
 import type { LspCommandScope } from "../../../src/protocol/lsp-command.ts";
 import type { ProjectCommand } from "./project-commands.ts";
@@ -25,9 +26,10 @@ export function createLspProjectClient(options: LspProjectOptions, onChange?: ()
                 const check = () => {
                     const state = session.getSnapshot();
                     if (disposed || !scope.isCurrent() || state.phase !== "ready" || state.epoch !== epoch) {
-                        throw new Error("The project command has expired.");
+                        throwStaleRequest();
                     }
                 };
+                check();
                 await session.flush([...session.setDocuments(scope.snapshots()).values()]);
                 check();
                 await options.beforeRequest?.(session, input);
