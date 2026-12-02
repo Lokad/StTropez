@@ -35,7 +35,12 @@ export const wireLimits = Object.freeze({ timeoutMs: 15000, pendingRequests: 64,
     commandsPerRegistration: 128, synchronizationWaits: 128, handlers: 128, commandArgumentUnits: 8192,
     documentationPartUnits: 8192, hoverParts: 64, languageNameUnits: 128, signatureContextUnits: 131072, signatureParameters: 64,
     linkDataUnits: 8192, colorPresentations: 64, previewLabelUnits: 128, previewContextUnits: 128,
-    documentIdentityUnits: 4096 });
+    documentIdentityUnits: 4096, socketBufferedBytes: 16 * 1024 * 1024,
+    hoverUnits: 16384, featureResultUnits: 65536, featureLabelUnits: 4096, featureDetailUnits: 16384,
+    signatures: 32, documentLinks: 1024, documentColors: 1024, additionalColorEdits: 32, totalColorEdits: 1024,
+    commandNameUnits: 256, commandNames: 256, registrationIdUnits: 256, registrationOptionsUnits: 65536,
+    registryUnits: 1024 * 1024, selectorAlternatives: 16, selectorGlobUnits: 1024, selectorFilters: 32,
+    selectorFieldUnits: 256, selectorPathUnits: 4096 });
 export const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 export const isLspUint = (value: unknown): value is number => isNonNegativeInteger(value) && value <= 0x7fffffff;
 export const isLspInteger = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= -0x80000000 && value <= 0x7fffffff;

@@ -196,7 +196,7 @@ export function decodeLspDiagnostics(value: unknown, capture: LspDocumentCapture
 }
 /** Preserve legacy code/Markdown fragments and explicit plaintext alongside the literal fallback. */
 export function decodeLspHover(value: unknown, capture: LspDocumentCapture): LspHover | null {
-    current(capture); if (value === null) return null; if (!isRecord(value)) invalid(); const budget = { units: 16384 };
+    current(capture); if (value === null) return null; if (!isRecord(value)) invalid(); const budget = { units: wireLimits.hoverUnits };
     const fragment = (part: unknown): DocumentationPart => {
         if (typeof part === "string") return Object.freeze({ kind: "markdown", value: text(part, wireLimits.documentationPartUnits, budget) });
         if (!isRecord(part)) invalid();
@@ -210,7 +210,7 @@ export function decodeLspHover(value: unknown, capture: LspDocumentCapture): Lsp
         }); }
     else parts = [fragment(value.contents)];
     const content = Object.freeze(parts), contents = parts.map(part => part.kind === "code" && part.language ? `${part.language}\n${part.value}` : part.value).filter(Boolean).join("\n\n");
-    if (contents.length > 16384) invalid();
+    if (contents.length > wireLimits.hoverUnits) invalid();
     const range = value.range === undefined ? null : lspRangeOffsets(capture.index, value.range); current(capture);
     return contents ? Object.freeze({ text: contents, content, range }) : null;
 }
@@ -588,16 +588,16 @@ export function lspCompletionPlan(item: LspCompletion, mode: "insert" | "replace
 /** Literal display only; active indices use the protocol's default-to-first policy. */
 export function decodeLspSignatureHelp(value: unknown, capture: LspDocumentCapture): LspSignatureHelp | null {
     current(capture); if (value === null) return null;
-    if (!isRecord(value) || !Array.isArray(value.signatures) || value.signatures.length > 32
+    if (!isRecord(value) || !Array.isArray(value.signatures) || value.signatures.length > wireLimits.signatures
         || value.activeSignature !== undefined && !isLspUint(value.activeSignature) || value.activeParameter !== undefined && !isLspUint(value.activeParameter)) invalid();
-    const budget = { units: 65536 }, signatures = value.signatures.map((item: unknown): LspSignature => {
+    const budget = { units: wireLimits.featureResultUnits }, signatures = value.signatures.map((item: unknown): LspSignature => {
         if (!isRecord(item) || item.parameters !== undefined && (!Array.isArray(item.parameters) || item.parameters.length > wireLimits.signatureParameters) || item.activeParameter !== undefined && !isLspUint(item.activeParameter)) invalid();
-        const label = text(item.label, 4096, budget), content = documentationContent(item.documentation, budget, 16384);
+        const label = text(item.label, wireLimits.featureLabelUnits, budget), content = documentationContent(item.documentation, budget, wireLimits.featureDetailUnits);
         const parameters = (item.parameters as unknown[] | undefined ?? []).map(parameter => {
             if (!isRecord(parameter)) invalid(); const at = parameter.label; let from: number, to: number;
-            if (typeof at === "string") { text(at, 4096, budget); from = label.indexOf(at); to = from + at.length; if (from < 0) invalid(); }
+            if (typeof at === "string") { text(at, wireLimits.featureLabelUnits, budget); from = label.indexOf(at); to = from + at.length; if (from < 0) invalid(); }
             else { if (!Array.isArray(at) || at.length !== 2 || !isLspUint(at[0]) || !isLspUint(at[1]) || at[0] > at[1] || at[1] > label.length) invalid(); from = at[0]; to = at[1]; }
-            const content = documentationContent(parameter.documentation, budget, 16384);
+            const content = documentationContent(parameter.documentation, budget, wireLimits.featureDetailUnits);
             return Object.freeze({ from, to, content });
         });
         const active = item.activeParameter ?? value.activeParameter ?? 0;
@@ -608,12 +608,12 @@ export function decodeLspSignatureHelp(value: unknown, capture: LspDocumentCaptu
 }
 export function decodeLspDocumentLinks(value: unknown, capture: LspDocumentCapture, resolve = false): readonly LspDocumentLink[] {
     current(capture); if (value === null) return emptyList;
-    if (!Array.isArray(value) || value.length > 1024) invalid(); const budget = { units: 65536 }, opaque = { units: 65536 };
+    if (!Array.isArray(value) || value.length > wireLimits.documentLinks) invalid(); const budget = { units: wireLimits.featureResultUnits }, opaque = { units: wireLimits.featureResultUnits };
     const links = value.map((item: unknown): LspDocumentLink => {
-        if (!isRecord(item)) invalid(); const range = lspRangeOffsets(capture.index, item.range), target = item.target === undefined ? null : text(item.target, 4096, budget);
-        if (target === "") invalid(); const tooltip = item.tooltip === undefined ? "" : text(item.tooltip, 4096, budget);
+        if (!isRecord(item)) invalid(); const range = lspRangeOffsets(capture.index, item.range), target = item.target === undefined ? null : text(item.target, wireLimits.featureLabelUnits, budget);
+        if (target === "") invalid(); const tooltip = item.tooltip === undefined ? "" : text(item.tooltip, wireLimits.featureLabelUnits, budget);
         if (item.data !== undefined) text(JSON.stringify(decodeJson(item.data)), wireLimits.linkDataUnits, opaque);
-        const wire = resolve ? decodeJson(item) : null; if (wire) text(JSON.stringify(wire), 16384, opaque);
+        const wire = resolve ? decodeJson(item) : null; if (wire) text(JSON.stringify(wire), wireLimits.featureDetailUnits, opaque);
         return Object.freeze({ ...range, target, tooltip, resolve: wire });
     }); current(capture); return Object.freeze(links);
 }
@@ -628,18 +628,18 @@ export function decodeLspColor(value: unknown): LspColor {
     return Object.freeze({ red: value.red as number, green: value.green as number, blue: value.blue as number, alpha: value.alpha as number });
 }
 export function decodeLspDocumentColors(value: unknown, capture: LspDocumentCapture): readonly LspDocumentColor[] {
-    current(capture); if (!Array.isArray(value) || value.length > 1024) invalid();
+    current(capture); if (!Array.isArray(value) || value.length > wireLimits.documentColors) invalid();
     const colors = value.map((item: unknown) => { if (!isRecord(item)) invalid(); return Object.freeze({ ...lspRangeOffsets(capture.index, item.range), color: decodeLspColor(item.color) }); });
     current(capture); return Object.freeze(colors);
 }
 export function decodeLspColorPresentations(value: unknown, reference: LspDocumentColor, capture: LspDocumentCapture): readonly LspColorPresentation[] {
     current(capture); if (!Array.isArray(value) || value.length > wireLimits.colorPresentations) invalid(); capture.index.at(reference.from); capture.index.at(reference.to);
-    const budget = { units: 65536 }; let count = 0;
+    const budget = { units: wireLimits.featureResultUnits }; let count = 0;
     const presentations = value.map((item: unknown) => {
-        if (!isRecord(item)) invalid(); const label = text(item.label, 4096, budget), primary = item.textEdit === undefined ? Object.freeze({ from: reference.from, to: reference.to, insert: label }) : edit(capture.index, item.textEdit, budget, 16384);
-        if (item.additionalTextEdits !== undefined && (!Array.isArray(item.additionalTextEdits) || item.additionalTextEdits.length > 32)) invalid();
-        const additional = (item.additionalTextEdits as unknown[] | undefined ?? []).map(value => edit(capture.index, value, budget, 16384));
-        if ((count += 1 + additional.length) > 1024) invalid();
+        if (!isRecord(item)) invalid(); const label = text(item.label, wireLimits.featureLabelUnits, budget), primary = item.textEdit === undefined ? Object.freeze({ from: reference.from, to: reference.to, insert: label }) : edit(capture.index, item.textEdit, budget, wireLimits.featureDetailUnits);
+        if (item.additionalTextEdits !== undefined && (!Array.isArray(item.additionalTextEdits) || item.additionalTextEdits.length > wireLimits.additionalColorEdits)) invalid();
+        const additional = (item.additionalTextEdits as unknown[] | undefined ?? []).map(value => edit(capture.index, value, budget, wireLimits.featureDetailUnits));
+        if ((count += 1 + additional.length) > wireLimits.totalColorEdits) invalid();
         return Object.freeze({ label, edits: decodePlan(() => plan(capture.document.buffer.length, primary, additional)).edits });
     }); current(capture); return Object.freeze(presentations);
 }

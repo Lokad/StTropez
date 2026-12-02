@@ -172,7 +172,7 @@ type NotificationHandler = (params: unknown, epoch: number) => void | Promise<vo
 
 const empty = Object.freeze({});
 function commandOptions(value: unknown): readonly string[] {
-    if (!isRecord(value) || !Array.isArray(value.commands) || value.commands.length > wireLimits.commandsPerRegistration || value.commands.some(command => typeof command !== "string" || !command || command.length > 256)) throw new ProtocolDecodeError("Invalid or excessive LSP command options.");
+    if (!isRecord(value) || !Array.isArray(value.commands) || value.commands.length > wireLimits.commandsPerRegistration || value.commands.some(command => typeof command !== "string" || !command || command.length > wireLimits.commandNameUnits)) throw new ProtocolDecodeError("Invalid or excessive LSP command options.");
     return value.commands as readonly string[];
 }
 const invalidParams = (reason: string) => new RpcError(rpcCodes.invalidParams, reason);
@@ -390,7 +390,7 @@ export class LspSession {
             if (!isRecord(item) || typeof item.id !== "string" || !item.id || typeof item.method !== "string" || next.has(item.id) ||
                 !syncMethods.includes(item.method) && !this.#features.has(item.method as LspFeature) && !(item.method === documentColorMethod && this.#features.has(colorPresentationMethod)) || !isRecord(item.registerOptions)) throw invalidParams("Unsupported or duplicate registration.");
             if (item.method === didChangeMethod && item.registerOptions.syncKind !== 2) throw invalidParams("Only incremental changes are supported.");
-            if (item.id.length > 256 || JSON.stringify(item.registerOptions).length > 65536) throw invalidParams("Registration options exceed their limit.");
+            if (item.id.length > wireLimits.registrationIdUnits || JSON.stringify(item.registerOptions).length > wireLimits.registrationOptionsUnits) throw invalidParams("Registration options exceed their limit.");
             let selector: LspSelector;
             try {
                 if (item.method === executeCommandMethod) { commandOptions(item.registerOptions); if ("documentSelector" in item.registerOptions) throw new ProtocolDecodeError("Command registration cannot select documents."); selector = () => true; }
@@ -399,8 +399,8 @@ export class LspSession {
             const value = Object.freeze({ id: item.id, method: item.method, registerOptions: jsonSnapshot(item.registerOptions) }); next.set(item.id, { value, selector });
             methods.push(item.method);
         }
-        if (next.size > wireLimits.registrations || [...next.values()].reduce((units, item) => units + JSON.stringify(item.value.registerOptions).length, 0) > 1024 * 1024) throw invalidParams("Capability registry exceeds its limit.");
-        if (this.#collectCommands(next).length > 256) throw invalidParams("Command registry exceeds its limit.");
+        if (next.size > wireLimits.registrations || [...next.values()].reduce((units, item) => units + JSON.stringify(item.value.registerOptions).length, 0) > wireLimits.registryUnits) throw invalidParams("Capability registry exceeds its limit.");
+        if (this.#collectCommands(next).length > wireLimits.commandNames) throw invalidParams("Command registry exceeds its limit.");
         return this.#registrationChanged(next, methods);
     }
     #unregister(params: unknown): null {

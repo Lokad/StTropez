@@ -301,3 +301,18 @@ export function lspFeatureHandle<Method extends LspDocumentFeature>(client: Omit
             return client.options(document, method);
         } });
 }
+
+export function documentFeature<M extends LspDocumentFeature, I extends LspDocumentRequest, T>(
+    provider: LspWorkspace | LspDocumentOwner, method: M,
+    params: (input: I, capture: LspDocumentCapture) => Record<string, JsonValue>,
+    decode: (response: JsonValue, capture: LspDocumentCapture, current: () => boolean) => T,
+): LspFeatureClient<M, I, T> {
+    const client = createLspClient(provider, method);
+    return Object.freeze({ ...lspFeatureHandle(client), run: (input: I) =>
+        client.request(input, method, capture => params(input, capture), value =>
+            value.decode(() => decode(value.response, value.capture, value.isCurrent))) });
+}
+
+export function positionParams(input: LspPositionRequest, capture: LspDocumentCapture) {
+    return { position: capture.index.at(input.offset) };
+}

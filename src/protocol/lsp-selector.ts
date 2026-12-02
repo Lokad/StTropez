@@ -1,5 +1,5 @@
 import { invalidRange } from "../core/bounds.ts";
-import { ProtocolDecodeError, isRecord } from "./wire.ts";
+import { ProtocolDecodeError, isRecord, wireLimits } from "./wire.ts";
 /** Text-document selectors only; notebook and file-watcher registration are not advertised. */
 export interface LspSelectorDocument {
     readonly uri: string;
@@ -37,7 +37,7 @@ function alternatives(pattern: string): string[] {
         }
         if (depth) invalid();
         if (from < 0) { total += value.length; result.push(value); }
-        if (pending.length + result.length > 16 || total > 1024) invalid();
+        if (pending.length + result.length > wireLimits.selectorAlternatives || total > wireLimits.selectorGlobUnits) invalid();
     }
     return result;
 }
@@ -86,17 +86,17 @@ function matches(pattern: readonly Token[], path: string): boolean {
 }
 export function compileLspSelector(value: unknown): LspSelector {
     if (value === null) return () => true;
-    if (!Array.isArray(value) || value.length > 32) invalid();
+    if (!Array.isArray(value) || value.length > wireLimits.selectorFilters) invalid();
     const filters = value.map((input: unknown) => {
         const filter = typeof input === "string" ? { language: input } : input;
         if (!isRecord(filter) || "notebook" in filter || !["language", "scheme", "pattern"].some(key => key in filter)) invalid();
-        for (const key of ["language", "scheme", "pattern"]) if (key in filter && (typeof filter[key] !== "string" || !filter[key] || (filter[key] as string).length > 256)) invalid();
+        for (const key of ["language", "scheme", "pattern"]) if (key in filter && (typeof filter[key] !== "string" || !filter[key] || (filter[key] as string).length > wireLimits.selectorFieldUnits)) invalid();
         const patterns = filter.pattern === undefined ? undefined : alternatives(filter.pattern as string).map(tokens);
         return (document: LspSelectorDocument): boolean => {
             if (filter.language !== undefined && filter.language !== "*" && filter.language !== document.languageId) return false;
             if (filter.scheme !== undefined && filter.scheme !== "*" && String(filter.scheme).toLowerCase() !== document.uri.slice(0, document.uri.indexOf(":")).toLowerCase()) return false;
             if (!patterns) return true;
-            const path = lspUriPath(document.uri); if (path.length > 4096) invalidRange("selector path length");
+            const path = lspUriPath(document.uri); if (path.length > wireLimits.selectorPathUnits) invalidRange("selector path length");
             return patterns.some(pattern => matches(pattern, path));
         };
     });

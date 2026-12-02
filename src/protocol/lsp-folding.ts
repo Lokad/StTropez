@@ -2,7 +2,7 @@ import { emptyList } from "../core/empty-list.ts";
 import { isNonNegativeInteger } from "../core/bounds.ts";
 import { foldingRangeMethod } from "./lsp-methods.ts";
 import { ProtocolDecodeError, throwStaleRequest } from "./wire.ts";
-import { createLspClient, lspFeatureHandle, type LspFeatureClient, type LspDocumentRequest } from "./lsp-client.ts";
+import { documentFeature, type LspFeatureClient, type LspDocumentRequest } from "./lsp-client.ts";
 import type { LspDocumentCapture } from "./lsp-session.ts";
 import type { LspWorkspace } from "./lsp-workspace.ts";
 import type { DiscoveredFold } from "../core/fold-discovery.ts";
@@ -30,11 +30,6 @@ export type LspFoldingClient = LspFeatureClient<"textDocument/foldingRange", Lsp
     Readonly<{ revision: number; ranges: readonly DiscoveredFold[]; isCurrent: () => boolean }>>;
 
 export function createLspFoldingClient(provider: LspWorkspace): LspFoldingClient {
-    const client = createLspClient(provider, foldingRangeMethod);
-    return Object.freeze({ ...lspFeatureHandle(client),
-        run: (request: LspDocumentRequest) => {
-            const { document } = request;
-            return client.request(request, foldingRangeMethod, () => ({}), value => value.decode(() =>
-                Object.freeze({ revision: document.revision, ranges: decodeLspFoldingRanges(value.response, value.capture), isCurrent: value.isCurrent })));
-        } });
+    return documentFeature(provider, foldingRangeMethod, () => ({}), (response, capture, isCurrent) =>
+        Object.freeze({ revision: capture.document.revision, ranges: decodeLspFoldingRanges(response, capture), isCurrent }));
 }

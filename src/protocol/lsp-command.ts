@@ -1,3 +1,4 @@
+import { requestContext } from "./lsp-scope-requests.ts";
 import type { LspDocumentOwner } from "./lsp-client.ts";
 import { executeCommandMethod } from "./lsp-methods.ts";
 import { asError, cancelledRequest, throwStaleRequest, jsonSnapshot } from "./wire.ts";
@@ -44,22 +45,10 @@ export function commandRunner(session: FeatureScope, notify: () => void = () => 
     };
     const capturedProject = (op: Active) => current(op) && op.scope.isCurrent();
     const changed = () => { for (const invalid of [...invalidations]) invalid(); notify(); };
-    function requestContext(id: LspRequestContext["id"], epoch: number, isCurrent: () => boolean,
-        parent?: LspRequestContext["onCancel"]): LspRequestContext {
-        return Object.freeze<LspRequestContext>({ id, epoch, isCurrent, get cancelled() { return !isCurrent(); },
-            onCancel(listener) {
-                const check = () => {
-                    if (!isCurrent() && invalidations.delete(check)) {
-                        void Promise.resolve().then(listener).catch(session.reportError);
-                    }
-                };
-                invalidations.add(check);
-                const stop = parent?.(check);
-                check();
-                return () => { invalidations.delete(check); stop?.(); };
-            }
-        });
-    }
+    const listen = (check: () => void) => {
+        invalidations.add(check);
+        return () => { invalidations.delete(check); };
+    };
     const synchronize = async (scope: LspCommandScope) => {
         const start = session.getSnapshot();
         const check = () => {
@@ -81,13 +70,11 @@ export function commandRunner(session: FeatureScope, notify: () => void = () => 
         let targets: ReturnType<typeof createLspTargets> | undefined;
         try {
             const captures = session.captureProject(executeCommandMethod, op.documents);
-            const isCurrent = () => context.isCurrent() && capturedProject(op);
-            const capturedContext = requestContext(context.id, context.epoch, isCurrent, context.onCancel);
             targets = createLspTargets(captures, session.resolveTarget, { source: null, reportError: session.reportError,
-                isCurrent: capturedContext.isCurrent, onCancel: capturedContext.onCancel });
+                isCurrent: context.isCurrent, onCancel: context.onCancel });
             await targets.resolve(lspApplyEditUris(value), "edit");
             const request = decodeLspApplyEdit(value, targets.get);
-            const decision = await op.scope.review(request, capturedContext);
+            const decision = await op.scope.review(request, context);
             if (op.decision?.applied !== false) op.decision = decision;
             if (decision.applied && current(op)) { try { op.documents = await synchronize(op.scope); } catch { /* A committed edit is never retried or reported as unapplied. */ } }
             return decision;
@@ -100,7 +87,13 @@ export function commandRunner(session: FeatureScope, notify: () => void = () => 
         const captured = Object.freeze({ ...invocation, arguments: commandArguments(invocation.arguments) });
         const state = session.getSnapshot();
         const op: Active = { scope, documents: [], route, allowEdits, epoch: state.epoch, generation: state.registrationVersion(executeCommandMethod) };
-        const reservation = session.reserveCommand(route.kind === "server" ? (value, context) => apply(op, value, context) : undefined);
+        const reservation = session.reserveCommand(route.kind === "server" ? (value, wire) => {
+            const context = requestContext(wire, () => wire.isCurrent() && capturedProject(op), check => {
+                const local = listen(check), remote = wire.onCancel(check);
+                return () => { local(); remote(); };
+            }, session.reportError);
+            return apply(op, value, context);
+        } : undefined);
         active = op;
         let stopCancel = () => {};
         try {
@@ -110,7 +103,7 @@ export function commandRunner(session: FeatureScope, notify: () => void = () => 
             let value: JsonValue;
             if (route.kind === "server") {
                 if (prepare) {
-                    const context = requestContext("prepare-command", op.epoch, () => capturedProject(op) && reservation.isCurrent());
+                    const context = requestContext({ id: "prepare-command", epoch: op.epoch }, () => capturedProject(op) && reservation.isCurrent(), listen, session.reportError);
                     let cancel!: () => void;
                     const retired = new Promise<never>((_, reject) => { cancel = () => reject(cancelledRequest()); });
                     const wire = session[beginReadRequest](cancel, () => op.documents);
@@ -124,7 +117,7 @@ export function commandRunner(session: FeatureScope, notify: () => void = () => 
                 value = await op.call.result;
             } else {
                 const isCurrent = () => capturedProject(op) && reservation.isCurrent();
-                const context = requestContext("host-command", op.epoch, isCurrent);
+                const context = requestContext({ id: "host-command", epoch: op.epoch }, isCurrent, listen, session.reportError);
                 const { onCancel } = context;
                 const cancelled = new Promise<never>((_resolve, reject) => { stopCancel = onCancel(() => reject(cancelledRequest())); });
                 value = jsonSnapshot(await Promise.race([Promise.resolve().then(() => {

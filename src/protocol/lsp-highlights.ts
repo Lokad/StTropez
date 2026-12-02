@@ -2,7 +2,7 @@ import { emptyList } from "../core/empty-list.ts";
 import { invalidRange, isOffsetRange } from "../core/bounds.ts";
 import { documentHighlightMethod } from "./lsp-methods.ts";
 import { ProtocolDecodeError, throwStaleRequest } from "./wire.ts";
-import { createLspClient, lspFeatureHandle, type LspDocumentOwner, type LspFeatureClient, type LspPositionRequest } from "./lsp-client.ts";
+import { documentFeature, positionParams, type LspDocumentOwner, type LspFeatureClient, type LspPositionRequest } from "./lsp-client.ts";
 import { lspRangeOffsets } from "./lsp-features.ts";
 import type { LspDocumentCapture } from "./lsp-session.ts";
 import type { LspWorkspace } from "./lsp-workspace.ts";
@@ -48,11 +48,6 @@ export type LspHighlightClient = LspFeatureClient<"textDocument/documentHighligh
     LspDocumentHighlights & Readonly<{ revision: number; isCurrent: () => boolean }>>;
 
 export function highlightClient(provider: LspWorkspace | LspDocumentOwner): LspHighlightClient {
-    const client = createLspClient(provider, documentHighlightMethod);
-    return Object.freeze({ ...lspFeatureHandle(client),
-        run: (request: LspPositionRequest) => {
-            const { document, offset } = request;
-            return client.request(request, documentHighlightMethod, capture => ({ position: capture.index.at(offset) }), value => value.decode(() => Object.freeze({
-                revision: document.revision, ...decodeLspDocumentHighlights(value.response, value.capture), isCurrent: value.isCurrent })));
-        } });
+    return documentFeature(provider, documentHighlightMethod, positionParams, (response, capture, isCurrent) =>
+        Object.freeze({ revision: capture.document.revision, ...decodeLspDocumentHighlights(response, capture), isCurrent }));
 }

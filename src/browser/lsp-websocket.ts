@@ -1,4 +1,4 @@
-import { asError } from "../protocol/wire.ts";
+import { asError, wireLimits } from "../protocol/wire.ts";
 import { onAbort } from "./listen.ts";
 import { isPositiveInteger } from "../core/bounds.ts";
 import type { RpcTransport } from "../protocol/json-rpc.ts";
@@ -22,7 +22,7 @@ export interface WebSocketTransportOptions {
 
 /** Host-owned, text-message JSON-RPC framing. No socket or connection is created by importing this module. */
 export function openWebSocketTransport(url: string, options: WebSocketTransportOptions = {}): Promise<RpcTransport> {
-    const timeout = options.openTimeoutMs ?? 15000, maxMessage = options.maxMessageUnits ?? 4 * 1024 * 1024, maxBuffered = options.maxBufferedBytes ?? 16 * 1024 * 1024;
+    const timeout = options.openTimeoutMs ?? wireLimits.timeoutMs, maxMessage = options.maxMessageUnits ?? wireLimits.messageUnits, maxBuffered = options.maxBufferedBytes ?? wireLimits.socketBufferedBytes;
     if (![timeout, maxMessage, maxBuffered].every(isPositiveInteger)) return Promise.reject(new RangeError("Invalid WebSocket limits."));
     const preProtocolMessage = options.preProtocolMessage;
     if (preProtocolMessage !== undefined) {

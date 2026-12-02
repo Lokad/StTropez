@@ -40,24 +40,24 @@ type Report = (error: unknown) => void;
 type Handler = Parameters<LspSession["onRequest"]>[1];
 
 /** The host observes the wire request and the lifetime of its local owner through one context. */
-export function requestContext(parent: LspRequestContext, isCurrent: () => boolean, listen: Subscribe,
+export function requestContext(parent: Pick<LspRequestContext, "id" | "epoch">, isCurrent: () => boolean, listen: Subscribe,
     report: Report): LspRequestContext {
     return Object.freeze({
         id: parent.id, epoch: parent.epoch, isCurrent,
-        get cancelled() { return parent.cancelled || !isCurrent(); },
+        get cancelled() { return !isCurrent(); },
         onCancel(listener) {
             let active = true;
-            const notify = () => {
-                if (!active) return;
-                active = false;
-                void Promise.resolve().then(listener).catch(report);
-            };
-            const stop = listen(notify);
-            if (!isCurrent()) notify();
-            return () => {
+            let stop = () => {};
+            const check = () => {
+                if (!active || isCurrent()) return;
                 active = false;
                 stop();
+                void Promise.resolve().then(listener).catch(report);
             };
+            stop = listen(check);
+            if (!active) stop();
+            else check();
+            return () => { active = false; stop(); };
         },
     } satisfies LspRequestContext);
 }
