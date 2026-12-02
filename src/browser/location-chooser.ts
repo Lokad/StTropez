@@ -2,7 +2,7 @@ import { resultPosition } from "./find-status.ts";
 import { asError } from "../protocol/wire.ts";
 import { formatLocation, locationExcerpt } from "./location-excerpt.ts";
 import { showControlNotice } from "./control-notice.ts";
-import { mountAnchoredOverlay } from "./anchored-overlay.ts";
+import { lostOverlayAnchor, mountAnchoredOverlay } from "./anchored-overlay.ts";
 import { builtinKeyPriority } from "./command-registry.ts";
 import { choiceRows, moveChoice } from "./choice-rows.ts";
 import { editorElement } from "./editor-element.ts";
@@ -25,7 +25,7 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
     const overlay = mountAnchoredOverlay(editor, panel, {
         transient: true, dismissOn: ["focus-leave", "outside-pointerdown"],
         onHide(reason, focused) {
-            if (focused && (reason === "clipped" || reason === "expired")) editor.focus();
+            if (focused && lostOverlayAnchor(reason)) editor.focus();
             if (reason === "focus-leave" || reason === "expired" || reason === "superseded" || reason === "outside-pointerdown") cancel();
         },
     });

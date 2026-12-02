@@ -1,3 +1,4 @@
+import { replacementSpan } from "../core/buffer-change.ts";
 import { throwError } from "../core/bounds.ts";
 import { viewUnavailable, completed, stale, type Outcome } from "../core/outcome.ts";
 import type { TokenizerState } from "./line-tokenizer.ts";
@@ -114,10 +115,8 @@ function inlineChange(line: number, side: "working" | "baseline", hunk: DiffHunk
     if (end - start > 4096 || otherEnd - otherStart > 4096) return;
     const text = buffer.slice(start, end), otherText = other.slice(otherStart, otherEnd);
     if (text === otherText) return;
-    const limit = Math.min(text.length, otherText.length);
-    let prefix = 0, suffix = 0;
-    while (prefix < limit && text.charCodeAt(prefix) === otherText.charCodeAt(prefix)) prefix++;
-    while (suffix < limit - prefix && text.charCodeAt(text.length - suffix - 1) === otherText.charCodeAt(otherText.length - suffix - 1)) suffix++;
+    const difference = replacementSpan(text, otherText);
+    let prefix = difference.from, suffix = text.length - difference.to;
     if (splitsSurrogatePair(text, prefix) || splitsSurrogatePair(otherText, prefix)) prefix--;
     if (splitsSurrogatePair(text, text.length - suffix) || splitsSurrogatePair(otherText, otherText.length - suffix)) suffix--;
     return { from: start + prefix, to: end - suffix };

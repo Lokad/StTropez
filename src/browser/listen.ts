@@ -21,3 +21,11 @@ export function stopPopupPropagation(element: HTMLElement, listen: ReturnType<ty
 export function onAbort(signal: AbortSignal | undefined, cleanup: () => void): void {
     signal?.addEventListener("abort", cleanup, { once: true });
 }
+
+export function pointerPress<T>(event: PointerEvent, target: T) {
+    return { target, id: event.pointerId, x: event.clientX, y: event.clientY };
+}
+
+export function withinClickDistance(event: PointerEvent, press: { x: number; y: number }): boolean {
+    return Math.hypot(event.clientX - press.x, event.clientY - press.y) <= 4;
+}

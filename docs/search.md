@@ -21,7 +21,7 @@ export function mountSearch(toolbar: HTMLElement, pane: TextEditor, workerUrl: U
 
 Use `bar.setTarget(editor)` when opening Find from a menu. `bar.open()` focuses Find and `bar.open({ replace: true })` opens Replace.
 `bar.close()` returns focus to the target. `bar.element` is the toolbar root. Focusing an attached editor also selects it. Ctrl+Alt+Enter replaces all and keeps Replace focused.
-Find starts with a single-line selection or the word at the caret. A multiline selection keeps the last query.
+Find starts with a single-line selection or the identifier at the caret, including a leading `$`. A multiline selection keeps the last query.
 Paste multiline text or use Ctrl/Cmd+Enter to insert a line break. In Replace, Tab moves from the query to
 the replacement. Ctrl/Cmd+F returns to the query and keeps both fields open.
 

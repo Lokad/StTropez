@@ -1,6 +1,6 @@
 import { completed, refused, stale, type Outcome } from "../core/outcome.ts";
 import { invalidType } from "../core/bounds.ts";
-import { isMountedEditor } from "./captured-view.ts";
+import { hasPendingInput, isMountedEditor } from "./captured-view.ts";
 import { Store } from "../core/observable.ts";
 import type { Observable } from "../core/observable.ts";
 import type { DocumentView, Workspace } from "../core/workspace.ts";
@@ -56,10 +56,6 @@ export function createNavigationHistory(workspace: Workspace): NavigationHistory
     function live(editor: TextEditor) {
         return !disposed && isMountedEditor(editor, workspace);
     }
-    function busy(editor: TextEditor) {
-        const state = editor.activity();
-        return state.input !== "idle";
-    }
     function track({ view }: TextEditor, origin: ViewState, revision: number): Entry {
         const entry: Entry = { view, origin, state: origin, revision, stop: workspace.onDocumentChange(view.documentId, change => {
             if (entry.revision !== change.previousRevision) return;
@@ -75,7 +71,7 @@ export function createNavigationHistory(workspace: Workspace): NavigationHistory
     }
     function capture(editor: TextEditor, pointedOffset?: number): NavigationOrigin | undefined {
         const { view } = editor;
-        if (!live(editor) || busy(editor)) return;
+        if (!live(editor) || hasPendingInput(editor)) return;
         let state = editor.captureView();
         if (pointedOffset !== undefined) {
             const set = createSelectionSet(workspace.document(view.documentId).buffer.length, [{ anchor: pointedOffset, head: pointedOffset }]);
@@ -84,7 +80,7 @@ export function createNavigationHistory(workspace: Workspace): NavigationHistory
         }
         const revision = view.getSnapshot().revision;
         return Object.freeze({ viewState: state, visit(open: () => boolean) {
-            if (navigating || !live(editor) || view.getSnapshot().revision !== revision || busy(editor)) return false;
+            if (navigating || !live(editor) || view.getSnapshot().revision !== revision || hasPendingInput(editor)) return false;
             scope.assertWritable(); navigating = true;
             let entry: Entry | undefined;
             try {
@@ -105,7 +101,7 @@ export function createNavigationHistory(workspace: Workspace): NavigationHistory
         return (current, present, { focus = false } = {}) => {
             if (typeof focus !== "boolean") invalidType("navigation focus option");
             if (disposed) return stale;
-            if (navigating || current && (!live(current) || busy(current))) return refused("busy");
+            if (navigating || current && (!live(current) || hasPendingInput(current))) return refused("busy");
             scope.assertWritable();
             navigating = true;
             let departure: Entry | undefined;
@@ -120,7 +116,7 @@ export function createNavigationHistory(workspace: Workspace): NavigationHistory
                     if (current) departure = track(current, current.captureView(), current.view.getSnapshot().revision);
                     const editor = present(target.view);
                     if (disposed) return stale;
-                    if (!editor || editor === "busy" || editor.view !== target.view || !live(editor) || busy(editor)
+                    if (!editor || editor === "busy" || editor.view !== target.view || !live(editor) || hasPendingInput(editor)
                         || !owns(target) || target.revision !== target.view.getSnapshot().revision
                         || editor.restoreView(target.state, { selection: "captured" }).status !== "done") return refused("busy");
                     if (disposed) return stale;

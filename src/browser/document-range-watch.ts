@@ -1,3 +1,4 @@
+import { featureChanged } from "../protocol/lsp-methods.ts";
 import { isNonNegativeInteger } from "../core/bounds.ts";
 import type { Observable } from "../core/observable.ts";
 import type { DocumentSnapshot } from "../core/workspace.ts";
@@ -22,7 +23,7 @@ export function documentRangeWatch<T extends { from: number; to: number }>(metho
     function scanDocument(document: Document, provider: LspWorkspace) {
         const panes = new Map<DecorationLayer, LspDocumentOwner>();
         let last: DocumentSnapshot | undefined;
-        let connection: string | undefined;
+        let connection: ReturnType<typeof provider.getSnapshot> | undefined;
         let timer: ReturnType<typeof setTimeout> | undefined;
         let pending: { client: Client<T>; layer: DecorationLayer } | undefined;
         let paint: { revision: number; items: readonly T[]; ranges: readonly InlineDecoration[] } | undefined;
@@ -70,12 +71,12 @@ export function documentRangeWatch<T extends { from: number; to: number }>(metho
         }
         function schedule() {
             const doc = document.getSnapshot(), state = provider.getSnapshot();
-            const next = `${state.phase}:${state.epoch}:${state.registrationVersion(method)}`;
-            if (next === connection && (last === doc || doc && sameDocument(last, doc))) return;
-            if (connection !== next || last?.language !== doc?.language || !doc) clear();
+            const changed = featureChanged(connection, state, method);
+            if (!changed && (last === doc || doc && sameDocument(last, doc))) return;
+            if (changed || last?.language !== doc?.language || !doc) clear();
             else cancel();
             last = doc;
-            connection = next;
+            connection = state;
             if (doc && state.phase === "ready") timer = setTimeout(scan, 200);
         }
         const stopProvider = provider.subscribe(schedule);

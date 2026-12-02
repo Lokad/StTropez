@@ -15,6 +15,9 @@ export interface OverlayPosition {
 export type OverlayAnchor = OverlayPosition | Readonly<{ revision: number; from: number; to: number }>;
 type DismissEvent = "focus-leave" | "outside-pointerdown";
 export type OverlayHideReason = DismissEvent | "clipped" | "expired" | "hide" | "disposed" | "superseded";
+export function lostOverlayAnchor(reason: OverlayHideReason): boolean {
+    return reason === "clipped" || reason === "expired";
+}
 export type AnchoredOverlayOptions = Readonly<{
     prefer?: "above" | "below";
     priority?: number;

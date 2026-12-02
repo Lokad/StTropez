@@ -1,3 +1,4 @@
+import { controlButton } from "./editor-element.ts";
 import { formatLocation } from "./location-excerpt.ts";
 import type { DocumentId } from "../core/workspace.ts";
 import type { LspEditNotes } from "../protocol/lsp-workspace-edit.ts";
@@ -22,22 +23,13 @@ export function reviewPanel(editor: TextEditor, signal: AbortSignal, className: 
     const status = node("p");
     const list = node("ol");
     const pages = node("div");
-    function button(parent: HTMLElement, label: string, action: () => void, previous?: HTMLButtonElement) {
-        const control = node("button");
-        control.type = "button";
-        control.textContent = label;
-        control.onclick = action;
-        if (previous) previous.replaceWith(control);
-        else parent.append(control);
-        return control;
-    }
     function paging(parent: HTMLElement, subject: string, offset: number, total: number, size: number,
         change: (next: number) => void) {
         const focus = parent.querySelector(":focus")?.textContent;
         parent.replaceChildren();
         if (total <= size) return;
         for (const [label, next] of [["Previous ", offset - size], ["Next ", offset + size]] as const) {
-            const item = button(parent, label + subject, () => {
+            const item = controlButton(parent, label + subject, () => {
                 if (item.isConnected && item.parentElement === parent) change(next);
             });
             item.disabled = next < 0 || next >= total;
@@ -70,5 +62,5 @@ export function reviewPanel(editor: TextEditor, signal: AbortSignal, className: 
         list.scrollTop = 0;
         return total;
     }
-    return { panel, status, list, pages, showEdits, node, button, paging };
+    return { panel, status, list, pages, showEdits, node, button: controlButton, paging };
 }

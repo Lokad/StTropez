@@ -1,6 +1,6 @@
 import { transientSurface } from "./transient-surface.ts";
 import type { LspColor, LspDocumentColor } from "../protocol/lsp-features.ts";
-import { mountAnchoredOverlay } from "./anchored-overlay.ts";
+import { lostOverlayAnchor, mountAnchoredOverlay } from "./anchored-overlay.ts";
 import type { CapturedViewRequest } from "./captured-view.ts";
 import type { DocumentColorChoice, DocumentColorController } from "./document-color-controller.ts";
 import { listenUntil, onAbort } from "./listen.ts";
@@ -42,7 +42,7 @@ export function mountColorPicker(editor: TextEditor, colors: DocumentColorContro
         dismissOn: ["focus-leave", "outside-pointerdown"],
         onHide(reason, focused) {
             if (reason === "hide" || reason === "disposed") return;
-            closeLater(source, focused && (reason === "clipped" || reason === "expired"));
+            closeLater(source, focused && lostOverlayAnchor(reason));
         },
     });
     onAbort(signal, overlay.dispose);

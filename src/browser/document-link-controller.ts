@@ -1,7 +1,7 @@
 import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
 import { onAbort } from "./listen.ts";
 import { emptyList } from "../core/empty-list.ts";
-import { documentLinkMethod } from "../protocol/lsp-methods.ts";
+import { featureChanged, documentLinkMethod } from "../protocol/lsp-methods.ts";
 import { languageReview, releaseDocumentJob } from "./language-review.ts";
 import type { Observable } from "../core/observable.ts";
 import { viewUnavailable, done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
@@ -76,8 +76,7 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
     function current(j: Job) { return captureCurrent(j) && (!j.reply || j.reply.isCurrent()); }
     function providerChanged(j: Job) {
         const connection = provider.getSnapshot();
-        return j.connection && (connection.phase !== "ready" || connection.epoch !== j.connection.epoch
-            || connection.registrationVersion(documentLinkMethod) !== j.connection.registrationVersion(documentLinkMethod));
+        return j.connection && (connection.phase !== "ready" || featureChanged(j.connection, connection, documentLinkMethod));
     }
     function fail(j: Job | undefined, error: unknown): Outcome<never> {
         if (j?.failure) return j.failure;

@@ -10,3 +10,13 @@ export function requireEmptyMount(host: HTMLElement): void {
         throw new Error("This host already has an editor. Dispose the existing mount or use another host.");
     }
 }
+
+export function controlButton(parent: HTMLElement, label: string, action?: () => void, previous?: HTMLButtonElement) {
+    const button = parent.ownerDocument.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    if (action) button.onclick = action;
+    if (previous) previous.replaceWith(button);
+    else parent.append(button);
+    return button;
+}

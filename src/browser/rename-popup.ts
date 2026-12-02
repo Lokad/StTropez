@@ -1,5 +1,5 @@
 import { invalidType } from "../core/bounds.ts";
-import { mountAnchoredOverlay } from "./anchored-overlay.ts";
+import { lostOverlayAnchor, mountAnchoredOverlay } from "./anchored-overlay.ts";
 import { revealSelectionHead } from "./input-caret.ts";
 import { builtinKeyPriority } from "./command-registry.ts";
 import { identifierAt } from "../core/identifier.ts";
@@ -86,7 +86,7 @@ export function mountRenamePopup(editor: TextEditor, owner: LspDocumentOwner, re
         transient: true,
         onHide(reason, focused) {
             if (reason === "superseded") close(false);
-            else if ((reason === "clipped" || reason === "expired") && source) {
+            else if (lostOverlayAnchor(reason) && source) {
                 const target = source;
                 queueMicrotask(() => { if (source === target) close(focused); });
             }

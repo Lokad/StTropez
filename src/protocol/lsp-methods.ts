@@ -1,3 +1,4 @@
+import type { LspDocumentFeature, LspSessionSnapshot } from "./lsp-session.ts";
 export const registerCapabilityMethod = "client/registerCapability";
 export const unregisterCapabilityMethod = "client/unregisterCapability";
 export const codeActionMethod = "textDocument/codeAction";
@@ -19,3 +20,8 @@ export const applyEditMethod = "workspace/applyEdit";
 export const executeCommandMethod = "workspace/executeCommand";
 export const prepareRenameMethod = "textDocument/prepareRename";
 export const publishDiagnosticsMethod = "textDocument/publishDiagnostics";
+
+export function featureChanged(before: LspSessionSnapshot | undefined, after: LspSessionSnapshot, method: LspDocumentFeature) {
+    return before?.phase !== after.phase || before.epoch !== after.epoch
+        || before.registrationVersion(method) !== after.registrationVersion(method);
+}

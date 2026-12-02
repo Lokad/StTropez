@@ -8,7 +8,7 @@ import type { DocumentSnapshot, DocumentView } from "../core/workspace.ts";
 import type { TextEditor } from "./text-editor.ts";
 import { createFoldRegions, foldSummary, matchingFoldIds, revealSelectionFolds } from "../core/folding.ts";
 import { commandBudget, createCooperativeRunner } from "./cooperative-runner.ts";
-import { requireLanguageView } from "./captured-view.ts";
+import { hasPendingInput, requireLanguageView } from "./captured-view.ts";
 import type { KernelCursor, KernelStatus } from "../core/kernel-cursor.ts";
 
 export interface FoldDiscoveryBatch {
@@ -55,7 +55,6 @@ export function attachFolding(editor: TextEditor, discover: FoldDiscovery,
     let disposed = false;
     let job: { document: DocumentSnapshot; abort: AbortController; pumping?: boolean; cursor?: FoldDiscoveryCursor } | undefined;
     const available = () => !disposed && !editor.signal.aborted && workspace.ownsDocumentView(view);
-    const busy = () => editor.activity().input !== "idle";
     const publish = (status: FoldingStatus["status"], message = "") => {
         const folds = view.folding.getSnapshot(), summary = foldSummary(folds.index);
         notifications.publish(cell, Object.freeze({ status, revision: folds.revision, regions: summary.count,
@@ -79,7 +78,7 @@ export function attachFolding(editor: TextEditor, discover: FoldDiscovery,
     const accept = (capture: NonNullable<typeof job>, ranges: readonly DiscoveredFold[], authority?: () => boolean) => {
         if (!current(capture)) return;
         if (authority && !authority()) { fail(capture, new Error("Fold provider capture expired.")); return; }
-        if (busy()) { later(() => accept(capture, ranges, authority), 16); return; }
+        if (hasPendingInput(editor)) { later(() => accept(capture, ranges, authority), 16); return; }
         try {
             const before = view.folding.getSnapshot(), buffer = capture.document.buffer;
             const group = discoveredViews.has(view) ? undefined : initiallyCollapseGroup;
@@ -107,7 +106,7 @@ export function attachFolding(editor: TextEditor, discover: FoldDiscovery,
     };
     const start = () => {
         if (!available()) { cancel(); return; }
-        if (busy()) { later(start, 16); return; }
+        if (hasPendingInput(editor)) { later(start, 16); return; }
         const capture = { document: editor.document(), abort: new AbortController() };
         job = capture;
         void Promise.resolve().then(() => current(capture) ? discover(capture.document, capture.abort.signal, editor.settings().language.tabSize) : []).then(result => {
@@ -149,7 +148,7 @@ export function attachFolding(editor: TextEditor, discover: FoldDiscovery,
     try {
         for (const id of Object.keys(foldLabels) as FoldCommand[]) {
             registrations.push(editor.commands.register({ id, label: foldLabels[id], owner: "editor", category: "Folding",
-                enabled: group => available() && !busy() && (group === undefined || typeof group === "string")
+                enabled: group => available() && !hasPendingInput(editor) && (group === undefined || typeof group === "string")
                     && !commandTargets(id, group).next().done,
                 run: group => runCommand(id, group) }));
         }
@@ -184,7 +183,7 @@ export function attachFolding(editor: TextEditor, discover: FoldDiscovery,
     editor.signal.addEventListener("abort", dispose, { once: true, signal: listeners.signal });
     refresh();
     return Object.freeze({ ...cell.observable,
-        collapse: (group?: string) => available() && !busy() && runCommand("fold.collapse-all", group, false),
-        expand: (group?: string) => available() && !busy() && runCommand("fold.expand-all", group, false),
+        collapse: (group?: string) => available() && !hasPendingInput(editor) && runCommand("fold.collapse-all", group, false),
+        expand: (group?: string) => available() && !hasPendingInput(editor) && runCommand("fold.expand-all", group, false),
         refresh: () => { notifications.assertWritable(); refresh(); }, dispose });
 }

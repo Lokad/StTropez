@@ -3,7 +3,7 @@ import { builtinKeyPriority } from "./command-registry.ts";
 import { showControlNotice } from "./control-notice.ts";
 import type { CodeActionChoice, CodeActionController, CodeActionPreview } from "./code-action-controller.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
-import { mountAnchoredOverlay } from "./anchored-overlay.ts";
+import { lostOverlayAnchor, mountAnchoredOverlay } from "./anchored-overlay.ts";
 import { revealSelectionHead } from "./input-caret.ts";
 import { listenUntil, onAbort } from "./listen.ts";
 import { reviewPanel } from "./review-controls.ts";
@@ -32,7 +32,7 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
     button(footer, "Cancel fix", close);
     const overlay = mountAnchoredOverlay(editor, panel, {
         onHide(reason, focused) {
-            if (focused && (reason === "expired" || reason === "clipped")) editor.focus();
+            if (focused && lostOverlayAnchor(reason)) editor.focus();
         },
     });
     onAbort(signal, overlay.dispose);

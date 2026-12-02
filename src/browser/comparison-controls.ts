@@ -1,3 +1,4 @@
+import { controlButton } from "./editor-element.ts";
 import { listenUntil } from "./listen.ts";
 import type { TextComparison, TextComparisonSnapshot } from "./comparison.ts";
 import { textExcerpt } from "../core/utf16.ts";
@@ -20,22 +21,15 @@ export function mountComparisonControls(
     const listeners = new AbortController();
     const listen = listenUntil(listeners.signal);
     controls.className = "st-comparison-controls";
-    const button = (label: string) => {
-        const result = element("button");
-        result.type = "button";
-        result.textContent = label;
-        controls.append(result);
-        return result;
-    };
     const previous = navigationButton("comparison.previous-change");
     const next = navigationButton("comparison.next-change");
-    const revert = button("Use baseline");
+    const revert = controlButton(controls, "Use baseline");
     listen(controls, "pointerdown", event => {
         if (event.pointerType === "mouse" && event.button === 0
             && (event.target === previous || event.target === next || event.target === revert)) event.preventDefault();
     }, { capture: true });
     function navigationButton(id: string): HTMLButtonElement {
-        const control = button(comparison.activePane().commands.get(id)!.label);
+        const control = controlButton(controls, comparison.activePane().commands.get(id)!.label);
         const hint = () => { control.title = comparison.activePane().keymap.getShortcuts(id).join(" or "); };
         listen(control, "pointerenter", hint);
         listen(control, "focus", hint);

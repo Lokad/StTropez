@@ -3,7 +3,7 @@ import { throwDisposed } from "../core/bounds.ts";
 import type { TextComparison } from "./comparison.ts";
 import { identifierAt } from "../core/identifier.ts";
 import { onAbort } from "./listen.ts";
-import { editorElement } from "./editor-element.ts";
+import { controlButton, editorElement } from "./editor-element.ts";
 import { cssZoom } from "./dom-coordinates.ts";
 import { NotificationScope, Store, type Observable } from "../core/observable.ts";
 import type { TextEditor } from "./text-editor.ts";
@@ -71,12 +71,10 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         return input;
     }
     function button(parent: HTMLElement, part: string, caption: string, action: () => void, label = caption) {
-        const control = node("button", part, parent);
-        control.type = "button";
-        control.textContent = caption;
+        const control = controlButton(parent, caption, action);
+        control.className = "st-" + part;
         control.title = label;
         control.ariaLabel = control.title;
-        control.onclick = action;
         return control;
     }
     const expand = button(bar, "replace-toggle", "Replace…", () => {

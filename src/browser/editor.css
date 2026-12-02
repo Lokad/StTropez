@@ -7,7 +7,8 @@
 .st-documentation .st-documentation-link { color: inherit; text-decoration: underline; }
 .st-documentation button.st-documentation-link { display: inline; border: 0; border-radius: 0; background: none; padding: 0; font: inherit; cursor: pointer; }
 .st-documentation > :last-child { margin-bottom: 0; }
-.st-viewport, .st-comparison {
+.st-viewport, .st-comparison,
+:is(.st-hover, .st-signature, .st-find-bar, .st-completion, .st-navigation, .st-rename, .st-code-actions, .st-color-picker) {
     --_st-paper: var(--st-background, #131b27);
     --_st-ink: var(--st-foreground, #e1e7ef);
     --_st-muted: color-mix(in srgb, var(--_st-ink) 78%, var(--_st-paper));
@@ -20,8 +21,8 @@
     width: 100%;
     height: 100%;
     box-sizing: border-box;
-    background: var(--st-background, #131b27);
-    color: var(--st-foreground, #e1e7ef);
+    background: var(--_st-paper);
+    color: var(--_st-ink);
     font: var(--st-font-size, 14px)/var(--st-line-height, 1.6) var(--st-font, ui-monospace, Consolas, monospace);
     font-variant-ligatures: none;
     font-kerning: none;
@@ -36,7 +37,7 @@
 .st-editor[data-st-tab-escape]:has(> .st-input-context:focus-visible) { outline-style: dashed; }
 .st-minimap-anchor { position: sticky; top: 0; left: 0; height: 0; z-index: 3; }
 .st-minimap { position: absolute; right: 0; top: 0; overflow: hidden; user-select: none; touch-action: none; cursor: default;
-    background: var(--st-background, #131b27); }
+    background: var(--_st-paper); }
 .st-minimap-scrollable { cursor: pointer; }
 .st-minimap canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
 .st-minimap-marker { position: absolute; inset: 0 0 auto; box-sizing: border-box; pointer-events: none;
@@ -46,7 +47,7 @@
 .st-minimap-scrollable:active .st-minimap-marker { cursor: grabbing; }
 .st-minimap-preview { position: absolute; z-index: 1; width: max-content; box-sizing: border-box; overflow: hidden;
     padding: 6px 9px; border: 1px solid var(--st-minimap-border, #70849b); border-radius: 4px;
-    background: var(--st-background, #131b27); color: var(--st-foreground, #e1e7ef); box-shadow: 0 3px 12px #0004;
+    background: var(--_st-paper); color: var(--_st-ink); box-shadow: 0 3px 12px #0004;
     font: 12px/1.45 var(--st-font, ui-monospace, Consolas, monospace); pointer-events: none; }
 .st-minimap-preview strong, .st-minimap-preview span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .st-minimap-preview strong { font-size: 11px; margin-bottom: 3px; }
@@ -117,10 +118,10 @@
 .st-viewport-row:has(> .st-label-track) > .st-fold-summary { position: static; display: inline-block; vertical-align: top; }
 .st-comparison-padding { position: absolute; top: 0; left: 0; pointer-events: none; background: repeating-linear-gradient(135deg, transparent 0 5px, var(--st-padding-mark, #7e8da51a) 5px 6px); }
 .st-viewport-gutter { position: absolute; inset: 0 auto 0 0; width: var(--st-gutter-width); z-index: 1; contain: strict; overflow: hidden; pointer-events: auto;
-    user-select: none; cursor: default; color: var(--st-gutter-foreground, var(--_st-muted)); background: var(--st-background, #131b27); }
+    user-select: none; cursor: default; color: var(--st-gutter-foreground, var(--_st-muted)); background: var(--_st-paper); }
 .st-viewport-gutter[data-scrolled] { box-shadow: 1px 0 color-mix(in srgb, currentColor 50%, transparent); }
 .st-line-numbers span { position: absolute; left: 0; right: 15px; text-align: right; }
-.st-line-numbers [data-current] { color: var(--st-foreground, #e1e7ef); font-weight: 600; }
+.st-line-numbers [data-current] { color: var(--_st-ink); font-weight: 600; }
 .st-fold-controls { position: absolute; inset: 0; pointer-events: none; }
 .st-fold-button { position: absolute; right: 0; width: 14px; padding: 0; border: 0; color: inherit; background: transparent; font-size: 11px; cursor: pointer; pointer-events: auto; }
 .st-fold-button:focus-visible { outline: 1px solid currentColor; outline-offset: 1px; }
@@ -138,14 +139,14 @@
 .st-editor { cursor: text; }
 .st-viewport.st-find-inset { border-block-start: var(--st-find-inset) solid var(--_st-paper); }
 .st-control-notice { position: absolute; z-index: 4; bottom: 8px; right: 20px; max-width: 80%; padding: 4px 8px;
-    pointer-events: none; color: var(--st-foreground, #e1e7ef); background: var(--st-background, #131b27);
+    pointer-events: none; color: var(--_st-ink); background: var(--_st-paper);
     border: 1px solid currentColor; }
 .st-editor .st-viewport-layer { user-select: none; }
 .st-input-context { position: absolute; width: 1px; min-height: 1px; box-sizing: border-box; padding: 0; margin: 0; border: 0; resize: none; overflow: hidden;
     font: inherit; line-height: inherit; tab-size: inherit; direction: ltr; opacity: 0; }
-.st-composing .st-input-caret:not(:empty) { width: 1ch; overflow: hidden; white-space: pre; text-decoration: underline; background: var(--st-background, #131b27); }
+.st-composing .st-input-caret:not(:empty) { width: 1ch; overflow: hidden; white-space: pre; text-decoration: underline; background: var(--_st-paper); }
 .st-caret-layer { position: absolute; top: 0; left: 0; pointer-events: none; }
-.st-input-caret, .st-input-secondary-caret { position: absolute; width: 2px; pointer-events: none; background: var(--st-foreground, #e1e7ef); }
+.st-input-caret, .st-input-secondary-caret { position: absolute; width: 2px; pointer-events: none; background: var(--_st-ink); }
 @media (forced-colors: active) {
     .st-viewport .st-viewport-selected, .st-viewport .st-selection-run { forced-color-adjust: none; background: Highlight; color: HighlightText; }
     .st-viewport-row .st-selected-line-break[data-ornament="point"]::after { forced-color-adjust: none; background: Highlight; }
@@ -153,9 +154,9 @@
     .st-viewport-row .st-diagnostic[data-ornament="point"]::after { forced-color-adjust: none; background: CanvasText; }
     .st-viewport-row .st-search-match:not([data-ornament])::before { forced-color-adjust: none; background: CanvasText; }
 }
-.st-text-drop-caret { position: absolute; width: 2px; pointer-events: none; background: var(--st-foreground, #e1e7ef); }
+.st-text-drop-caret { position: absolute; width: 2px; pointer-events: none; background: var(--_st-ink); }
 .st-text-drag-preview { position: fixed; left: 8px; top: 8px; max-width: 320px; max-height: 80px; overflow: hidden; white-space: pre-wrap;
-    padding: 4px 8px; pointer-events: none; color: var(--st-foreground, #e1e7ef); background: var(--st-background, #131b27); border: 1px solid currentColor; }
+    padding: 4px 8px; pointer-events: none; color: var(--_st-ink); background: var(--_st-paper); border: 1px solid currentColor; }
 .st-comparison { display: flex; flex-direction: column; height: 100%; min-height: 0; gap: .5rem; color: var(--_st-ink); background: var(--_st-paper); }
 .st-comparison-controls { display: flex; flex: none; align-items: center; flex-wrap: wrap; gap: .5rem; padding: .5rem; }
 .st-comparison-controls button { font: inherit; color: var(--_st-ink); background: var(--_st-paper); border: 1px solid var(--_st-muted); }
@@ -203,7 +204,7 @@
 .st-editor-overlay[hidden] { display: none; }
 
 :is(.st-hover, .st-signature, .st-find-bar, .st-completion, .st-navigation, .st-rename, .st-code-actions, .st-color-picker) {
-    --_st-control-text: var(--st-foreground, #e1e7ef);
+    --_st-control-text: var(--_st-ink);
     --_st-control-surface: var(--st-background, #1b283c);
     --_st-control-secondary: color-mix(in srgb, var(--_st-control-text) 85%, var(--_st-control-surface));
     --_st-control-hover: color-mix(in srgb, var(--_st-control-text) 10%, var(--_st-control-surface));

@@ -1,6 +1,6 @@
 import type { TextBuffer } from "./text-buffer.ts";
 
-/** Both ends are inclusive for a caret. Read past the limit to detect clipped identifiers. */
+/** Find and rename seed a symbol name, including $. Both ends are inclusive at a caret. */
 export function identifierAt(buffer: Pick<TextBuffer, "length" | "slice">, offset: number, limit: number) {
     const from = Math.max(0, offset - limit - 2);
     const text = buffer.slice(from, Math.min(buffer.length, offset + limit + 2));

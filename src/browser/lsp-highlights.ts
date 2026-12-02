@@ -1,7 +1,8 @@
+import { hasPendingInput } from "./captured-view.ts";
 import type { LanguageServices } from "./editor-language.ts";
 import { invalidRange } from "../core/bounds.ts";
 import { emptyList } from "../core/empty-list.ts";
-import { documentHighlightMethod } from "../protocol/lsp-methods.ts";
+import { featureChanged, documentHighlightMethod } from "../protocol/lsp-methods.ts";
 import { Store, type Observable } from "../core/observable.ts";
 import { codeWordConstituentPattern } from "../core/word-patterns.ts";
 import type { DocumentId } from "../core/workspace.ts";
@@ -48,7 +49,6 @@ export function mountOccurrences(editor: TextEditor, owner: LspDocumentOwner,
         if (result?.revision !== line.revision) return emptyList;
         return result.intersect(line.from, line.to).map(({ from, to, kind }) => ({ from, to, className: "st-occurrence-" + kind }));
     } });
-    const busy = () => editor.activity().input !== "idle";
     const publish = (status: LspHighlightSnapshot["status"], revision = cell.get().revision, caret: number | null = null) => {
         const items = result?.items ?? emptyList;
         if (items !== cell.get().items) layer.invalidate();
@@ -64,7 +64,7 @@ export function mountOccurrences(editor: TextEditor, owner: LspDocumentOwner,
     const later = (work: () => void, ms: number) => { timer = win.setTimeout(work, ms); };
     const start = async (token: number, deadline: number) => {
         if (token !== generation || !watching()) return;
-        if (busy()) {
+        if (hasPendingInput(editor)) {
             if (win.performance.now() < deadline) later(() => start(token, deadline), 16);
             else publish("idle");
             return;
@@ -72,7 +72,7 @@ export function mountOccurrences(editor: TextEditor, owner: LspDocumentOwner,
         const document = workspace.document(documentId);
         const selected = view.getSnapshot();
         const caret = selected.selection.head;
-        const current = () => token === generation && watching() && !busy() && view.getSnapshot() === selected;
+        const current = () => token === generation && watching() && !hasPendingInput(editor) && view.getSnapshot() === selected;
         try {
             if (!client.options(document).length) { publish("unavailable", document.revision, caret); return; }
             const call = client.run({ document, offset: caret });
@@ -102,7 +102,7 @@ export function mountOccurrences(editor: TextEditor, owner: LspDocumentOwner,
         const { selection, selectionSet } = view.getSnapshot();
         if (occurrence && selectionSet.ranges.length === 1 && selection.anchor === selection.head
             && occurrence.from <= selection.head && selection.head < occurrence.to
-            && watching() && !busy() && result?.isCurrent()) {
+            && watching() && !hasPendingInput(editor) && result?.isCurrent()) {
             if (cell.get().caret !== selection.head) publish("ready", result.revision, selection.head);
             return;
         }
@@ -112,8 +112,7 @@ export function mountOccurrences(editor: TextEditor, owner: LspDocumentOwner,
     const stops = [workspace.observeDocument(documentId).subscribe(refresh), view.subscribe(viewChanged),
         provider.subscribe(() => {
             const next = provider.getSnapshot();
-            const changed = next.phase !== connection.phase || next.epoch !== connection.epoch
-                || next.registrationVersion(documentHighlightMethod) !== connection.registrationVersion(documentHighlightMethod);
+            const changed = featureChanged(connection, next, documentHighlightMethod);
             connection = next;
             if (changed) refresh();
         })];

@@ -5,7 +5,7 @@ import { builtinKeyPriority } from "./command-registry.ts";
 import { listenUntil, onAbort } from "./listen.ts";
 import { viewUnavailable, done, failed, stale, type Outcome } from "../core/outcome.ts";
 import { asError, isStaleRequest } from "../protocol/wire.ts";
-import { signatureHelpMethod } from "../protocol/lsp-methods.ts";
+import { featureChanged, signatureHelpMethod } from "../protocol/lsp-methods.ts";
 import { mountSignaturePopup } from "./signature-popup.ts";
 import { Store } from "../core/observable.ts";
 import type { Observable } from "../core/observable.ts";
@@ -270,8 +270,7 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
     let providerState = provider.getSnapshot();
     onDispose(provider.subscribe(() => {
         const current = job, next = provider.getSnapshot();
-        const changedProvider = next.phase !== "ready" || next.epoch !== providerState.epoch
-                || next.registrationVersion(signatureHelpMethod) !== providerState.registrationVersion(signatureHelpMethod);
+        const changedProvider = next.phase !== "ready" || featureChanged(providerState, next, signatureHelpMethod);
         providerState = next;
         if (current && changedProvider) delete current.argumentKey;
         if (current && (current.help && !current.help.isCurrent() || cell.get().signature && changedProvider)) queueMicrotask(() => expire(current));

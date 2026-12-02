@@ -1,4 +1,4 @@
-import { listenUntil, onAbort } from "./listen.ts";
+import { pointerPress, withinClickDistance, listenUntil, onAbort } from "./listen.ts";
 import { codeWordConstituentPattern } from "../core/word-patterns.ts";
 import { hitTestRoot, onPaintedSelection } from "./dom-coordinates.ts";
 import { editorInput } from "./editor-input.ts";
@@ -14,7 +14,7 @@ export function bindDefinitionPointer(editor: TextEditor, inspect: (hit: Definit
     activate: (hit: DefinitionHit) => void, signal: AbortSignal, linkAt?: (offset: number) => NavigationPointerLink | undefined) {
     const listen = listenUntil(signal);
     const root = editor.element, owner = root.ownerDocument, win = owner.defaultView!, input = editorInput(editor);
-    let pointer: { x: number; y: number } | undefined, press: { hit: DefinitionHit; id: number; x: number; y: number } | undefined;
+    let pointer: { x: number; y: number } | undefined, press: ReturnType<typeof pointerPress<DefinitionHit>> | undefined;
     let timer: number | undefined;
     const stopTimer = () => { win.clearTimeout(timer); timer = undefined; };
     const clear = () => { stopTimer(); press = undefined; leave(); };
@@ -49,7 +49,7 @@ export function bindDefinitionPointer(editor: TextEditor, inspect: (hit: Definit
     listen(root, "pointermove", event => {
         if (event.pointerType === "touch") return;
         pointer = { x: event.clientX, y: event.clientY };
-        if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 4) clear();
+        if (press && !withinClickDistance(event, press)) clear();
         if (!event.buttons && modified(event)) hover(); else if (!press) clear();
     });
     listen(root, "pointerleave", () => { pointer = undefined; clear(); });
@@ -61,7 +61,7 @@ export function bindDefinitionPointer(editor: TextEditor, inspect: (hit: Definit
     listen(root, "pointerdown", event => {
         if (event.button !== 0 || !event.isPrimary || !modified(event)) { clear(); return; }
         const hit = hitAt(event.clientX, event.clientY); if (!hit) { clear(); return; }
-        stopTimer(); press = { hit, id: event.pointerId, x: event.clientX, y: event.clientY };
+        stopTimer(); press = pointerPress(event, hit);
         // A press in selected text can become a copy drag. Only a click opens the definition.
         if (event.pointerType !== "mouse" || !onPaintedSelection(root, event.target)) {
             event.preventDefault(); event.stopPropagation();
@@ -72,11 +72,11 @@ export function bindDefinitionPointer(editor: TextEditor, inspect: (hit: Definit
         const pressed = press; press = undefined;
         if (!pressed || pressed.id !== event.pointerId || event.button !== 0 || !modified(event)) return;
         const hit = hitAt(event.clientX, event.clientY);
-        if (!hit || hit.revision !== pressed.hit.revision || hit.from !== pressed.hit.from || hit.to !== pressed.hit.to || !!hit.open !== !!pressed.hit.open
-            || Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 4) { clear(); return; }
+        if (!hit || hit.revision !== pressed.target.revision || hit.from !== pressed.target.from || hit.to !== pressed.target.to || !!hit.open !== !!pressed.target.open
+            || !withinClickDistance(event, pressed)) { clear(); return; }
         event.preventDefault();
         if (!root.draggable) event.stopPropagation();
-        activate(pressed.hit.open ? pressed.hit : hit);
+        activate(pressed.target.open ? pressed.target : hit);
     }, { capture: true });
     listen(root, "pointercancel", clear);
     listen(editor.viewport.element, "scroll", clear);
