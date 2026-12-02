@@ -2,7 +2,6 @@ import type { LspDocumentSnapshot } from "../protocol/lsp-session.ts";
 import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
 import { mountLocationChooser } from "./location-chooser.ts";
 import { onAbort } from "./listen.ts";
-import { controllerObservable } from "./controller-observable.ts";
 import { Store } from "../core/observable.ts";
 import type { Observable } from "../core/observable.ts";
 import { viewUnavailable, done, failed, stale, type Outcome } from "../core/outcome.ts";
@@ -267,12 +266,13 @@ export function mountNavigation(editor: TextEditor, owner: LspDocumentOwner, opt
     editor.onEditIntent(kind => { if (kind === "compositionstart") cancel(); else if (markedLink) leave(); }, events.signal);
     function dispose() {
         if (events.signal.aborted || notifications.deferCleanup(dispose)) return;
-        chooser?.dispose();
-        events.abort(); stop(); leave(); clearExplicit(); layer.dispose();
-        publish("disposed");
-        state.clearSnapshotListeners();
+        state.close("Navigation controller", () => {
+            chooser?.dispose();
+            events.abort(); stop(); leave(); clearExplicit(); layer.dispose();
+            publish("disposed");
+        });
     }
-    const plain = { request, cancel, dispose, ...controllerObservable(state, "Navigation", () => events.signal.aborted) };
+    const plain = { request, cancel, dispose, ...state.observable };
     let chooser: ReturnType<typeof mountLocationChooser> | undefined;
     try { if (options.control) chooser = mountLocationChooser(editor, plain, options, kind => owner.refusal(`textDocument/${kind}`)); }
     catch (error) { dispose(); throw error; }

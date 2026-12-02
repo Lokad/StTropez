@@ -12,7 +12,6 @@ import type { LspDocument, LspRequestContext } from "../protocol/lsp-session.ts"
 import { isStaleRequest, throwStaleRequest, type JsonValue } from "../protocol/wire.ts";
 import { captureRequest, isEditorIdle } from "./captured-view.ts";
 import { retainEditProject, writableEdit } from "./edit-project.ts";
-import { controllerObservable } from "./controller-observable.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 export interface ChangedDocument {
@@ -163,11 +162,12 @@ export function mountLanguageCommands(editor: TextEditor, owner: LspDocumentOwne
         }
     }
     editor.onEditIntent(cancel, events.signal);
-    return Object.freeze({ ...controllerObservable(changes, "Command", () => events.signal.aborted, scope), run, cancel, dispose: function dispose() {
+    return Object.freeze({ ...changes.observable, run, cancel, dispose: function dispose() {
         if (events.signal.aborted || scope.deferCleanup(dispose)) return;
-        events.abort();
-        cancel();
-        runner.dispose();
-        changes.clearSnapshotListeners();
+        changes.close("Command controller", () => {
+            events.abort();
+            cancel();
+            runner.dispose();
+        });
     } });
 }

@@ -6,7 +6,6 @@ import { listenUntil, onAbort } from "./listen.ts";
 import { viewUnavailable, done, failed, stale, type Outcome } from "../core/outcome.ts";
 import { asError, isStaleRequest } from "../protocol/wire.ts";
 import { signatureHelpMethod } from "../protocol/lsp-methods.ts";
-import { controllerObservable } from "./controller-observable.ts";
 import { mountSignaturePopup } from "./signature-popup.ts";
 import { Store } from "../core/observable.ts";
 import type { Observable } from "../core/observable.ts";
@@ -306,12 +305,13 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
     }, signal);
     function dispose() {
         if (signal.aborted || notifications.deferCleanup(dispose)) return;
-        events.abort();
-        dismiss();
-        client.dispose();
-        publish({ ...idle, status: "disposed" });
-        cell.clearSnapshotListeners();
+        cell.close("Signature controller", () => {
+            events.abort();
+            dismiss();
+            client.dispose();
+            publish({ ...idle, status: "disposed" });
+        });
     }
     return Object.freeze({ request: () => request(), cancel, dispose,
-        ...controllerObservable(cell, "Signature", () => signal.aborted) });
+        ...cell.observable });
 }

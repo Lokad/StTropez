@@ -13,7 +13,6 @@ import { LiteralFindRepair } from "./find-index.ts";
 import { createFindReplacementPlan } from "../core/find.ts";
 import type { FindBackend, FindQueryCapture, FindSearchCursor, FindPlanCursor, FindPlanStep } from "../core/find.ts";
 import type { Observable } from "../core/observable.ts";
-import { controllerObservable } from "./controller-observable.ts";
 import type { SearchMatch, SearchStep } from "../core/search.ts";
 import type { SelectionSet } from "../core/selections.ts";
 import { Store } from "../core/observable.ts";
@@ -633,16 +632,17 @@ export function createFindController(editor: TextEditor, options: FindController
 
     const dispose = () => {
         if (disposed || scope.deferCleanup(dispose)) return;
-        disposed = true;
-        editor.signal.removeEventListener("abort", dispose);
-        const notice = planCursor ? cancelledReplacement : noNotice;
-        stop(); backend?.dispose(); subscriptions.forEach(unsubscribe => unsubscribe());
-        layer?.dispose(); lease.dispose();
-        reset({ status: "disposed", query: "", length: 0, ...notice });
-        store.clearSnapshotListeners();
+        store.close("Find controller", () => {
+            disposed = true;
+            editor.signal.removeEventListener("abort", dispose);
+            const notice = planCursor ? cancelledReplacement : noNotice;
+            stop(); backend?.dispose(); subscriptions.forEach(unsubscribe => unsubscribe());
+            layer?.dispose(); lease.dispose();
+            reset({ status: "disposed", query: "", length: 0, ...notice });
+        });
     };
     onAbort(editor.signal, dispose);
-    return Object.freeze<FindController>({ ...controllerObservable(store, "Find", () => disposed),
+    return Object.freeze<FindController>({ ...store.observable,
         metrics: () => Object.freeze({ maxScanStepMs: scanMaximum, replaceTransactionMs }), matchesIn,
         setQuery: (query, queryOptions) => {
             scope.assertWritable(); if (disposed) return;

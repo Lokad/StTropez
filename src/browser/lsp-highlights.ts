@@ -4,7 +4,6 @@ import { emptyList } from "../core/empty-list.ts";
 import { documentHighlightMethod } from "../protocol/lsp-methods.ts";
 import { Store, type Observable } from "../core/observable.ts";
 import { codeWordConstituentPattern } from "../core/word-patterns.ts";
-import { controllerObservable } from "./controller-observable.ts";
 import type { DocumentId } from "../core/workspace.ts";
 import { highlightClient } from "../protocol/lsp-highlights.ts";
 import type { LspDocumentHighlight } from "../protocol/lsp-highlights.ts";
@@ -122,17 +121,18 @@ export function mountOccurrences(editor: TextEditor, owner: LspDocumentOwner,
     stops.push(editor.subscribe(refresh));
     const dispose = () => {
         if (disposed || notifications.deferCleanup(dispose)) return;
-        disposed = true;
-        cancel();
-        layer.dispose();
-        stops.forEach(stop => stop());
-        client.dispose();
-        publish("disposed");
-        cell.clearSnapshotListeners();
+        cell.close("Occurrence controller", () => {
+            disposed = true;
+            cancel();
+            layer.dispose();
+            stops.forEach(stop => stop());
+            client.dispose();
+            publish("disposed");
+        });
     };
     refresh();
     return Object.freeze({
-        ...controllerObservable(cell, "Occurrence", () => disposed),
+        ...cell.observable,
         refresh: () => { notifications.assertWritable(); refresh(); },
         intersect,
         dispose,

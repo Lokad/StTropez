@@ -1,7 +1,6 @@
 import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
 import { codeActionMethod } from "../protocol/lsp-methods.ts";
 import { emptyList } from "../core/empty-list.ts";
-import { controllerObservable } from "./controller-observable.ts";
 import { Store } from "../core/observable.ts";
 import type { Observable } from "../core/observable.ts";
 import { viewUnavailable, readOnlyRefusal, done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
@@ -53,7 +52,7 @@ export interface CodeActionPreview {
     readonly apply: () => Promise<Outcome<readonly ChangedDocument[], CodeActionRefusal>>;
 }
 export interface CodeActionSnapshot {
-    readonly status: "idle" | "pending" | "ready" | "resolving" | "executing" | "expired" | "failed" | "applied" | "executed";
+    readonly status: "idle" | "pending" | "ready" | "resolving" | "executing" | "expired" | "failed" | "applied" | "executed" | "disposed";
     readonly message: string;
     readonly choices: readonly CodeActionChoice[];
     readonly choice: number | null;
@@ -292,10 +291,15 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
     editor.onEditIntent(() => { if (job) cancel(); }, events.signal);
     function dispose(): void {
         if (disposed || scope.deferCleanup(dispose)) return;
-        cancel(); disposed = true; events.abort(); stopClient(); client.dispose();
-        cell.clearSnapshotListeners();
+        cell.close("Code action controller", () => {
+            disposed = true;
+            events.abort();
+            stopClient();
+            finish("disposed", "");
+            client.dispose();
+        });
     }
-    const controller = Object.freeze({ request, cancel, dispose, ...controllerObservable(cell, "Code action", () => disposed, scope) });
+    const controller = Object.freeze({ request, cancel, dispose, ...cell.observable });
     try {
         if (options.control) mountCodeActionPopup(editor, owner, controller, events.signal, options.control === true ? {} : options.control,
             () => canList() && !owner.refusal(codeActionMethod));

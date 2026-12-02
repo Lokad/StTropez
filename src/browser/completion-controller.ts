@@ -10,7 +10,6 @@ import { isIndex, isPositiveInteger } from "../core/bounds.ts";
 import { completionMethod } from "../protocol/lsp-methods.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
 import { completionClient, type LspCompletionBatch, type LspCompletionResolution } from "../protocol/lsp-completion.ts";
-import { controllerObservable } from "./controller-observable.ts";
 import { isStaleRequest, ProtocolDecodeError, throwStaleRequest } from "../protocol/wire.ts";
 import { lspCompletionPlan } from "../protocol/lsp-features.ts";
 import { acceptedTypedText, dispatchTypedText, typedTextEvent } from "./input-events.ts";
@@ -631,13 +630,14 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
     let list: ReturnType<typeof mountCompletionList> | undefined;
     const dispose = () => {
         if (disposed || notifications.deferCleanup(dispose)) return;
-        disposed = true; snippet = undefined;
-        for (const registration of registrations) registration();
-        list?.dispose();
-        stopTransform(); cancelAuto(); for (const stop of stops) stop();
-        listeners.abort(); release(); completion.dispose();
-        publish("disposed");
-        cell.clearSnapshotListeners();
+        cell.close("Completion controller", () => {
+            disposed = true; snippet = undefined;
+            for (const registration of registrations) registration();
+            list?.dispose();
+            stopTransform(); cancelAuto(); for (const stop of stops) stop();
+            listeners.abort(); release(); completion.dispose();
+            publish("disposed");
+        });
     };
     try {
         register("completion.request", "Show completions", ["Mod+Code:Space"],
@@ -666,7 +666,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
         }
         if (options.control) list = mountCompletionList(editor, cell.observable);
     } catch (error) { dispose(); throw error; }
-    return Object.freeze({ ...controllerObservable(cell, "Completion", () => disposed, notifications), request: () => request(),
+    return Object.freeze({ ...cell.observable, request: () => request(),
         cancel: function dismiss() {
             const captured = job, fields = snippet, intent = inputIntent;
             if (disposed || notifications.deferCancel(() => {

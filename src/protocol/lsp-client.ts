@@ -1,7 +1,7 @@
 import { throwDisposed } from "../core/bounds.ts";
 import { rpcCodes, cancelledRequest, throwStaleRequest, closedConnection, RpcError } from "./wire.ts";
 import { disconnected, refused } from "../core/outcome.ts";
-import { NotificationScope, Store, type Observable, type ObservableListener } from "../core/observable.ts";
+import { NotificationScope, Store, type Observable } from "../core/observable.ts";
 import type { DocumentId, DocumentSnapshot } from "../core/workspace.ts";
 import type { JsonValue } from "./wire.ts";
 import type { LspCall, LspConnectContext, LspDocument, LspDocumentCapture, LspDocumentFeature, LspFeature, LspDocumentSnapshot } from "./lsp-session.ts";
@@ -272,10 +272,7 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
         } });
     }
     return Object.freeze({ methods, scope, request, notify, setDocuments, getSnapshot: scope.getSnapshot,
-        subscribe: (listener: ObservableListener) => {
-            if (disposed) throwDisposed("LSP feature client");
-            return updates.observable.subscribe(listener);
-        },
+        subscribe: updates.observable.subscribe,
         options: (document: DocumentSnapshot, method: LspDocumentFeature) => {
             if (disposed) throwDisposed("LSP feature client");
             return provider.queryFeatureOptions(method, document);
@@ -284,11 +281,12 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
         cancel: () => { if (!disposed) { invalidate(false); notify(); } },
         dispose: () => {
             if (disposed) return;
-            disposed = true;
-            invalidate(true);
-            stop();
-            if (!shared) scope.dispose();
-            updates.clearSnapshotListeners();
+            updates.close("LSP feature client", () => {
+                disposed = true;
+                invalidate(true);
+                stop();
+                if (!shared) scope.dispose();
+            });
         } });
 }
 

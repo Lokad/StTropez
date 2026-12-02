@@ -22,7 +22,7 @@ export type ActionHostOptions = Readonly<{ provider: LspWorkspace; commandPolicy
     beforeRequest?: (scope: LspScopeAccess, config: ActionSettings) => Promise<unknown>;
     beforeResolve?: (scope: LspScopeAccess, config: ActionSettings) => Promise<unknown> }>;
 export type ActionsSnapshot = Readonly<{ available: boolean; connected: boolean; disconnected: boolean; reconnectRequired: boolean; pending: boolean; canApply: boolean; confirm: CodeActionPreview["apply"] | null; reviewKey: number | null; active: boolean; module: string;
-    status: "idle" | "pending" | "ready" | "expired" | "failed" | "applied" | "executed"; message: string; title: string; disabled: string | null; command: string | null;
+    status: "idle" | "pending" | "ready" | "expired" | "failed" | "applied" | "executed" | "disposed"; message: string; title: string; disabled: string | null; command: string | null;
     edits: readonly LspWorkspaceEditNote[]; changes: readonly ChangedFile[]; choices: readonly CodeActionChoice[]; choice: number | null; choicePage: number; choicePaging: PanelPaging | null; editPaging: PanelPaging | null; resolving: boolean; page: number; editCount: number }>;
 
 type Panel = { source: Session; settings: ActionSettings; stop: () => void; pages: ReturnType<typeof createActionPages> };

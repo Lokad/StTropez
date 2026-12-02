@@ -2,7 +2,6 @@ import type { LanguageServices } from "./editor-language.ts";
 import { isMountedEditor, isEditorIdle } from "./captured-view.ts";
 import { emptyList } from "../core/empty-list.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
-import { controllerObservable } from "./controller-observable.ts";
 import { Store } from "../core/observable.ts";
 import type { Observable } from "../core/observable.ts";
 import type { LspDiagnostic, LspDiagnostics } from "../protocol/index.ts";
@@ -88,11 +87,12 @@ export function mountDiagnostic(editor: TextEditor, { scope, binding }: LspDocum
     };
     const dispose = () => {
         if (disposed || notifications.deferCleanup(dispose)) return;
-        disposed = true;
-        stop?.(); clear();
-        layer?.dispose();
-        cell.clearSnapshotListeners();
+        cell.close("Diagnostic controller", () => {
+            disposed = true;
+            stop?.(); clear();
+            layer?.dispose();
+        });
     };
     try { stop = source.subscribe(update); update(); } catch (error) { dispose(); throw error; }
-    return Object.freeze({ ...controllerObservable(cell, "Diagnostic", () => disposed, notifications), dispose });
+    return Object.freeze({ ...cell.observable, dispose });
 }

@@ -293,6 +293,7 @@ edits, pending input, composition and unfinished requests. Store rejected input 
 
 ### Observables
 
+A subscription added during delivery starts with the next publication. A closed controller rejects new subscriptions.
 Changed snapshots are readable before delivery. Unchanged snapshots retain identity. `onDocumentChange`
 reports every revision with edits in prior-revision coordinates. Use `source` to avoid echoing peer writes.
 

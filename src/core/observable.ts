@@ -144,16 +144,17 @@ export class Store<T> {
             };
         } });
     }
-    close(owner: string, keepFinalDelivery = false): void {
+    close(owner: string, finalDelivery: boolean | (() => void) = false): void {
         this.#closed = owner;
-        this.clearSnapshotListeners(keepFinalDelivery);
-    }
-    clearSnapshotListeners(keepFinalDelivery = false): void {
-        this.#scope?.subscriptionChanged(-this.#subscriptions.size);
-        if (!keepFinalDelivery) {
-            for (const registration of this.#subscriptions.keys()) registration.active = false;
+        try {
+            if (typeof finalDelivery === "function") finalDelivery();
+        } finally {
+            this.#scope?.subscriptionChanged(-this.#subscriptions.size);
+            if (finalDelivery !== true) {
+                for (const registration of this.#subscriptions.keys()) registration.active = false;
+            }
+            this.#subscriptions.clear();
         }
-        this.#subscriptions.clear();
     }
     get(): T { return this.#value; }
     set(value: T, changed: Set<Store<unknown>>): void {

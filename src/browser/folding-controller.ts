@@ -8,7 +8,6 @@ import type { DocumentSnapshot, DocumentView } from "../core/workspace.ts";
 import type { TextEditor } from "./text-editor.ts";
 import { createFoldRegions, foldSummary, matchingFoldIds, revealSelectionFolds } from "../core/folding.ts";
 import { commandBudget, createCooperativeRunner } from "./cooperative-runner.ts";
-import { controllerObservable } from "./controller-observable.ts";
 import { requireLanguageView } from "./captured-view.ts";
 import type { KernelCursor, KernelStatus } from "../core/kernel-cursor.ts";
 
@@ -171,19 +170,20 @@ export function attachFolding(editor: TextEditor, discover: FoldDiscovery,
     const stopFolds = view.folding.subscribe(() => { if (!disposed) publish(cell.get().status, cell.get().message); });
     const dispose = () => {
         if (disposed || notifications.deferCleanup(dispose)) return;
-        disposed = true;
-        for (const registration of registrations) registration();
-        cancel();
-        listeners.abort();
-        stopDocument();
+        cell.close("Folding controller", () => {
+            disposed = true;
+            for (const registration of registrations) registration();
+            cancel();
+            listeners.abort();
+            stopDocument();
 
-        stopFolds();
-        publish("disposed");
-        cell.clearSnapshotListeners();
+            stopFolds();
+            publish("disposed");
+        });
     };
     editor.signal.addEventListener("abort", dispose, { once: true, signal: listeners.signal });
     refresh();
-    return Object.freeze({ ...controllerObservable(cell, "Folding", () => disposed),
+    return Object.freeze({ ...cell.observable,
         collapse: (group?: string) => available() && !busy() && runCommand("fold.collapse-all", group, false),
         expand: (group?: string) => available() && !busy() && runCommand("fold.expand-all", group, false),
         refresh: () => { notifications.assertWritable(); refresh(); }, dispose });

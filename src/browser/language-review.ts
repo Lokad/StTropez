@@ -1,7 +1,6 @@
 import { Store } from "../core/observable.ts";
 import { captureViewRequest, isEditorIdle, requireLanguageView } from "./captured-view.ts";
 import type { CapturedViewRequest } from "./captured-view.ts";
-import { controllerObservable } from "./controller-observable.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 type Job = {
@@ -52,15 +51,16 @@ export function languageReview<J extends Job, S>(editor: TextEditor, name: strin
     function mount(stop: () => void) {
         function dispose() {
             if (events.signal.aborted || scope.deferCleanup(dispose)) return;
-            events.abort();
-            stop();
-            release();
-            reset("disposed");
-            state.clearSnapshotListeners();
+            state.close(name + " controller", () => {
+                events.abort();
+                stop();
+                release();
+                reset("disposed");
+            });
         }
         editor.onEditIntent(() => { if (active.job) cancel(); }, events.signal);
         editor.signal.addEventListener("abort", dispose, { once: true, signal: events.signal });
-        return { ...controllerObservable(state, name, () => events.signal.aborted), cancel, dispose };
+        return { ...state.observable, cancel, dispose };
     }
     return { scope, state, signal: events.signal, active, available, release, expire, mount,
         capture: () => captureViewRequest(editor, { available }) };

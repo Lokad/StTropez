@@ -23,6 +23,8 @@ for (const kind of ["folding", "highlights"] as const) test(`${kind} commands re
     const stop = controller.subscribe(() => {
         if (controller.getSnapshot().status === "disposed") closed++;
         if (attempted) return; attempted = true;
+        const stopNewSubscription = controller.subscribe(() => {});
+        stopNewSubscription();
         controller.dispose();
         for (const command of commands) try { command(); } catch (error) {
             if (error instanceof Error && /Reentrant mutation/.test(error.message)) rejected++; else unexpected.push(error);
@@ -41,4 +43,25 @@ for (const kind of ["folding", "highlights"] as const) test(`${kind} commands re
     assert.throws(() => controller.subscribe(() => {}), /disposed/);
     await Promise.resolve(); // The provider releases the document lease after observer delivery.
     assert.equal(tasks.size, 0); assert.equal(f.workspace.metrics().leases, 0);
+});
+
+test("code actions publish a final disposed state on explicit and editor teardown", t => {
+    const f = clientFixture(t);
+    for (const closeEditor of [false, true]) {
+        const pane = controllerEditor(f.workspace, f.source.documentId);
+        const actions = attachEditorLanguage(pane.editor, f.provider, {
+            ...disabledLanguageFeatures, codeActions: { control: false },
+        }).codeActions;
+        const observed: string[] = [];
+        let subscriptionError: unknown;
+        actions.subscribe(() => {
+            observed.push(actions.getSnapshot().status);
+            try { actions.subscribe(() => {}); } catch (error) { subscriptionError = error; }
+        });
+        if (closeEditor) pane.dispose();
+        else actions.dispose();
+        assert.deepEqual(observed, ["disposed"]);
+        assert.match(String(subscriptionError), /disposed/);
+        if (!closeEditor) pane.dispose();
+    }
 });

@@ -4,7 +4,6 @@ import { onAbort } from "./listen.ts";
 import { viewUnavailable, done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
 import { isOffset } from "../core/bounds.ts";
 import { emptyList } from "../core/empty-list.ts";
-import { controllerObservable } from "./controller-observable.ts";
 import { Store } from "../core/observable.ts";
 import { isEditorIdle, captureViewRequest, observeViewSource, type CapturedViewRequest } from "./captured-view.ts";
 import type { Observable } from "../core/observable.ts";
@@ -211,16 +210,17 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
     const intent = editor.onEditIntent(kind => { if (kind === "compositionstart") cancel(); });
     function dispose(): void {
         if (disposed || notifications.deferCleanup(dispose)) return;
-        disposed = true;
-        release();
-        stopClient();
-        client.dispose();
-        intent();
-        status("disposed", "");
-        cell.clearSnapshotListeners();
+        cell.close("Hover controller", () => {
+            disposed = true;
+            release();
+            stopClient();
+            client.dispose();
+            intent();
+            status("disposed", "");
+        });
     }
     const controller = Object.freeze({ request, cancel, dispose,
-        ...controllerObservable(cell, "Hover", () => disposed, notifications) });
+        ...cell.observable });
     if (!options.control) return controller;
     try {
         const popup = mountHoverPopup(editor, controller, options.control === true ? {} : options.control,
