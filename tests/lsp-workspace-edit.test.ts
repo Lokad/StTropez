@@ -1,3 +1,4 @@
+import { LSPErrorCodes } from "vscode-languageserver-protocol/node.js";
 import test from "node:test";
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
@@ -28,7 +29,7 @@ async function capture(documents: readonly DocumentSnapshot[], edits: readonly (
         edits: Object.freeze(edits[i]!.map(edit => Object.freeze(edit))),
     })))) });
 }
-const stale = (error: unknown) => error instanceof RpcError && error.code === -32801;
+const stale = (error: unknown) => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified;
 
 test("decoded workspace edits bind exact resources and share undo with an unmounted target", async t => {
     const f = fixture(t), [a, b] = f.documents as [DocumentSnapshot, DocumentSnapshot], view = f.workspace.createDocumentView(a.documentId);

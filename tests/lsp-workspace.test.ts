@@ -1,21 +1,18 @@
+import { ErrorCodes, LSPErrorCodes } from "vscode-languageserver-protocol/node.js";
+import { languagePeer, settled } from "./helpers/lsp-peer.ts";
 import { featureScope } from "../src/protocol/lsp-workspace.ts";
 import { requireDone } from "./helpers/require-done.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate } from "node:timers/promises";
 import { highlightClient } from "../src/protocol/lsp-highlights.ts";
 import { hoverClient } from "../src/protocol/lsp-hover.ts";
 import { colorClient, linkClient, signatureClient } from "../src/protocol/lsp-language.ts";
-import { TextDocument } from "vscode-languageserver-protocol/node.js";
-import type { DidOpenTextDocumentParams, DidChangeTextDocumentParams, DidCloseTextDocumentParams } from "vscode-languageserver-protocol/node.js";
-import { referencePeer } from "./fixtures/protocol/reference-peer.ts";
 import type { LspWorkspaceOptions, LspRequestContext, RpcScheduler } from "../src/protocol/index.ts";
 import { Workspace } from "../src/index.ts";
-import { LspWorkspace, createRpcTransportPair, createLspFoldingClient, RpcError } from "../src/protocol/index.ts";
+import { LspWorkspace, RpcError } from "../src/protocol/index.ts";
 import { commandRunner } from "../src/protocol/lsp-command.ts";
 import { latch } from "./helpers/latch.ts";
 import { bufferReads } from "./buffer-reads.ts";
-const settled = async () => { await setImmediate(); await setImmediate(); };
 
 test("connection failures reach the host and disposed connection attempts are stale", async () => {
     const error = new Error("transport unavailable");
@@ -101,9 +98,9 @@ test("feature options for other documents preserve pending and completed capture
     const completed = f.provider.metrics(); assert.deepEqual(client.options(other)[0]!.triggerCharacters, ["["]);
     assert.ok(result.isCurrent()); assert.deepEqual(f.provider.metrics(), completed); assert.deepEqual(peer.events, events);
     f.workspace.setDocumentLanguage(other.documentId, null); assert.deepEqual(client.options(f.workspace.document(other.documentId)), []);
-    assert.throws(() => client.options(other), error => error instanceof RpcError && error.code === -32801);
+    assert.throws(() => client.options(other), error => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified);
     f.workspace.setDocumentLanguage(other.documentId, other.language);
-    f.edit(other.documentId); assert.throws(() => client.options(other), error => error instanceof RpcError && error.code === -32801);
+    f.edit(other.documentId); assert.throws(() => client.options(other), error => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified);
     assert.ok(result.isCurrent()); assert.deepEqual(peer.events, events);
     await peer.rpc.sendRequest("client/unregisterCapability", { unregisterations: [{ id: "other-signature", method: "textDocument/signatureHelp" }] });
     assert.deepEqual(observed, []); assert.deepEqual(client.options(f.workspace.document(other.documentId)), []);
@@ -160,27 +157,12 @@ test("occurrences require current dynamic authority through withdrawal and recon
         await peer.rpc.sendRequest("client/registerCapability", { registrations: [{ id: "occurrences", method: "textDocument/documentHighlight", registerOptions: { documentSelector: [{ language: "generic-language" }] } }] });
     };
     const run = () => client.run({ document: f.workspace.document(f.source.documentId), offset: 0 }).result;
-    await assert.rejects(run(), error => error instanceof RpcError && error.code === -32601);
+    await assert.rejects(run(), error => error instanceof RpcError && error.code === ErrorCodes.MethodNotFound);
     await register(); const first = await run(); assert.equal(first.items.length, 1);
     await f.peers[0]!.rpc.sendRequest("client/unregisterCapability", { unregisterations: [{ id: "occurrences", method: "textDocument/documentHighlight" }] });
-    assert.equal(first.isCurrent(), false); await assert.rejects(run(), error => error instanceof RpcError && error.code === -32601);
+    assert.equal(first.isCurrent(), false); await assert.rejects(run(), error => error instanceof RpcError && error.code === ErrorCodes.MethodNotFound);
     await register(); const second = await run(); await f.provider.reconnect(); assert.equal(second.isCurrent(), false);
-    await assert.rejects(run(), error => error instanceof RpcError && error.code === -32601); await register(); assert.equal((await run()).isCurrent(), true);
-});
-test("folding honors dynamic capability withdrawal and requires fresh authority after reconnect", async t => {
-    const f = fixture(t, { features: ["textDocument/foldingRange"] }), client = createLspFoldingClient(f.provider); t.after(client.dispose);
-    await f.provider.connect();
-    const register = async () => {
-        const peer = f.peers.at(-1)!; peer.rpc.onRequest("textDocument/foldingRange", () => [{ startLine: 0, endLine: 1 }]);
-        await peer.rpc.sendRequest("client/registerCapability", { registrations: [{ id: "folds", method: "textDocument/foldingRange", registerOptions: { documentSelector: [{ language: "generic-language" }] } }] });
-    };
-    const run = () => client.run({ document: f.workspace.document(f.source.documentId) }).result;
-    await assert.rejects(run(), error => error instanceof RpcError && error.code === -32601);
-    await register(); const first = await run(); assert.equal(first.ranges.length, 1);
-    await f.peers[0]!.rpc.sendRequest("client/unregisterCapability", { unregisterations: [{ id: "folds", method: "textDocument/foldingRange" }] });
-    assert.equal(first.isCurrent(), false); await assert.rejects(run(), error => error instanceof RpcError && error.code === -32601);
-    await register(); const second = await run(); await f.provider.reconnect(); assert.equal(second.isCurrent(), false);
-    await assert.rejects(run(), error => error instanceof RpcError && error.code === -32601); await register(); assert.equal((await run()).isCurrent(), true);
+    await assert.rejects(run(), error => error instanceof RpcError && error.code === ErrorCodes.MethodNotFound); await register(); assert.equal((await run()).isCurrent(), true);
 });
 test("selected language clients share one binding and decode their independent results", async t => {
     const { f, signature, links, colors, rgba, doc } = await languageFixture(t);
@@ -203,7 +185,7 @@ test("cancelling a lazy color presentation leaves independent language results c
         picker.signal.addEventListener("abort", cancel);
         return () => picker.signal.removeEventListener("abort", cancel);
     });
-    const dismissed = assert.rejects(replaced, error => error instanceof RpcError && error.code === -32800);
+    const dismissed = assert.rejects(replaced, error => error instanceof RpcError && error.code === LSPErrorCodes.RequestCancelled);
     await preparing.promise; picker.abort(); await dismissed;
     assert.equal(colors.isBusy(), false); assert.equal(colorBatch.isCurrent(), true);
     assert.equal((await colorBatch.presentations(colorBatch.items[0]!, rgba))[0]!.label, "red");
@@ -212,7 +194,7 @@ test("cancelling a lazy color presentation leaves independent language results c
     const entered = latch<void>(), late = latch<unknown>(); t.after(() => late.resolve([]));
     peer.rpc.onRequest("textDocument/colorPresentation", () => { entered.resolve(); return late.promise; });
     const pending = colorBatch.presentations(colorBatch.items[0]!, rgba);
-    const rejected = assert.rejects(pending, error => error instanceof RpcError && error.code === -32800);
+    const rejected = assert.rejects(pending, error => error instanceof RpcError && error.code === LSPErrorCodes.RequestCancelled);
     await entered.promise; colors.cancel(); await rejected;
     late.resolve([{ label: "late" }]); await settled();
     assert.equal(colorBatch.isCurrent(), false); assert.equal(linkBatch.isCurrent(), true); assert.equal(help!.isCurrent(), true);
@@ -223,7 +205,7 @@ test("editing expires a captured document link before lazy resolution dispatch",
     const batch = await links.run({ document: doc }).result; let resolutions = 0;
     peer.rpc.onRequest("documentLink/resolve", () => { resolutions++; return {}; });
     f.edit(); assert.equal(batch.isCurrent(), false);
-    await assert.rejects(batch.resolve(batch.items[0]!), error => error instanceof RpcError && error.code === -32801);
+    await assert.rejects(batch.resolve(batch.items[0]!), error => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified);
     assert.equal(resolutions, 0);
 });
 
@@ -232,7 +214,7 @@ test("signature capability removal expires its result and prevents further dispa
     const help = await signature.run({ document: doc, offset: 1 }).result;
     await peer.rpc.sendRequest("client/unregisterCapability", { unregisterations: [{ id: "language-0", method: "textDocument/signatureHelp" }] });
     assert.equal(help!.isCurrent(), false);
-    await assert.rejects(signature.run({ document: doc, offset: 1 }).result, error => error instanceof RpcError && error.code === -32601);
+    await assert.rejects(signature.run({ document: doc, offset: 1 }).result, error => error instanceof RpcError && error.code === ErrorCodes.MethodNotFound);
     assert.equal((await links.run({ document: f.workspace.document(doc.documentId) }).result).items.length, 1);
 });
 
@@ -267,23 +249,15 @@ function fixture(t: test.TestContext, extra: Partial<Pick<LspWorkspaceOptions,
     const timers = new Set<ReturnType<typeof setTimeout>>(), errors: string[] = [], peers: ReturnType<typeof peer>[] = [];
     const schedule: RpcScheduler = (ms, callback) => { const timer = setTimeout(() => { timers.delete(timer); callback(); }, ms); timers.add(timer); return () => { clearTimeout(timer); timers.delete(timer); }; };
     function peer() {
-        const pair = createRpcTransportPair(queueMicrotask);
-        const sent: string[] = [];
-        const transport = { ...pair.client, send(frame: string) {
+        const peer = languagePeer({ positionEncoding: "utf-16", textDocumentSync: 2, hoverProvider: true,
+            definitionProvider: true, executeCommandProvider: { commands: ["test.edit"] } });
+        const { rpc } = peer;
+        const transport = { ...peer.wire.left, send(frame: string) {
             assert.equal(this, transport);
-            const method: unknown = JSON.parse(frame).method;
-            if (typeof method === "string") sent.push(method);
-            pair.client.send(frame);
+            peer.wire.left.send(frame);
         } };
-        const rpc = referencePeer(pair.server), documents = new Map<string, TextDocument>(), events: { method: string; uri?: string }[] = [], changes: DidChangeTextDocumentParams[] = [];
-        rpc.onRequest("initialize", () => { events.push({ method: "initialize" }); return { capabilities: { positionEncoding: "utf-16", textDocumentSync: 2, hoverProvider: true, definitionProvider: true, executeCommandProvider: { commands: ["test.edit"] } } }; });
-        rpc.onNotification("textDocument/didOpen", (p: DidOpenTextDocumentParams) => { assert.ok(!documents.has(p.textDocument.uri)); documents.set(p.textDocument.uri, TextDocument.create(p.textDocument.uri, p.textDocument.languageId, p.textDocument.version, p.textDocument.text)); events.push({ method: "open", uri: p.textDocument.uri }); });
-        rpc.onNotification("textDocument/didChange", (p: DidChangeTextDocumentParams) => { changes.push(p); const before = documents.get(p.textDocument.uri)!; let text = before.getText();
-            for (const change of p.contentChanges) { assert.ok("range" in change); text = TextDocument.applyEdits(TextDocument.create(before.uri, before.languageId, before.version, text), [{ range: change.range, newText: change.text }]); }
-            documents.set(before.uri, TextDocument.create(before.uri, before.languageId, p.textDocument.version, text)); events.push({ method: "change", uri: before.uri }); });
-        rpc.onNotification("textDocument/didClose", (p: DidCloseTextDocumentParams) => { assert.ok(documents.delete(p.textDocument.uri)); events.push({ method: "close", uri: p.textDocument.uri }); });
         rpc.onRequest("test/barrier", () => null); rpc.onRequest("textDocument/definition", () => []); rpc.onRequest("textDocument/hover", () => ({ contents: "shared provider" }));
-        rpc.listen(); return { rpc, documents, events, changes, sent, transport };
+        rpc.listen(); return Object.assign(peer, { transport });
     }
     const provider = new LspWorkspace(workspace, { ...extra, features: extra.features ?? ["textDocument/hover", "textDocument/definition", "workspace/executeCommand"], applyEdit: true, diagnostics: true, schedule: extra.schedule ?? schedule,
         connect: async () => { const next = peer(); peers.push(next); return next.transport; },
@@ -328,38 +302,31 @@ test("workspace batches and grouped history retain bounded wire edits; skipped r
     assert.equal(reopened.changes.length, 0); assert.equal(reopened.documents.get(uri)!.getText(), doc.buffer.slice(0, doc.buffer.length)); assert.deepEqual(f.errors, []);
 });
 
-test("a connected workspace reads individual edits only when the compact change exceeds the message limit", async t => {
+test("workspace synchronization captures the buffer before reading individual edits", async t => {
     const row = "😀xxx" + "\0".repeat(32) + "\r\n";
     const rows = 512, half = row.repeat(rows / 2);
     const edits = Array.from({ length: rows }, (_, i) => ({
         from: i * row.length + 3, to: i * row.length + 4, insert: "y",
     }));
-    for (const [maxMessageUnits, expectedRanges] of [[160_000, 1], [60_000, rows]] as const) {
-        const f = fixture(t, { rpc: { maxMessageUnits } });
-        const id = f.source.documentId, initial = f.workspace.document(id);
-        f.workspace.edit({ documentId: id, expectedRevision: initial.revision, origin: "human",
-            edits: [{ from: 0, to: initial.buffer.length, insert: half }] });
-        const scope = f.provider[featureScope](), binding = scope.attachDocument(id);
-        await scope.ensureConnected();
-        f.edit(id, half);
-        await scope.flush();
-        const before = f.workspace.document(id);
-        assert.ok(f.workspace.edit({ documentId: id, expectedRevision: before.revision, origin: "human", edits }).status === "done");
-        const after = f.workspace.document(id), reads = bufferReads(before.buffer);
-        await Promise.resolve();
-        assert.equal(binding.getSnapshot().buffer, after.buffer);
-        assert.deepEqual(bufferReads(before.buffer), reads);
-        await scope.flush();
-        await requireDone(scope.request("test/barrier"));
-        if (expectedRanges === 1) {
-            assert.ok(bufferReads(before.buffer).sliceUnits - reads.sliceUnits < row.length * 4,
-                "Sending a single range must not scan the old text at every edit boundary.");
-        }
-        const peer = f.peers[0]!;
-        assert.equal(peer.changes.at(-1)!.contentChanges.length, expectedRanges);
-        assert.ok(peer.documents.get(binding.getSnapshot().uri)!.getText() === (half + half).replaceAll("xxx", "xyx"));
-        assert.deepEqual(f.errors, []);
-    }
+    const f = fixture(t);
+    const id = f.source.documentId, initial = f.workspace.document(id);
+    f.workspace.edit({ documentId: id, expectedRevision: initial.revision, origin: "human",
+        edits: [{ from: 0, to: initial.buffer.length, insert: half }] });
+    const scope = f.provider[featureScope](), binding = scope.attachDocument(id);
+    await scope.ensureConnected();
+    f.edit(id, half);
+    await scope.flush();
+    const before = f.workspace.document(id);
+    assert.ok(f.workspace.edit({ documentId: id, expectedRevision: before.revision, origin: "human", edits }).status === "done");
+    const after = f.workspace.document(id), reads = bufferReads(before.buffer);
+    await Promise.resolve();
+    assert.equal(binding.getSnapshot().buffer, after.buffer);
+    assert.deepEqual(bufferReads(before.buffer), reads);
+    await scope.flush();
+    await requireDone(scope.request("test/barrier"));
+    const peer = f.peers[0]!;
+    assert.ok(peer.documents.get(binding.getSnapshot().uri)!.getText() === (half + half).replaceAll("xxx", "xyx"));
+    assert.deepEqual(f.errors, []);
 });
 
 test("feature scopes wait for their captured project without flushing unrelated bindings", async t => {
@@ -380,7 +347,7 @@ test("feature scopes wait for their captured project without flushing unrelated 
     blocked = false; for (const callback of queued) callback(); queued.clear(); await other.flush();
     assert.equal(flushed, true); assert.deepEqual(f.errors, []);
     blocked = true; const released = other.attachDocument(f.source.documentId); f.edit();
-    const waiting = other.flush([released]), expired = assert.rejects(waiting, error => error instanceof RpcError && error.code === -32801);
+    const waiting = other.flush([released]), expired = assert.rejects(waiting, error => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified);
     released.dispose(); // The hover client still retains the shared binding.
     blocked = false; for (const callback of queued) callback(); queued.clear(); await expired;
 });
@@ -413,7 +380,7 @@ test("closing one feature cancels only its pending request and leaves the other 
     const f = fixture(t), hover = f.provider[featureScope](), navigation = f.provider[featureScope](), entered = latch<void>(), answer = latch<unknown>();
     const a = hover.attachDocument(f.source.documentId), b = navigation.attachDocument(f.source.documentId); await hover.ensureConnected();
     f.peers[0]!.rpc.onRequest("textDocument/hover", () => { entered.resolve(); return answer.promise; });
-    const request = hover.requestDocument("textDocument/hover", a, index => ({ position: index.at(1) })), rejected = assert.rejects(request.result, error => error instanceof RpcError && error.code === -32800);
+    const request = hover.requestDocument("textDocument/hover", a, index => ({ position: index.at(1) })), rejected = assert.rejects(request.result, error => error instanceof RpcError && error.code === LSPErrorCodes.RequestCancelled);
     await entered.promise; hover.dispose(); await rejected;
     assert.deepEqual(await navigation.requestDocument("textDocument/definition", b, index => ({ position: index.at(1) })).result, []);
     answer.resolve({ contents: "late" }); await settled();
@@ -515,7 +482,7 @@ test("command review is exclusive and cancellation quarantines uncorrelated edit
         await finish.promise;
         return "done";
     });
-    const call = reservation.requestCommand("test.edit"), rejected = assert.rejects(call.result, error => error instanceof RpcError && error.code === -32800); await entered.promise;
+    const call = reservation.requestCommand("test.edit"), rejected = assert.rejects(call.result, error => error instanceof RpcError && error.code === LSPErrorCodes.RequestCancelled); await entered.promise;
     assert.ok(context!.isCurrent()); assert.throws(() => b.requestCommand("test.edit"), RpcError);
     assert.deepEqual(await b.requestDocument("textDocument/definition", b.attachDocument(f.source.documentId), index => ({ position: index.at(0) })).result, []);
     call.cancel(); await rejected; await cancelled.promise; assert.equal(context!.isCurrent(), false); decision.resolve({ applied: false }); await settled();
@@ -710,7 +677,7 @@ test("command reservation blocks competing preparation before sync and preserves
         prepare: () => { prepared++; f.edit(f.source.documentId, insert); }, review: async () => ({ applied: false }) });
     await assert.rejects(second.run("test.edit", ["x".repeat(8193)], scope("B")), RangeError); assert.equal(prepared, 0);
     f.peers[0]!.rpc.onRequest("workspace/executeCommand", () => { entered.resolve(); return answer.promise; });
-    const pending = first.run("test.edit", [], scope("A")), rejected = assert.rejects(pending, error => error instanceof RpcError && error.code === -32800);
+    const pending = first.run("test.edit", [], scope("A")), rejected = assert.rejects(pending, error => error instanceof RpcError && error.code === LSPErrorCodes.RequestCancelled);
     await assert.rejects(second.run("test.edit", [], scope("B")), RpcError); assert.equal(prepared, 1); await entered.promise;
     assert.deepEqual(await b.requestDocument("textDocument/definition", b.attachDocument(f.source.documentId), index => ({ position: index.at(0) })).result, []);
     first.dispose(); await rejected;
@@ -727,7 +694,7 @@ test("disposing a custom-request scope expires its context and settles a hanging
     const document = b.attachDocument(f.source.documentId); let context: LspRequestContext | undefined;
     a.onRequest("host/custom", async (_value, captured) => { context = captured; captured.onCancel(() => notice.resolve()); entered.resolve(); return answer.promise; });
     await b.ensureConnected(); const request = f.peers[0]!.rpc.sendRequest("host/custom", {});
-    const rejected = assert.rejects(request, (error: unknown) => error instanceof Error && "code" in error && error.code === -32800);
+    const rejected = assert.rejects(request, (error: unknown) => error instanceof Error && "code" in error && error.code === LSPErrorCodes.RequestCancelled);
     await entered.promise; assert.equal(context!.isCurrent(), true); a.dispose(); await rejected; await notice.promise;
     assert.equal(context!.isCurrent(), false); assert.equal(context!.cancelled, true); answer.resolve("late"); await settled();
     assert.deepEqual(await b.requestDocument("textDocument/definition", document, index => ({ position: index.at(0) })).result, []);

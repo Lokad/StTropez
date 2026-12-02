@@ -1,3 +1,4 @@
+import { LSPErrorCodes } from "vscode-languageserver-protocol/node.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { highlightClient } from "../src/protocol/lsp-highlights.ts";
@@ -43,7 +44,7 @@ test("occurrence cancellation preserves one synchronization binding until docume
     const f = clientFixture(t), client = highlightClient(f.provider), entered = latch<void>(), answer = latch<unknown>();
     t.after(() => { answer.resolve([]); client.dispose(); });
     f.peer.onRequest("textDocument/documentHighlight", () => { entered.resolve(); return answer.promise; });
-    const call = client.run({ document: f.document(), offset: 1 }), rejected = assert.rejects(call.result, error => error instanceof RpcError && error.code === -32800);
+    const call = client.run({ document: f.document(), offset: 1 }), rejected = assert.rejects(call.result, error => error instanceof RpcError && error.code === LSPErrorCodes.RequestCancelled);
     await entered.promise; call.cancel(); await rejected; await settled(); assert.equal(f.sent("$/cancelRequest").length, 1);
     assert.equal(f.provider.metrics().documentParticipants, 1); assert.equal(f.sent("textDocument/didClose").length, 0);
     answer.resolve([]); await settled(); f.peer.onRequest("textDocument/documentHighlight", () => [{ range: range(0, 0, 5) }]);

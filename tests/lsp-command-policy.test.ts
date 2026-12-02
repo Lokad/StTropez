@@ -1,3 +1,4 @@
+import { LSPErrorCodes } from "vscode-languageserver-protocol/node.js";
 import { featureScope } from "../src/protocol/lsp-workspace.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -10,7 +11,7 @@ import { clientFixture, protocol, settled } from "./helpers/lsp-client.ts";
 import { latch } from "./helpers/latch.ts";
 import { commandRunner } from "../src/protocol/lsp-command.ts";
 const { RpcError } = protocol;
-const stale = (error: unknown) => error instanceof RpcError && error.code === -32801;
+const stale = (error: unknown) => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified;
 const scopeFor = (f: ReturnType<typeof clientFixture>): LspCommandScope => ({ snapshots: () => [f.document()], isCurrent: () => true,
     review: async (request, context) => {
         assert.ok(context.isCurrent()); assert.ok(request.edit.isCurrent());
@@ -140,7 +141,7 @@ test("cancelling a hanging host handler rejects its late edits and permits a fre
     } }) }); t.after(() => { late.resolve(null); client.dispose(); });
     f.peer.onRequest("textDocument/codeAction", () => [{ title: "host", command: "host.local" }]);
     const batch = await run(client, f), pending = batch.execute(batch.actions[0]!, scopeFor(f));
-    const rejected = assert.rejects(pending, error => error instanceof RpcError && error.code === -32800);
+    const rejected = assert.rejects(pending, error => error instanceof RpcError && error.code === LSPErrorCodes.RequestCancelled);
     await entered.promise; assert.equal(client.isBusy(), true); client.cancel(); await rejected; await cancelled.promise;
     assert.equal(client.isBusy(), false);
     captured!.onCancel(() => { throw new Error("Late host cancellation failure"); }); await settled();

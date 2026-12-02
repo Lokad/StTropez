@@ -1,3 +1,4 @@
+import { LSPErrorCodes } from "vscode-languageserver-protocol/node.js";
 import { featureScope } from "../src/protocol/lsp-workspace.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -13,8 +14,8 @@ import type { DocumentSnapshot } from "../src/core/workspace.ts";
 import type { LspPrepare } from "../src/protocol/index.ts";
 import { createLspClient, retainLspDocument } from "../src/protocol/lsp-client.ts";
 const { RpcError } = protocol;
-const stale = (error: unknown) => error instanceof RpcError && error.code === -32801;
-const cancelled = (error: unknown) => error instanceof RpcError && error.code === -32800;
+const stale = (error: unknown) => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified;
+const cancelled = (error: unknown) => error instanceof RpcError && error.code === LSPErrorCodes.RequestCancelled;
 
 test("features sharing a mounted scope cancel independently and capture only their own project", { timeout: 5000 }, async t => {
     const f = clientFixture(t);

@@ -1,3 +1,4 @@
+import { LSPErrorCodes } from "vscode-languageserver-protocol/node.js";
 import { featureScope } from "../src/protocol/lsp-workspace.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -5,8 +6,8 @@ import { completionClient, type LspCompletionBatch } from "../src/protocol/lsp-c
 import { clientFixture, protocol, settled } from "./helpers/lsp-client.ts";
 import { latch } from "./helpers/latch.ts";
 const { ProtocolDecodeError, RpcError } = protocol;
-const stale = (error: unknown) => error instanceof RpcError && error.code === -32801;
-const cancelled = (error: unknown) => error instanceof RpcError && error.code === -32800;
+const stale = (error: unknown) => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified;
+const cancelled = (error: unknown) => error instanceof RpcError && error.code === LSPErrorCodes.RequestCancelled;
 const range = (from: number, to: number) => ({ start: { line: 0, character: from }, end: { line: 0, character: to } });
 const choice = (label = "alphaNext") => ({ label, data: { token: label }, textEdit: { newText: label, insert: range(0, 2), replace: range(0, 5) } });
 const type = (f: ReturnType<typeof clientFixture>, at = 2, insert = "x") => {

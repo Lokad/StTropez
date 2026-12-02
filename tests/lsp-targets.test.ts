@@ -1,3 +1,4 @@
+import { LSPErrorCodes } from "vscode-languageserver-protocol/node.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { actionClient } from "../src/protocol/lsp-actions.ts";
@@ -10,8 +11,8 @@ import type { LspTargetSource, LspTargetContext } from "../src/protocol/index.ts
 const { RpcError, ProtocolDecodeError } = protocol;
 const uri = "host+opaque:unopened%2Fmodule";
 const range = { start: { line: 0, character: 6 }, end: { line: 0, character: 10 } };
-const stale = (error: unknown) => error instanceof RpcError && error.code === -32801;
-const cancelled = (error: unknown) => error instanceof RpcError && error.code === -32800;
+const stale = (error: unknown) => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified;
+const cancelled = (error: unknown) => error instanceof RpcError && error.code === LSPErrorCodes.RequestCancelled;
 function retained(f: ReturnType<typeof clientFixture>, addressed = uri) {
     f.workspace.setDocumentLanguage(f.other.documentId, { uri: addressed, languageId: "generic" });
     let released = 0;

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { TextDocument } from "vscode-languageserver-protocol/node.js";
+import { LSPErrorCodes, TextDocument } from "vscode-languageserver-protocol/node.js";
 import type { ApplyWorkspaceEditParams, CodeAction, Command, CompletionList, PublishDiagnosticsParams, WorkspaceEdit } from "vscode-languageserver-protocol/node.js";
 import { TextBuffer } from "../src/core/text-buffer.ts";
 import { Workspace, composePositionMaps } from "../src/index.ts";
@@ -78,7 +78,7 @@ test("signature help validates the complete literal result and normalizes active
     assert.equal(decodeLspSignatureHelp({ signatures: [{ label: "empty()" }] }, capture)!.signatures[0]!.activeParameter, null); assert.equal(decodeLspSignatureHelp(null, capture), null);
     for (const invalid of [{ signatures: null }, { ...value, activeParameter: -1 }, { signatures: [{ label: "call(x)", parameters: [{ label: "missing" }] }] },
         { signatures: [{ label: "call(x)", parameters: [{ label: [0, 99] }] }] }, { signatures: [...value.signatures, { label: 7 }] }, { signatures: Array(33).fill(value.signatures[0]) }]) assert.throws(() => decodeLspSignatureHelp(invalid, capture));
-    expire(); assert.throws(() => decodeLspSignatureHelp(value, capture), error => error instanceof RpcError && error.code === -32801);
+    expire(); assert.throws(() => decodeLspSignatureHelp(value, capture), error => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified);
 });
 test("document links retain opaque host URIs and resolve only the captured target and tooltip", async () => {
     const { capture, expire } = await captured('import "module";'), wire = { range: range(0, 8, 14), data: { token: 3 }, tooltip: "<b>literal</b>" };
@@ -90,7 +90,7 @@ test("document links retain opaque host URIs and resolve only the captured targe
     for (const invalid of [{ ...wire, target: "" }, { ...wire, range: range(99, 8, 99) }, { ...wire, tooltip: 7 }, { ...wire, data: "x".repeat(8193) }]) assert.throws(() => decodeLspDocumentLinks([wire, invalid], capture, true));
     assert.throws(() => decodeLspResolvedDocumentLink({ ...wire, target: "custom:x", data: { token: 4 } }, links[0]!, capture));
     assert.throws(() => decodeLspResolvedDocumentLink({ ...wire, range: range(0, 0, 2), target: "custom:x" }, links[0]!, capture));
-    assert.deepEqual(decodeLspDocumentLinks(null, capture), []); expire(); assert.throws(() => decodeLspResolvedDocumentLink({ ...wire, target: "custom:x" }, links[0]!, capture), error => error instanceof RpcError && error.code === -32801);
+    assert.deepEqual(decodeLspDocumentLinks(null, capture), []); expire(); assert.throws(() => decodeLspResolvedDocumentLink({ ...wire, target: "custom:x" }, links[0]!, capture), error => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified);
 });
 test("document colors and presentations validate channels, fallback text and every additional edit before publication", async () => {
     const { capture, expire } = await captured("const c = #fff;"), color = { red: 1, green: 0, blue: .5, alpha: .25 };
@@ -104,7 +104,7 @@ test("document colors and presentations validate channels, fallback text and eve
     assert.equal(decodeLspDocumentColors([{ range: range(0, 10, 99), color }], capture)[0]!.to, capture.document.buffer.length);
     assert.equal(decodeLspColorPresentations([{ label: "clamped", textEdit: { range: range(0, 10, 99), newText: "#123;" } }], reference, capture)[0]!.edits[0]!.to, capture.document.buffer.length);
     for (const invalid of [{ label: "bad", additionalTextEdits: [{ range: range(0, 11, 12), newText: "overlap" }] }, { label: "bad", textEdit: { range: range(99, 10, 99), newText: "bad" } }, { label: "x".repeat(4097) }]) assert.throws(() => decodeLspColorPresentations([{ label: "valid" }, invalid], reference, capture));
-    assert.deepEqual(decodeLspColorPresentations([], reference, capture), []); expire(); assert.throws(() => decodeLspDocumentColors([], capture), error => error instanceof RpcError && error.code === -32801);
+    assert.deepEqual(decodeLspColorPresentations([], reference, capture), []); expire(); assert.throws(() => decodeLspDocumentColors([], capture), error => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified);
 });
 const range = (line: number, start: number, end: number) => ({ start: { line, character: start }, end: { line, character: end } });
 
@@ -437,7 +437,7 @@ test("completion resolution permits captured display/additional edits but refuse
     for (const invalid of [{ ...reply, label: "other" }, { ...reply, data: { token: 2 } }, { ...reply, textEdit: { newText: "other", range: range(0, 6, 12) } },
         { ...reply, additionalTextEdits: [{ range: range(0, 7, 8), newText: "overlap" }] }, { ...reply, additionalTextEdits: [{ range: range(99, 0, 999), newText: "outside" }] }]) assert.throws(() => decodeLspResolvedCompletion(invalid, item, capture));
     assert.throws(() => decodeLspResolvedCompletion(reply, item, { ...capture, document: { ...capture.document, revision: 71 } }));
-    expire(); assert.throws(() => decodeLspResolvedCompletion(reply, item, capture), error => error instanceof RpcError && error.code === -32801);
+    expire(); assert.throws(() => decodeLspResolvedCompletion(reply, item, capture), error => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified);
 });
 
 test("compatible prefix rebasing uses exact commit metadata and resolves additions against the newly synchronized snapshot", async () => {
@@ -529,8 +529,8 @@ test("diagnostics separate provider freshness from validated snapshot placement 
     assert.equal(clamped.placement, "placed"); assert.equal(clamped.from, capture.index.offsetAt({ line: 0, character: 99 }));
     assert.equal(clamped.to, clamped.from); assert.deepEqual(clamped.range, range(0, 99, 999));
     for (const invalid of [{ ...response, version: null }, { ...response, uri: "host+fixture:other" }, { ...response, diagnostics: [...response.diagnostics, { range: range(1, 10, 0), message: "invalid tail" }] }]) assert.throws(() => decodeLspDiagnostics(invalid, capture));
-    assert.throws(() => decodeLspDiagnostics({ ...response, version: 2 }, capture), error => error instanceof RpcError && error.code === -32801);
-    expire(); assert.throws(() => decodeLspDiagnostics(response, capture), error => error instanceof RpcError && error.code === -32801); assert.throws(() => decodeLspCompletions([], capture, 8), /expired/);
+    assert.throws(() => decodeLspDiagnostics({ ...response, version: 2 }, capture), error => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified);
+    expire(); assert.throws(() => decodeLspDiagnostics(response, capture), error => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified); assert.throws(() => decodeLspCompletions([], capture, 8), /expired/);
 });
 
 test("LSP ranges clamp line-end characters while preserving invalid-line and raw UTF-16 boundaries", async () => {
@@ -560,7 +560,7 @@ test("hover accepts standard content shapes and optional ranges as bounded liter
     assert.equal(decodeLspHover(null, capture), null); assert.equal(decodeLspHover({ contents: [] }, capture), null);
     assert.deepEqual(decodeLspHover({ contents: "line end", range: range(0, 6, 999) }, capture)!.range, { from: 6, to: 8 });
     for (const bad of [{}, { contents: ["valid", { value: "missing language" }] }, { contents: [{ kind: "plaintext", value: "not a MarkedString" }] }, { contents: "valid", range: range(99, 0, 999) }, { contents: "x".repeat(8193) }, { contents: Array(65).fill("x") }]) assert.throws(() => decodeLspHover(bad, capture));
-    expire(); assert.throws(() => decodeLspHover({ contents: "late" }, capture), error => error instanceof RpcError && error.code === -32801);
+    expire(); assert.throws(() => decodeLspHover({ contents: "late" }, capture), error => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified);
 });
 
 test("definition links/references resolve exact host URI captures and reject whole malformed/stale batches", async t => {
@@ -586,8 +586,8 @@ test("definition links/references resolve exact host URI captures and reject who
     for (const bad of [[location, { ...location, uri: "custom+host:unknown" }], [location, { ...location, range: range(99, 0, 999) }], [link, location],
         [{ ...link, targetRange: range(1, 0, 12), targetSelectionRange: range(1, 0, 13) }], [{ ...link, originSelectionRange: range(99, 0, 999) }], link]) assert.throws(() => decodeLspLocations(bad, "definition", origin.capture, resolve));
     assert.throws(() => decodeLspLocations([link], "references", origin.capture, resolve)); assert.throws(() => decodeLspLocations(location, "references", origin.capture, resolve));
-    destination.expire(); assert.throws(() => decodeLspLocations(wire, "definition", origin.capture, resolve), error => error instanceof RpcError && error.code === -32801);
-    origin.expire(); assert.throws(() => decodeLspLocations([], "references", origin.capture, resolve), error => error instanceof RpcError && error.code === -32801);
+    destination.expire(); assert.throws(() => decodeLspLocations(wire, "definition", origin.capture, resolve), error => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified);
+    origin.expire(); assert.throws(() => decodeLspLocations([], "references", origin.capture, resolve), error => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified);
 });
 
 test("workspace edits normalize versioned or unversioned batches without changing raw text or equal-position insertion order", async t => {
@@ -609,17 +609,17 @@ test("workspace edits normalize versioned or unversioned batches without changin
     assert.throws(() => decodeLspWorkspaceEdit({ changes: { [target.document.uri]: [
         { range: range(0, 0, 99), newText: "first" }, { range: range(0, 1, 100), newText: "overlap" }] } }, resolve));
     assert.equal(decodeLspWorkspaceEdit({ ...changes, documentChanges: [] }, resolve).documents.length, 0); assert.equal(decodeLspWorkspaceEdit({}, resolve).documents.length, 0);
-    assert.throws(() => decodeLspWorkspaceEdit(wire, uri => uri === a.capture.document.uri ? { ...a.capture, version: 4 } : resolve(uri)), error => error instanceof RpcError && error.code === -32801);
+    assert.throws(() => decodeLspWorkspaceEdit(wire, uri => uri === a.capture.document.uri ? { ...a.capture, version: 4 } : resolve(uri)), error => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified);
     const shorter = await captured("x"); assert.throws(() => decodeLspWorkspaceEdit(wire, uri => uri === a.capture.document.uri ? shorter.capture : resolve(uri)));
     const hostEdit = { range: range(0, 0, 1), newText: "first" }, host = Object.freeze({ documentChanges: [{ textDocument: { uri: target.document.uri, version: 3 }, edits: [hostEdit] }] });
     assert.deepEqual(decodeLspWorkspaceEdit(wire, resolve).documents, plan.documents);
     assert.equal(decodeLspWorkspaceEdit(host, resolve).documents[0]!.edits[0]!.insert, "first");
     hostEdit.newText = "second"; assert.equal(decodeLspWorkspaceEdit(host, resolve).documents[0]!.edits[0]!.insert, "second");
-    host.documentChanges[0]!.textDocument.version = 4; assert.throws(() => decodeLspWorkspaceEdit(host, resolve), error => error instanceof RpcError && error.code === -32801);
+    host.documentChanges[0]!.textDocument.version = 4; assert.throws(() => decodeLspWorkspaceEdit(host, resolve), error => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified);
     host.documentChanges[0]!.textDocument.version = 3; hostEdit.range.end.character = 999;
     assert.equal(decodeLspWorkspaceEdit(host, resolve).documents[0]!.edits[0]!.to, 5);
     hostEdit.range.end.line = 99; assert.throws(() => decodeLspWorkspaceEdit(host, resolve));
-    b.expire(); assert.equal(plan.isCurrent(), false); assert.throws(() => decodeLspWorkspaceEdit(wire, resolve), error => error instanceof RpcError && error.code === -32801);
+    b.expire(); assert.equal(plan.isCurrent(), false); assert.throws(() => decodeLspWorkspaceEdit(wire, resolve), error => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified);
 });
 
 test("workspace edits reject the complete malformed, stale, aliased or annotated batch", async () => {
@@ -645,7 +645,7 @@ test("code actions preserve disabled/preferred/command choices and resolve only 
     assert.equal(result.slice(0, result.length), "😀\rbc\r\n// TODO\n"); assert.equal(resolved.resolve, null); assert.equal(capture.document.buffer.slice(0, 3), "abc");
     assert.deepEqual(decodeLspCodeActions(null, capture, resolve), []);
     for (const changed of [{ ...values[3], title: "retargeted", edit }, { ...values[3], edit, command: { title: "injected", command: "host/run" } }, { ...values[3], data: { token: 2 }, edit }, values[3]]) assert.throws(() => decodeLspResolvedCodeAction(changed, actions[3]!, capture, resolve));
-    expire(); assert.equal(resolved.edit!.isCurrent(), false); assert.throws(() => decodeLspResolvedCodeAction({ ...values[3], edit }, actions[3]!, capture, resolve), error => error instanceof RpcError && error.code === -32801);
+    expire(); assert.equal(resolved.edit!.isCurrent(), false); assert.throws(() => decodeLspResolvedCodeAction({ ...values[3], edit }, actions[3]!, capture, resolve), error => error instanceof RpcError && error.code === LSPErrorCodes.ContentModified);
 });
 
 test("code actions refuse malformed final metadata/targets and incomplete lists before publication", async () => {

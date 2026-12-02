@@ -7,7 +7,7 @@ import { createDecorationLayers } from "../src/browser/decoration-layers.ts";
 import { controllerEditor } from "./helpers/editor-state.ts";
 import { latch } from "./helpers/latch.ts";
 import { clientFixture, deadlineClock, settled } from "./helpers/lsp-client.ts";
-import { ResponseError } from "vscode-languageserver-protocol/node.js";
+import { LSPErrorCodes, ResponseError } from "vscode-languageserver-protocol/node.js";
 
 const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } };
 
@@ -147,7 +147,7 @@ test("code action discovery settles before a cancelled or superseded provider re
     next.send();
     await f.flush();
     assert.equal(actions.getSnapshot(), ready);
-    f.peer.onRequest("textDocument/codeAction", () => { throw new ResponseError(-32801, "Content changed"); });
+    f.peer.onRequest("textDocument/codeAction", () => { throw new ResponseError(LSPErrorCodes.ContentModified, "Content changed"); });
     assert.deepEqual(await actions.request(), { status: "stale" });
     f.peer.onRequest("textDocument/codeAction", () => { throw new Error("Discovery failed"); });
     const failure = await actions.request();
@@ -170,7 +170,7 @@ test("a rename request returns its preview, refusal or provider error", async t 
     assert.ok(failure.error instanceof Error);
     assert.match(failure.error.message, /Rename provider failed/);
     assert.equal(rename.getSnapshot().status, "failed");
-    f.peer.onRequest("textDocument/rename", () => { throw new ResponseError(-32801, "Content changed"); });
+    f.peer.onRequest("textDocument/rename", () => { throw new ResponseError(LSPErrorCodes.ContentModified, "Content changed"); });
     assert.deepEqual(await rename.apply("next"), { status: "stale" });
     f.peer.onRequest("textDocument/rename", () => null);
     const empty = await rename.review("next");

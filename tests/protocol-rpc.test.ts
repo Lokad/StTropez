@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
-import { CancellationTokenSource, InitializeRequest, InitializedNotification, RegistrationRequest, ResponseError } from "vscode-languageserver-protocol/node.js";
+import { ErrorCodes, LSPErrorCodes, CancellationTokenSource, InitializeRequest, InitializedNotification, RegistrationRequest, ResponseError } from "vscode-languageserver-protocol/node.js";
 import type { InitializeParams, InitializeResult } from "vscode-languageserver-protocol/node.js";
 import type { RpcTransport } from "../src/protocol/json-rpc.ts";
 import type { JsonValue } from "../src/protocol/wire.ts";
@@ -104,7 +104,7 @@ test("over-budget response envelopes reject their known calls immediately withou
     wire.receive([{ jsonrpc: "2.0", method: "note", params: Array(100).fill(0) },
         { jsonrpc: "2.0", method: "host/work", id: "incoming", params: Array(100).fill(0) }]); await flush();
     assert.equal(failures.length, 1); assert.equal(wire.sent.length, sent + 1);
-    assert.deepEqual(wire.sent.at(-1), [{ jsonrpc: "2.0", id: "incoming", error: { code: -32600, message: "RPC JSON structure exceeds the configured node limit or nesting limit." } }]);
+    assert.deepEqual(wire.sent.at(-1), [{ jsonrpc: "2.0", id: "incoming", error: { code: ErrorCodes.InvalidRequest, message: "RPC JSON structure exceeds the configured node limit or nesting limit." } }]);
     for (const maxJsonNodes of [0, -1, NaN, Infinity, 1.5]) {
         const invalid = raw();
         assert.throws(() => new JsonRpcConnection(invalid.port, { schedule: timer.schedule, maxJsonNodes }), /Invalid RPC limits/);
@@ -120,9 +120,9 @@ test("uncorrelated RPC errors are reported while successful late responses remai
     t.after(() => rpc.dispose());
     const call = rpc.request("current"), sent = wire.sent.length;
     void call.result.catch(() => {});
-    for (const id of [null, "unknown", call.id + 1]) wire.receive({ jsonrpc: "2.0", id, error: { code: -32700, message: "Peer failure", data: { id } } });
+    for (const id of [null, "unknown", call.id + 1]) wire.receive({ jsonrpc: "2.0", id, error: { code: ErrorCodes.ParseError, message: "Peer failure", data: { id } } });
     wire.receive({ jsonrpc: "2.0", id: call.id + 1, result: "late" }); await flush();
-    assert.equal(failures.length, 3); assert.ok(failures.every(error => error instanceof RpcError && error.code === -32700 && error.message === "Peer failure"));
+    assert.equal(failures.length, 3); assert.ok(failures.every(error => error instanceof RpcError && error.code === ErrorCodes.ParseError && error.message === "Peer failure"));
     assert.equal(wire.sent.length, sent); assert.equal(rpc.metrics().pendingRequests, 1);
     wire.receive({ jsonrpc: "2.0", id: call.id, result: "current" }); assert.equal(await call.result, "current"); rpc.dispose();
 });
@@ -148,8 +148,8 @@ test("reference3.17.5 peer interoperates bidirectionally with standard LSP envel
 test("outbound cancellation interoperates with the reference peer and late responses cannot retarget another request", async t => {
     const wire = channel(), timer = clock(), rpc = new JsonRpcConnection(wire.left, { schedule: timer.schedule }), peer = referencePeer(wire.right);
     t.after(() => { rpc.dispose(); peer.dispose(); }); let cancelled = false;
-    peer.onRequest("fixture/hold", (_params: unknown, token) => new Promise((_resolve, reject) => { token.onCancellationRequested(() => { cancelled = true; reject(new ResponseError(-32800, "Cancelled")); }); })); peer.listen();
-    const call = rpc.request("fixture/hold", {}), rejection = assert.rejects(call.result, (e: unknown) => e instanceof RpcError && e.code === -32800);
+    peer.onRequest("fixture/hold", (_params: unknown, token) => new Promise((_resolve, reject) => { token.onCancellationRequested(() => { cancelled = true; reject(new ResponseError(LSPErrorCodes.RequestCancelled, "Cancelled")); }); })); peer.listen();
+    const call = rpc.request("fixture/hold", {}), rejection = assert.rejects(call.result, (e: unknown) => e instanceof RpcError && e.code === LSPErrorCodes.RequestCancelled);
     await flush(); call.cancel(); await rejection; await flush(); assert.equal(cancelled, true); assert.equal(timer.count(), 0);
     peer.onRequest("fixture/next", () => "new"); assert.equal(await rpc.request("fixture/next").result, "new"); assert.equal(rpc.metrics().pendingRequests, 0);
 });
@@ -158,7 +158,7 @@ test("reference-initiated cancellation reaches host handlers and returns a cance
     const wire = channel(), timer = clock(), rpc = new JsonRpcConnection(wire.left, { schedule: timer.schedule }), peer = referencePeer(wire.right);
     t.after(() => { rpc.dispose(); peer.dispose(); }); let cancelled = false;
     rpc.onRequest("host/hold", (_params, context) => new Promise((_resolve, reject) => { context.onCancel(() => { cancelled = true; reject(new Error("Stopped")); }); })); peer.listen();
-    const token = new CancellationTokenSource(), pending = peer.sendRequest("host/hold", {}, token.token), rejection = assert.rejects(pending, (e: unknown) => e instanceof ResponseError && e.code === -32800);
+    const token = new CancellationTokenSource(), pending = peer.sendRequest("host/hold", {}, token.token), rejection = assert.rejects(pending, (e: unknown) => e instanceof ResponseError && e.code === LSPErrorCodes.RequestCancelled);
     await flush(); token.cancel(); await rejection; token.dispose(); assert.equal(cancelled, true); assert.equal(rpc.metrics().incomingRequests, 0);
 });
 
@@ -167,10 +167,10 @@ test("JSON-RPC batches preserve ids, notifications have no responses and malform
     rpc.onRequest("add", params => { assert.ok(params && typeof params === "object" && "a" in params && "b" in params); return Number(params.a) + Number(params.b); });
     rpc.onNotification("note", () => { notified++; });
     wire.receive([{ jsonrpc: "2.0", id: "sum", method: "add", params: { a: 2, b: 3 } }, { jsonrpc: "2.0", method: "note" }, { jsonrpc: "2.0", id: 9, method: "missing" }, 7]); await flush();
-    assert.deepEqual(wire.sent, [[{ jsonrpc: "2.0", id: "sum", result: 5 }, { jsonrpc: "2.0", id: 9, error: { code: -32601, message: "Method not found" } }, { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } }]]); assert.equal(notified, 1);
+    assert.deepEqual(wire.sent, [[{ jsonrpc: "2.0", id: "sum", result: 5 }, { jsonrpc: "2.0", id: 9, error: { code: ErrorCodes.MethodNotFound, message: "Method not found" } }, { jsonrpc: "2.0", id: null, error: { code: ErrorCodes.InvalidRequest, message: "Invalid Request" } }]]); assert.equal(notified, 1);
     wire.receive([{ jsonrpc: "2.0", method: "note" }]); await flush(); assert.equal(wire.sent.length, 1);
     wire.text("{"); wire.receive([]); wire.receive({ jsonrpc: "2.0", id: 3, method: "add", params: null }); await flush();
-    assert.deepEqual(wire.sent.slice(1), [{ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } }, { jsonrpc: "2.0", id: 3, error: { code: -32602, message: "Invalid params" } }]); rpc.dispose();
+    assert.deepEqual(wire.sent.slice(1), [{ jsonrpc: "2.0", id: null, error: { code: ErrorCodes.ParseError, message: "Parse error" } }, { jsonrpc: "2.0", id: null, error: { code: ErrorCodes.InvalidRequest, message: "Invalid Request" } }, { jsonrpc: "2.0", id: 3, error: { code: ErrorCodes.InvalidParams, message: "Invalid params" } }]); rpc.dispose();
 });
 
 test("deadlines, capacity and teardown bound outstanding work, including throwing cleanup callbacks", async () => {
@@ -197,7 +197,7 @@ test("queued incoming work cannot run after cancellation or connection disposal"
     rpc.onRequest("host/edit", () => { commits++; return { applied: true }; });
     wire.receive({ jsonrpc: "2.0", id: "cancelled-edit", method: "host/edit" });
     wire.receive({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id: "cancelled-edit" } }); await flush();
-    assert.equal(commits, 0); assert.deepEqual(wire.sent, [{ jsonrpc: "2.0", id: "cancelled-edit", error: { code: -32800, message: "Request cancelled." } }]);
+    assert.equal(commits, 0); assert.deepEqual(wire.sent, [{ jsonrpc: "2.0", id: "cancelled-edit", error: { code: LSPErrorCodes.RequestCancelled, message: "Request cancelled." } }]);
     wire.receive({ jsonrpc: "2.0", id: "closed-edit", method: "host/edit" }); rpc.dispose(); await flush();
     assert.equal(commits, 0); assert.equal(wire.sent.length, 1); assert.equal(rpc.metrics().incomingRequests, 0); assert.equal(timer.count(), 0);
     const fresh = raw(), next = new JsonRpcConnection(fresh.port, { schedule: timer.schedule });

@@ -1,3 +1,4 @@
+import { LSPErrorCodes } from "vscode-languageserver-protocol/node.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
@@ -23,7 +24,7 @@ test("worker requests cancelled in a later message skip compiler work and releas
     await flush(); assert.equal(calls, 0, "compiler work must wait for a cancellable task turn");
     for (let id = 1; id <= 40; id++) session.send(notice("$/cancelRequest", { id }));
     await flush(); assert.equal(session.tasks.size, 0); assert.equal(calls, 0);
-    assert.equal(session.replies.length, 40); assert.ok(session.replies.every(reply => reply.error?.code === -32800));
+    assert.equal(session.replies.length, 40); assert.ok(session.replies.every(reply => reply.error?.code === LSPErrorCodes.RequestCancelled));
     session.send(request(41)); await flush(); await session.step(); assert.equal(calls, 1);
     session.send(request(42)); await flush(); session.dispose(); await flush();
     assert.equal(calls, 1); assert.equal(disposed, 1); assert.equal(session.tasks.size, 0); assert.deepEqual(session.failures, []);

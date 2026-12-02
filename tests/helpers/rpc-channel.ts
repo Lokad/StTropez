@@ -1,29 +1,20 @@
-import assert from "node:assert/strict";
-import type { RpcTransport } from "../../src/protocol/json-rpc.ts";
+import { createRpcTransportPair, type RpcTransport } from "../../src/protocol/json-rpc.ts";
 
-/** A duplex transport with microtask delivery and one subscriber per endpoint. */
 export function channel() {
-    type Listener = Parameters<RpcTransport["subscribe"]>[0];
-    const listeners: (Listener | undefined)[] = [undefined, undefined];
-    const messages: unknown[][] = [[], []];
-    let closed = false;
-    const ports = [0, 1].map(index => Object.freeze({
-        send: (text: string) => {
-            if (closed) throw new Error("Closed transport");
-            messages[index]!.push(JSON.parse(text));
-            queueMicrotask(() => { if (!closed) listeners[1 - index]?.message(text); });
-        },
-        subscribe: (listener: Listener) => {
-            assert.equal(listeners[index], undefined);
-            listeners[index] = listener;
-            return () => { if (listeners[index] === listener) listeners[index] = undefined; };
-        },
-        dispose: () => {
-            if (closed) return;
-            closed = true;
-            for (const listener of listeners) listener?.close(new Error("Closed transport"));
-            listeners.fill(undefined);
-        },
-    } satisfies RpcTransport));
-    return { left: ports[0]!, right: ports[1]!, messages, listeners: () => listeners.filter(Boolean).length };
+    const pair = createRpcTransportPair(queueMicrotask);
+    type Packet = { method?: string; params?: unknown; error?: { code: number } };
+    const messages: [Packet[], Packet[]] = [[], []];
+    const active = new Set<RpcTransport>();
+    function observe(port: RpcTransport, sent: Packet[]): RpcTransport {
+        return {
+            send(frame) { sent.push(JSON.parse(frame)); port.send(frame); },
+            subscribe(listener) {
+                const stop = port.subscribe(listener);
+                active.add(port);
+                return () => { stop(); active.delete(port); };
+            },
+            dispose() { try { port.dispose(); } finally { active.clear(); } },
+        };
+    }
+    return { left: observe(pair.client, messages[0]), right: observe(pair.server, messages[1]), messages, listeners: () => active.size };
 }

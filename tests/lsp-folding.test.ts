@@ -1,3 +1,4 @@
+import { LSPErrorCodes } from "vscode-languageserver-protocol/node.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { clientFixture, protocol, settled } from "./helpers/lsp-client.ts";
@@ -26,7 +27,7 @@ test("fold discovery cancellation and edits cannot publish obsolete provider ran
     const f = clientFixture(t), client = createLspFoldingClient(f.provider), entered = latch<void>(), answer = latch<unknown>();
     t.after(() => { answer.resolve([]); client.dispose(); });
     f.peer.onRequest("textDocument/foldingRange", () => { entered.resolve(); return answer.promise; });
-    const call = client.run({ document: f.document() }), rejected = assert.rejects(call.result, error => error instanceof RpcError && error.code === -32800);
+    const call = client.run({ document: f.document() }), rejected = assert.rejects(call.result, error => error instanceof RpcError && error.code === LSPErrorCodes.RequestCancelled);
     await entered.promise; call.cancel(); await rejected; await settled(); assert.equal(f.sent("$/cancelRequest").length, 1);
     answer.resolve([]); await settled(); f.peer.onRequest("textDocument/foldingRange", () => []);
     const result = await client.run({ document: f.document() }).result; assert.equal(result.isCurrent(), true); f.edit(); assert.equal(result.isCurrent(), false);
