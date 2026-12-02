@@ -1,11 +1,6 @@
-import { ready, test, expect } from "./fixtures.ts";
-import type { Page } from "@playwright/test";
+import { snapshot, waitForReview } from "../helpers/host-page.ts";
+import { test, expect } from "./fixtures.ts";
 
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-async function waitForReview(page: Page): Promise<void> {
-    await ready(page);
-    await page.waitForFunction(() => { const s = window.hostFixture.snapshot(); return window.hostFixture.settled && (s.bindings.comparison !== null); });
-}
 
 test(`react review typing retains unchanged labels and controls while new reference versions still appear`, async ({ page }) => {
 

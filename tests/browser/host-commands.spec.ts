@@ -1,13 +1,11 @@
+import { snapshot, sourceText as source, input as primary, replaceSource } from "../helpers/host-page.ts";
 import { ready, test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import type { Locator } from "@playwright/test";
 
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-const source = (page: Page) => page.evaluate(() => window.hostFixture.range(0, window.hostFixture.snapshot().source.length));
-const primary = (page: Page) => page.getByRole("textbox", { name: "Primary source", exact: true });
 
 async function setSource(page: Page, text: string): Promise<void> {
-    await page.evaluate(text => { const f = window.hostFixture, s = f.snapshot(); f.editSource(s.source.revision, [{ from: 0, to: s.source.length, insert: text }]); }, text); await ready(page);
+    await replaceSource(page, text); await ready(page);
 }
 async function clipboard(input: Locator, type: "copy" | "cut" | "paste", text = ""): Promise<string> {
     return input.evaluate((node, { type, text }) => {
@@ -19,7 +17,7 @@ async function clipboard(input: Locator, type: "copy" | "cut" | "paste", text = 
     }, { type, text });
 }
 
-test.describe(`plain integrated pilot commands`, () => {
+test.describe(`integrated pilot commands`, () => {
     test.beforeEach(async ({ page }) => {
 
         await page.goto(`/hosts/plain/`); await expect(primary(page)).toBeVisible(); await ready(page);
@@ -218,7 +216,7 @@ test.describe(`plain integrated pilot commands`, () => {
     });
 });
 
-test(`plain keyboard re-entry preserves backward and collapsed model selections`, async ({ page }) => {
+test(`keyboard re-entry preserves backward and collapsed model selections`, async ({ page }) => {
 
     await page.goto(`/hosts/plain/`); await expect(primary(page)).toBeVisible();
     const original = "first\r\nsecond😀\r\nthird";

@@ -1,9 +1,9 @@
+import { snapshot } from "../helpers/host-page.ts";
 import { ready, test, expect } from "./fixtures.ts";
-import type { Page, Locator } from "@playwright/test";
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
+import type { Locator } from "@playwright/test";
 
 const painted = (input: Locator) => input.evaluate(node => !(node.parentElement!.querySelector(".st-input-caret") as HTMLElement).hidden);
-test(`plain raw CRLF caret remains painted and moves vertically in source and comparison`, async ({ page }, testInfo) => {
+test(`raw CRLF caret remains painted and moves vertically in source and comparison`, async ({ page }, testInfo) => {
     test.setTimeout(120000);
      await page.goto(`/hosts/plain/`);
     await page.evaluate(() => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: "a\r\nb" }]); });

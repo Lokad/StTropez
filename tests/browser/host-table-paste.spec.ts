@@ -1,9 +1,7 @@
+import { snapshot, input, button, replaceSource } from "../helpers/host-page.ts";
 import { ready, test, expect } from "./fixtures.ts";
 import type { Locator, Page } from "@playwright/test";
 import { hostTextEquals } from "../helpers/host-scene.mjs";
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-const input = (page: Page, name = "Primary source") => page.getByRole("textbox", { name, exact: true });
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 async function waitForPaste(page: Page): Promise<void> {
     await ready(page);
     await page.waitForFunction(() => { const s = window.hostFixture.snapshot(); return window.hostFixture.settled && (!s.bindings.tablePaste.pending); });
@@ -16,15 +14,15 @@ async function paste(node: Locator, plain: string, html = "") {
         return { before, after: window.hostFixture.snapshot().source.revision, prevented: event.defaultPrevented };
     }, { plain, html });
 }
-async function setup(page: Page, host: string, text: string): Promise<void> {
-     await page.goto(`/hosts/${host}/`);
-    await page.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]); }, text); await waitForPaste(page);
+async function setup(page: Page, text: string): Promise<void> {
+     await page.goto(`/hosts/plain/`);
+    await replaceSource(page, text); await waitForPaste(page);
     await page.getByRole("checkbox", { name: "Paste tables as CSV", exact: true }).check();
     await page.evaluate(() => { const f = window.hostFixture; f.selectSourceSet("primary", f.snapshot().source.revision, [{ anchor: 0, head: 0 }]); });
 }
 test("paste after word movement converts the table at the new caret", async ({ page }) => {
     const word = "a".repeat(200001), original = word + ";end";
-    await setup(page, "plain", original); await input(page).focus();
+    await setup(page, original); await input(page).focus();
     const before = await snapshot(page);
     await input(page).evaluate(node => {
         node.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", ctrlKey: true, bubbles: true, cancelable: true }));
@@ -38,9 +36,9 @@ test("paste after word movement converts the table at the new caret", async ({ p
     await input(page).press("Control+z"); await waitForPaste(page); await exact(page, original);
 });
 
-for (const format of ["TSV", "HTML"]) test(`plain ${format} table paste keeps all selections, shared undo, reference, Save/Run and remount`, async ({ page }) => {
+for (const format of ["TSV", "HTML"]) test(`${format} table paste keeps all selections, shared undo, reference, Save/Run and remount`, async ({ page }) => {
     test.setTimeout(120000); const original = "AA\r\nmiddle\r\nZZ";
-    await setup(page, "plain", original); await button(page, "Open source review").click(); await button(page, "Use working baseline").click(); await waitForPaste(page);
+    await setup(page, original); await button(page, "Open source review").click(); await button(page, "Use working baseline").click(); await waitForPaste(page);
     await page.getByRole("checkbox", { name: "Paste tables as CSV", exact: true }).evaluate(node => { node.dataset.retained = "table-option"; });
     const requests: string[] = []; await page.route("**/table-paste-probe/**", route => { requests.push(route.request().url()); return route.fulfill({ status: 200, body: "" }); });
     await input(page).focus(); await page.evaluate(length => { const f = window.hostFixture; f.selectSourceSet("primary", f.snapshot().source.revision, [{ anchor: 2, head: 0 }, { anchor: length - 2, head: length }], 1);
@@ -72,8 +70,8 @@ for (const format of ["TSV", "HTML"]) test(`plain ${format} table paste keeps al
     await button(page, "Run captured inputs").click(); expect(await page.evaluate(text => window.hostFixture.runCapture(0)!.source === text, expected)).toBe(true); await button(page, "Finish run").click();
     await page.evaluate(() => window.hostFixture.dispose()); s = await snapshot(page); expect(s.bindings.tablePaste.sessions).toBe(0);
 });
-test(`plain captured table paste survives focus elsewhere and cancels on authority, staged input and remount`, async ({ page }) => {
-    await setup(page, "plain", "source"); const table = "a\tb\r\n".repeat(5000); await input(page).focus();
+test(`captured table paste survives focus elsewhere and cancels on authority, staged input and remount`, async ({ page }) => {
+    await setup(page, "source"); const table = "a\tb\r\n".repeat(5000); await input(page).focus();
     await page.evaluate(() => window.hostFixture.setSourceReadOnly(true));
     const refused = await input(page).evaluate(node => {
         let reason: string | undefined;
@@ -102,8 +100,8 @@ test(`plain captured table paste survives focus elsewhere and cancels on authori
     await waitForPaste(page); await exact(page, '"a","b"\r\n'.repeat(5000) + "source"); await expect(page.getByRole("textbox", { name: "Configuration path", exact: true })).toBeFocused();
     await page.evaluate(() => window.hostFixture.dispose());
 });
-test(`plain malformed HTML tables fail visibly and valid row groups and plain fallback remain usable`, async ({ page }) => {
-    await setup(page, "plain", "source"); await input(page).focus(); const before = await snapshot(page);
+test(`malformed HTML tables fail visibly and valid row groups and plain fallback remain usable`, async ({ page }) => {
+    await setup(page, "source"); await input(page).focus(); const before = await snapshot(page);
     for (const html of ['<table><tr><td>a</td><td>b</td></tr><tr><td>c</td></tr></table>', '<table><tr><td><table><tr><td>nested</td></tr></table></td></tr></table>', '<table><tr><td>x</td></tr></table><table><tr><td>y</td></tr></table>']) {
         await paste(input(page), "fallback\tdata", html); await waitForPaste(page); await exact(page, "source"); expect((await snapshot(page)).bindings.tablePaste.status).toBe("failed");
     }

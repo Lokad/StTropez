@@ -1,11 +1,9 @@
+import { snapshot, input, button, replaceSource } from "../helpers/host-page.ts";
 import { ready, isolatedTest as test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { holdLspReplies } from "../helpers/lsp-replies.ts";
 import { hostTextEquals } from "../helpers/host-scene.mjs";
 
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-const input = (page: Page, name = "Primary source") => page.getByRole("textbox", { name, exact: true });
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const choices = (page: Page) => page.getByRole("list", { name: "Provider code actions", exact: true }).getByRole("button");
 const edits = (page: Page) => page.getByRole("list", { name: "Proposed action edits", exact: true }).locator("li");
 const raw = "// 😀 TODO\r\nconst catalogue = 1;\r\ncatalogue;", marker = "// fixture action\r\n";
@@ -53,7 +51,7 @@ async function waitForActions(page: Page): Promise<void> {
     await page.waitForFunction(() => { const s = window.hostFixture.snapshot(); return window.hostFixture.settled && (!s.bindings.actions.state.pending); });
 }
 async function select(page: Page, at = raw.indexOf("TODO") + 1) { await input(page).focus(); await page.evaluate(at => { const f = window.hostFixture; f.selectSourceSet("primary", f.snapshot().source.revision, [{ anchor: at, head: at }]); }, at); await waitForActions(page); }
-async function seed(page: Page, text = raw) { await page.evaluate(text => { const f = window.hostFixture, s = f.snapshot(); f.editSource(s.source.revision, [{ from: 0, to: s.source.length, insert: text }]); }, text); await select(page, text.indexOf("TODO") + 1); }
+async function seed(page: Page, text = raw) { await replaceSource(page, text); await select(page, text.indexOf("TODO") + 1); }
 async function preview(page: Page) {
     const requested = (await snapshot(page)).bindings.actions.requested;
     await button(page, "Preview module action").click();
@@ -64,7 +62,7 @@ async function preview(page: Page) {
     await waitForActions(page);
 }
 async function exact(page: Page, text: string) { expect(await hostTextEquals(page, text)).toBe(true); }
-test.describe(`plain LSP code actions`, () => {
+test.describe(`LSP code actions`, () => {
     test.beforeEach(async ({ page }) => {
         await page.addInitScript(() => { const send = WebSocket.prototype.send; WebSocket.prototype.send = function(this: WebSocket, data) { if (typeof data === "string") { const value = JSON.parse(data); if (value.method === "initialize" && value.params.capabilities.textDocument?.codeAction) Reflect.set(window, "actionTestSocket", this); } send.call(this, data); }; });
         await page.goto("/hosts/plain/?language=lsp"); await expect(input(page)).toBeVisible(); await waitForActions(page); });

@@ -1,9 +1,8 @@
+import { input as source, snapshot, replaceSource } from "../helpers/host-page.ts";
 import { ready, test, expect } from "./fixtures.ts";
 import { expectCaretOnRow } from "../helpers/editor-assertions.ts";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 
-const source = (page: Page, name = "Primary source") => page.getByRole("textbox", { name, exact: true });
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
 
 async function rectangle(input: Locator, offset: number) {
     return input.evaluate((input, offset) => {
@@ -31,11 +30,11 @@ async function caret(input: Locator, offset: number, secondary = false): Promise
     if (!secondary) expect(Math.abs(actual.anchorHeight - expected.height)).toBeLessThan(1.1);
 }
 
-test(`plain inherited CSS zoom preserves carets, pointer ranges and navigation`, async ({ page }) => {
+test(`inherited CSS zoom preserves carets, pointer ranges and navigation`, async ({ page }) => {
     test.setTimeout(90000);
     await page.goto(`/hosts/plain/`);
     const line = "0123456789abcdef Δ😀 xyz\r\n", text = line.repeat(80);
-    await page.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]); }, text);
+    await replaceSource(page, text);
     await ready(page);
     for (const zoom of [1.5, .75]) {
         await source(page).evaluate((input, zoom) => {
@@ -79,10 +78,10 @@ test(`plain inherited CSS zoom preserves carets, pointer ranges and navigation`,
     await page.evaluate(() => window.hostFixture.dispose());
 });
 
-test(`plain scroll boundary keeps the caret on source and the native input inside the viewport`, async ({ page }) => {
+test(`scroll boundary keeps the caret on source and the native input inside the viewport`, async ({ page }) => {
      await page.goto(`/hosts/plain/`);
     const line = "0123456789abcdef Δ😀 xyz\r\n", text = line.repeat(80), offset = line.length * 20 + 8, input = source(page);
-    await page.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]); }, text);
+    await replaceSource(page, text);
     for (const zoom of [1, 1.5]) {
         await input.evaluate((input, zoom) => { const root = input.closest<HTMLElement>(".st-editor")!;
             root.parentElement!.style.zoom = String(zoom); root.style.border = "2px solid transparent"; }, zoom);

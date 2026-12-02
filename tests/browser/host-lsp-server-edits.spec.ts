@@ -1,23 +1,21 @@
+import { snapshot, input, button, replaceSource } from "../helpers/host-page.ts";
 import { isolatedTest as test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { hostTextEquals } from "../helpers/host-scene.mjs";
 
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-const input = (page: Page, name = "Primary source") => page.getByRole("textbox", { name, exact: true });
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const notes = (page: Page) => page.getByRole("list", { name: "Captured provider edits", exact: true }).locator("li");
 const raw = "// 😀 TODO\r\nconst catalogue = 1;\r\ncatalogue;", header = "// provider review\r\n", footer = "\r\n// end provider review";
 async function editors(page: Page) { await expect.poll(async () => { const s = await snapshot(page), c = s.bindings.comparison; return s.bindings.views.every(v => v.metrics?.input !== "host-insertion" && !v.metrics?.viewport.pending)
     && (!c || c.status === "ready" && !c.workingViewport.pending && !c.referenceViewport?.pending); }, { timeout: 30000 }).toBe(true); }
 async function done(page: Page) { await expect.poll(async () => (await snapshot(page)).bindings.project.pending, { timeout: 30000 }).toBe(false); await editors(page); }
 async function select(page: Page, at = 7) { await input(page).focus(); await page.evaluate(at => { const f = window.hostFixture; f.selectSourceSet("primary", f.snapshot().source.revision, [{ anchor: at, head: at }]); }, at); await editors(page); }
-async function seed(page: Page, text = raw) { await page.evaluate(text => { const f = window.hostFixture, s = f.snapshot(); f.editSource(s.source.revision, [{ from: 0, to: s.source.length, insert: text }]); }, text); await select(page); }
+async function seed(page: Page, text = raw) { await replaceSource(page, text); await select(page); }
 async function register(page: Page) { if ((await snapshot(page)).bindings.project.state.reconnectRequired) { await button(page, "Reconnect workspace provider").click(); await select(page); }
     await button(page, "Register provider review command").click(); await done(page); const s = await snapshot(page); expect(s.bindings.project.registered, JSON.stringify({ project: s.bindings.project, lsp: s.bindings.lsp })).toBe(true); }
 async function request(page: Page) { await button(page, "Request provider review edits").click(); await expect.poll(async () => !!(await snapshot(page)).bindings.project.state.review).toBe(true); await editors(page); }
 async function control(page: Page, method: string, params?: unknown) { await page.evaluate(({ method, params }) => (Reflect.get(window, "projectTestSocket") as WebSocket).send(JSON.stringify({ jsonrpc: "2.0", ...(params === undefined ? {} : { id: "control-" + method, params }), method })), { method, params }); }
 async function exact(page: Page, text: string) { expect(await hostTextEquals(page, text)).toBe(true); }
-test.describe(`plain LSP server edits`, () => {
+test.describe(`LSP server edits`, () => {
     test.beforeEach(async ({ page }) => {
          await page.addInitScript(() => { const send = WebSocket.prototype.send; WebSocket.prototype.send = function(this: WebSocket, data) { if (typeof data === "string") { const value = JSON.parse(data); if (value.method === "initialize" && value.params.capabilities.workspace?.applyEdit) Reflect.set(window, "projectTestSocket", this); } send.call(this, data); }; });
         await page.goto("/hosts/plain/?language=lsp"); await expect(input(page)).toBeVisible(); await editors(page);

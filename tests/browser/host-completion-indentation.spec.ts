@@ -1,14 +1,13 @@
+import { input as field, snapshot as state } from "../helpers/host-page.ts";
 import { ready, isolatedTest as test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 
-const field = (page: Page) => page.getByRole("textbox", { name: "Primary source", exact: true });
-const state = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
 const text = (page: Page) => page.evaluate(() => { const f = window.hostFixture; return f.range(0, f.snapshot().source.length); });
 const snippet = (page: Page) => page.evaluate(() => window.hostFixture.providerState()?.snippet);
 const view = async (page: Page) => (await state(page)).bindings.views.find(view => view.id === "primary")!;
 const body = "${1|first\n\tline,second\n\tline|}\n$1\n${2:done}$0";
 
-async function fixture(page: Page, mode: "plain" | "react", template = body) {
+async function fixture(page: Page, template = body) {
     let held = false, fieldOffers = false, release: (() => void) | undefined, capabilities: unknown;
     await page.routeWebSocket("**/lsp-fixture", client => {
         const server = client.connectToServer(); server.onMessage(message => client.send(message));
@@ -38,7 +37,7 @@ async function fixture(page: Page, mode: "plain" | "react", template = body) {
             server.send(message);
         });
     });
-    await page.goto(`/hosts/${mode}/?language=lsp`); await expect(field(page)).toBeVisible(); await field(page).focus(); await ready(page);
+    await page.goto(`/hosts/plain/?language=lsp`); await expect(field(page)).toBeVisible(); await field(page).focus(); await ready(page);
     await expect.poll(async () => (await state(page)).bindings.language.sessions.find(session => session.id === "primary")!.provider.connected).toBe(true);
     await page.evaluate(() => window.hostFixture.providerCustom("fixture/completionStyle", { style: "interactive" }));
     expect(capabilities).toMatchObject({ insertTextMode: 2, completionItem: { insertTextModeSupport: { valueSet: [1, 2] } } });
@@ -59,7 +58,7 @@ async function offer(page: Page, name = "Context snippet") {
 }
 
 test("dismissing and accepting completions in a linked field preserves the next field", async ({ page }) => {
-    const peer = await fixture(page, "plain", "${1:entry} = ${2:value}; $1$0");
+    const peer = await fixture(page, "${1:entry} = ${2:value}; $1$0");
     const input = field(page), item = page.getByRole("option", { name: "entryName", exact: true });
     await seed(page, "  sn", [4]); await offer(page); await input.press("Tab");
     await expect.poll(() => snippet(page)).toMatchObject({ stop: 1 });
@@ -80,9 +79,9 @@ test("dismissing and accepting completions in a linked field preserves the next 
     expect(await text(page)).toBe("// shared\n  ent = value; ent");
 });
 
-test.describe(`plain contextual completion`, () => {
+test.describe(`contextual completion`, () => {
     test("nested multicaret snippets preserve choices, mirrored Enter, primary traversal and atomic history", async ({ page }) => {
-        await fixture(page, "plain");
+        await fixture(page);
         const initial = "function outer() {\r\n    sn\r\n    if (true) {\r\n        sn\r\n    }\r\n}\r\n";
         const positions = [initial.indexOf("sn") + 2, initial.lastIndexOf("sn") + 2]; await seed(page, initial, positions);
         const before = (await view(page)).selectionSet, depth = (await state(page)).history.undoDepth;
@@ -116,7 +115,7 @@ test.describe(`plain contextual completion`, () => {
     });
 
     test("changed indentation expires held resolution and an incompatible secondary caret changes no text", async ({ page }) => {
-        const peer = await fixture(page, "plain"), initial = "    xx\r\n        sn\r\n";
+        const peer = await fixture(page), initial = "    xx\r\n        sn\r\n";
         await seed(page, initial, [initial.indexOf("sn") + 2]); peer.hold();
         await field(page).press("Control+Space"); await expect.poll(peer.waiting).toBe(true);
         await page.evaluate(() => window.hostFixture.configureSource("primary", { tabSize: 2, insertSpaces: false, enter: "keep" }));

@@ -1,7 +1,7 @@
+import { snapshot } from "../helpers/host-page.ts";
 import { ready, test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
 const text = (page: Page) => page.evaluate(() => { const f = window.hostFixture; return f.range(0, f.snapshot().source.length); });
 const selections = (state: Awaited<ReturnType<typeof snapshot>>) => ({
     source: state.bindings.views.map(v => ({ id: v.id, selection: v.selection })), comparison: state.bindings.comparison?.selection,
@@ -15,7 +15,7 @@ async function waitForSavedViews(page: Page): Promise<void> {
     });
 }
 
-test.describe(`plain save failure pilot`, () => {
+test.describe(`save failure pilot`, () => {
     test.beforeEach(async ({ page }) => {
         await page.goto(`/hosts/plain/`);
         await expect(page.getByRole("textbox", { name: "Primary source", exact: true })).toBeVisible();

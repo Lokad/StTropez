@@ -1,19 +1,11 @@
+import { snapshot, sourceText as source, input as field, button, seedCompletion as seed, offerCompletion as offer } from "../helpers/host-page.ts";
 import { ready, isolatedTest as test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { sourceDiagnosticUri } from "./fixture-diagnostics.ts";
 // Explicit background process ownership also avoids the known Firefox context-deletion issue.
 
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-const source = (page: Page) => page.evaluate(() => window.hostFixture.range(0, window.hostFixture.snapshot().source.length));
-const field = (page: Page, name = "Primary source") => page.getByRole("textbox", { name, exact: true });
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const provider = async (page: Page, id = "primary") => (await snapshot(page)).bindings.language.sessions.find(session => session.id === id)!.provider;
 
-async function seed(page: Page, text: string, offset = text.indexOf("saMORE") + 2) {
-    await page.evaluate(text => { const f = window.hostFixture, s = f.snapshot(); f.editSource(s.source.revision, [{ from: 0, to: s.source.length, insert: text }]); }, text);
-    await field(page).focus(); await page.evaluate(offset => { const f = window.hostFixture; f.selectSource("primary", f.snapshot().source.revision, { anchor: offset, head: offset }); }, offset); await ready(page);
-}
-async function offer(page: Page) { await field(page).press("Control+Space"); await expect(page.getByRole("option", { name: "sample", exact: true })).toBeVisible(); }
 
 /** Inspect bounded peer slices, never an exported editor buffer or a multi-megabyte RPC result. */
 async function peerText(page: Page, uri: string, expected: string, afterVersion = 0): Promise<number> {
@@ -67,7 +59,7 @@ async function canonicalSave(page: Page, text: string): Promise<void> {
     await button(page, "Close source review").click(); await ready(page);
 }
 
-test.describe(`plain LSP synchronization host`, () => {
+test.describe(`LSP synchronization host`, () => {
     test.beforeEach(async ({ page }) => {
          await page.goto("/hosts/plain/?language=lsp"); await expect(field(page)).toBeVisible(); await ready(page);
     });

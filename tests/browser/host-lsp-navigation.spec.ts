@@ -1,12 +1,10 @@
+import { snapshot, input as field, button, replaceSource } from "../helpers/host-page.ts";
 import { moveEditorIntoShadow } from "../helpers/shadow-editor.ts";
 import { ready, isolatedTest as test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { holdLspReplies } from "../helpers/lsp-replies.ts";
 import { paintedCharacter } from "../helpers/painted-character.ts";
 
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-const field = (page: Page, name = "Primary source") => page.getByRole("textbox", { name, exact: true });
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const results = (page: Page) => page.getByRole("region", { name: "Symbol locations", exact: true }).getByRole("option");
 async function waitForNavigation(page: Page): Promise<void> {
     await ready(page);
@@ -14,10 +12,10 @@ async function waitForNavigation(page: Page): Promise<void> {
 }
 async function select(page: Page, offset: number) { await page.evaluate(offset => { const f = window.hostFixture; f.selectSource("primary", f.snapshot().source.revision, { anchor: offset, head: offset }); }, offset); }
 async function seed(page: Page, text: string, offset: number) {
-    await page.evaluate(text => { const f = window.hostFixture, s = f.snapshot(); f.editSource(s.source.revision, [{ from: 0, to: s.source.length, insert: text }]); }, text); await field(page).focus(); await select(page, offset); await waitForNavigation(page);
+    await replaceSource(page, text); await field(page).focus(); await select(page, offset); await waitForNavigation(page);
 }
 async function hover(page: Page) { await field(page).press("Control+k"); await field(page).press("Control+i"); }
-test.describe("plain LSP inspection/navigation", () => {
+test.describe("LSP inspection/navigation", () => {
     test.beforeEach(async ({ page }) => {  await page.goto(`/hosts/plain/?language=lsp`); await expect(field(page)).toBeVisible(); await waitForNavigation(page); });
     test("successive symbol lookups share unopened project files and release them on dismissal", async ({ page }) => {
         const opens: string[] = [], closes: string[] = [];

@@ -1,13 +1,11 @@
+import { snapshot, input as field, button, replaceSource } from "../helpers/host-page.ts";
 import { ready, isolatedTest as test, expect, expectPanelKeyReserved } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { holdLspReplies } from "../helpers/lsp-replies.ts";
 import { hostTextEquals } from "../helpers/host-scene.mjs";
 
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-const field = (page: Page, name = "Primary source") => page.getByRole("textbox", { name, exact: true });
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 async function seed(page: Page, text: string, offset = text.length) {
-    await page.evaluate(text => { const f = window.hostFixture, s = f.snapshot(); f.editSource(s.source.revision, [{ from: 0, to: s.source.length, insert: text }]); }, text);
+    await replaceSource(page, text);
     await field(page).focus(); await page.evaluate(at => { const f = window.hostFixture; f.selectSource("primary", f.snapshot().source.revision, { anchor: at, head: at }); }, offset);
     await expect.poll(async () => (await snapshot(page)).bindings.language.sessions.find(session => session.id === "primary")!.provider.connected).toBe(true);
 }
@@ -66,7 +64,7 @@ async function linkCaptureScene(page: Page, text: string, editedTarget: boolean)
     const discover = async () => { await button(page, "Discover module links").click(); await settledColorsAndLinks(page); };
     return { companion, select, discover };
 }
-test.describe("plain selected LSP features", () => {
+test.describe("selected LSP features", () => {
     test.beforeEach(async ({ page }) => {  await page.goto(`/hosts/plain/?language=lsp`); await expect(field(page)).toBeVisible(); });
     test("a failed color preview can be retried from another pane", async ({ page }) => {
         const raw = 'const a = "#abc";\r\nconst b = "#f008";';

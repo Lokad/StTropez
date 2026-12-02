@@ -1,14 +1,9 @@
-import { ready, test, expect } from "./fixtures.ts";
+import { snapshot, input, waitForReview } from "../helpers/host-page.ts";
+import { test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
 const primary = (s: Awaited<ReturnType<typeof snapshot>>) => s.bindings.views.find(v => v.id === "primary")!;
 const root = (page: Page) => page.locator('.st-editor:has(> textarea[aria-label="Primary source"])');
-const input = (page: Page) => page.getByRole("textbox", { name: "Primary source", exact: true });
-async function waitForReview(page: Page): Promise<void> {
-    await ready(page);
-    await page.waitForFunction(() => { const s = window.hostFixture.snapshot(); return window.hostFixture.settled && (s.bindings.activeViews === 2 && s.bindings.comparison !== null); });
-}
 async function exact(page: Page, text: string): Promise<void> {
     expect(await page.evaluate(value => { const f = window.hostFixture; return f.snapshot().source.length === value.length && f.range(0, value.length) === value; }, text)).toBe(true);
 }
@@ -16,20 +11,20 @@ async function frames(page: Page, count = 8): Promise<void> {
     await page.evaluate(count => new Promise<void>(resolve => { const step = () => { if (--count) requestAnimationFrame(step); else resolve(); }; requestAnimationFrame(step); }), count);
 }
 type Axis = "x" | "y";
-async function begin(page: Page, host: string, axis: Axis, sign: -1 | 1) {
-    await page.goto(`/hosts/${host}/`); await expect(input(page)).toBeVisible();
+async function begin(page: Page, axis: Axis, sign: -1 | 1) {
+    await page.goto(`/hosts/plain/`); await expect(input(page)).toBeVisible();
     const line = "const sample = '😀 é';", original = axis === "x" ? "x".repeat(48000) : Array(1000).fill(line).join("\r\n");
     await page.evaluate(text => { const f = window.hostFixture, s = f.snapshot(); f.editSource(s.source.revision, [{ from: 0, to: s.source.length, insert: text }]); f.selectSource("secondary", f.snapshot().source.revision, { anchor: 4, head: 1 }); }, original);
-    await page.getByRole("button", { name: "Open source review", exact: true }).click(); await waitForReview(page);
+    await page.getByRole("button", { name: "Open source review", exact: true }).click(); await waitForReview(page, 2);
     await page.getByRole("button", { name: "Save source", exact: true }).click(); await expect.poll(async () => (await snapshot(page)).pendingSaves.length).toBe(1);
     await page.evaluate(() => window.hostFixture.finishSave()); await expect.poll(async () => (await snapshot(page)).source.serverVersion).toBe("v1");
-    await page.getByRole("button", { name: "Use saved baseline", exact: true }).click(); await waitForReview(page);
+    await page.getByRole("button", { name: "Use saved baseline", exact: true }).click(); await waitForReview(page, 2);
     await input(page).press("Control+Home");
     if (axis === "x" || sign < 0) {
         await page.evaluate(offset => { const f = window.hostFixture; f.selectSource("primary", f.snapshot().source.revision, { anchor: offset, head: offset }); }, axis === "x" ? 24000 : 500 * (line.length + 2));
         await input(page).press("ArrowRight"); await input(page).press("ArrowLeft");
     }
-    await waitForReview(page); await root(page).scrollIntoViewIfNeeded();
+    await waitForReview(page, 2); await root(page).scrollIntoViewIfNeeded();
     const point = await root(page).evaluate(element => {
         const box = element.getBoundingClientRect(), rows = [...element.querySelectorAll<HTMLElement>(".st-viewport-row")].filter(row => { const r = row.getBoundingClientRect(); return r.top >= box.top + element.clientTop && r.bottom <= box.top + element.clientTop + element.clientHeight; });
         const row = rows[Math.min(2, rows.length - 1)]; if (!row) throw new Error("Missing visible source row.");
@@ -47,8 +42,8 @@ async function begin(page: Page, host: string, axis: Axis, sign: -1 | 1) {
     await expect.poll(async () => Math.sign(primary(await snapshot(page)).metrics!.viewport[key] - start), { timeout: 2000 }).toBe(sign);
     return { original, point, before, key } as const;
 }
-for (const axis of ["y", "x"] as const) for (const sign of [1, -1] as const) test(`plain ${axis === "y" ? "multiline" : "long-line"} captured drag keeps selecting past the ${axis}${sign} edge, stops on release and remains one undoable typing target`, async ({ page }) => {
-    const { original, point, before, key } = await begin(page, "plain", axis, sign);
+for (const axis of ["y", "x"] as const) for (const sign of [1, -1] as const) test(`${axis === "y" ? "multiline" : "long-line"} captured drag keeps selecting past the ${axis}${sign} edge, stops on release and remains one undoable typing target`, async ({ page }) => {
+    const { original, point, before, key } = await begin(page, axis, sign);
 
     const first = primary(await snapshot(page)).selection.head;
     await expect.poll(async () => Math.sign(primary(await snapshot(page)).selection.head - first)).toBe(sign);
@@ -58,19 +53,19 @@ for (const axis of ["y", "x"] as const) for (const sign of [1, -1] as const) tes
     expect(held.history).toEqual(before.history);
     expect(held.bindings.views.find(v => v.id === "secondary")!.selection).toEqual(before.bindings.views.find(v => v.id === "secondary")!.selection);
     expect(held.bindings.comparison!.selection).toEqual(before.bindings.comparison!.selection);
-    await page.mouse.up(); await waitForReview(page); const released = await snapshot(page); await frames(page); await page.mouse.move(point.x, point.y); await frames(page);
+    await page.mouse.up(); await waitForReview(page, 2); const released = await snapshot(page); await frames(page); await page.mouse.move(point.x, point.y); await frames(page);
     const stopped = await snapshot(page); expect(primary(stopped).selection).toEqual(primary(released).selection); expect(primary(stopped).metrics!.viewport[key]).toBe(primary(released).metrics!.viewport[key]);
     await expect(input(page)).toBeFocused(); const selected = primary(stopped).selection, from = Math.min(selected.anchor, selected.head), to = Math.max(selected.anchor, selected.head);
-    await input(page).pressSequentially("q"); await waitForReview(page); const expected = original.slice(0, from) + "q" + original.slice(to), edited = await snapshot(page); await exact(page, expected);
+    await input(page).pressSequentially("q"); await waitForReview(page, 2); const expected = original.slice(0, from) + "q" + original.slice(to), edited = await snapshot(page); await exact(page, expected);
     expect(primary(edited).selection).toMatchObject({ anchor: from + 1, head: from + 1 }); expect(edited.history.undoDepth).toBe(before.history.undoDepth + 1);
     expect(edited.bindings.comparison!.baseline!.version).toBe("reference:saved-v1"); expect(await page.evaluate(value => window.hostFixture.referenceRange(0, value.length) === value, original)).toBe(true);
-    await input(page).press("Control+z"); await waitForReview(page); await exact(page, original); expect((await snapshot(page)).source.dirty).toBe(false);
-    await input(page).press("Control+Shift+z"); await waitForReview(page); await exact(page, expected); expect((await snapshot(page)).source.dirty).toBe(true);
+    await input(page).press("Control+z"); await waitForReview(page, 2); await exact(page, original); expect((await snapshot(page)).source.dirty).toBe(false);
+    await input(page).press("Control+Shift+z"); await waitForReview(page, 2); await exact(page, expected); expect((await snapshot(page)).source.dirty).toBe(true);
     await page.evaluate(() => window.hostFixture.dispose());
 });
 
-for (const cancellation of ["capture-loss", "owned-cancel", "revision", "selection", "remount", "replacement", "dispose"] as const) test(`plain queued drag scrolling stops after ${cancellation} without later selection or scroll writes`, async ({ page }) => {
-    const { original, point } = await begin(page, "plain", "y", 1), element = root(page), pointer = Number(await element.getAttribute("data-pointer-id"));
+for (const cancellation of ["capture-loss", "owned-cancel", "revision", "selection", "remount", "replacement", "dispose"] as const) test(`queued drag scrolling stops after ${cancellation} without later selection or scroll writes`, async ({ page }) => {
+    const { original, point } = await begin(page, "y", 1), element = root(page), pointer = Number(await element.getAttribute("data-pointer-id"));
     expect(await element.evaluate((node, id) => node.hasPointerCapture(id), pointer)).toBe(true);
     let expected = original;
     if (cancellation === "capture-loss") await element.evaluate((node, id) => node.releasePointerCapture(id), pointer);
@@ -84,7 +79,7 @@ for (const cancellation of ["capture-loss", "owned-cancel", "revision", "selecti
         await page.evaluate(() => window.hostFixture.dispose()); await frames(page, 12); await page.mouse.up();
         return;
     }
-    await waitForReview(page); const stopped = await snapshot(page), stoppedView = primary(stopped); expect(stoppedView.metrics!.pendingDragScroll).toBe(false);
+    await waitForReview(page, 2); const stopped = await snapshot(page), stoppedView = primary(stopped); expect(stoppedView.metrics!.pendingDragScroll).toBe(false);
     if (cancellation === "selection") expect(stoppedView.selection).toMatchObject({ anchor: 700, head: 700 });
     await frames(page, 12); await page.mouse.up(); await page.mouse.move(point.x, point.y); await frames(page); const later = await snapshot(page);
     expect(primary(later).selection).toEqual(stoppedView.selection); expect(primary(later).metrics!.viewport.scrollTop).toBe(stoppedView.metrics!.viewport.scrollTop);

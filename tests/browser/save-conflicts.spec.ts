@@ -1,6 +1,6 @@
 import { test, expect } from "./fixtures.ts";
 
-test.describe(`plain save-conflict pilot`, () => {
+test.describe(`save-conflict pilot`, () => {
     test.beforeEach(async ({ page }) => {
 
 

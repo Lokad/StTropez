@@ -1,11 +1,9 @@
+import { snapshot, input, button, replaceSource } from "../helpers/host-page.ts";
 import { ready, isolatedTest as test, expect, expectPanelKeyReserved } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { holdLspReplies } from "../helpers/lsp-replies.ts";
 import { hostTextEquals } from "../helpers/host-scene.mjs";
 
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-const input = (page: Page, name = "Primary source") => page.getByRole("textbox", { name, exact: true });
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const name = (page: Page) => page.getByLabel("New identifier", { exact: true });
 const targets = (page: Page) => page.getByRole("list", { name: "Captured rename targets", exact: true }).locator("li");
 const marker = "// fixture rename\r\n", raw = "// 😀\r\nconst catalogue = 1;\r\ncatalogue; // catalogue\r\n'catalogue';";
@@ -14,10 +12,10 @@ async function waitForRename(page: Page): Promise<void> {
     await page.waitForFunction(() => { const s = window.hostFixture.snapshot(); return window.hostFixture.settled && (!s.bindings.rename.state.pending); });
 }
 async function select(page: Page, at: number) { await input(page).focus(); await page.evaluate(at => { const f = window.hostFixture; f.selectSourceSet("primary", f.snapshot().source.revision, [{ anchor: at, head: at }]); }, at); await waitForRename(page); }
-async function seed(page: Page, text = raw) { await page.evaluate(text => { const f = window.hostFixture, s = f.snapshot(); f.editSource(s.source.revision, [{ from: 0, to: s.source.length, insert: text }]); }, text); await select(page, text.indexOf("catalogue") + 2); }
+async function seed(page: Page, text = raw) { await replaceSource(page, text); await select(page, text.indexOf("catalogue") + 2); }
 async function preview(page: Page, value = "inventory") { await name(page).fill(value); await button(page, "Prepare rename preview").click(); await waitForRename(page); }
 async function exact(page: Page, text: string) { expect(await hostTextEquals(page, text)).toBe(true); }
-test.describe(`plain LSP rename host`, () => {
+test.describe(`LSP rename host`, () => {
     test.beforeEach(async ({ page }) => {  await page.goto("/hosts/plain/?language=lsp"); await expect(input(page)).toBeVisible(); await waitForRename(page); });
     test("new-name preview applies exact provider edits across captured resources with shared complete-set history", async ({ page }) => {
         const requests: { method: string; params: any }[] = [], responses: any[] = []; let opened = 0, closed = 0;

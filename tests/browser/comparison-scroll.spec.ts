@@ -1,13 +1,8 @@
-import { ready, test, expect } from "./fixtures.ts";
+import { snapshot, button, waitForReview } from "../helpers/host-page.ts";
+import { test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { hostTextEquals } from "../helpers/host-scene.mjs";
-const snapshot = (p: Page) => p.evaluate(() => window.hostFixture.snapshot());
 const check = (p: Page) => p.getByRole("checkbox", { name: "Link review scrolling", exact: true });
-const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
-async function waitForReview(page: Page): Promise<void> {
-    await ready(page);
-    await page.waitForFunction(() => { const s = window.hostFixture.snapshot(); return window.hostFixture.settled && (s.bindings.comparison !== null); });
-}
 async function exact(p: Page, text: string): Promise<void> { expect(await hostTextEquals(p, text)).toBe(true); }
 async function scroll(p: Page, side: "baseline" | "working", row: number, left?: number): Promise<void> {
     await p.locator(".st-comparison-panes .st-viewport").nth(side === "baseline" ? 0 : 1).evaluate((node, { row, left }) => {
@@ -17,7 +12,7 @@ async function scroll(p: Page, side: "baseline" | "working", row: number, left?:
     await expect.poll(async () => { const c = (await snapshot(p)).bindings.comparison!, v = side === "baseline" ? c.referenceViewport! : c.workingViewport; return Math.abs(v.scrollTop - (12 + row * v.lineHeight)); }).toBeLessThan(1);
     await waitForReview(p);
 }
-test(`plain linked review scroll preserves captured rows, selections, history, reference and lifecycle`, async ({ page: p }) => {
+test(`linked review scroll preserves captured rows, selections, history, reference and lifecycle`, async ({ page: p }) => {
     test.setTimeout(120000);  await p.goto(`/hosts/plain/`);
     const rows = Array.from({ length: 900 }, (_, i) => `row ${i.toString().padStart(6, "0")}: café😀;ok;\r\n`); rows[9] = "long " + "x".repeat(1000) + "\r\n";
     const raw = rows.join(""), offset = (line: number) => rows.slice(0, line).join("").length;

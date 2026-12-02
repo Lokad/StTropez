@@ -1,9 +1,8 @@
+import { snapshot as snap, input as primary } from "../helpers/host-page.ts";
 import { ready, test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { hostTextEquals } from "../helpers/host-scene.mjs";
-const snap = (p: Page) => p.evaluate(() => window.hostFixture.snapshot());
 const command = (p: Page, name: string) => p.getByRole("button", { name, exact: true }).click();
-const primary = (p: Page) => p.getByRole("textbox", { name: "Primary source", exact: true });
 const selections = (s: Awaited<ReturnType<typeof snap>>) => Object.fromEntries(s.bindings.views.map(v => [v.id, v.selectionSet]));
 async function waitForLoad(page: Page): Promise<void> {
     await ready(page);
@@ -11,7 +10,7 @@ async function waitForLoad(page: Page): Promise<void> {
 }
 async function exact(p: Page, text: string) { expect(await hostTextEquals(p, text)).toBe(true); }
 test.afterEach(async ({ page }, info) => { if (info.status !== info.expectedStatus && !page.isClosed()) await info.attach("load-failure-state", { contentType: "application/json", body: JSON.stringify(await snap(page), null, 2) }); });
-test(`plain repeated loads release clean documents and preserve reachable drafts`, async ({ page: p }) => {
+test(`repeated loads release clean documents and preserve reachable drafts`, async ({ page: p }) => {
       await p.goto(`/hosts/plain/`); await expect(primary(p)).toBeVisible();
     const original = "row café😀\r\n".repeat(8);
     await p.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]); }, original);

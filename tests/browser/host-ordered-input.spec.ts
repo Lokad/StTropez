@@ -1,8 +1,8 @@
+import { snapshot } from "../helpers/host-page.ts";
 import { ready, test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { hostTextEquals } from "../helpers/host-scene.mjs";
 
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
 const exact = async (page: Page, text: string) => expect(await hostTextEquals(page, text)).toBe(true);
 
 test("Apple caret chords and native history keep their selection and command order", async ({ page }) => {
@@ -29,7 +29,7 @@ test("Apple caret chords and native history keep their selection and command ord
     await page.evaluate(() => window.hostFixture.dispose());
 });
 
-test("plain Save and Run capture typing immediately after word navigation", async ({ page }) => {
+test("Save and Run capture typing immediately after word navigation", async ({ page }) => {
     await page.goto("/hosts/plain/");
     const word = "a".repeat(200_001), original = word + ";end", expected = word + "typed;end";
     await page.evaluate(original => {

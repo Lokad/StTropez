@@ -1,16 +1,12 @@
-import { ready, test, expect } from "./fixtures.ts";
+import { snapshot, waitForReview } from "../helpers/host-page.ts";
+import { test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { hostTextEquals } from "../helpers/host-scene.mjs";
 
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-async function waitForReview(page: Page): Promise<void> {
-    await ready(page);
-    await page.waitForFunction(() => { const s = window.hostFixture.snapshot(); return window.hostFixture.settled && (s.bindings.comparison !== null); });
-}
 async function exact(page: Page, text: string): Promise<void> { expect(await hostTextEquals(page, text)).toBe(true); }
 
 for (const journey of ["primary", "comparison", "resize and immediate input"] as const)
-test(`plain ${journey} boundaries finish before immediate typing`, async ({ page }) => {
+test(`${journey} boundaries finish before immediate typing`, async ({ page }) => {
     test.setTimeout(120000);  await page.goto(`/hosts/plain/`);
     const bodyRows = 128, rowUnits = "const unchanged = 123;\r\n".length;
     const original = "first é😀\r\n" + "const unchanged = 123;\r\n".repeat(bodyRows) + "last\r", bodyStart = original.indexOf("\n") + 1;

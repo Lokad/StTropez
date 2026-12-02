@@ -1,18 +1,13 @@
-import { ready, test, expect } from "./fixtures.ts";
-import type { Page } from "@playwright/test";
+import { snapshot, waitForReview } from "../helpers/host-page.ts";
+import { test, expect } from "./fixtures.ts";
 
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-async function waitForReview(page: Page): Promise<void> {
-    await ready(page);
-    await page.waitForFunction(() => { const s = window.hostFixture.snapshot(); return window.hostFixture.settled && (s.bindings.activeViews === 2 && s.bindings.comparison !== null); });
-}
 
-test(`plain full view selections survive detached edits and comparison remount`, async ({ page }) => {
+test(`full view selections survive detached edits and comparison remount`, async ({ page }) => {
 
     await page.goto(`/hosts/plain/`);
     const line = "const sample = 123;\r\n";
     await page.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]); }, line.repeat(1500));
-    await page.getByRole("button", { name: "Open source review", exact: true }).click(); await waitForReview(page);
+    await page.getByRole("button", { name: "Open source review", exact: true }).click(); await waitForReview(page, 2);
     const input = page.getByRole("textbox", { name: "Primary source", exact: true }); await input.evaluate(node => node.focus({ preventScroll: true }));
     await page.evaluate(size => {
         const f = window.hostFixture, revision = f.snapshot().source.revision;
@@ -21,7 +16,7 @@ test(`plain full view selections survive detached edits and comparison remount`,
         f.selectSourceSet("primary", revision, ranges, 1);
         f.selectSourceSet("secondary", revision, [{ anchor: 12, head: 12 }, { anchor: size + 9, head: size + 6 }], 1);
         f.selectSourceSet("comparison", revision, [{ anchor: 0, head: 5 }, { anchor: size * 3 + 2, head: size * 3 + 2 }], 1);
-    }, line.length); await waitForReview(page);
+    }, line.length); await waitForReview(page, 2);
     const before = await snapshot(page), primary = before.bindings.views.find(v => v.id === "primary")!;
     expect(primary.selectionSet.ranges).toHaveLength(1028); expect(primary.selectionSet.primary).toBe(1);
     const region = page.getByRole("region", { name: "Primary source", exact: true });
@@ -32,8 +27,8 @@ test(`plain full view selections survive detached edits and comparison remount`,
     await page.evaluate(() => { const f = window.hostFixture;
         f.editSource(f.snapshot().source.revision, [{ from: 0, to: 0, insert: "q\n" }]);
         f.editSource(f.snapshot().source.revision, [{ from: 0, to: 0, insert: "r" }]); });
-    const detached = await snapshot(page); await page.evaluate(() => window.hostFixture.mount()); await waitForReview(page);
-    await input.evaluate(node => node.focus({ preventScroll: true })); await waitForReview(page);
+    const detached = await snapshot(page); await page.evaluate(() => window.hostFixture.mount()); await waitForReview(page, 2);
+    await input.evaluate(node => node.focus({ preventScroll: true })); await waitForReview(page, 2);
     const after = await snapshot(page);
     const shifted = (set: typeof primary.selectionSet) => ({ ...set, ranges: set.ranges.map(range => ({ ...range, anchor: range.anchor + 3, head: range.head + 3 })) });
     for (const old of before.bindings.views) {
@@ -47,7 +42,7 @@ test(`plain full view selections survive detached edits and comparison remount`,
     expect(after.history).toEqual(detached.history);
     await expect(region.locator(".st-input-secondary-caret")).toHaveCount(3);
     await page.getByRole("textbox", { name: "Secondary source", exact: true }).evaluate(node => node.focus({ preventScroll: true }));
-    await waitForReview(page); await expect(region.locator(".st-input-secondary-caret")).toHaveCount(0);
+    await waitForReview(page, 2); await expect(region.locator(".st-input-secondary-caret")).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Secondary source", exact: true }).locator(".st-input-secondary-caret")).toHaveCount(1);
     await page.evaluate(() => window.hostFixture.dispose());
     expect(await page.locator(".st-input-secondary-caret").count()).toBe(0);

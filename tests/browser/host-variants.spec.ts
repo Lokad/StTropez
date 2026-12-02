@@ -1,23 +1,17 @@
+import { snapshot, input, mountReview as mount } from "../helpers/host-page.ts";
 import { ready, test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { hostTextEquals } from "../helpers/host-scene.mjs";
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-const input = (page: Page, name = "Primary source") => page.getByRole("textbox", { name, exact: true });
 const click = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 const version = (page: Page, id: string) => page.getByRole("combobox", { name: "Review version", exact: true }).selectOption(id);
 
 async function exact(page: Page, value: string, reference = false): Promise<void> { expect(await hostTextEquals(page, value, reference ? "reference" : "source")).toBe(true); }
-async function mount(page: Page, host: string, text: string): Promise<void> {
-     await page.goto(`/hosts/${host}/`);
-    await page.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]); }, text);
-    await click(page, "Open source review"); await ready(page); await click(page, "Use working baseline"); await ready(page);
-}
 async function append(page: Page, text: string): Promise<void> { await input(page).press("Control+End"); await ready(page); await page.keyboard.insertText(text); await ready(page); }
 
-test(`plain selected versions, hunk restore and saved history stay independent of working Save and Run`, async ({ page }) => {
+test(`selected versions, hunk restore and saved history stay independent of working Save and Run`, async ({ page }) => {
     test.setTimeout(120000);
     const original = "base alpha\r\nstable beta\r\nlast 😀";
-    await mount(page, "plain", original); const initial = await snapshot(page), sourceId = initial.source.id;
+    await mount(page, original); const initial = await snapshot(page), sourceId = initial.source.id;
     const selector = page.getByRole("combobox", { name: "Review version", exact: true });
     await selector.locator('option[value="server"]').evaluate(node => { node.setAttribute("data-retained", "server-choice"); });
     await click(page, "Prompt close");
@@ -53,8 +47,8 @@ test(`plain selected versions, hunk restore and saved history stay independent o
     await page.evaluate(() => window.hostFixture.dispose());
 });
 
-test(`plain stale version loads and proposals preserve later typing`, async ({ page }) => {
-    test.setTimeout(90000); const original = "human source\r\nkept"; await mount(page, "plain", original); await click(page, "Keep draft version");
+test(`stale version loads and proposals preserve later typing`, async ({ page }) => {
+    test.setTimeout(90000); const original = "human source\r\nkept"; await mount(page, original); await click(page, "Keep draft version");
     await page.evaluate(() => window.hostFixture.externalWrite("remote")); await version(page, "server");
     await click(page, "Replace primary panel"); await click(page, "Reopen primary source"); await ready(page); const baseline = (await snapshot(page)).bindings.comparison!.baseline;
     await click(page, "Finish version load"); await ready(page); expect((await snapshot(page)).variants.status).toBe("expired"); expect((await snapshot(page)).bindings.comparison!.baseline).toEqual(baseline); await exact(page, original);

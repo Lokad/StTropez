@@ -1,363 +1,362 @@
 import { test, expect } from "./fixtures.ts";
+import type { Page } from "@playwright/test";
 
-for (const mode of ["plain", "react"] as const) {
-    test.describe(`${mode} controller host`, () => {
-        // Model permutations have deterministic owners. These variants establish DOM/host differences.
-        test.beforeEach(async ({ page }) => {
-
-
-            await page.goto(`/hosts/${mode}/`);
-            await expect(page.getByRole("textbox", { name: "Primary source", exact: true })).toBeVisible();
-            await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().bindings.activeViews)).toBe(2);
-        });
-
-        if (mode === "plain") test("reviewing and applying a proposal, correcting and saving preserves both views and typed form", async ({ page }) => {
-            const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
-            const secondary = page.getByRole("textbox", { name: "Secondary source", exact: true });
-            await page.getByRole("button", { name: "Preview proposal", exact: true }).click();
-            await expect(primary).toHaveValue("start");
-            await expect(page.getByRole("group", { name: "Source review", exact: true })).toHaveAttribute("data-status", "ready");
-            expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("agent proposal");
-            await page.getByRole("textbox", { name: "Configuration path" }).fill("updated.csv");
-            await page.getByRole("button", { name: "Move primary view", exact: true }).click();
-            await page.getByRole("button", { name: "Apply proposal", exact: true }).click();
-            await expect(primary).toHaveValue("agent proposal"); await expect(secondary).toHaveValue("agent proposal");
-            await primary.fill("human correction");
-            await page.getByRole("button", { name: "Save source", exact: true }).click();
-            await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().pendingSaves.length)).toBe(1);
-            await primary.press("End"); await primary.pressSequentially(" later");
-            await page.getByRole("button", { name: "Finish save", exact: true }).click();
-            await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().activity.writes)).toBe(1);
-            await expect(primary).toHaveValue("human correction later");
-            await primary.press("Control+z"); await expect(primary).toHaveValue("human correction");
-            expect((await page.evaluate(() => window.hostFixture.snapshot())).source.dirty).toBe(false);
-            await primary.press("Control+z"); await expect(primary).toHaveValue("agent proposal");
-            await primary.press("Control+Shift+z"); await expect(primary).toHaveValue("human correction");
-            await primary.press("Control+Shift+z"); await expect(primary).toHaveValue("human correction later");
-            await page.getByRole("button", { name: "Prompt close", exact: true }).click();
-            await page.getByRole("button", { name: "Confirm close", exact: true }).click();
-            await page.getByRole("button", { name: "Reopen primary source", exact: true }).click();
-            await page.getByRole("button", { name: "Replace primary panel", exact: true }).click();
-            await page.getByRole("button", { name: "Reopen primary source", exact: true }).click();
-            await expect(primary).toHaveValue("human correction later");
-            await page.getByRole("button", { name: "Close source review", exact: true }).click();
-            await expect(page.getByRole("textbox", { name: "Comparison working source", exact: true })).toHaveCount(0);
-        });
-
-        if (mode === "plain") test("proposal review exposes an immutable reference, shared typing and undoable hunk reversion without remounting source views", async ({ page }) => {
-            const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
-            const secondary = page.getByRole("textbox", { name: "Secondary source", exact: true });
-            await primary.press("End"); await primary.pressSequentially(" human");
-            await page.getByRole("button", { name: "Preview proposal", exact: true }).click();
-            await primary.focus(); await primary.evaluate(node => { node.dataset.retained = "yes"; });
-            const before = await page.evaluate(() => window.hostFixture.snapshot());
-            await page.evaluate(() => window.hostFixture.applyProposal());
-            const review = page.getByRole("group", { name: "Source review", exact: true });
-            await expect(review).toHaveAttribute("data-status", "ready");
-            expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start human");
-            await expect(primary).toHaveAttribute("data-retained", "yes"); await expect(primary).toBeFocused();
-            expect((await page.evaluate(() => window.hostFixture.snapshot())).bindings.mounts).toBe(before.bindings.mounts);
-            await review.getByRole("button", { name: "Next change", exact: true }).click();
-            await review.getByRole("button", { name: "Use baseline", exact: true }).click();
-            await expect(primary).toHaveValue("start human"); await expect(secondary).toHaveValue("start human");
-            await primary.press("Control+z"); await expect(primary).toHaveValue("agent proposal");
-            await primary.press("Control+Shift+z"); await expect(primary).toHaveValue("start human");
-            const working = page.getByRole("textbox", { name: "Comparison working source", exact: true });
-            await working.press("Control+End"); await working.pressSequentially("!");
-            await expect(primary).toHaveValue("start human!"); await expect(secondary).toHaveValue("start human!");
-            expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start human");
-            await expect(review).toHaveAttribute("data-status", "ready");
-            const after = await page.evaluate(() => window.hostFixture.snapshot());
-            expect(after.bindings.comparison!.workingRevision).toBe(after.source.revision);
-            await page.evaluate(() => window.hostFixture.dispose());
-        });
-
-        if (mode === "plain") test("working and saved baselines preserve later edits across remount", async ({ page }) => {
-            const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
-            await primary.press("End"); await primary.pressSequentially(" A");
-            await page.getByRole("button", { name: "Open source review", exact: true }).click();
-            await expect(page.getByRole("group", { name: "Source review", exact: true })).toHaveAttribute("data-status", "ready");
-            await page.getByRole("button", { name: "Use working baseline", exact: true }).click();
-            await primary.press("End"); await primary.pressSequentially("B");
-            expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start A");
-
-            expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start A");
-            expect((await page.evaluate(() => window.hostFixture.snapshot())).source).toMatchObject({ serverVersion: "v0", dirty: true });
-            await page.evaluate(() => window.hostFixture.unmount()); await page.evaluate(() => window.hostFixture.mount());
-            expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start A");
-            await page.getByRole("button", { name: "Save source", exact: true }).click();
-            await primary.press("End"); await primary.pressSequentially("C");
-            await page.evaluate(() => window.hostFixture.finishSave());
-            await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().source.serverVersion)).toBe("v1");
-            expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start A");
-            await page.getByRole("button", { name: "Use saved baseline", exact: true }).click();
-            expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start AB");
-            await expect(primary).toHaveValue("start ABC");
-            await primary.press("Control+z"); await expect(primary).toHaveValue("start AB");
-            expect((await page.evaluate(() => window.hostFixture.snapshot())).source.dirty).toBe(false);
-            await primary.press("Control+Shift+z"); await expect(primary).toHaveValue("start ABC");
-            await page.getByRole("button", { name: "Replace primary panel", exact: true }).click();
-            expect((await page.evaluate(() => window.hostFixture.snapshot())).bindings.comparison).toBeNull();
-            await page.getByRole("button", { name: "Reopen primary source", exact: true }).click();
-            expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start AB");
-            await page.evaluate(() => window.hostFixture.dispose());
-        });
-
-        if (mode === "react") test("stable refs preserve independent view state through movement/remount and typing avoids unrelated commits", async ({ page }) => {
-            const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
-            const secondary = page.getByRole("textbox", { name: "Secondary source", exact: true });
-            await primary.fill("abcdefghij");
-            await primary.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(2, 5, "backward"));
-            await secondary.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(7, 8));
-            const before = await page.evaluate(() => window.hostFixture.snapshot());
-            expect(before.bindings.mounts).toBeGreaterThanOrEqual(4);
-            expect(before.bindings.mounts - before.bindings.destroys).toBe(2);
-            await page.getByRole("button", { name: "Move primary view", exact: true }).click();
-            await expect(primary).toHaveValue("abcdefghij");
-            expect(await primary.evaluate((node: HTMLTextAreaElement) => [node.selectionStart, node.selectionEnd, node.selectionDirection])).toEqual([2, 5, "backward"]);
-            expect(await secondary.evaluate((node: HTMLTextAreaElement) => [node.selectionStart, node.selectionEnd])).toEqual([7, 8]);
-            await page.getByRole("button", { name: "Toggle views", exact: true }).click(); await expect(primary).toHaveCount(0);
-            await page.getByRole("button", { name: "Toggle views", exact: true }).click(); await expect(primary).toHaveValue("abcdefghij");
-            await primary.focus();
-            const ready = await page.evaluate(() => window.hostFixture.snapshot());
-            await primary.press("End"); await primary.pressSequentially(" more typing");
-            await expect(secondary).toHaveValue("abcdefghij more typing");
-            const after = await page.evaluate(() => window.hostFixture.snapshot());
-            expect(after.configuration.revision).toBe(ready.configuration.revision);
-            expect(after.commits.form).toBe(ready.commits.form); expect(after.commits.metadata).toBe(ready.commits.metadata);
-            await page.evaluate(() => window.hostFixture.unmount());
-            await expect(primary).toHaveCount(0);
-            await page.evaluate(() => window.hostFixture.mount()); await expect(primary).toHaveValue("abcdefghij more typing");
-            expect((await page.evaluate(() => window.hostFixture.snapshot())).bindings.activeViews).toBe(2);
-            await page.evaluate(() => window.hostFixture.dispose());
-        });
-
-        if (mode === "plain") test("shared typing/deletion history returns to saved content and survives move, unmount, close and reopen", async ({ page }) => {
-            const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
-            const secondary = page.getByRole("textbox", { name: "Secondary source", exact: true });
-            await primary.fill("base"); await page.getByRole("button", { name: "Save source", exact: true }).click();
-            await page.getByRole("button", { name: "Finish save", exact: true }).click();
-            await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().source.dirty)).toBe(false);
-            const depth = await page.evaluate(() => window.hostFixture.snapshot().history.undoDepth);
-            await primary.press("End"); await primary.pressSequentially("abc");
-            expect((await page.evaluate(() => window.hostFixture.snapshot())).history.undoDepth).toBe(depth + 1);
-            await primary.press("Backspace"); await primary.press("Backspace"); await expect(secondary).toHaveValue("basea");
-            await primary.press("Control+z"); await expect(primary).toHaveValue("baseabc");
-            await page.getByRole("button", { name: "Move primary view", exact: true }).click();
-            await page.evaluate(() => window.hostFixture.unmount()); await page.evaluate(() => window.hostFixture.mount());
-            await primary.press("Control+z"); await expect(primary).toHaveValue("base"); await expect(secondary).toHaveValue("base");
-            expect((await page.evaluate(() => window.hostFixture.snapshot())).source.dirty).toBe(false);
-            await primary.press("Control+Shift+z"); await expect(primary).toHaveValue("baseabc");
-            await page.evaluate(() => window.hostFixture.unmount()); await page.evaluate(() => window.hostFixture.mount());
-            await primary.press("End"); await primary.pressSequentially("X");
-            await primary.press("Control+z"); await expect(primary).toHaveValue("baseabc");
-            await page.getByRole("button", { name: "Prompt close", exact: true }).click(); await page.getByRole("button", { name: "Confirm close", exact: true }).click();
-            await page.getByRole("button", { name: "Reopen primary source", exact: true }).click();
-            await primary.press("Control+z"); await expect(primary).toHaveValue("base");
-        });
-
-        if (mode === "plain") test("a typing pause keeps the same word in one undo step to the saved capture", async ({ page }) => {
-            const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
-            await primary.fill("base"); await page.getByRole("button", { name: "Save source", exact: true }).click();
-            await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().pendingSaves.length)).toBe(1);
-            await primary.press("End"); await primary.pressSequentially(" la");
-            await page.waitForTimeout(1100);
-            await primary.pressSequentially("ter"); await page.evaluate(() => window.hostFixture.finishSave());
-            await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().source.serverVersion)).toBe("v1");
-            await primary.press("Control+z"); await expect(primary).toHaveValue("base");
-            expect((await page.evaluate(() => window.hostFixture.snapshot())).source.dirty).toBe(false);
-            await primary.press("Control+Shift+z"); await expect(primary).toHaveValue("base later");
-        });
-
-        if (mode === "plain") test("detached view selections follow range edits and map back through shared undo without losing direction", async ({ page }) => {
-            const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
-            const secondary = page.getByRole("textbox", { name: "Secondary source", exact: true });
-            await primary.fill("abcdefghij");
-            await primary.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(1, 3, "forward"));
-            await secondary.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(5, 8, "backward"));
-            await page.evaluate(() => window.hostFixture.unmount());
-            const edited = await page.evaluate(() => window.hostFixture.editSource(window.hostFixture.snapshot().source.revision, [{ from: 0, to: 0, insert: "XY" }]));
-            expect(edited.status === "done").toBe(true); await page.evaluate(() => window.hostFixture.mount());
-            await expect(primary).toHaveValue("XYabcdefghij");
-            expect(await primary.evaluate((node: HTMLTextAreaElement) => [node.selectionStart, node.selectionEnd])).toEqual([3, 5]);
-            expect(await secondary.evaluate((node: HTMLTextAreaElement) => [node.selectionStart, node.selectionEnd, node.selectionDirection])).toEqual([7, 10, "backward"]);
-            await primary.press("Control+z"); await expect(secondary).toHaveValue("abcdefghij");
-            expect(await secondary.evaluate((node: HTMLTextAreaElement) => [node.selectionStart, node.selectionEnd, node.selectionDirection])).toEqual([5, 8, "backward"]);
-        });
-
-        if (mode === "plain") test("captured close/load/save targets expire presentation while resource work completes after replacement and reopen", async ({ page }) => {
-            const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
-            const prompt = () => page.getByRole("button", { name: "Prompt close", exact: true }).click();
-            const confirm = () => page.getByRole("button", { name: "Confirm close", exact: true }).click();
-            const replace = async (text: string) => {
-                await primary.press("ControlOrMeta+a");
-                await page.keyboard.insertText(text);
-            };
-            await replace("saved target");
-            await page.getByRole("button", { name: "Save source", exact: true }).click();
-            await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().pendingSaves.length)).toBe(1);
-            await prompt();
-            await page.getByRole("button", { name: "Replace primary panel", exact: true }).click();
-            await page.getByRole("button", { name: "Reopen primary source", exact: true }).click();
-            await confirm();
-            await expect(primary).toHaveValue("saved target");
-            await prompt();
-            await replace("edited during review");
-            await confirm();
-            await expect(primary).toHaveValue("edited during review");
-            await prompt();
-            await confirm(); await expect(primary).toHaveCount(0);
-            await page.getByRole("button", { name: "Reopen primary source", exact: true }).click();
-            await replace("new human text");
-            await page.getByRole("button", { name: "Finish save", exact: true }).click();
-            await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().activity.writes)).toBe(1);
-            await expect(primary).toHaveValue("new human text");
-            await page.getByRole("button", { name: "Begin delayed load", exact: true }).click(); await expect(primary).toHaveCount(0);
-            await expect(page.getByLabel("Left host pane", { exact: true }).getByText("loading", { exact: true })).toBeVisible();
-            await page.getByRole("button", { name: "Move primary view", exact: true }).click();
-            await expect(page.getByLabel("Right host pane", { exact: true }).getByText("loading", { exact: true })).toBeVisible();
-            await expect(page.getByLabel("Left host pane", { exact: true }).getByText("loading", { exact: true })).toHaveCount(0);
-            await page.getByRole("button", { name: "Reopen primary source", exact: true }).click();
-            await page.getByRole("button", { name: "Finish delayed load", exact: true }).click();
-            await expect(primary).toHaveValue("new human text");
-            await primary.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(3, 5));
-            await page.getByRole("button", { name: "Begin delayed load", exact: true }).click();
-            await page.getByRole("button", { name: "Move primary view", exact: true }).click();
-            await page.getByRole("button", { name: "Finish delayed load", exact: true }).click();
-            await expect(primary).toHaveValue("loaded resource");
-            await primary.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(1, 2));
-            await page.getByRole("button", { name: "Reopen primary source", exact: true }).click();
-            await expect(primary).toHaveValue("new human text");
-            expect(await primary.evaluate((node: HTMLTextAreaElement) => [node.selectionStart, node.selectionEnd])).toEqual([3, 5]);
-        });
-
-        if (mode === "plain") test("queued host writes and synchronous edits have distinct completion; disposal stops background work", async ({ page }) => {
-            await page.getByRole("button", { name: "Queue setting and run", exact: true }).click();
-            await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().activity.ordering)).toEqual(["edit:true", "run:preview", "write:inspect", "run:inspect"]);
-            await page.getByRole("textbox", { name: "Configuration path" }).fill("run.csv");
-            const before = await page.evaluate(() => window.hostFixture.snapshot());
-            await page.getByRole("button", { name: "Run captured inputs", exact: true }).click();
-            expect((await page.evaluate(() => window.hostFixture.snapshot())).activity.lastRun).toEqual({ sourceRevision: before.source.revision, configurationRevision: before.configuration.revision, mode: "inspect" });
-            await page.getByRole("button", { name: "Save source", exact: true }).click();
-            await page.getByRole("button", { name: "Save source", exact: true }).click();
-            await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().pendingSaves.length)).toBe(1);
-            const beforeFixtures = await page.evaluate(() => window.hostFixture.snapshot().diagnostics);
-            await page.evaluate(() => { window.hostFixture.seedInactiveDocuments(); window.hostFixture.openTransferTarget("temporary target"); });
-            expect(await page.evaluate(() => window.hostFixture.inactiveDocuments().length)).toBe(100);
-            await page.evaluate(() => window.hostFixture.dispose());
-            const stopped = await page.evaluate(() => window.hostFixture.snapshot());
-            await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 120)));
-            expect(await page.evaluate(() => window.hostFixture.snapshot())).toEqual(stopped);
-            expect(stopped.bindings.activeViews).toBe(0); expect(stopped.diagnostics.subscriptions).toBe(0); expect(stopped.hostSubscriptions).toBe(0);
-            expect(stopped.diagnostics.leases).toBe(0); expect(stopped.pendingCommands).toBe(0);
-            expect(stopped.pendingSaves).toEqual([]); expect(stopped.pendingRuns).toEqual([]);
-            expect(stopped.diagnostics.documents).toBe(beforeFixtures.documents);
-            expect(await page.evaluate(() => window.hostFixture.inactiveDocuments())).toEqual([]);
-            expect(await page.evaluate(() => { try { window.hostFixture.transferSnapshot(); return false; } catch { return true; } })).toBe(true);
-            expect(await page.evaluate(() => { try { window.hostFixture.mount(); return false; } catch { return true; } })).toBe(true);
-        });
-
-        if (mode === "plain") test("deferred Run keeps captured source and configuration while keyboard edits and form updates continue", async ({ page }) => {
-            const input = page.getByRole("textbox", { name: "Primary source", exact: true });
-            await input.fill("captured source"); await page.getByRole("textbox", { name: "Configuration path", exact: true }).fill("before.csv");
-            const before = await page.evaluate(() => window.hostFixture.snapshot());
-            await page.getByRole("button", { name: "Run captured inputs", exact: true }).click();
-            await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().pendingRuns.length)).toBe(1);
-            await expect(page.getByLabel("Host operation status", { exact: true })).toContainText("Runs: 1 pending, 0 completed");
-            const captured = await page.evaluate(() => window.hostFixture.runCapture(0));
-            expect(captured).toEqual({ source: "captured source", configuration: { path: "before.csv", format: "csv" }, settings: { mode: "preview" } });
-            await input.press("End"); await input.pressSequentially(" later");
-            await input.evaluate(node => { node.dataset.retained = "yes"; });
-            await page.evaluate(() => window.hostFixture.setPath("after.csv"));
-            const during = await page.evaluate(() => window.hostFixture.snapshot());
-            expect(during.pendingRuns[0]).toMatchObject({ sourceId: before.source.id, sourceRevision: before.source.revision, sourceVersion: "v0", configurationId: before.configuration.id, configurationRevision: before.configuration.revision });
-            expect(await page.evaluate(() => window.hostFixture.runCapture(0))).toEqual(captured);
-            await page.evaluate(() => window.hostFixture.finishRun());
-            await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().activity.completedRuns)).toBe(1);
-            await expect(page.getByLabel("Host operation status", { exact: true })).toContainText("Runs: 0 pending, 1 completed");
-            await input.pressSequentially(" again"); await expect(input).toHaveValue("captured source later again");
-            await expect(input).toHaveAttribute("data-retained", "yes");
-            expect(await input.evaluate(node => node.ownerDocument.activeElement === node)).toBe(true);
-            const after = await page.evaluate(() => window.hostFixture.snapshot());
-            expect(after.source.serverVersion).toBe("v0"); expect(after.activity.writes).toBe(0); expect(after.source.dirty).toBe(true);
-            expect(after.bindings.mounts).toBe(during.bindings.mounts);
-        });
-
-        if (mode === "plain") test("a late Run failure preserves the focused editor while the host reports recovery", async ({ page }) => {
-            const input = page.getByRole("textbox", { name: "Primary source", exact: true });
-            await input.fill("working"); await page.getByRole("button", { name: "Run captured inputs", exact: true }).click();
-            await input.press("End"); await input.pressSequentially(" before failure");
-            const before = await page.evaluate(() => window.hostFixture.snapshot());
-            await input.evaluate(node => { node.dataset.retained = "yes"; });
-            await page.evaluate(() => { window.hostFixture.setPath("updated.csv"); window.hostFixture.failRun(); });
-            await expect(page.getByRole("status", { name: "Host messages", exact: true })).toContainText("document is retained");
-            expect(await input.evaluate(node => node.ownerDocument.activeElement === node)).toBe(true);
-            await input.pressSequentially(" after failure"); await expect(input).toHaveValue("working before failure after failure");
-            await expect(input).toHaveAttribute("data-retained", "yes");
-            const after = await page.evaluate(() => window.hostFixture.snapshot()); expect(after.bindings.mounts).toBe(before.bindings.mounts);
-            expect(after.configuration.revision).toBe(before.configuration.revision + 1); expect(after.pendingRuns).toEqual([]);
-        });
-
-        if (mode === "plain") test("a proposal can be reviewed, corrected and saved through bounded views", async ({ page }) => {
-            const original = "const sample = '😀 é';\r\n".repeat(300).trimEnd();
-            await page.evaluate(text => { const s = window.hostFixture.snapshot(); window.hostFixture.editSource(s.source.revision, [{ from: 0, to: s.source.length, insert: text }]); }, original);
-            const input = page.getByRole("textbox", { name: "Primary source", exact: true });
-            await input.press("Control+Home"); await input.pressSequentially("human ");
-            const before = await page.evaluate(() => window.hostFixture.snapshot());
-            await page.evaluate(text => window.hostFixture.previewProposal(text), `agent ${original}`);
-            await page.evaluate(() => window.hostFixture.applyProposal());
-            await input.press("Control+Home"); await input.pressSequentially("fixed ");
-            const corrected = `fixed agent ${original}`;
-            await page.getByRole("button", { name: "Save source", exact: true }).click();
-            await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().pendingSaves.length)).toBe(1);
-            await input.press("Control+End"); await input.pressSequentially(" later");
-            await page.evaluate(() => window.hostFixture.finishSave());
-            await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().activity.writes)).toBe(1);
-            expect(await input.evaluate(node => node.ownerDocument.activeElement === node)).toBe(true);
-            await input.press("Control+z");
-            await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().source.dirty)).toBe(false);
-            await input.press("Control+Shift+z");
-            await expect(page.getByRole("group", { name: "Source review", exact: true })).toHaveAttribute("data-status", "ready");
-            expect(await page.evaluate(expected => { for (let from = 0; from < expected.length; from += 32768) if (window.hostFixture.range(from, Math.min(expected.length, from + 32768)) !== expected.slice(from, from + 32768)) return false; return true; }, `${corrected} later`)).toBe(true);
-            const after = await page.evaluate(() => window.hostFixture.snapshot());
-            expect(after.source.id).toBe(before.source.id); expect(after.bindings.mounts).toBe(before.bindings.mounts);
-            expect(after.bindings.comparison!.workingViewport.rows).toBeLessThan(100);
-            expect(after.bindings.comparison!.referenceViewport!.rows).toBeLessThan(100);
-            expect(after.bindings.comparison!.baseline!.length).toBe(original.length + 6);
-            expect(after.source.serverVersion).toBe("v1");
-            await page.evaluate(() => window.hostFixture.dispose());
-        });
-
-        if (mode === "plain") test("a read-only transition retains rejected composition in host recovery across remount", async ({ page }) => {
-            const input = page.getByRole("textbox", { name: "Primary source", exact: true });
-            await input.fill("alpha omega"); await input.focus();
-            const before = await page.evaluate(() => window.hostFixture.snapshot());
-            await input.evaluate(node => {
-                const input = node as HTMLTextAreaElement; input.setSelectionRange(6, 11); input.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
-                input.setRangeText("ê", input.selectionStart, input.selectionEnd, "end");
-                input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertCompositionText", isComposing: true }));
-            });
-            await page.evaluate(() => window.hostFixture.setSourceReadOnly(true));
-            await input.evaluate(node => node.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "ê" })));
-            const rejected = await page.evaluate(() => window.hostFixture.snapshot());
-            expect(rejected.source.revision).toBe(before.source.revision); expect(rejected.inputRecovery).toHaveLength(1);
-            expect(rejected.inputRecovery[0]).toMatchObject({ documentId: before.bindings.views.find(view => view.id === "primary")!.documentId, expectedRevision: before.source.revision, reason: "read-only", contextFrom: 0 });
-            expect(JSON.stringify(rejected)).not.toContain("ê");
-            expect(await page.evaluate(() => window.hostFixture.recoveryText())).toBe("alpha ê");
-            await page.evaluate(() => window.hostFixture.setSourceReadOnly(false));
-            await page.getByRole("button", { name: "Inspect recovered input", exact: true }).click();
-            await expect(page.locator('section[aria-label="Input recovery"] pre')).toHaveText("alpha ê");
-            await page.evaluate(() => window.hostFixture.unmount()); await page.evaluate(() => window.hostFixture.mount());
-            await expect(page.locator('section[aria-label="Input recovery"] pre')).toHaveText("alpha ê");
-            await expect(input).toHaveValue("alpha omega");
-            const revision = (await page.evaluate(() => window.hostFixture.snapshot())).source.revision;
-            await page.getByRole("button", { name: "Discard recovered input", exact: true }).click();
-            expect(await page.evaluate(() => window.hostFixture.recoveryText())).toBeNull();
-            expect((await page.evaluate(() => window.hostFixture.snapshot())).source.revision).toBe(revision);
-        });
-
-    });
+async function openHost(page: Page, mode: "plain" | "react") {
+    await page.goto(`/hosts/${mode}/`);
+    await expect(page.getByRole("textbox", { name: "Primary source", exact: true })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().bindings.activeViews)).toBe(2);
 }
+
+test.describe("controller host", () => {
+    test.beforeEach(({ page }) => openHost(page, "plain"));
+
+    test("reviewing and applying a proposal, correcting and saving preserves both views and typed form", async ({ page }) => {
+        const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
+        const secondary = page.getByRole("textbox", { name: "Secondary source", exact: true });
+        await page.getByRole("button", { name: "Preview proposal", exact: true }).click();
+        await expect(primary).toHaveValue("start");
+        await expect(page.getByRole("group", { name: "Source review", exact: true })).toHaveAttribute("data-status", "ready");
+        expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("agent proposal");
+        await page.getByRole("textbox", { name: "Configuration path" }).fill("updated.csv");
+        await page.getByRole("button", { name: "Move primary view", exact: true }).click();
+        await page.getByRole("button", { name: "Apply proposal", exact: true }).click();
+        await expect(primary).toHaveValue("agent proposal"); await expect(secondary).toHaveValue("agent proposal");
+        await primary.fill("human correction");
+        await page.getByRole("button", { name: "Save source", exact: true }).click();
+        await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().pendingSaves.length)).toBe(1);
+        await primary.press("End"); await primary.pressSequentially(" later");
+        await page.getByRole("button", { name: "Finish save", exact: true }).click();
+        await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().activity.writes)).toBe(1);
+        await expect(primary).toHaveValue("human correction later");
+        await primary.press("Control+z"); await expect(primary).toHaveValue("human correction");
+        expect((await page.evaluate(() => window.hostFixture.snapshot())).source.dirty).toBe(false);
+        await primary.press("Control+z"); await expect(primary).toHaveValue("agent proposal");
+        await primary.press("Control+Shift+z"); await expect(primary).toHaveValue("human correction");
+        await primary.press("Control+Shift+z"); await expect(primary).toHaveValue("human correction later");
+        await page.getByRole("button", { name: "Prompt close", exact: true }).click();
+        await page.getByRole("button", { name: "Confirm close", exact: true }).click();
+        await page.getByRole("button", { name: "Reopen primary source", exact: true }).click();
+        await page.getByRole("button", { name: "Replace primary panel", exact: true }).click();
+        await page.getByRole("button", { name: "Reopen primary source", exact: true }).click();
+        await expect(primary).toHaveValue("human correction later");
+        await page.getByRole("button", { name: "Close source review", exact: true }).click();
+        await expect(page.getByRole("textbox", { name: "Comparison working source", exact: true })).toHaveCount(0);
+    });
+
+    test("proposal review exposes an immutable reference, shared typing and undoable hunk reversion without remounting source views", async ({ page }) => {
+        const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
+        const secondary = page.getByRole("textbox", { name: "Secondary source", exact: true });
+        await primary.press("End"); await primary.pressSequentially(" human");
+        await page.getByRole("button", { name: "Preview proposal", exact: true }).click();
+        await primary.focus(); await primary.evaluate(node => { node.dataset.retained = "yes"; });
+        const before = await page.evaluate(() => window.hostFixture.snapshot());
+        await page.evaluate(() => window.hostFixture.applyProposal());
+        const review = page.getByRole("group", { name: "Source review", exact: true });
+        await expect(review).toHaveAttribute("data-status", "ready");
+        expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start human");
+        await expect(primary).toHaveAttribute("data-retained", "yes"); await expect(primary).toBeFocused();
+        expect((await page.evaluate(() => window.hostFixture.snapshot())).bindings.mounts).toBe(before.bindings.mounts);
+        await review.getByRole("button", { name: "Next change", exact: true }).click();
+        await review.getByRole("button", { name: "Use baseline", exact: true }).click();
+        await expect(primary).toHaveValue("start human"); await expect(secondary).toHaveValue("start human");
+        await primary.press("Control+z"); await expect(primary).toHaveValue("agent proposal");
+        await primary.press("Control+Shift+z"); await expect(primary).toHaveValue("start human");
+        const working = page.getByRole("textbox", { name: "Comparison working source", exact: true });
+        await working.press("Control+End"); await working.pressSequentially("!");
+        await expect(primary).toHaveValue("start human!"); await expect(secondary).toHaveValue("start human!");
+        expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start human");
+        await expect(review).toHaveAttribute("data-status", "ready");
+        const after = await page.evaluate(() => window.hostFixture.snapshot());
+        expect(after.bindings.comparison!.workingRevision).toBe(after.source.revision);
+        await page.evaluate(() => window.hostFixture.dispose());
+    });
+
+    test("working and saved baselines preserve later edits across remount", async ({ page }) => {
+        const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
+        await primary.press("End"); await primary.pressSequentially(" A");
+        await page.getByRole("button", { name: "Open source review", exact: true }).click();
+        await expect(page.getByRole("group", { name: "Source review", exact: true })).toHaveAttribute("data-status", "ready");
+        await page.getByRole("button", { name: "Use working baseline", exact: true }).click();
+        await primary.press("End"); await primary.pressSequentially("B");
+        expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start A");
+
+        expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start A");
+        expect((await page.evaluate(() => window.hostFixture.snapshot())).source).toMatchObject({ serverVersion: "v0", dirty: true });
+        await page.evaluate(() => window.hostFixture.unmount()); await page.evaluate(() => window.hostFixture.mount());
+        expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start A");
+        await page.getByRole("button", { name: "Save source", exact: true }).click();
+        await primary.press("End"); await primary.pressSequentially("C");
+        await page.evaluate(() => window.hostFixture.finishSave());
+        await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().source.serverVersion)).toBe("v1");
+        expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start A");
+        await page.getByRole("button", { name: "Use saved baseline", exact: true }).click();
+        expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start AB");
+        await expect(primary).toHaveValue("start ABC");
+        await primary.press("Control+z"); await expect(primary).toHaveValue("start AB");
+        expect((await page.evaluate(() => window.hostFixture.snapshot())).source.dirty).toBe(false);
+        await primary.press("Control+Shift+z"); await expect(primary).toHaveValue("start ABC");
+        await page.getByRole("button", { name: "Replace primary panel", exact: true }).click();
+        expect((await page.evaluate(() => window.hostFixture.snapshot())).bindings.comparison).toBeNull();
+        await page.getByRole("button", { name: "Reopen primary source", exact: true }).click();
+        expect(await page.evaluate(() => window.hostFixture.referenceRange(0, window.hostFixture.snapshot().bindings.comparison!.baseline!.length))).toBe("start AB");
+        await page.evaluate(() => window.hostFixture.dispose());
+    });
+
+    test("shared typing/deletion history returns to saved content and survives move, unmount, close and reopen", async ({ page }) => {
+        const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
+        const secondary = page.getByRole("textbox", { name: "Secondary source", exact: true });
+        await primary.fill("base"); await page.getByRole("button", { name: "Save source", exact: true }).click();
+        await page.getByRole("button", { name: "Finish save", exact: true }).click();
+        await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().source.dirty)).toBe(false);
+        const depth = await page.evaluate(() => window.hostFixture.snapshot().history.undoDepth);
+        await primary.press("End"); await primary.pressSequentially("abc");
+        expect((await page.evaluate(() => window.hostFixture.snapshot())).history.undoDepth).toBe(depth + 1);
+        await primary.press("Backspace"); await primary.press("Backspace"); await expect(secondary).toHaveValue("basea");
+        await primary.press("Control+z"); await expect(primary).toHaveValue("baseabc");
+        await page.getByRole("button", { name: "Move primary view", exact: true }).click();
+        await page.evaluate(() => window.hostFixture.unmount()); await page.evaluate(() => window.hostFixture.mount());
+        await primary.press("Control+z"); await expect(primary).toHaveValue("base"); await expect(secondary).toHaveValue("base");
+        expect((await page.evaluate(() => window.hostFixture.snapshot())).source.dirty).toBe(false);
+        await primary.press("Control+Shift+z"); await expect(primary).toHaveValue("baseabc");
+        await page.evaluate(() => window.hostFixture.unmount()); await page.evaluate(() => window.hostFixture.mount());
+        await primary.press("End"); await primary.pressSequentially("X");
+        await primary.press("Control+z"); await expect(primary).toHaveValue("baseabc");
+        await page.getByRole("button", { name: "Prompt close", exact: true }).click(); await page.getByRole("button", { name: "Confirm close", exact: true }).click();
+        await page.getByRole("button", { name: "Reopen primary source", exact: true }).click();
+        await primary.press("Control+z"); await expect(primary).toHaveValue("base");
+    });
+
+    test("a typing pause keeps the same word in one undo step to the saved capture", async ({ page }) => {
+        const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
+        await primary.fill("base"); await page.getByRole("button", { name: "Save source", exact: true }).click();
+        await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().pendingSaves.length)).toBe(1);
+        await primary.press("End"); await primary.pressSequentially(" la");
+        await page.waitForTimeout(1100);
+        await primary.pressSequentially("ter"); await page.evaluate(() => window.hostFixture.finishSave());
+        await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().source.serverVersion)).toBe("v1");
+        await primary.press("Control+z"); await expect(primary).toHaveValue("base");
+        expect((await page.evaluate(() => window.hostFixture.snapshot())).source.dirty).toBe(false);
+        await primary.press("Control+Shift+z"); await expect(primary).toHaveValue("base later");
+    });
+
+    test("detached view selections follow range edits and map back through shared undo without losing direction", async ({ page }) => {
+        const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
+        const secondary = page.getByRole("textbox", { name: "Secondary source", exact: true });
+        await primary.fill("abcdefghij");
+        await primary.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(1, 3, "forward"));
+        await secondary.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(5, 8, "backward"));
+        await page.evaluate(() => window.hostFixture.unmount());
+        const edited = await page.evaluate(() => window.hostFixture.editSource(window.hostFixture.snapshot().source.revision, [{ from: 0, to: 0, insert: "XY" }]));
+        expect(edited.status === "done").toBe(true); await page.evaluate(() => window.hostFixture.mount());
+        await expect(primary).toHaveValue("XYabcdefghij");
+        expect(await primary.evaluate((node: HTMLTextAreaElement) => [node.selectionStart, node.selectionEnd])).toEqual([3, 5]);
+        expect(await secondary.evaluate((node: HTMLTextAreaElement) => [node.selectionStart, node.selectionEnd, node.selectionDirection])).toEqual([7, 10, "backward"]);
+        await primary.press("Control+z"); await expect(secondary).toHaveValue("abcdefghij");
+        expect(await secondary.evaluate((node: HTMLTextAreaElement) => [node.selectionStart, node.selectionEnd, node.selectionDirection])).toEqual([5, 8, "backward"]);
+    });
+
+    test("captured close/load/save targets expire presentation while resource work completes after replacement and reopen", async ({ page }) => {
+        const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
+        const prompt = () => page.getByRole("button", { name: "Prompt close", exact: true }).click();
+        const confirm = () => page.getByRole("button", { name: "Confirm close", exact: true }).click();
+        const replace = async (text: string) => {
+            await primary.press("ControlOrMeta+a");
+            await page.keyboard.insertText(text);
+        };
+        await replace("saved target");
+        await page.getByRole("button", { name: "Save source", exact: true }).click();
+        await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().pendingSaves.length)).toBe(1);
+        await prompt();
+        await page.getByRole("button", { name: "Replace primary panel", exact: true }).click();
+        await page.getByRole("button", { name: "Reopen primary source", exact: true }).click();
+        await confirm();
+        await expect(primary).toHaveValue("saved target");
+        await prompt();
+        await replace("edited during review");
+        await confirm();
+        await expect(primary).toHaveValue("edited during review");
+        await prompt();
+        await confirm(); await expect(primary).toHaveCount(0);
+        await page.getByRole("button", { name: "Reopen primary source", exact: true }).click();
+        await replace("new human text");
+        await page.getByRole("button", { name: "Finish save", exact: true }).click();
+        await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().activity.writes)).toBe(1);
+        await expect(primary).toHaveValue("new human text");
+        await page.getByRole("button", { name: "Begin delayed load", exact: true }).click(); await expect(primary).toHaveCount(0);
+        await expect(page.getByLabel("Left host pane", { exact: true }).getByText("loading", { exact: true })).toBeVisible();
+        await page.getByRole("button", { name: "Move primary view", exact: true }).click();
+        await expect(page.getByLabel("Right host pane", { exact: true }).getByText("loading", { exact: true })).toBeVisible();
+        await expect(page.getByLabel("Left host pane", { exact: true }).getByText("loading", { exact: true })).toHaveCount(0);
+        await page.getByRole("button", { name: "Reopen primary source", exact: true }).click();
+        await page.getByRole("button", { name: "Finish delayed load", exact: true }).click();
+        await expect(primary).toHaveValue("new human text");
+        await primary.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(3, 5));
+        await page.getByRole("button", { name: "Begin delayed load", exact: true }).click();
+        await page.getByRole("button", { name: "Move primary view", exact: true }).click();
+        await page.getByRole("button", { name: "Finish delayed load", exact: true }).click();
+        await expect(primary).toHaveValue("loaded resource");
+        await primary.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(1, 2));
+        await page.getByRole("button", { name: "Reopen primary source", exact: true }).click();
+        await expect(primary).toHaveValue("new human text");
+        expect(await primary.evaluate((node: HTMLTextAreaElement) => [node.selectionStart, node.selectionEnd])).toEqual([3, 5]);
+    });
+
+    test("queued host writes and synchronous edits have distinct completion; disposal stops background work", async ({ page }) => {
+        await page.getByRole("button", { name: "Queue setting and run", exact: true }).click();
+        await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().activity.ordering)).toEqual(["edit:true", "run:preview", "write:inspect", "run:inspect"]);
+        await page.getByRole("textbox", { name: "Configuration path" }).fill("run.csv");
+        const before = await page.evaluate(() => window.hostFixture.snapshot());
+        await page.getByRole("button", { name: "Run captured inputs", exact: true }).click();
+        expect((await page.evaluate(() => window.hostFixture.snapshot())).activity.lastRun).toEqual({ sourceRevision: before.source.revision, configurationRevision: before.configuration.revision, mode: "inspect" });
+        await page.getByRole("button", { name: "Save source", exact: true }).click();
+        await page.getByRole("button", { name: "Save source", exact: true }).click();
+        await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().pendingSaves.length)).toBe(1);
+        const beforeFixtures = await page.evaluate(() => window.hostFixture.snapshot().diagnostics);
+        await page.evaluate(() => { window.hostFixture.seedInactiveDocuments(); window.hostFixture.openTransferTarget("temporary target"); });
+        expect(await page.evaluate(() => window.hostFixture.inactiveDocuments().length)).toBe(100);
+        await page.evaluate(() => window.hostFixture.dispose());
+        const stopped = await page.evaluate(() => window.hostFixture.snapshot());
+        await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 120)));
+        expect(await page.evaluate(() => window.hostFixture.snapshot())).toEqual(stopped);
+        expect(stopped.bindings.activeViews).toBe(0); expect(stopped.diagnostics.subscriptions).toBe(0); expect(stopped.hostSubscriptions).toBe(0);
+        expect(stopped.diagnostics.leases).toBe(0); expect(stopped.pendingCommands).toBe(0);
+        expect(stopped.pendingSaves).toEqual([]); expect(stopped.pendingRuns).toEqual([]);
+        expect(stopped.diagnostics.documents).toBe(beforeFixtures.documents);
+        expect(await page.evaluate(() => window.hostFixture.inactiveDocuments())).toEqual([]);
+        expect(await page.evaluate(() => { try { window.hostFixture.transferSnapshot(); return false; } catch { return true; } })).toBe(true);
+        expect(await page.evaluate(() => { try { window.hostFixture.mount(); return false; } catch { return true; } })).toBe(true);
+    });
+
+    test("deferred Run keeps captured source and configuration while keyboard edits and form updates continue", async ({ page }) => {
+        const input = page.getByRole("textbox", { name: "Primary source", exact: true });
+        await input.fill("captured source"); await page.getByRole("textbox", { name: "Configuration path", exact: true }).fill("before.csv");
+        const before = await page.evaluate(() => window.hostFixture.snapshot());
+        await page.getByRole("button", { name: "Run captured inputs", exact: true }).click();
+        await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().pendingRuns.length)).toBe(1);
+        await expect(page.getByLabel("Host operation status", { exact: true })).toContainText("Runs: 1 pending, 0 completed");
+        const captured = await page.evaluate(() => window.hostFixture.runCapture(0));
+        expect(captured).toEqual({ source: "captured source", configuration: { path: "before.csv", format: "csv" }, settings: { mode: "preview" } });
+        await input.press("End"); await input.pressSequentially(" later");
+        await input.evaluate(node => { node.dataset.retained = "yes"; });
+        await page.evaluate(() => window.hostFixture.setPath("after.csv"));
+        const during = await page.evaluate(() => window.hostFixture.snapshot());
+        expect(during.pendingRuns[0]).toMatchObject({ sourceId: before.source.id, sourceRevision: before.source.revision, sourceVersion: "v0", configurationId: before.configuration.id, configurationRevision: before.configuration.revision });
+        expect(await page.evaluate(() => window.hostFixture.runCapture(0))).toEqual(captured);
+        await page.evaluate(() => window.hostFixture.finishRun());
+        await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().activity.completedRuns)).toBe(1);
+        await expect(page.getByLabel("Host operation status", { exact: true })).toContainText("Runs: 0 pending, 1 completed");
+        await input.pressSequentially(" again"); await expect(input).toHaveValue("captured source later again");
+        await expect(input).toHaveAttribute("data-retained", "yes");
+        expect(await input.evaluate(node => node.ownerDocument.activeElement === node)).toBe(true);
+        const after = await page.evaluate(() => window.hostFixture.snapshot());
+        expect(after.source.serverVersion).toBe("v0"); expect(after.activity.writes).toBe(0); expect(after.source.dirty).toBe(true);
+        expect(after.bindings.mounts).toBe(during.bindings.mounts);
+    });
+
+    test("a late Run failure preserves the focused editor while the host reports recovery", async ({ page }) => {
+        const input = page.getByRole("textbox", { name: "Primary source", exact: true });
+        await input.fill("working"); await page.getByRole("button", { name: "Run captured inputs", exact: true }).click();
+        await input.press("End"); await input.pressSequentially(" before failure");
+        const before = await page.evaluate(() => window.hostFixture.snapshot());
+        await input.evaluate(node => { node.dataset.retained = "yes"; });
+        await page.evaluate(() => { window.hostFixture.setPath("updated.csv"); window.hostFixture.failRun(); });
+        await expect(page.getByRole("status", { name: "Host messages", exact: true })).toContainText("document is retained");
+        expect(await input.evaluate(node => node.ownerDocument.activeElement === node)).toBe(true);
+        await input.pressSequentially(" after failure"); await expect(input).toHaveValue("working before failure after failure");
+        await expect(input).toHaveAttribute("data-retained", "yes");
+        const after = await page.evaluate(() => window.hostFixture.snapshot()); expect(after.bindings.mounts).toBe(before.bindings.mounts);
+        expect(after.configuration.revision).toBe(before.configuration.revision + 1); expect(after.pendingRuns).toEqual([]);
+    });
+
+    test("a proposal can be reviewed, corrected and saved through bounded views", async ({ page }) => {
+        const original = "const sample = '😀 é';\r\n".repeat(300).trimEnd();
+        await page.evaluate(text => { const s = window.hostFixture.snapshot(); window.hostFixture.editSource(s.source.revision, [{ from: 0, to: s.source.length, insert: text }]); }, original);
+        const input = page.getByRole("textbox", { name: "Primary source", exact: true });
+        await input.press("Control+Home"); await input.pressSequentially("human ");
+        const before = await page.evaluate(() => window.hostFixture.snapshot());
+        await page.evaluate(text => window.hostFixture.previewProposal(text), `agent ${original}`);
+        await page.evaluate(() => window.hostFixture.applyProposal());
+        await input.press("Control+Home"); await input.pressSequentially("fixed ");
+        const corrected = `fixed agent ${original}`;
+        await page.getByRole("button", { name: "Save source", exact: true }).click();
+        await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().pendingSaves.length)).toBe(1);
+        await input.press("Control+End"); await input.pressSequentially(" later");
+        await page.evaluate(() => window.hostFixture.finishSave());
+        await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().activity.writes)).toBe(1);
+        expect(await input.evaluate(node => node.ownerDocument.activeElement === node)).toBe(true);
+        await input.press("Control+z");
+        await expect.poll(() => page.evaluate(() => window.hostFixture.snapshot().source.dirty)).toBe(false);
+        await input.press("Control+Shift+z");
+        await expect(page.getByRole("group", { name: "Source review", exact: true })).toHaveAttribute("data-status", "ready");
+        expect(await page.evaluate(expected => { for (let from = 0; from < expected.length; from += 32768) if (window.hostFixture.range(from, Math.min(expected.length, from + 32768)) !== expected.slice(from, from + 32768)) return false; return true; }, `${corrected} later`)).toBe(true);
+        const after = await page.evaluate(() => window.hostFixture.snapshot());
+        expect(after.source.id).toBe(before.source.id); expect(after.bindings.mounts).toBe(before.bindings.mounts);
+        expect(after.bindings.comparison!.workingViewport.rows).toBeLessThan(100);
+        expect(after.bindings.comparison!.referenceViewport!.rows).toBeLessThan(100);
+        expect(after.bindings.comparison!.baseline!.length).toBe(original.length + 6);
+        expect(after.source.serverVersion).toBe("v1");
+        await page.evaluate(() => window.hostFixture.dispose());
+    });
+
+    test("a read-only transition retains rejected composition in host recovery across remount", async ({ page }) => {
+        const input = page.getByRole("textbox", { name: "Primary source", exact: true });
+        await input.fill("alpha omega"); await input.focus();
+        const before = await page.evaluate(() => window.hostFixture.snapshot());
+        await input.evaluate(node => {
+            const input = node as HTMLTextAreaElement; input.setSelectionRange(6, 11); input.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+            input.setRangeText("ê", input.selectionStart, input.selectionEnd, "end");
+            input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertCompositionText", isComposing: true }));
+        });
+        await page.evaluate(() => window.hostFixture.setSourceReadOnly(true));
+        await input.evaluate(node => node.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "ê" })));
+        const rejected = await page.evaluate(() => window.hostFixture.snapshot());
+        expect(rejected.source.revision).toBe(before.source.revision); expect(rejected.inputRecovery).toHaveLength(1);
+        expect(rejected.inputRecovery[0]).toMatchObject({ documentId: before.bindings.views.find(view => view.id === "primary")!.documentId, expectedRevision: before.source.revision, reason: "read-only", contextFrom: 0 });
+        expect(JSON.stringify(rejected)).not.toContain("ê");
+        expect(await page.evaluate(() => window.hostFixture.recoveryText())).toBe("alpha ê");
+        await page.evaluate(() => window.hostFixture.setSourceReadOnly(false));
+        await page.getByRole("button", { name: "Inspect recovered input", exact: true }).click();
+        await expect(page.locator('section[aria-label="Input recovery"] pre')).toHaveText("alpha ê");
+        await page.evaluate(() => window.hostFixture.unmount()); await page.evaluate(() => window.hostFixture.mount());
+        await expect(page.locator('section[aria-label="Input recovery"] pre')).toHaveText("alpha ê");
+        await expect(input).toHaveValue("alpha omega");
+        const revision = (await page.evaluate(() => window.hostFixture.snapshot())).source.revision;
+        await page.getByRole("button", { name: "Discard recovered input", exact: true }).click();
+        expect(await page.evaluate(() => window.hostFixture.recoveryText())).toBeNull();
+        expect((await page.evaluate(() => window.hostFixture.snapshot())).source.revision).toBe(revision);
+    });
+});
+
+test("React stable refs preserve independent view state through movement/remount and typing avoids unrelated commits", async ({ page }) => {
+    await openHost(page, "react");
+    const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
+    const secondary = page.getByRole("textbox", { name: "Secondary source", exact: true });
+    await primary.fill("abcdefghij");
+    await primary.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(2, 5, "backward"));
+    await secondary.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(7, 8));
+    const before = await page.evaluate(() => window.hostFixture.snapshot());
+    expect(before.bindings.mounts).toBeGreaterThanOrEqual(4);
+    expect(before.bindings.mounts - before.bindings.destroys).toBe(2);
+    await page.getByRole("button", { name: "Move primary view", exact: true }).click();
+    await expect(primary).toHaveValue("abcdefghij");
+    expect(await primary.evaluate((node: HTMLTextAreaElement) => [node.selectionStart, node.selectionEnd, node.selectionDirection])).toEqual([2, 5, "backward"]);
+    expect(await secondary.evaluate((node: HTMLTextAreaElement) => [node.selectionStart, node.selectionEnd])).toEqual([7, 8]);
+    await page.getByRole("button", { name: "Toggle views", exact: true }).click(); await expect(primary).toHaveCount(0);
+    await page.getByRole("button", { name: "Toggle views", exact: true }).click(); await expect(primary).toHaveValue("abcdefghij");
+    await primary.focus();
+    const ready = await page.evaluate(() => window.hostFixture.snapshot());
+    await primary.press("End"); await primary.pressSequentially(" more typing");
+    await expect(secondary).toHaveValue("abcdefghij more typing");
+    const after = await page.evaluate(() => window.hostFixture.snapshot());
+    expect(after.configuration.revision).toBe(ready.configuration.revision);
+    expect(after.commits.form).toBe(ready.commits.form); expect(after.commits.metadata).toBe(ready.commits.metadata);
+    await page.evaluate(() => window.hostFixture.unmount());
+    await expect(primary).toHaveCount(0);
+    await page.evaluate(() => window.hostFixture.mount()); await expect(primary).toHaveValue("abcdefghij more typing");
+    expect((await page.evaluate(() => window.hostFixture.snapshot())).bindings.activeViews).toBe(2);
+    await page.evaluate(() => window.hostFixture.dispose());
+});
+
 
 test(`React root error callbacks retain resources and recover through an explicit host lifecycle`, async ({ page }) => {
 
@@ -390,7 +389,7 @@ await expect(primary).toHaveValue("first input after mount");
 });
 
 
-test(`plain native status reset preserves captured Run progress, later typing and shared history`, async ({ page }) => {
+test(`native status reset preserves captured Run progress, later typing and shared history`, async ({ page }) => {
     await page.goto(`/hosts/plain/`);
     const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
     const status = page.getByLabel("Host operation status", { exact: true });

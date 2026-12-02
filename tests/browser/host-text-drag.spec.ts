@@ -1,10 +1,9 @@
+import { snapshot, input, mountReview } from "../helpers/host-page.ts";
 import { ready, test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import type { Selection } from "../../src/index.ts";
 import { moveEditorIntoShadow } from "../helpers/shadow-editor.ts";
 
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-const input = (page: Page, name = "Primary source") => page.getByRole("textbox", { name, exact: true });
 const root = (page: Page, name = "Primary source") => page.locator(`.st-editor:has(> textarea[aria-label="${name}"])`);
 
 async function select(page: Page, ranges: readonly Selection[], primary = 0): Promise<void> {
@@ -14,12 +13,9 @@ async function exact(page: Page, text: string): Promise<void> {
     expect(await page.evaluate(() => window.hostFixture.range(0, Math.min(160, window.hostFixture.snapshot().source.length)))).toBe(text.slice(0, 160));
     expect(await page.evaluate(text => { const f = window.hostFixture; return f.snapshot().source.length === text.length && f.range(0, text.length) === text; }, text)).toBe(true);
 }
-async function mount(page: Page, host: string, text: string): Promise<void> {
-     await page.goto(`/hosts/${host}/`);
-    await page.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]); }, text);
-    await page.getByRole("button", { name: "Open source review", exact: true }).click(); await ready(page);
-    await page.getByRole("button", { name: "Use working baseline", exact: true }).click();
-    await ready(page); await root(page).scrollIntoViewIfNeeded();
+async function mount(page: Page, text: string): Promise<void> {
+    await mountReview(page, text);
+    await root(page).scrollIntoViewIfNeeded();
 }
 async function point(page: Page, offset: number, name = "Primary source") {
     return root(page, name).evaluate((element, offset) => {
@@ -54,7 +50,7 @@ async function edgeScrollAndCancel(page: Page): Promise<void> {
 
 test("a replacement drop target in a shadow root survives a render callback during edge scrolling", async ({ page }) => {
     const original = "row abcdefghij\n".repeat(1000), payload = "inserted";
-    await mount(page, "plain", original); const before = await snapshot(page);
+    await mount(page, original); const before = await snapshot(page);
     await moveEditorIntoShadow(input(page)); await root(page).scrollIntoViewIfNeeded();
     await root(page).evaluate((element, payload) => {
         const data = new DataTransfer(); data.setData("text/plain", payload); Object.defineProperty(data, "effectAllowed", { value: "copy" });
@@ -80,10 +76,10 @@ test("a replacement drop target in a shadow root survives a render callback duri
     await page.evaluate(() => window.hostFixture.dispose());
 });
 
-test(`plain native text drag preserves captured identity through history and lifecycle`, async ({ page }, info) => {
+test(`native text drag preserves captured identity through history and lifecycle`, async ({ page }, info) => {
     test.setTimeout(60000);
     const header = "alpha bravo\r\ncharlie delta\r\ntarget here", original = header + "\r\n" + "row value\r\n".repeat(90) + "tail";
-    await mount(page, "plain", original);
+    await mount(page, original);
     const second = header.indexOf("charlie"), destination = header.indexOf("target") + 2, ranges = [{ anchor: 5, head: 0 }, { anchor: second, head: second + 7 }];
     await select(page, ranges, 1); const before = await snapshot(page), beforeSet = before.bindings.views.find(v => v.id === "primary")!.selectionSet;
     await edgeScrollAndCancel(page);
@@ -157,7 +153,7 @@ async function drop(page: Page, name = "Primary source"): Promise<void> {
 test("a native drag cannot insert into a remounted editor when the transport strips its token", async ({ page, browserName }) => {
     test.skip(browserName !== "webkit", "This transport strips the internal type on dragover.");
     const original = "alpha bravo\r\ncharlie delta\r\ntarget here";
-    await mount(page, "plain", original); await select(page, [{ anchor: 0, head: 5 }]);
+    await mount(page, original); await select(page, [{ anchor: 0, head: 5 }]);
     const before = await snapshot(page), from = await point(page, 1), to = await point(page, original.indexOf("target") + 3);
     await root(page).evaluate(node => node.addEventListener("dragstart", event => { node.dataset.started = String(event.isTrusted); }, { once: true }));
     await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(from.x + 12, from.y, { steps: 4 });
@@ -175,9 +171,9 @@ test("a native drag cannot insert into a remounted editor when the transport str
     await over(page, 15); await drop(page);
     await exact(page, original.slice(0, 15) + "next" + original.slice(15));
 });
-test(`plain cross-document native move, copy and expired target preserve linked history`, async ({ page }, info) => {
+test(`cross-document native move, copy and expired target preserve linked history`, async ({ page }, info) => {
     test.setTimeout(60000); const original = "alpha bravo\r\ncharlie delta\r\nsource tail", target = "target here";
-    await mount(page, "plain", original); await page.evaluate(text => window.hostFixture.openTransferTarget(text), target); await ready(page);
+    await mount(page, original); await page.evaluate(text => window.hostFixture.openTransferTarget(text), target); await ready(page);
     const second = original.indexOf("charlie"), ranges = [{ anchor: 5, head: 0 }, { anchor: second, head: second + 7 }];
     await page.evaluate(ranges => { const f = window.hostFixture; f.selectSourceSet("primary", f.snapshot().source.revision, ranges, 1);
         f.selectSourceSet("secondary", f.transferSnapshot().revision, [{ anchor: 1, head: 0 }, { anchor: 5, head: 5 }], 1); }, ranges); await ready(page);
@@ -214,8 +210,8 @@ test(`plain cross-document native move, copy and expired target preserve linked 
     expect(await page.locator(".st-text-drop-caret,.st-text-drag-preview").count()).toBe(0);
     await page.evaluate(() => window.hostFixture.dispose());
 });
-test(`plain protected dragover, captured copy target and literal external drop ignore focus and selection`, async ({ page }) => {
-    const original = "alpha bravo\r\ntarget here"; await mount(page, "plain", original); await select(page, [{ anchor: 0, head: 5 }]);
+test(`protected dragover, captured copy target and literal external drop ignore focus and selection`, async ({ page }) => {
+    const original = "alpha bravo\r\ntarget here"; await mount(page, original); await select(page, [{ anchor: 0, head: 5 }]);
     await syntheticStart(page); await over(page, 15, "Secondary source", true);
     await page.evaluate(() => { const f = window.hostFixture; f.selectSourceSet("secondary", f.snapshot().source.revision, [{ anchor: 0, head: 0 }]); });
     await input(page, "Primary source").evaluate(node => node.focus({ preventScroll: true })); await drop(page, "Secondary source");
@@ -226,8 +222,8 @@ test(`plain protected dragover, captured copy target and literal external drop i
     expect(await root(page).locator("b").count()).toBe(0); await input(page).press("Control+z"); await ready(page); await exact(page, original);
     await page.evaluate(() => window.hostFixture.dispose());
 });
-test(`plain changed source, target permissions, cancellation and remount reject captured drops`, async ({ page }) => {
-    const original = "alpha bravo\r\ntarget here"; await mount(page, "plain", original);
+test(`changed source, target permissions, cancellation and remount reject captured drops`, async ({ page }) => {
+    const original = "alpha bravo\r\ntarget here"; await mount(page, original);
     await select(page, [{ anchor: 0, head: 5 }]); const p = await point(page, 1);
     expect(await root(page).evaluate((element, p) => {
         const selected = element.querySelector(".st-viewport-selected")!;

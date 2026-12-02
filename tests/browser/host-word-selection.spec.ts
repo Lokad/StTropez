@@ -1,13 +1,8 @@
-import { ready,test,expect} from "./fixtures.ts";
+import { snapshot, input, waitForReview } from "../helpers/host-page.ts";
+import {test,expect} from "./fixtures.ts";
 import type {Page} from "@playwright/test";
-const snapshot=(page:Page)=>page.evaluate(()=>window.hostFixture.snapshot());
 const primary=(s:Awaited<ReturnType<typeof snapshot>>)=>s.bindings.views.find(v=>v.id==="primary")!;
 const root=(page:Page)=>page.locator('.st-editor:has(> textarea[aria-label="Primary source"])');
-const input=(page:Page)=>page.getByRole("textbox",{name:"Primary source",exact:true});
-async function waitForReview(page: Page): Promise<void> {
-    await ready(page);
-    await page.waitForFunction(() => { const s = window.hostFixture.snapshot(); return window.hostFixture.settled && (s.bindings.comparison !== null); });
-}
 async function exact(page:Page,text:string):Promise<void>{expect(await page.evaluate(value=>{const f=window.hostFixture;return f.snapshot().source.length===value.length&&f.range(0,value.length)===value;},text)).toBe(true);}
 const cases=[{name:"normal",count:60,before:"const ",selected:"sample",after:" = '😀 é';",inside:2},
   {name:"Unicode marks",count:60,before:"const ",selected:"café_東京",after:" = 1;",inside:2},{name:"emoji symbols",count:60,before:"const ",selected:"👩‍💻!?",after:" = 1;",inside:0},
@@ -19,7 +14,7 @@ async function nativeReplacement(page:Page,entry:typeof cases[number]){
     await control.pressSequentially("q");const result=await control.evaluate(element=>{if(!(element instanceof HTMLTextAreaElement))throw new Error("Missing native textarea.");return{text:element.value,anchor:element.selectionStart,head:element.selectionEnd,trusted:element.dataset.trusted};});expect(result.text).toBe(entry.before+"q"+entry.after);expect(result.trusted).toBe("true");return result;
   }finally{await controlPage.close();}
 }
-for(const entry of cases)test(`plain ${entry.name} doubleclick selects the source word and typing replaces it as one undoable saved-reference edit`,async({page},testInfo)=>{
+for(const entry of cases)test(`${entry.name} doubleclick selects the source word and typing replaces it as one undoable saved-reference edit`,async({page},testInfo)=>{
   const native=await nativeReplacement(page,entry);
   await testInfo.attach("native replacement control",{body:JSON.stringify(native),contentType:"application/json"});
 

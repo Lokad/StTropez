@@ -1,21 +1,15 @@
-import { ready, test, expect } from "./fixtures.ts";
+import { snapshot, button, waitForReview, mountReview as setup } from "../helpers/host-page.ts";
+import { test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
-const snapshot = (p: Page) => p.evaluate(() => window.hostFixture.snapshot());
-const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
 const reference = (p: Page) => p.getByRole("textbox", { name: "Comparison baseline source", exact: true });
 const working = (p: Page) => p.getByRole("textbox", { name: "Comparison working source", exact: true });
 const pane = (p: Page) => p.locator(".st-comparison-panes .st-viewport").first();
-async function waitForReview(page: Page): Promise<void> {
-    await ready(page);
-    await page.waitForFunction(() => { const s = window.hostFixture.snapshot(); return window.hostFixture.settled && (s.bindings.comparison !== null); });
-}
-async function setup(p: Page, host: string, raw: string): Promise<void> {  await p.goto(`/hosts/${host}/`); await p.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]); }, raw); for (const name of ["Open source review", "Use working baseline"]) { await button(p, name).click(); await waitForReview(p); } }
 async function exactWorking(p: Page, text: string): Promise<void> { expect(await p.evaluate(text => { const f = window.hostFixture; if (f.snapshot().source.length !== text.length) return false; for (let i = 0; i < text.length; i += 32768) if (f.range(i, Math.min(i + 32768, text.length)) !== text.slice(i, i + 32768)) return false; return true; }, text)).toBe(true); }
 async function copy(p: Page, expected: string): Promise<void> { expect(await reference(p).evaluate((node, text) => { const data = new DataTransfer(), event = new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }); node.dispatchEvent(event); return event.defaultPrevented && event.clipboardData!.getData("text/plain") === text; }, expected)).toBe(true); }
 async function dispose(p: Page): Promise<void> { await p.evaluate(() => window.hostFixture.dispose()); const s = await snapshot(p); expect(s.bindings.comparison).toBeNull(); }
-test(`plain immutable reference supports source selection, copy, pointer navigation and captured working Save/Run`, async ({ page: p }) => {
+test(`immutable reference supports source selection, copy, pointer navigation and captured working Save/Run`, async ({ page: p }) => {
     test.setTimeout(120000); const rows = Array.from({ length: 900 }, (_, i) => `row ${i.toString().padStart(6, "0")}: café😀 é;\r\n`), raw = rows.join(""), prefix = "inserted\r\ninserted\r\n";
-    await setup(p, "plain", raw); await p.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: 0, insert: text }]); }, prefix); await waitForReview(p);
+    await setup(p, raw); await p.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: 0, insert: text }]); }, prefix); await waitForReview(p);
     await p.locator(".st-comparison-panes .st-viewport").last().evaluate((node, row) => { node.scrollTop = 12 + row * window.hostFixture.snapshot().bindings.comparison!.workingViewport.lineHeight; node.dispatchEvent(new Event("scroll")); }, 402); await waitForReview(p);
     const independentTop = (await snapshot(p)).bindings.comparison!.workingViewport.scrollTop;
     await p.getByRole("checkbox", { name: "Align review rows", exact: true }).check(); await waitForReview(p); const before = await snapshot(p), c = before.bindings.comparison!;

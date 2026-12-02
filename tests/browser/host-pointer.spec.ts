@@ -1,7 +1,7 @@
+import { snapshot as state } from "../helpers/host-page.ts";
 import { ready, test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 
-const state = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
 const selection = (s: Awaited<ReturnType<typeof state>>, id = "primary") => s.bindings.views.find(v => v.id === id)!.selection;
 const root = (page: Page) => page.locator('.st-editor:has(> textarea[aria-label="Primary source"])');
 async function waitForReview(page: Page): Promise<void> {
@@ -43,7 +43,7 @@ async function setup(page: Page): Promise<string> {
 async function exact(page: Page, expected: string): Promise<void> {
     expect(await page.evaluate(value => { const f = window.hostFixture; return f.snapshot().source.length === value.length && f.range(0, value.length) === value; }, expected)).toBe(true);
 }
-test.describe(`plain pointer gesture ownership`, () => {
+test.describe(`pointer gesture ownership`, () => {
     test.beforeEach(async ({ page }) => {
 
         await page.goto(`/hosts/plain/`); await expect(page.getByRole("textbox", { name: "Primary source", exact: true })).toBeVisible();

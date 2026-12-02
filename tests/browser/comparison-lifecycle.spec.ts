@@ -1,12 +1,8 @@
-import { ready, test, expect } from "./fixtures.ts";
-import type { Page } from "@playwright/test";
+import { waitForReview } from "../helpers/host-page.ts";
+import { test, expect } from "./fixtures.ts";
 
-async function waitForReview(page: Page): Promise<void> {
-    await ready(page);
-    await page.waitForFunction(() => { const s = window.hostFixture.snapshot(); return window.hostFixture.settled && (s.bindings.comparison !== null); });
-}
 
-test(`plain retains independent comparison views through close, background edits and full remount`, async ({ page }) => {
+test(`retains independent comparison views through close, background edits and full remount`, async ({ page }) => {
 
     await page.goto(`/hosts/plain/`);
     await page.waitForFunction(() => window.hostFixture?.snapshot().bindings.activeViews === 2);

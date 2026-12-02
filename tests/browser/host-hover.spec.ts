@@ -1,10 +1,9 @@
+import { snapshot, input as primary } from "../helpers/host-page.ts";
 import { ready, isolatedTest as test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { holdLspReplies } from "../helpers/lsp-replies.ts";
 import { paintedCharacter } from "../helpers/painted-character.ts";
 import { publishFixtureDiagnostics, sourceDiagnosticUri } from "./fixture-diagnostics.ts";
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-const primary = (page: Page) => page.getByRole("textbox", { name: "Primary source", exact: true });
 const tooltip = (page: Page) => page.getByRole("tooltip");
 
 async function point(page: Page, column = 1): Promise<{ x: number; y: number }> {
@@ -48,7 +47,7 @@ test("pointer hover uses the latest position when diagnostics divide a symbol", 
     await move(13); await expect(tooltip(page)).toContainText("other Symbol in this source.");
     expect(replies.requestCount()).toBe(initial + 1);
 });
-test(`plain keyboard hover keeps complete selections, safe text, input focus and shared history`, async ({ page }) => {
+test(`keyboard hover keeps complete selections, safe text, input focus and shared history`, async ({ page }) => {
     const replies = await holdLspReplies(page, "textDocument/hover");
     await page.goto(`/hosts/plain/?language=lsp`);
     const original = "const café = 1;\r\n𐐀value = 2;";
@@ -105,7 +104,7 @@ test(`plain keyboard hover keeps complete selections, safe text, input focus and
     await page.evaluate(() => window.hostFixture.dispose()); const final = await snapshot(page);
     expect(final.bindings.lsp).toMatchObject({ scopes: 0, documents: 0, disposed: true });
 });
-test(`plain pointer hover preserves host focus and refuses stale replies across edits and remount`, async ({ page }) => {
+test(`pointer hover preserves host focus and refuses stale replies across edits and remount`, async ({ page }) => {
     test.setTimeout(90000); const replies = await holdLspReplies(page, "textDocument/hover"); await page.goto(`/hosts/plain/?language=lsp`);
     await page.evaluate(() => { const f = window.hostFixture, text = "const sample = 1234567;\r\n".repeat(300); f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]); f.setSourceReadOnly(true); });
     await primary(page).press("Control+Home"); await ready(page); const form = page.getByRole("textbox", { name: "Configuration path", exact: true }); await form.fill("keep-focus.csv");

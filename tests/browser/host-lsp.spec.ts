@@ -1,3 +1,4 @@
+import { snapshot, sourceText as source, input as field, button, seedCompletion as seed, offerCompletion as offer } from "../helpers/host-page.ts";
 import { ready, isolatedTest as test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { publishFixtureDiagnostics, sourceDiagnosticUri } from "./fixture-diagnostics.ts";
@@ -5,17 +6,8 @@ import { holdLspReplies } from "../helpers/lsp-replies.ts";
 import { recordTypedText } from "../helpers/typed-text.ts";
 // Explicit background process ownership also avoids the known Firefox context-deletion issue.
 
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-const source = (page: Page) => page.evaluate(() => window.hostFixture.range(0, window.hostFixture.snapshot().source.length));
-const field = (page: Page, name = "Primary source") => page.getByRole("textbox", { name, exact: true });
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const provider = async (page: Page, id = "primary") => (await snapshot(page)).bindings.language.sessions.find(session => session.id === id)!.provider;
 
-async function seed(page: Page, text: string, offset = text.indexOf("saMORE") + 2) {
-    await page.evaluate(text => { const f = window.hostFixture, s = f.snapshot(); f.editSource(s.source.revision, [{ from: 0, to: s.source.length, insert: text }]); }, text);
-    await field(page).focus(); await page.evaluate(offset => { const f = window.hostFixture; f.selectSource("primary", f.snapshot().source.revision, { anchor: offset, head: offset }); }, offset); await ready(page);
-}
-async function offer(page: Page) { await field(page).press("Control+Space"); await expect(page.getByRole("option", { name: "sample", exact: true })).toBeVisible(); }
 
 test("numeric typing and an erased prefix leave automatic completion closed", async ({ page }) => {
     const calls: { triggerKind: number; triggerCharacter?: string }[] = [];
@@ -89,7 +81,7 @@ test("a visible completion can be accepted while its incomplete list refreshes",
     expect(await source(page)).toBe("const sampleVMORE = 1;");
 });
 
-test.describe(`plain LSP editor host`, () => {
+test.describe(`LSP editor host`, () => {
     test.beforeEach(async ({ page }) => {
          await page.goto("/hosts/plain/?language=lsp"); await expect(field(page)).toBeVisible(); await ready(page);
     });

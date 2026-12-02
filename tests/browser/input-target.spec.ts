@@ -109,7 +109,7 @@ test("bulk beforeinput honors host veto and native fallback, and maps every capt
         .toEqual(before.bindings.views.find(view => view.id === "primary")!.selectionSet);
 });
 
-test(`plain continuous typing beside repeated text keeps one undo unit and shared selection mapping`, async ({ page }) => {
+test(`continuous typing beside repeated text keeps one undo unit and shared selection mapping`, async ({ page }) => {
 
     await page.goto(`/hosts/plain/`);
     const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
@@ -135,7 +135,7 @@ test(`plain continuous typing beside repeated text keeps one undo unit and share
     expect(after.bindings.views.find(v => v.id === "primary")!.selection).toMatchObject({ anchor: 1, head: 1 });
 });
 
-test(`plain captured typing rejects intervening revision and selection changes`, async ({ page }) => {
+test(`captured typing rejects intervening revision and selection changes`, async ({ page }) => {
     await page.goto(`/hosts/plain/`);
     const primary = page.getByRole("textbox", { name: "Primary source", exact: true });
     for (const changed of ["revision", "selection", "context"] as const) {

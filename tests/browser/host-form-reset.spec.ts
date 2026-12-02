@@ -1,7 +1,7 @@
+import { snapshot } from "../helpers/host-page.ts";
 import { ready, test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
 const exact = (page: Page, text: string) => page.evaluate(text => {
     const fixture = window.hostFixture;
     return fixture.snapshot().source.length === text.length && fixture.range(0, text.length) === text;
@@ -15,7 +15,7 @@ const nativeState = (page: Page) => page.locator("textarea").evaluateAll(nodes =
     return { label: input.getAttribute("aria-label"), value: input.value, start: input.selectionStart, end: input.selectionEnd, direction: input.selectionDirection };
 }));
 
-test(`plain host form reset preserves source projections, captured save and shared history`, async ({ page }) => {
+test(`host form reset preserves source projections, captured save and shared history`, async ({ page }) => {
 
     await page.goto(`/hosts/plain/`);
     const button = (name: string) => page.getByRole("button", { name, exact: true });

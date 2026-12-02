@@ -1,21 +1,19 @@
+import { snapshot, input, button, replaceSource } from "../helpers/host-page.ts";
 import { ready, test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { hostTextEquals } from "../helpers/host-scene.mjs";
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-const input = (page: Page, name = "Primary source") => page.getByRole("textbox", { name, exact: true });
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const status = (page: Page) => page.getByLabel("Domain command status", { exact: true });
 async function waitForDomain(page: Page): Promise<void> {
     await ready(page);
     await page.waitForFunction(() => { const s = window.hostFixture.snapshot(); return window.hostFixture.settled && (!s.bindings.domain.pending); });
 }
 async function exact(page: Page, text: string): Promise<void> { expect(await hostTextEquals(page, text)).toBe(true); }
-async function setup(page: Page, host: string, text: string): Promise<void> {
-     await page.goto(`/hosts/${host}/`);
-    await page.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]); }, text); await waitForDomain(page); await input(page).focus();
+async function setup(page: Page, text: string): Promise<void> {
+     await page.goto(`/hosts/plain/`);
+    await replaceSource(page, text); await waitForDomain(page); await input(page).focus();
 }
 const region = "// #region root <b>東京 😀</b>\r\nconst one\r\n// #region child Child\r\nconst two\r\n// #endregion child\r\n// #endregion root\r\n";
-test(`plain 1000 indexed annotations stay bounded with inactive documents and typing`, async ({ page }) => {
+test(`1000 indexed annotations stay bounded with inactive documents and typing`, async ({ page }) => {
     test.setTimeout(120000);
     const line = "row Δ😀 12345678901234\r\n", starts: number[] = [], bodies: number[] = []; let text = "";
     for (let index = 0; index < 1000; index++) {
@@ -23,7 +21,7 @@ test(`plain 1000 indexed annotations stay bounded with inactive documents and ty
         text += line.repeat(1) + `// #endregion r${index}\r\n`;
     }
     text += "tail"; expect(text.length).toBe(69674);
-    await setup(page, "plain", text); const initial = await snapshot(page);
+    await setup(page, text); const initial = await snapshot(page);
     await page.evaluate(() => window.hostFixture.seedInactiveDocuments()); await waitForDomain(page);
     const seeded = await snapshot(page), inactive = await page.evaluate(() => window.hostFixture.inactiveDocuments());
     expect(inactive).toHaveLength(100); expect(inactive.every(v => v.revision === 0 && !v.dirty)).toBe(true);
@@ -71,9 +69,9 @@ test(`plain 1000 indexed annotations stay bounded with inactive documents and ty
     expect(stopped.bindings.domain).toMatchObject({ sessions: [], pending: false, subscriptions: 0 }); expect(await page.evaluate(() => window.hostFixture.inactiveDocuments())).toEqual([]);
     expect(stopped.diagnostics.documents).toBe(initial.diagnostics.documents);
 });
-test(`plain actual domain discovery preserves manual folds, independent views and remount`, async ({ page }) => {
+test(`actual domain discovery preserves manual folds, independent views and remount`, async ({ page }) => {
     test.setTimeout(120000); const text = "manual\r\nbody\r\n" + region + "tail";
-    await setup(page, "plain", text); await button(page, "Open source review").click(); await waitForDomain(page); await input(page).focus();
+    await setup(page, text); await button(page, "Open source review").click(); await waitForDomain(page); await input(page).focus();
     await page.evaluate(to => { const f = window.hostFixture; f.selectSourceSet("primary", f.snapshot().source.revision, [{ anchor: 0, head: to }]); }, text.indexOf("// #region"));
     await button(page, "Fold selected lines").click(); await waitForDomain(page); const before = await snapshot(page);
     const fold = page.getByRole("region", { name: "Primary source", exact: true }).locator(".st-fold-button").first();
@@ -127,8 +125,8 @@ test(`plain actual domain discovery preserves manual folds, independent views an
     await input(page).pressSequentially("X"); await waitForDomain(page); await expect(page.getByRole("list", { name: "Domain annotations", exact: true }).getByRole("button")).toHaveCount(0);
     await input(page, "Secondary source").press("Control+z"); await waitForDomain(page); await exact(page, text);
 });
-test(`plain captured comparison import is one shared undo step and preserves later Save/Run and reference identity`, async ({ page }) => {
-    const text = "\ufeff" + region + "tail"; await setup(page, "plain", text); await button(page, "Open source review").click(); await waitForDomain(page);
+test(`captured comparison import is one shared undo step and preserves later Save/Run and reference identity`, async ({ page }) => {
+    const text = "\ufeff" + region + "tail"; await setup(page, text); await button(page, "Open source review").click(); await waitForDomain(page);
     const working = input(page, "Comparison working source"); await working.focus();
     await page.evaluate(length => { const f = window.hostFixture; f.selectSourceSet("comparison", f.snapshot().source.revision, [{ anchor: 8, head: 2 }, { anchor: length, head: length }], 1); f.setDomainDelay(200); }, text.length);
     const before = await snapshot(page), selections = before.bindings.comparison!.selectionSet, baseline = before.bindings.comparison!.baseline;
@@ -148,8 +146,8 @@ test(`plain captured comparison import is one shared undo step and preserves lat
     expect(await page.evaluate(text => window.hostFixture.runCapture(0)!.source === text, imported + " later")).toBe(true); await page.evaluate(() => window.hostFixture.finishRun());
     expect((await snapshot(page)).bindings.comparison!.baseline).toEqual(baseline);
 });
-test(`plain domain results reject stale revision, authority, fold, selection, composition and remount captures`, async ({ page }) => {
-    await setup(page, "plain", region + "tail"); await page.evaluate(() => window.hostFixture.setDomainDelay(1000));
+test(`domain results reject stale revision, authority, fold, selection, composition and remount captures`, async ({ page }) => {
+    await setup(page, region + "tail"); await page.evaluate(() => window.hostFixture.setDomainDelay(1000));
     await input(page, "Secondary source").evaluate(node => node.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })));
     await button(page, "Discover domain regions").click(); await expect(status(page)).toContainText("Finish pending typing or composition"); expect((await snapshot(page)).bindings.domain.requested).toBe(0);
     await input(page, "Secondary source").evaluate(node => node.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true })));
@@ -190,8 +188,8 @@ test(`plain domain results reject stale revision, authority, fold, selection, co
     await input(page).focus(); await page.evaluate(() => window.hostFixture.setSourceReadOnly(true)); await expect(button(page, "Insert catalogue import")).toBeDisabled();
     await page.evaluate(() => window.hostFixture.setSourceReadOnly(false)); await expect(button(page, "Insert catalogue import")).toBeEnabled();
 });
-test(`plain malformed, failed, late and conflicting domain replies preserve prior results and allow explicit retry`, async ({ page }) => {
-    await setup(page, "plain", region + "tail"); await button(page, "Discover domain regions").click(); await waitForDomain(page); const baseline = await snapshot(page);
+test(`malformed, failed, late and conflicting domain replies preserve prior results and allow explicit retry`, async ({ page }) => {
+    await setup(page, region + "tail"); await button(page, "Discover domain regions").click(); await waitForDomain(page); const baseline = await snapshot(page);
     for (const fault of ["malformed", "failure"] as const) {
         await page.evaluate(fault => window.hostFixture.faultDomainNext(fault), fault); await button(page, "Discover domain regions").click(); await waitForDomain(page);
         expect((await snapshot(page)).bindings.domain.applied).toBe(baseline.bindings.domain.applied); await expect(page.getByRole("list", { name: "Domain annotations", exact: true }).getByRole("button")).toHaveCount(2);

@@ -1,12 +1,10 @@
+import { snapshot, input, button, replaceSource } from "../helpers/host-page.ts";
 import { ready, test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { hostTextEquals } from "../helpers/host-scene.mjs";
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-const input = (page: Page, name = "Primary source") => page.getByRole("textbox", { name, exact: true });
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
 async function exact(page: Page, text: string): Promise<void> { expect(await hostTextEquals(page, text)).toBe(true); }
-test(`plain folding preserves independent views, review, history, captured Save/Run and remount`, async ({ page }) => {
+test(`folding preserves independent views, review, history, captured Save/Run and remount`, async ({ page }) => {
     test.setTimeout(120000);  await page.goto(`/hosts/plain/`);
     const original = "header\r\nneedle one\r\nneedle two\r\n" + "footer\r\nend", footer = original.indexOf("footer");
     await page.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]); }, original);
@@ -45,9 +43,9 @@ test(`plain folding preserves independent views, review, history, captured Save/
     await page.evaluate(() => window.hostFixture.dispose());
     await expect.poll(() => page.workers().length).toBe(0);
 });
-test(`plain disclosure rejects old DOM captures, expires hover and respects composition`, async ({ page }) => {
+test(`disclosure rejects old DOM captures, expires hover and respects composition`, async ({ page }) => {
      await page.goto(`/hosts/plain/`); const text = "const alpha\r\nconst beta\r\nend";
-    await page.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]); }, text);
+    await replaceSource(page, text);
     await input(page).focus(); await page.evaluate(to => { const f = window.hostFixture; f.selectSourceSet("primary", f.snapshot().source.revision, [{ anchor: 0, head: to }]); }, text.indexOf("end"));
     await button(page, "Fold selected lines").click(); await ready(page); await input(page).press("ArrowRight"); await input(page).press("ArrowRight"); await ready(page);
     await input(page).press("Control+k"); await input(page).press("Control+i"); await expect(page.getByRole("tooltip")).toContainText("Declares a constant binding.");

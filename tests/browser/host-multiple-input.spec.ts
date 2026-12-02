@@ -1,9 +1,8 @@
+import { snapshot, input, mountReview } from "../helpers/host-page.ts";
 import { ready, test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import type { Selection } from "../../src/index.ts";
 
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-const input = (page: Page, name = "Primary source") => page.getByRole("textbox", { name, exact: true });
 async function clipboard(page: Page, type: "copy" | "cut" | "paste", text = ""): Promise<string> {
     return input(page).evaluate((node, { type, text }) => {
         const event = new ClipboardEvent(type, { bubbles: true, cancelable: true, clipboardData: new DataTransfer() });
@@ -19,12 +18,9 @@ async function exact(page: Page, text: string): Promise<void> {
 async function select(page: Page, ranges: readonly Selection[], primary = 0, id: "primary" | "secondary" | "comparison" = "primary"): Promise<void> {
     expect(await page.evaluate(({ id, ranges, primary }) => { const f = window.hostFixture; return f.selectSourceSet(id, f.snapshot().source.revision, ranges, primary); }, { id, ranges, primary })).toBe(true); await ready(page);
 }
-async function mount(page: Page, host: string, text: string): Promise<void> {
-     await page.goto(`/hosts/${host}/`);
-    await page.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]); }, text);
-    await page.getByRole("button", { name: "Open source review", exact: true }).click(); await ready(page);
-    await page.getByRole("button", { name: "Use working baseline", exact: true }).click();
-    await ready(page); await input(page).evaluate(n => n.focus({ preventScroll: true }));
+async function mount(page: Page, text: string): Promise<void> {
+    await mountReview(page, text);
+    await input(page).evaluate(n => n.focus({ preventScroll: true }));
 }
 function replace(text: string, ranges: readonly Selection[], insert: string): { text: string; ranges: Selection[] } {
     let end = 0, output = ""; const carets: Selection[] = [];
@@ -34,10 +30,10 @@ function replace(text: string, ranges: readonly Selection[], insert: string): { 
 }
 const coords = (ranges: readonly Selection[]) => ranges.map(({ anchor, head }) => ({ anchor, head }));
 
-test(`plain actual multiple-range typing shares history, saved captures and remount`, async ({ page }) => {
+test(`actual multiple-range typing shares history, saved captures and remount`, async ({ page }) => {
     test.setTimeout(60000);
     const header = "same same\r\nleft 👩‍💻 right\r\nsame", line = "const sample = 123;\r\n", original = header + "\r\n" + line.repeat(100) + "tail";
-    await mount(page, "plain", original);
+    await mount(page, original);
     const ranges = [{ anchor: 4, head: 0 }, { anchor: header.indexOf("right"), head: header.indexOf("right") }, { anchor: header.length - 4, head: header.length },
         { anchor: 500, head: 100 }, { anchor: header.length + 80 * line.length, head: header.length + 80 * line.length }];
     await select(page, ranges, 3); const before = await snapshot(page), beforeSet = before.bindings.views.find(v => v.id === "primary")!.selectionSet;
@@ -66,8 +62,8 @@ test(`plain actual multiple-range typing shares history, saved captures and remo
     await page.evaluate(() => window.hostFixture.dispose());
 });
 
-test(`plain repeated replacements and plain clipboard apply one original-coordinate plan`, async ({ page }) => {
-    const original = "aaaa|aaaa"; await mount(page, "plain", original);
+test(`repeated replacements and plain clipboard apply one original-coordinate plan`, async ({ page }) => {
+    const original = "aaaa|aaaa"; await mount(page, original);
     await select(page, [{ anchor: 2, head: 1 }, { anchor: 7, head: 6 }], 1);
     const before = await snapshot(page); await input(page).pressSequentially("a"); await ready(page); await exact(page, original);
     let state = await snapshot(page); expect(state.source.revision).toBe(before.source.revision); expect(state.history).toEqual(before.history);
@@ -96,8 +92,8 @@ test(`plain repeated replacements and plain clipboard apply one original-coordin
     await page.evaluate(() => window.hostFixture.dispose());
 });
 
-test(`plain Unicode and word deletion merge overlapping targets into one undo transaction`, async ({ page }) => {
-    const original = "a😀b e\u0301c\r\nword word"; await mount(page, "plain", original);
+test(`Unicode and word deletion merge overlapping targets into one undo transaction`, async ({ page }) => {
+    const original = "a😀b e\u0301c\r\nword word"; await mount(page, original);
     const ranges = [2, 3, 7, 10].map(offset => ({ anchor: offset, head: offset })); ranges.push({ anchor: 19, head: 15 });
     await select(page, ranges, 3); const before = await snapshot(page);
     await input(page).press("Backspace"); await ready(page); await exact(page, "ab cword ");
@@ -120,8 +116,8 @@ test(`plain Unicode and word deletion merge overlapping targets into one undo tr
     await page.evaluate(() => window.hostFixture.dispose());
 });
 
-test(`plain multiple carets pair brackets and selected lines indent once`, async ({ page }) => {
-    const original = "a b\r\n    c d\r\n"; await mount(page, "plain", original);
+test(`multiple carets pair brackets and selected lines indent once`, async ({ page }) => {
+    const original = "a b\r\n    c d\r\n"; await mount(page, original);
     await select(page, [{ anchor: 1, head: 1 }, { anchor: 3, head: 3 }], 1);
     await input(page).press("("); await ready(page); await exact(page, "a() b()\r\n    c d\r\n");
     expect(coords((await snapshot(page)).bindings.views.find(v => v.id === "primary")!.selectionSet.ranges)).toEqual([{ anchor: 2, head: 2 }, { anchor: 6, head: 6 }]);

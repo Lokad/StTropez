@@ -1,4 +1,5 @@
-import { ready, test, expect } from "./fixtures.ts";
+import { snapshot, input as primary, button, waitForReview } from "../helpers/host-page.ts";
+import { test, expect } from "./fixtures.ts";
 import { chromium } from "@playwright/test";
 import { captureBrowserErrors } from "../helpers/browser-errors.ts";
 import type { Page, TestInfo } from "@playwright/test";
@@ -9,29 +10,22 @@ type ClipboardRecord = Readonly<{ type: string; trusted: boolean; prevented: boo
 declare global {
     interface Window { hostKeyboardClipboardAudit: Readonly<{ read(): readonly ClipboardRecord[]; stop(): void }> }
 }
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-const primary = (page: Page) => page.getByRole("textbox", { name: "Primary source", exact: true });
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const normalized = (text: string) => text.replace(/\r\n?|\n/g, "\n");
 const selections = (state: Awaited<ReturnType<typeof snapshot>>) => state.bindings.views.map(view => ({ id: view.id, selection: view.selection }));
 const sourceSelection = (state: Awaited<ReturnType<typeof snapshot>>, id: "primary" | "secondary") => state.bindings.views.find(view => view.id === id)!.selection;
-async function waitForReview(page: Page): Promise<void> {
-    await ready(page);
-    await page.waitForFunction(() => { const s = window.hostFixture.snapshot(); return window.hostFixture.settled && (s.bindings.activeViews === 2 && s.bindings.comparison !== null); });
-}
 async function exact(page: Page, text: string): Promise<void> { expect(await hostTextEquals(page, text)).toBe(true); }
 async function select(page: Page, from: number, to = from, id: "primary" | "secondary" = "primary"): Promise<void> {
     expect(await page.evaluate(({ from, to, id }) => { const fixture = window.hostFixture;
         return fixture.selectSource(id, fixture.snapshot().source.revision, { anchor: to, head: from });
-    }, { from, to, id })).toBe(true); await waitForReview(page);
+    }, { from, to, id })).toBe(true); await waitForReview(page, 2);
 }
 async function mount(page: Page, text: string): Promise<void> {
     await page.goto(`/hosts/plain/`);
     await page.evaluate(text => { const fixture = window.hostFixture, state = fixture.snapshot();
         fixture.editSource(state.source.revision, [{ from: 0, to: state.source.length, insert: text }]);
     }, text);
-    await button(page, "Open source review").click(); await waitForReview(page);
-    await button(page, "Use working baseline").click(); await waitForReview(page);
+    await button(page, "Open source review").click(); await waitForReview(page, 2);
+    await button(page, "Use working baseline").click(); await waitForReview(page, 2);
     await button(page, "Save source").click(); await expect.poll(async () => (await snapshot(page)).pendingSaves.length).toBe(1);
     await page.evaluate(() => {
         const listeners = new AbortController(), records: ClipboardRecord[] = [];
@@ -45,7 +39,7 @@ async function mount(page: Page, text: string): Promise<void> {
     });
 }
 async function copyToKnownControl(page: Page, selected: string): Promise<string> {
-    const before = await snapshot(page); await primary(page).press("Control+c"); await waitForReview(page); const after = await snapshot(page);
+    const before = await snapshot(page); await primary(page).press("Control+c"); await waitForReview(page, 2); const after = await snapshot(page);
     expect(after.source.revision).toBe(before.source.revision); expect(after.history).toEqual(before.history);
     expect(after.pendingSaves).toEqual(before.pendingSaves); expect(selections(after)).toEqual(selections(before));
     const sink = page.getByRole("textbox", { name: "Known clipboard probe", exact: true }); await sink.focus(); await sink.press("Control+v");
@@ -53,7 +47,7 @@ async function copyToKnownControl(page: Page, selected: string): Promise<string>
     expect(copied).toMatchObject({ type: "copy", trusted: true, label: "Primary source" });
     expect(pasted).toMatchObject({ type: "paste", trusted: true, label: "Known clipboard probe" });
     expect(normalized(pasted.text)).toBe(normalized(selected)); expect(await sink.inputValue()).toBe(normalized(pasted.text));
-    await primary(page).focus(); await waitForReview(page); expect(selections(await snapshot(page))).toEqual(selections(before)); return pasted.text;
+    await primary(page).focus(); await waitForReview(page, 2); expect(selections(await snapshot(page))).toEqual(selections(before)); return pasted.text;
 }
 async function dispose(page: Page, info: TestInfo): Promise<void> {
     const events = await page.evaluate(() => window.hostKeyboardClipboardAudit.read()); expect(events.every(event => event.trusted)).toBe(true);
@@ -124,7 +118,7 @@ test("Shift+Delete cuts a selection or caret line for the next Shift+Insert", as
         await dispose(page, info);
     });
 });
-test(`plain trusted HTML table paste converts the actual clipboard and keeps captured save and undo`, async ({ browserName, baseURL }, info) => {
+test(`trusted HTML table paste converts the actual clipboard and keeps captured save and undo`, async ({ browserName, baseURL }, info) => {
     test.skip(browserName !== "chromium", unverifiedBackend);
     await isolatedClipboard(baseURL, info, async page => {
         await mount(page, "source");
@@ -137,17 +131,17 @@ test(`plain trusted HTML table paste converts the actual clipboard and keeps cap
         await page.keyboard.press("Control+c"); await primary(page).focus(); await select(page, 0, 6);
         await primary(page).evaluate(node => node.addEventListener("paste", event => Object.assign(globalThis, { tableNativePaste: { htmlUnits: (event as ClipboardEvent).clipboardData?.getData("text/html").length ?? 0, trusted: event.isTrusted } }), { capture: true, once: true }));
         const before = await snapshot(page); await primary(page).press("Control+v");
-        await expect.poll(async () => (await snapshot(page)).bindings.tablePaste.status).toBe("applied"); await waitForReview(page);
+        await expect.poll(async () => (await snapshot(page)).bindings.tablePaste.status).toBe("applied"); await waitForReview(page, 2);
         await exact(page, '"city","value"\r\n"東京","A,""B"""');
         const audit = await page.evaluate(() => (globalThis as unknown as { tableNativePaste: { htmlUnits: number; trusted: boolean } }).tableNativePaste);
         expect(audit.trusted).toBe(true); expect(audit.htmlUnits).toBeGreaterThan(0);
         expect((await snapshot(page)).history.undoDepth).toBe(before.history.undoDepth + 1);
-        await page.evaluate(() => window.hostFixture.finishSave()); await waitForReview(page); expect((await snapshot(page)).source.dirty).toBe(true);
-        await page.getByRole("textbox", { name: "Secondary source", exact: true }).press("Control+z"); await waitForReview(page); await exact(page, "source"); expect((await snapshot(page)).source.dirty).toBe(false);
+        await page.evaluate(() => window.hostFixture.finishSave()); await waitForReview(page, 2); expect((await snapshot(page)).source.dirty).toBe(true);
+        await page.getByRole("textbox", { name: "Secondary source", exact: true }).press("Control+z"); await waitForReview(page, 2); await exact(page, "source"); expect((await snapshot(page)).source.dirty).toBe(false);
         await dispose(page, info);
     });
 });
-test(`plain trusted clipboard preserves selections, captured save and shared history`, async ({ browserName, baseURL }, info) => {
+test(`trusted clipboard preserves selections, captured save and shared history`, async ({ browserName, baseURL }, info) => {
     test.skip(browserName !== "chromium", unverifiedBackend);
     await isolatedClipboard(baseURL, info, async page => {
         const original = normal;
@@ -155,15 +149,15 @@ test(`plain trusted clipboard preserves selections, captured save and shared his
         await mount(page, original); await primary(page).focus(); await select(page, from, to); await select(page, 3, 3, "secondary");
         const captured = await snapshot(page); expect(sourceSelection(captured, "primary")).toMatchObject({ anchor: to, head: from });
         await copyToKnownControl(page, original.slice(from, to));
-        await primary(page).press("Control+x"); await waitForReview(page); const cut = original.slice(0, from) + original.slice(to), cutState = await snapshot(page);
+        await primary(page).press("Control+x"); await waitForReview(page, 2); const cut = original.slice(0, from) + original.slice(to), cutState = await snapshot(page);
         await exact(page, cut); expect(cutState.source.revision).toBe(captured.source.revision + 1); expect(cutState.history.undoDepth).toBe(captured.history.undoDepth + 1);
         expect(sourceSelection(cutState, "primary")).toMatchObject({ anchor: from, head: from });
         expect(sourceSelection(cutState, "secondary")).toEqual(sourceSelection(captured, "secondary")); expect(cutState.pendingSaves).toEqual(captured.pendingSaves);
         const peer = page.getByRole("textbox", { name: "Secondary source", exact: true });
-        await peer.focus(); await peer.press("Control+z"); await waitForReview(page); await exact(page, original);
-        await peer.press("Control+Shift+z"); await waitForReview(page); await exact(page, cut);
+        await peer.focus(); await peer.press("Control+z"); await waitForReview(page, 2); await exact(page, original);
+        await peer.press("Control+Shift+z"); await waitForReview(page, 2); await exact(page, cut);
         await primary(page).focus(); await select(page, from); await select(page, 3, 3, "secondary"); const beforePaste = await snapshot(page);
-        await primary(page).press("Control+v"); await waitForReview(page);
+        await primary(page).press("Control+v"); await waitForReview(page, 2);
         const events = await page.evaluate(() => window.hostKeyboardClipboardAudit.read()), paste = events.at(-1)!;
         expect(events.map(event => event.type)).toEqual(["copy", "paste", "cut", "paste"]);
         expect(paste).toMatchObject({ trusted: true, label: "Primary source", prevented: true });
@@ -175,23 +169,23 @@ test(`plain trusted clipboard preserves selections, captured save and shared his
         expect(afterPaste.history.undoDepth).toBe(cutState.history.undoDepth + 1);
         expect(sourceSelection(afterPaste, "primary")).toMatchObject({ anchor: from + inserted.length, head: from + inserted.length });
         expect(sourceSelection(afterPaste, "secondary")).toEqual(sourceSelection(beforePaste, "secondary")); expect(afterPaste.pendingSaves).toEqual(captured.pendingSaves);
-        await select(page, pasted.length); await primary(page).pressSequentially("q"); await waitForReview(page); await exact(page, pasted + "q");
+        await select(page, pasted.length); await primary(page).pressSequentially("q"); await waitForReview(page, 2); await exact(page, pasted + "q");
         expect((await snapshot(page)).pendingSaves).toEqual(captured.pendingSaves);
-        await page.evaluate(() => window.hostFixture.finishSave()); await expect.poll(async () => (await snapshot(page)).source.serverVersion).toBe("v1"); await waitForReview(page);
+        await page.evaluate(() => window.hostFixture.finishSave()); await expect.poll(async () => (await snapshot(page)).source.serverVersion).toBe("v1"); await waitForReview(page, 2);
         await exact(page, pasted + "q"); expect((await snapshot(page)).source.dirty).toBe(true);
         for (const [expected, clean] of [[pasted, pasted === original], [cut, false], [original, true]] as const) {
-            await primary(page).press("Control+z"); await waitForReview(page); await exact(page, expected); expect((await snapshot(page)).source.dirty).toBe(!clean);
+            await primary(page).press("Control+z"); await waitForReview(page, 2); await exact(page, expected); expect((await snapshot(page)).source.dirty).toBe(!clean);
         }
-        for (const expected of [cut, pasted, pasted + "q"]) { await primary(page).press("Control+Shift+z"); await waitForReview(page); await exact(page, expected); }
+        for (const expected of [cut, pasted, pasted + "q"]) { await primary(page).press("Control+Shift+z"); await waitForReview(page, 2); await exact(page, expected); }
         await dispose(page, info);
     });
 });
-test(`plain trusted read-only clipboard preserves source and history until permission returns`, async ({ browserName, baseURL }, info) => {
+test(`trusted read-only clipboard preserves source and history until permission returns`, async ({ browserName, baseURL }, info) => {
     test.skip(browserName !== "chromium", unverifiedBackend);
     await isolatedClipboard(baseURL, info, async page => {
         await mount(page, normal);
         // Exercise the read-only command before capturing the next save.
-        await page.evaluate(() => window.hostFixture.finishSave()); await expect.poll(async () => (await snapshot(page)).source.serverVersion).toBe("v1"); await waitForReview(page);
+        await page.evaluate(() => window.hostFixture.finishSave()); await expect.poll(async () => (await snapshot(page)).source.serverVersion).toBe("v1"); await waitForReview(page, 2);
         await page.evaluate(() => window.hostFixture.setSourceReadOnly(true));
         await expect(primary(page)).toHaveAttribute("readonly", ""); await primary(page).focus();
         const from = 6, to = normal.indexOf("const end"); await select(page, from, to); await select(page, 3, 3, "secondary");
@@ -202,21 +196,21 @@ test(`plain trusted read-only clipboard preserves source and history until permi
             await expect(notice, shortcut).toBeVisible();
             await primary(page).blur(); await expect(notice).toBeHidden(); await primary(page).focus();
         }
-        await primary(page).pressSequentially("q"); await waitForReview(page);
+        await primary(page).pressSequentially("q"); await waitForReview(page, 2);
         const after = await snapshot(page); await exact(page, normal);
         expect(after.source.revision).toBe(before.source.revision);
         expect(after.history).toEqual(before.history); expect(after.pendingSaves).toEqual(before.pendingSaves); expect(selections(after)).toEqual(selections(before));
-        await page.evaluate(() => window.hostFixture.setSourceReadOnly(false)); await expect(primary(page)).not.toHaveAttribute("readonly", ""); await primary(page).focus(); await waitForReview(page);
+        await page.evaluate(() => window.hostFixture.setSourceReadOnly(false)); await expect(primary(page)).not.toHaveAttribute("readonly", ""); await primary(page).focus(); await waitForReview(page, 2);
         expect(sourceSelection(await snapshot(page), "primary")).toEqual(sourceSelection(before, "primary"));
         await button(page, "Save source").click(); await expect.poll(async () => (await snapshot(page)).pendingSaves.length).toBe(1);
         const pending = (await snapshot(page)).pendingSaves; await primary(page).focus();
-        await primary(page).pressSequentially("q"); await waitForReview(page); const expected = normal.slice(0, from) + "q" + normal.slice(to);
+        await primary(page).pressSequentially("q"); await waitForReview(page, 2); const expected = normal.slice(0, from) + "q" + normal.slice(to);
         await exact(page, expected); const typed = await snapshot(page); expect(typed.source.revision).toBe(before.source.revision + 1);
         expect(sourceSelection(typed, "primary")).toMatchObject({ anchor: from + 1, head: from + 1 }); expect(typed.pendingSaves).toEqual(pending);
-        await page.evaluate(() => window.hostFixture.finishSave()); await expect.poll(async () => (await snapshot(page)).source.serverVersion).toBe("v2"); await waitForReview(page);
+        await page.evaluate(() => window.hostFixture.finishSave()); await expect.poll(async () => (await snapshot(page)).source.serverVersion).toBe("v2"); await waitForReview(page, 2);
         await exact(page, expected); expect((await snapshot(page)).source.dirty).toBe(true);
-        await primary(page).press("Control+z"); await waitForReview(page); await exact(page, normal); expect((await snapshot(page)).source.dirty).toBe(false);
-        await primary(page).press("Control+Shift+z"); await waitForReview(page); await exact(page, expected); expect((await snapshot(page)).source.dirty).toBe(true);
+        await primary(page).press("Control+z"); await waitForReview(page, 2); await exact(page, normal); expect((await snapshot(page)).source.dirty).toBe(false);
+        await primary(page).press("Control+Shift+z"); await waitForReview(page, 2); await exact(page, expected); expect((await snapshot(page)).source.dirty).toBe(true);
         await dispose(page, info);
     });
 });

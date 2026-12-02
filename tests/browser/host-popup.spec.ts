@@ -1,7 +1,7 @@
 import { isolatedTest as test, expect } from "./fixtures.ts";
 
 for (const feature of ["hover", "signature"] as const) {
-    test(`plain ${feature} preserves structured documentation and fits rendered content through remount`, async ({ page }) => {
+    test(`${feature} preserves structured documentation and fits rendered content through remount`, async ({ page }) => {
         const method = feature === "hover" ? "textDocument/hover" : "textDocument/signatureHelp";
         const documentation = { kind: "markdown", value: "**Provider documentation** with `code`.\n\n"
             + "A paragraph tall enough to require fitting after the provider reply.\n\n".repeat(12)

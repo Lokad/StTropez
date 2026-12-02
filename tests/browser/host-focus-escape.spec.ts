@@ -1,3 +1,4 @@
+import { snapshot, input as primary, button } from "../helpers/host-page.ts";
 import { ready, test, expect } from "./fixtures.ts";
 import type { Page, Locator } from "@playwright/test";
 import { hostTextEquals } from "../helpers/host-scene.mjs";
@@ -5,10 +6,7 @@ import { hostTextEquals } from "../helpers/host-scene.mjs";
 type FocusKey = Readonly<{ key: string; shift: boolean; trusted: boolean; prevented: boolean; tag: string | null; label: string | null }>;
 declare global { interface Window { hostFocusEscapeKeys: readonly FocusKey[] } }
 
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-const primary = (page: Page) => page.getByRole("textbox", { name: "Primary source", exact: true });
 const secondary = (page: Page) => page.getByRole("textbox", { name: "Secondary source", exact: true });
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const selections = (state: Awaited<ReturnType<typeof snapshot>>) => state.bindings.views.map(view => ({ id: view.id, selection: view.selection }));
 
 async function waitForViews(page: Page): Promise<void> {
@@ -70,7 +68,7 @@ test.afterEach(async ({ page }, info) => {
     expect(keys.length).toBeGreaterThan(0); expect(keys.every(key => key.trusted)).toBe(true);
 });
 
-for (const backward of [false, true]) test(`plain ${backward ? "backward" : "forward"} escape preserves keyboard-only save and review`, async ({ page }) => {
+for (const backward of [false, true]) test(`${backward ? "backward" : "forward"} escape preserves keyboard-only save and review`, async ({ page }) => {
             const original = "    const café = 1;\r\n    const sample = 2;";
             await mount(page, original);
             await activate(page, "Save source"); await expect.poll(async () => (await snapshot(page)).pendingSaves.length).toBe(1);
@@ -114,7 +112,7 @@ for (const backward of [false, true]) test(`plain ${backward ? "backward" : "for
             await dispose(page);
         });
 
-for (const backward of [false, true]) test(`plain read-only ${backward ? "backward" : "forward"} escape remains available before permission restoration`, async ({ page }) => {
+for (const backward of [false, true]) test(`read-only ${backward ? "backward" : "forward"} escape remains available before permission restoration`, async ({ page }) => {
     const original = "    const café = 1;\r\n    const sample = 2;";
     await mount(page, original); await activate(page, "Save source"); await activate(page, "Finish save");
     await expect.poll(async () => (await snapshot(page)).source.serverVersion).toBe("v1");

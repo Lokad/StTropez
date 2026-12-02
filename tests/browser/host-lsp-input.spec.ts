@@ -1,11 +1,9 @@
+import { snapshot, input, button, replaceSource } from "../helpers/host-page.ts";
 import { ready, isolatedTest as test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { holdLspReplies } from "../helpers/lsp-replies.ts";
 import { hostTextEquals } from "../helpers/host-scene.mjs";
 
-const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
-const input = (page: Page, name = "Primary source") => page.getByRole("textbox", { name, exact: true });
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const source = '// TODO\r\nconst catalogue = 1;\r\ncatalogue;\r\nimport "other-utils";\r\nconst color = "#abc";\r\nlookup("key", )', caret = source.lastIndexOf("catalogue") + 2;
 // Count explicit commands. Link scans share the discovery method; only routed requests carry the host's aliases.
 const methods = ["textDocument/definition", "textDocument/rename", "textDocument/codeAction", "textDocument/documentLink", "textDocument/colorPresentation", "textDocument/signatureHelp"];
@@ -28,7 +26,7 @@ async function select(page: Page, at: number): Promise<void> {
     await settled(page);
 }
 async function seed(page: Page, text: string, at: number): Promise<void> {
-    await page.evaluate(text => { const f = window.hostFixture, s = f.snapshot(); f.editSource(s.source.revision, [{ from: 0, to: s.source.length, insert: text }]); }, text);
+    await replaceSource(page, text);
     await select(page, at);
 }
 async function exact(page: Page, text: string): Promise<void> { expect(await hostTextEquals(page, text)).toBe(true); }
