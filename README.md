@@ -65,7 +65,6 @@ in Firefox and WebKit, and the built demo.
 | --- | --- |
 | `src/core/` | Headless text, edits, selections, history, resources and computation |
 | `src/protocol/` | Headless JSON-RPC/LSP sessions, synchronization and feature clients |
-| `src/kernels/` | Text algorithms, JSON-RPC, LSP sessions and diagnostic decoding |
 | `src/browser/` | Editor DOM, input, geometry, view controllers and browser adapters |
 | `examples/demo/` | TypeScript playground and its browser workers |
 | `examples/reference/` | Runnable host that edits, folds, searches and reviews a document |

@@ -1,6 +1,5 @@
 import { changeBinding } from "../../helpers/protocol-binding.ts";
-import { RpcError } from "../../../src/protocol/index.ts";
-import { JsonRpcConnection } from "../../../src/kernels/index.ts";
+import { JsonRpcConnection, RpcError } from "../../../src/protocol/index.ts";
 import { LspSession } from "../../../src/protocol/lsp-session.ts";
 import type { JsonValue } from "../../../src/protocol/index.ts";
 import { TextBuffer } from "../../../src/core/text-buffer.ts";

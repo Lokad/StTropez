@@ -1,7 +1,7 @@
 import type { DiscoveredFold, DocumentSnapshot, DocumentView, TextResourceOptions, Workspace, ComparisonBaseline } from "../src/index.ts";
 import { attachEditorLanguage, mountTextComparison, type EditorLanguageOptions, type TextEditor, type TextViewport } from "../src/browser/index.ts";
-import type { JsonValue, LspWorkspace, LspDocument, LspWorkspaceScope } from "../src/protocol/index.ts";
-import type { JsonRpcConnection, LspSession } from "../src/kernels/index.ts";
+import type { JsonRpcConnection, JsonValue, LspWorkspace, LspDocument, LspWorkspaceScope } from "../src/protocol/index.ts";
+import type { LspSession } from "../src/protocol/lsp-session.ts";
 
 export function providerOptions(group: string | undefined, version: string | undefined) {
     const fold: DiscoveredFold = { from: 0, to: 8, group };

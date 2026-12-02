@@ -35,7 +35,6 @@ TypeScript and the bundler matching aliases.
 export * as model from "sttropez";
 export * as browser from "sttropez/browser";
 export * as protocol from "sttropez/protocol";
-export * as kernels from "sttropez/kernels";
 ```
 
 Serve or bundle the matching stylesheet.
@@ -58,7 +57,6 @@ Staged assets have the restored `assets/` layout.
 | `sttropez` | `index.js` | `core` |
 | `sttropez/browser` | `browser/index.js` | `browser` |
 | `sttropez/protocol` | `protocol/index.js` | `protocol` |
-| `sttropez/kernels` | `kernels/index.js` | `kernels` |
 | `sttropez/editor.css` | `editor.css` | `css` |
 | `sttropez/regex-worker.js` | `browser/regex-worker.js` | `regexWorker` |
 

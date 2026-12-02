@@ -75,7 +75,7 @@ through every document edit. [Document views](workspace.md#document-views)
 
 ### Conservative change spans and diagnostics
 
-Use `bufferDifference(before, after)` from `sttropez/kernels` to find storage shared at both ends.
+Use `bufferDifference(before, after)` from `sttropez` to find storage shared at both ends.
 Replace `[from, to)` with `after.chunks(insertFrom, insertTo)` to reconstruct the newer buffer.
 Separately stored equal text can yield a whole-document replacement.
 

@@ -59,8 +59,7 @@ the responses your test needs on the server. Use `queueMicrotask` for ordered de
 your test advances explicitly. The scheduler takes `(delayMs, callback)` and returns a cancellation function. Advertise open/close and incremental changes so the client can open the document before hover. Disposing either endpoint closes both.
 
 ```ts
-import { createRpcTransportPair, type RpcScheduler } from "sttropez/protocol";
-import { JsonRpcConnection } from "sttropez/kernels";
+import { JsonRpcConnection, createRpcTransportPair, type RpcScheduler } from "sttropez/protocol";
 
 export function localProvider(schedule: RpcScheduler) {
     const { client, server } = createRpcTransportPair(queueMicrotask);

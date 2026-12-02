@@ -78,7 +78,7 @@ test("documentation compiler rejects private imports and reports invalid public 
         "```js file=app.js", "count.toUpperCase();", "```"
     ].join("\n"));
     const result = await compileDocumentation([...tutorial, { path, line: 8, language: "ts",
-        code: 'import { bufferDifference } from "sttropez/kernels";\nexport const broken = bufferDifference("not a buffer", "query");' }]);
+        code: 'import { bufferDifference } from "sttropez";\nexport const broken = bufferDifference("not a buffer", "query");' }]);
     assert.equal(result.success, false);
     assert.match(result.output, /docs\/broken-example\.md\(9,\d+\): error TS2345/);
     assert.match(result.output, /TextBuffer/);
@@ -91,8 +91,8 @@ test("the handbook provider opens a document and serves hover and completion", a
     const markdown = await readFile(new URL("../../" + path, import.meta.url), "utf8");
     const example = documentationExamples(path, markdown).find(block => block.code.includes("function localProvider("));
     assert.ok(example);
-    const module = stripTypeScriptTypes(example.code).replace(/"sttropez\/(protocol|kernels)"/g,
-        (_, entry: string) => JSON.stringify(new URL(`../../src/${entry}/index.ts`, import.meta.url).href));
+    const module = stripTypeScriptTypes(example.code).replaceAll('"sttropez/protocol"',
+        JSON.stringify(new URL("../../src/protocol/index.ts", import.meta.url).href));
     const { localProvider } = await import("data:text/javascript," + encodeURIComponent(module)) as {
         localProvider(schedule: RpcScheduler): { transport: RpcTransport; dispose(): void }
     };

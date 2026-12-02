@@ -10,9 +10,6 @@ flowchart TD
     Host[Host application] --> Browser[src/browser]
     Host --> Protocol[src/protocol]
     Host --> Core[src/core]
-    Host --> Kernels[src/kernels]
-    Kernels --> Protocol
-    Kernels --> Core
     Browser --> Protocol
     Browser --> Core
     Protocol --> Core
@@ -58,7 +55,6 @@ export function startAnalysis(
 | --- | --- | --- |
 | Core | Text, positions, documents, transactions and history | Core |
 | Protocol | JSON-RPC/LSP, sync and regex-worker messages | Core, injected transport and scheduler |
-| Kernels | Standalone algorithms and protocol clients | Core and protocol exports |
 | Browser | DOM, input, rendering, controls and transports | Library modules and browser APIs |
 | Host | Application UI, services and storage | Public entries and host dependencies |
 

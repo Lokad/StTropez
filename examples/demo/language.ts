@@ -1,8 +1,12 @@
 import type { DocumentLanguage, Observable, Workspace } from "../../src/index.ts";
 import { BrowserLspWorkspace } from "../../src/browser/index.ts";
-import { ProtocolDecodeError, createLspFoldingClient, lspRangeOffsets } from "../../src/protocol/index.ts";
+import {
+    ProtocolDecodeError,
+    decodeLspDiagnostics,
+    createLspFoldingClient,
+    lspRangeOffsets
+} from "../../src/protocol/index.ts";
 import type { LspFoldingClient, LspWorkspace } from "../../src/protocol/index.ts";
-import { decodeLspDiagnostics } from "../../src/kernels/index.ts";
 import type { LspWorkspaceScope, LspScopeAccess, LspTargetResolver } from "../../src/protocol/index.ts";
 import { HostCell } from "../shared/observable.ts";
 import type { DemoFile } from "./project.ts";

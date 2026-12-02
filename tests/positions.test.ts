@@ -4,9 +4,8 @@ import { documentChange } from "../src/core/document-change.ts";
 import { documentViewMapping } from "../src/core/selections.ts";
 import assert from "node:assert/strict";
 import { convertLineEndings } from "../src/core/newlines.ts";
-import { anchoredRange, TextBuffer } from "../src/index.ts";
+import { composePositionMaps, anchoredRange, TextBuffer } from "../src/index.ts";
 import { applyTextEdits } from "../src/core/changes.ts";
-import { composePositionMaps } from "../src/kernels/index.ts";
 import type { Affinity, AnchoredRange, PositionMapping, TextEdit } from "../src/index.ts";
 import { nextSeed, corpus } from "./fixtures/workloads.ts";
 

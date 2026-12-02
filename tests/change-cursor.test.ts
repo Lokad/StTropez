@@ -2,8 +2,7 @@ import { bufferReads } from "./buffer-reads.ts";
 import test from "node:test";
 import { nextSeed } from "./fixtures/workloads.ts";
 import assert from "node:assert/strict";
-import { TextBuffer } from "../src/index.ts";
-import { bufferDifference } from "../src/kernels/index.ts";
+import { TextBuffer, bufferDifference } from "../src/index.ts";
 test("shared-edge planning isolates a small edit between shared ranges and handles version-only undo", () => {
     const before = TextBuffer.from("const value = 1;\r\n".repeat(10_000)), after = before.replace(123456, 123456, "😀\r\n");
     assert.deepEqual(bufferDifference(before, after), { from: 123456, to: 123456, insertFrom: 123456, insertTo: 123460 });

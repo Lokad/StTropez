@@ -2,9 +2,10 @@ export type { EditReason } from "./core/workspace.ts";
 export type { Outcome } from "./core/outcome.ts";
 export { textDifference } from "./core/changes.ts";
 export type { TextEdit } from "./core/changes.ts";
-export { anchoredRange } from "./core/positions.ts";
+export { anchoredRange, composePositionMaps } from "./core/positions.ts";
 export type { Affinity, AnchoredRange, MappedPosition, PositionMapper, PositionMapping } from "./core/positions.ts";
 export { TextBuffer } from "./core/text-buffer.ts";
+export { bufferDifference } from "./core/buffer-change.ts";
 export type { BufferChangeSpan } from "./core/buffer-change.ts";
 export type { BufferChange, BufferLine, BufferPosition, BufferRetention } from "./core/text-buffer.ts";
 

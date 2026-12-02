@@ -73,8 +73,9 @@ export interface TextEditorEdit {
     readonly adjustNewlines?: boolean;
 }
 export type TextEditorEditTransform = (edit: TextEditorEdit) => Readonly<{ edits: readonly TextEdit[]; selectionSet: SelectionSet; complete?: (applied: boolean) => void }> | undefined;
+type EditorInput = "idle" | "composing" | "host-insertion";
 export interface TextEditorActivity {
-    readonly input: "idle" | "composing" | "host-insertion";
+    readonly input: EditorInput;
     readonly pendingDragScroll: boolean;
 }
 /** Input-handler measurements and activity captured when diagnostics are read. */
@@ -92,7 +93,7 @@ export interface TextEditorSnapshot {
     readonly focused: boolean;
     /** The input is unavailable after the pane closes or loses its view. */
     readonly disabled: boolean;
-    readonly input: TextEditorActivity["input"];
+    readonly input: EditorInput;
     readonly readOnlyReason: "read-only" | null;
 }
 export type TextEditorCommand = EditingCommand | ViewCommand | DeletionCommand | "undo" | "redo";
@@ -309,7 +310,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     const notifications = workspace.createNotificationScope();
     const editorState = new Store<TextEditorSnapshot>(Object.freeze({ focused: false, disabled: false, input: "idle", readOnlyReason: null }), notifications);
 
-    const inputState = (): TextEditorActivity["input"] => composing ? "composing" : hostInsertion ? "host-insertion" : "idle";
+    const inputState = (): EditorInput => composing ? "composing" : hostInsertion ? "host-insertion" : "idle";
     function publishState(): void {
         const prior = editorState.get(), focused = !disposed && isFocused(input), disabled = disposed || input.disabled;
         const reason = readOnlyReason ?? null, state = inputState();

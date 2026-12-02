@@ -8,6 +8,6 @@
     "emitDeclarationOnly": true,
     "tsBuildInfoFile": "artifacts/types/protocol.tsbuildinfo"
   },
-  "include": ["src/protocol/**/*.ts", "src/kernels/**/*.ts"],
+  "include": ["src/protocol/**/*.ts"],
   "references": [{ "path": "./tsconfig.core.json" }]
 }

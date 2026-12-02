@@ -18,6 +18,7 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`BracketMatchResult`](../src/core/bracket-matching.ts) | interface |  |
 | [`BufferChange`](../src/core/text-buffer.ts) | interface |  |
 | [`BufferChangeSpan`](../src/core/buffer-change.ts) | interface |  |
+| [`bufferDifference`](../src/core/buffer-change.ts) | function | Return a replacement span after skipping storage shared by the two versions. |
 | [`BufferLine`](../src/core/text-buffer.ts) | interface |  |
 | [`BufferPosition`](../src/core/text-buffer.ts) | interface |  |
 | [`BufferRetention`](../src/core/text-buffer.ts) | interface |  |
@@ -33,6 +34,7 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`ComparisonController`](../src/core/comparison.ts) | interface |  |
 | [`ComparisonHunk`](../src/core/comparison.ts) | interface | Exact hunk from one comparison run. |
 | [`ComparisonSnapshot`](../src/core/comparison.ts) | interface |  |
+| [`composePositionMaps`](../src/core/positions.ts) | function | Known maps compile sequential semantics; opaque host mappings retain their own ordered pipeline. |
 | [`DiffHunk`](../src/core/diff.ts) | interface |  |
 | [`DiffProgress`](../src/core/diff.ts) | interface |  |
 | [`DiffRange`](../src/core/diff.ts) | interface |  |
@@ -282,8 +284,10 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 | [`CancelSignal`](../src/protocol/lsp-scope-requests.ts) | interface | Minimal abort-event contract shared by browser and headless hosts. |
 | [`createLspFoldingClient`](../src/protocol/lsp-folding.ts) | function |  |
 | [`createRpcTransportPair`](../src/protocol/json-rpc.ts) | function | In-memory client and server endpoints for scripting a provider with a host-controlled delivery queue. |
+| [`decodeLspDiagnostics`](../src/protocol/lsp-features.ts) | function | Place valid wire ranges against this explicit snapshot without inventing a provider version. |
 | [`DocumentationContent`](../src/core/documentation.ts) | type |  |
 | [`DocumentationPart`](../src/core/documentation.ts) | type | Provider/host content retains its format; literal text is never inferred to be Markdown. |
+| [`JsonRpcConnection`](../src/protocol/json-rpc.ts) | class | Bidirectional JSON-RPC 2.0 over an ordered, message-delimited host transport. |
 | [`JsonValue`](../src/protocol/wire.ts) | type |  |
 | [`LspApplyEdit`](../src/protocol/lsp-features.ts) | interface |  |
 | [`LspApplyEditResult`](../src/protocol/lsp-features.ts) | interface |  |
@@ -354,16 +358,3 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 | [`RpcRequestContext`](../src/protocol/json-rpc.ts) | interface |  |
 | [`RpcScheduler`](../src/protocol/json-rpc.ts) | type | Hosts supply scheduling; this module imports no platform, networking or storage APIs. |
 | [`RpcTransport`](../src/protocol/json-rpc.ts) | interface |  |
-
-## `sttropez/kernels`
-
-Declarations start at `kernels/index.d.ts` in the assets directory.
-
-| Export | Kind | Purpose |
-| --- | --- | --- |
-| [`bufferDifference`](../src/core/buffer-change.ts) | function | Return a replacement span after skipping storage shared by the two versions. |
-| [`composePositionMaps`](../src/core/positions.ts) | function | Known maps compile sequential semantics; opaque host mappings retain their own ordered pipeline. |
-| [`decodeLspDiagnostics`](../src/protocol/lsp-features.ts) | function | Place valid wire ranges against this explicit snapshot without inventing a provider version. |
-| [`JsonRpcConnection`](../src/protocol/json-rpc.ts) | class | Bidirectional JSON-RPC 2.0 over an ordered, message-delimited host transport. |
-| [`LspSession`](../src/protocol/lsp-session.ts) | type | Host-driven LSP 3.17 session. |
-| [`Outcome`](../src/core/outcome.ts) | type | Result of a command or request against a captured workspace or view. |
