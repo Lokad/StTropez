@@ -23,8 +23,10 @@ export function detachWithEditor(editor: TextEditor, signal: AbortSignal, detach
 
 /** Register commands for one host attachment. Either owner can release the shortcuts. */
 export function scopedCommands(editor: TextEditor, signal: AbortSignal) {
-    return (command: Parameters<TextEditor["commands"]["register"]>[0],
-        options?: Parameters<TextEditor["commands"]["register"]>[1]): void => {
+    return (
+        command: Parameters<TextEditor["commands"]["register"]>[0],
+        options?: Parameters<TextEditor["commands"]["register"]>[1]
+    ): void => {
         editor.commands.register(command, { ...options, signal });
     };
 }

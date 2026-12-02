@@ -10,13 +10,25 @@ type FindTestPane = Pick<TextEditor, "focus" | "onEditIntent" | "getSnapshot"> &
     viewport: Pick<TextEditor["viewport"], "revealRange">;
 };
 
-export function findPane(view: DocumentView, options: { now?: () => number; focus?: () => void;
-    input?: () => TextEditorActivity["input"]; readOnly?: boolean; reveal?: () => void } = {}) {
+export function findPane(
+    view: DocumentView,
+    options: {
+        now?: () => number;
+        focus?: () => void;
+        input?: () => TextEditorActivity["input"];
+        readOnly?: boolean;
+        reveal?: () => void;
+    } = {}
+) {
     const { timers: tasks, window } = editorClock(options.now);
     const owner = Object.assign(new EventTarget(), { defaultView: window });
-    const editor = { view, element: { ownerDocument: owner }, ...editorState({ readOnly: options.readOnly ?? false }),
-        activity: () => ({ input: options.input?.() ?? "idle" }), viewport: { revealRange: options.reveal ?? (() => {}) },
-        focus: options.focus ?? (() => {}),
+    const editor = {
+        view,
+        element: { ownerDocument: owner },
+        ...editorState({ readOnly: options.readOnly ?? false }),
+        activity: () => ({ input: options.input?.() ?? "idle" }),
+        viewport: { revealRange: options.reveal ?? (() => {}) },
+        focus: options.focus ?? (() => {})
     } satisfies FindTestPane;
     const step = () => {
         const first = tasks.entries().next().value;
@@ -39,15 +51,36 @@ export function findController(workspace: Workspace, pane: FindTestPane, options
     const owner = pane.element.ownerDocument;
     const window = Object.assign(new EventTarget(), owner.defaultView);
     const element = Object.assign(new EventTarget(), {
-        currentCSSZoom: 1, clientHeight: 0, clientWidth: 0, clientLeft: 0, clientTop: 0, scrollLeft: 0, scrollTop: 0,
-        getBoundingClientRect: () => ({ top: 0, left: 0 }), getRootNode: () => owner, querySelectorAll: () => [],
-        ownerDocument: Object.assign(owner, { defaultView: window }),
+        currentCSSZoom: 1,
+        clientHeight: 0,
+        clientWidth: 0,
+        clientLeft: 0,
+        clientTop: 0,
+        scrollLeft: 0,
+        scrollTop: 0,
+        getBoundingClientRect: () => ({ top: 0, left: 0 }),
+        getRootNode: () => owner,
+        querySelectorAll: () => [],
+        ownerDocument: Object.assign(owner, { defaultView: window })
     });
-    const viewport = { ...pane.viewport, element, flush() {}, settings: () => ({}), getSnapshot: () => ({ gutterWidth: 0 }) };
+    const viewport = {
+        ...pane.viewport,
+        element,
+        flush() {},
+        settings: () => ({}),
+        getSnapshot: () => ({ gutterWidth: 0 })
+    };
     const decorations = { addProvider: () => ({ invalidate() {}, dispose() {} }) };
-    return createFindController(editorDouble({
-        ...pane, workspace, element: element as unknown as HTMLDivElement, viewport: viewport as unknown as TextEditor["viewport"],
-        decorations: decorations as unknown as TextEditor["decorations"], signal: new AbortController().signal,
-        activity: () => ({ ...pane.activity(), pendingDragScroll: false }),
-    }), options);
+    return createFindController(
+        editorDouble({
+            ...pane,
+            workspace,
+            element: element as unknown as HTMLDivElement,
+            viewport: viewport as unknown as TextEditor["viewport"],
+            decorations: decorations as unknown as TextEditor["decorations"],
+            signal: new AbortController().signal,
+            activity: () => ({ ...pane.activity(), pendingDragScroll: false })
+        }),
+        options
+    );
 }

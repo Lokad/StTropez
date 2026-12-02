@@ -1,7 +1,14 @@
 import { regexMatches, regexReplacement } from "../core/regex-search.ts";
 import { splitsSurrogatePair } from "../core/utf16.ts";
 import { invalidRange, isPositiveInteger } from "../core/bounds.ts";
-import { regexErrorLimit, regexIdentity, regexOptions, regexOutputLimit, regexProtocolVersion, regexQuery } from "./regex.ts";
+import {
+    regexErrorLimit,
+    regexIdentity,
+    regexOptions,
+    regexOutputLimit,
+    regexProtocolVersion,
+    regexQuery
+} from "./regex.ts";
 import type { RegexReply, RegexRequest, RegexResult } from "./regex.ts";
 
 function run(request: RegexRequest, text: string): RegexResult {
@@ -10,8 +17,10 @@ function run(request: RegexRequest, text: string): RegexResult {
     const limit = regexOutputLimit(text.length, request);
     const parts: string[] = [];
     let inserted = 0;
-    const matches = range && splitsSurrogatePair(text, range.from) ? []
-        : regexMatches(text, pattern, matchCase, wholeWord, range?.from);
+    const matches =
+        range && splitsSurrogatePair(text, range.from)
+            ? []
+            : regexMatches(text, pattern, matchCase, wholeWord, range?.from);
     for (const match of matches) {
         const from = match.index;
         const to = from + match[0].length;
@@ -26,7 +35,8 @@ function run(request: RegexRequest, text: string): RegexResult {
         if (range) break;
     }
     const result = Uint32Array.from(offsets);
-    return replacement === undefined ? { operation: "regex-matches", offsets: result }
+    return replacement === undefined
+        ? { operation: "regex-matches", offsets: result }
         : { operation: "regex-edits", offsets: result, insertions: parts.join("") };
 }
 
@@ -53,14 +63,24 @@ export class RegexSession {
             return { id, revision, version, ...run(request, source.text) };
         } catch (cause) {
             this.source = undefined;
-            let message = cause instanceof RangeError ? cause.message : "Regex search failed; editing remains available.";
+            let message =
+                cause instanceof RangeError ? cause.message : "Regex search failed; editing remains available.";
             const invalidPattern = cause instanceof SyntaxError;
             if (invalidPattern) {
                 // Engines can repeat the whole pattern before the syntax error.
-                const detail = cause.message.replace(/^Invalid regular expression:\s*(?:\/[\s\S]*\/[a-z]+:\s*)?/i, "").trim();
+                const detail = cause.message
+                    .replace(/^Invalid regular expression:\s*(?:\/[\s\S]*\/[a-z]+:\s*)?/i, "")
+                    .trim();
                 message = detail ? "Invalid regular expression: " + detail : "Invalid regular expression.";
             }
-            return { id, revision, version, operation: "regex-error", invalidPattern, message: message.slice(0, regexErrorLimit) };
+            return {
+                id,
+                revision,
+                version,
+                operation: "regex-error",
+                invalidPattern,
+                message: message.slice(0, regexErrorLimit)
+            };
         }
     }
 }

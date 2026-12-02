@@ -10,17 +10,35 @@ export type FormSnapshot<T> = Readonly<{
     serverVersion: string | null;
     saveStatus: "idle" | "saving" | "failed" | "conflict";
 }>;
-type Capture<T> = Readonly<{ resourceId: FormId; revision: number; value: Immutable<T>; expectedServerVersion: string | null }>;
+type Capture<T> = Readonly<{
+    resourceId: FormId;
+    revision: number;
+    value: Immutable<T>;
+    expectedServerVersion: string | null;
+}>;
 type Reviewed = Readonly<{ version: string }>;
 type State<T> = Readonly<{ conflict: Readonly<{ version: string; value: Immutable<T> | null }> | null }>;
 export type FormSavePresentation<T> = Readonly<{
-    title: string; noun: string; resource: FormSnapshot<T>; status: string; validation: string | null;
-    preview: string | null; canSave: boolean; canReview: boolean; canSaveReviewed: boolean;
-    capture: Capture<T> | null; review: Reviewed | null; disposed: boolean;
+    title: string;
+    noun: string;
+    resource: FormSnapshot<T>;
+    status: string;
+    validation: string | null;
+    preview: string | null;
+    canSave: boolean;
+    canReview: boolean;
+    canSaveReviewed: boolean;
+    capture: Capture<T> | null;
+    review: Reviewed | null;
+    disposed: boolean;
 }>;
 export type FormPolicy<T> = Readonly<{
-    title: string; noun: string; prefix: FormId; validate: (value: Immutable<T>) => string | null;
-    canonical: (value: Immutable<T>) => Immutable<T>; external: (value: Immutable<T>, text?: string) => Immutable<T>;
+    title: string;
+    noun: string;
+    prefix: FormId;
+    validate: (value: Immutable<T>) => string | null;
+    canonical: (value: Immutable<T>) => Immutable<T>;
+    external: (value: Immutable<T>, text?: string) => Immutable<T>;
 }>;
 
 /** These forms belong to the fixture. Their pending callbacks capture one immutable submission. */
@@ -50,7 +68,11 @@ export class FormSave<T extends SnapshotValue> {
         this.onError = onError;
         this.baseline = this.remote = snapshotValue(initial);
         this.data = new HostCell<FormSnapshot<T>>({
-            value: this.baseline, revision: 0, dirty: false, serverVersion: null, saveStatus: "idle",
+            value: this.baseline,
+            revision: 0,
+            dirty: false,
+            serverVersion: null,
+            saveStatus: "idle"
         });
         this.values = this.data.observable;
         this.notices = new HostCell(this.describe());
@@ -62,13 +84,21 @@ export class FormSave<T extends SnapshotValue> {
         const available = !this.disposed && !this.request && validation === null;
         const text = this.conflict?.value && JSON.stringify(this.conflict.value, null, 2);
         return {
-            title: this.title, noun: this.policy.noun, resource, validation, disposed: this.disposed,
+            title: this.title,
+            noun: this.policy.noun,
+            resource,
+            validation,
+            disposed: this.disposed,
             status: `${this.title} ${resource.dirty ? "Unsaved" : "Saved"} · Save status: ${resource.saveStatus} · ${validation ?? this.message}`,
-            preview: text ? text.slice(0, 4096) + (text.length > 4096 ? "\n… Preview limited to 4,096 characters; full server value retained." : "") : null,
+            preview: text
+                ? text.slice(0, 4096) +
+                  (text.length > 4096 ? "\n… Preview limited to 4,096 characters; full server value retained." : "")
+                : null,
             canSave: available && !this.conflict && (resource.dirty || resource.saveStatus === "failed"),
             canReview: !this.disposed && !this.request && !!this.conflict,
             canSaveReviewed: available && !!this.reviewed,
-            capture: this.request, review: this.reviewed,
+            capture: this.request,
+            review: this.reviewed
         };
     }
     private publish(message: string, patch?: Partial<FormSnapshot<T>>) {
@@ -80,13 +110,22 @@ export class FormSave<T extends SnapshotValue> {
         if (this.disposed) return;
         const current = this.data.get();
         const next = snapshotValue(value);
-        if (!equalValue(current.value, next)) this.publish(this.message, {
-            value: next, revision: current.revision + 1, dirty: !equalValue(next, this.baseline),
-        });
+        if (!equalValue(current.value, next))
+            this.publish(this.message, {
+                value: next,
+                revision: current.revision + 1,
+                dirty: !equalValue(next, this.baseline)
+            });
     }
-    validation() { return this.presentation.getSnapshot().validation; }
-    canSave() { return this.presentation.getSnapshot().canSave; }
-    canSaveReviewed() { return this.presentation.getSnapshot().canSaveReviewed; }
+    validation() {
+        return this.presentation.getSnapshot().validation;
+    }
+    canSave() {
+        return this.presentation.getSnapshot().canSave;
+    }
+    canSaveReviewed() {
+        return this.presentation.getSnapshot().canSaveReviewed;
+    }
     private submit(version: string | null) {
         const { revision, value } = this.data.get();
         this.request = Object.freeze({ resourceId: this.id, revision, value, expectedServerVersion: version });
@@ -100,7 +139,9 @@ export class FormSave<T extends SnapshotValue> {
         this.request = this.reviewed = null;
         if (expected.expectedServerVersion !== this.remoteVersion) {
             this.conflict = { version: this.remoteVersion!, value: null };
-            this.publish(`${this.title} save conflicted. Review the remote ${this.policy.noun}.`, { saveStatus: "conflict" });
+            this.publish(`${this.title} save conflicted. Review the remote ${this.policy.noun}.`, {
+                saveStatus: "conflict"
+            });
             return;
         }
         this.baseline = this.remote = this.policy.canonical(expected.value);
@@ -109,14 +150,19 @@ export class FormSave<T extends SnapshotValue> {
         const current = this.data.get();
         const value = current.revision === expected.revision ? this.baseline : current.value;
         this.publish(`Captured ${this.policy.noun} saved. Later edits are retained.`, {
-            value, revision: current.revision + Number(!equalValue(value, current.value)),
-            saveStatus: "idle", serverVersion: this.remoteVersion, dirty: !equalValue(value, this.baseline),
+            value,
+            revision: current.revision + Number(!equalValue(value, current.value)),
+            saveStatus: "idle",
+            serverVersion: this.remoteVersion,
+            dirty: !equalValue(value, this.baseline)
         });
     };
     readonly fail = (expected = this.request) => {
         if (!expected || expected !== this.request) return;
         this.request = null;
-        this.publish(`${this.title} save failed. Current values are retained; retry when ready.`, { saveStatus: "failed" });
+        this.publish(`${this.title} save failed. Current values are retained; retry when ready.`, {
+            saveStatus: "failed"
+        });
         this.onError(new Error(this.message));
     };
     readonly externalWrite = (text?: string) => {
@@ -129,16 +175,26 @@ export class FormSave<T extends SnapshotValue> {
         if (!this.describe().canReview || this.remoteVersion === null) return;
         this.reviewed = Object.freeze({ version: this.remoteVersion });
         this.conflict = { version: this.remoteVersion, value: this.remote };
-        this.publish(`Remote ${this.policy.noun} captured. Correct local fields, then save the reviewed ${this.policy.noun}.`);
+        this.publish(
+            `Remote ${this.policy.noun} captured. Correct local fields, then save the reviewed ${this.policy.noun}.`
+        );
     };
     readonly saveReviewed = (expected = this.reviewed) => {
         if (expected && expected === this.reviewed && this.canSaveReviewed()) this.submit(expected.version);
     };
-    capture() { return this.request; }
+    capture() {
+        return this.request;
+    }
     debug() {
-        return { pending: !!this.request, request: this.request, conflictVersion: this.conflict?.version ?? null,
-            reviewedVersion: this.reviewed?.version ?? null, reviewReady: this.canSaveReviewed(),
-            subscriptions: this.notices.count() + this.data.count(), disposed: this.disposed };
+        return {
+            pending: !!this.request,
+            request: this.request,
+            conflictVersion: this.conflict?.version ?? null,
+            reviewedVersion: this.reviewed?.version ?? null,
+            reviewReady: this.canSaveReviewed(),
+            subscriptions: this.notices.count() + this.data.count(),
+            disposed: this.disposed
+        };
     }
     dispose() {
         if (this.disposed) return;

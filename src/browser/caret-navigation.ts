@@ -7,15 +7,25 @@ export type VisualColumns = Readonly<{ head: number | undefined; anchor?: number
 
 export function moved(range: Selection, offset: number, extend: boolean, affinity: Affinity = "after"): Selection {
     return {
-        anchor: extend ? range.anchor : offset, head: offset,
-        anchorAffinity: extend ? range.anchorAffinity ?? "after" : affinity, headAffinity: affinity,
+        anchor: extend ? range.anchor : offset,
+        head: offset,
+        anchorAffinity: extend ? (range.anchorAffinity ?? "after") : affinity,
+        headAffinity: affinity
     };
 }
 
 /** Compute one command’s destinations against its captured layout. The editor owns the commit. */
-export function createVerticalMovement(navigation: MountedViewport["navigation"], state: ViewportSnapshot,
-    buffer: TextBuffer, set: SelectionSet, direction: -1 | 1, page: boolean, extend: boolean, add: boolean,
-    prior: readonly (VisualColumns | undefined)[] | undefined) {
+export function createVerticalMovement(
+    navigation: MountedViewport["navigation"],
+    state: ViewportSnapshot,
+    buffer: TextBuffer,
+    set: SelectionSet,
+    direction: -1 | 1,
+    page: boolean,
+    extend: boolean,
+    add: boolean,
+    prior: readonly (VisualColumns | undefined)[] | undefined
+) {
     const columns: (VisualColumns | undefined)[] = [];
     const count = page && state.lineHeight > 0 ? Math.max(1, Math.floor(state.height / state.lineHeight) - 1) : 1;
     const cells = navigation.cellRows();
@@ -31,7 +41,8 @@ export function createVerticalMovement(navigation: MountedViewport["navigation"]
         const at = columns.length;
         const line = buffer.lineAt(range.head);
         const next = navigation.navigationLine(line, direction, count, page);
-        if (at === set.primary) pageDelta = (navigation.visualRowAt(next) - navigation.visualRowAt(line)) * state.lineHeight;
+        if (at === set.primary)
+            pageDelta = (navigation.visualRowAt(next) - navigation.visualRowAt(line)) * state.lineHeight;
         if (next === line) {
             columns.push(prior?.[at]);
             return add ? range : moved(range, direction < 0 ? 0 : buffer.length, extend);
@@ -44,11 +55,17 @@ export function createVerticalMovement(navigation: MountedViewport["navigation"]
             const anchorLine = buffer.lineAt(range.anchor);
             const targetLine = navigation.navigationLine(anchorLine, direction, count, page);
             const anchor = previous?.anchor ?? columnAt(anchorLine, range.anchor, range.anchorAffinity);
-            const anchorHit = anchor !== undefined && targetLine !== anchorLine ? caretAt(targetLine, anchor) : undefined;
+            const anchorHit =
+                anchor !== undefined && targetLine !== anchorLine ? caretAt(targetLine, anchor) : undefined;
             columns.push({ head: column, anchor });
-            return hit && anchorHit ? {
-                head: hit.offset, headAffinity: hit.affinity, anchor: anchorHit.offset, anchorAffinity: anchorHit.affinity,
-            } : range;
+            return hit && anchorHit
+                ? {
+                      head: hit.offset,
+                      headAffinity: hit.affinity,
+                      anchor: anchorHit.offset,
+                      anchorAffinity: anchorHit.affinity
+                  }
+                : range;
         }
         columns.push({ head: column });
         return hit ? moved(range, hit.offset, extend, hit.affinity) : range;

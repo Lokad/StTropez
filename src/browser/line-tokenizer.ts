@@ -35,7 +35,10 @@ export interface LineTokenizer<State extends TokenizerState> extends Readonly<{
 }
 
 /** Color one editor and reuse unchanged lines when their incoming lexer state agrees. */
-export function attachLineTokenizer<State extends TokenizerState>(editor: TextEditor, options: LineTokenizer<State>): () => void {
+export function attachLineTokenizer<State extends TokenizerState>(
+    editor: TextEditor,
+    options: LineTokenizer<State>
+): () => void {
     const { workspace, view, signal } = editor;
     if (signal.aborted) throwDisposed("Editor");
     const observed = workspace.observeDocument(view.documentId);
@@ -54,18 +57,18 @@ export function attachLineTokenizer<State extends TokenizerState>(editor: TextEd
         try {
             tokenized = options.tokenize(line, state);
             checkedState(tokenized.endState);
-        }
-        catch (error) {
+        } catch (error) {
             notifications.report(error);
             tokenized = { endState: state, decorations: emptyList };
         }
-        if (source === document) return rows[index] = { ...tokenized, from: line.from, incoming: state };
+        if (source === document) return (rows[index] = { ...tokenized, from: line.from, incoming: state });
     }
 
     function advance() {
         let state: State;
-        try { state = next ? (rows[next - 1] as CachedRow<State>).endState : checkedState(options.initialState()); }
-        catch (error) {
+        try {
+            state = next ? (rows[next - 1] as CachedRow<State>).endState : checkedState(options.initialState());
+        } catch (error) {
             // A failed seed has no usable lexical state. Retry from the start on the next change.
             rows = [];
             next = document!.buffer.lineCount;
@@ -73,7 +76,7 @@ export function attachLineTokenizer<State extends TokenizerState>(editor: TextEd
             return;
         }
         const cached = rows[next];
-        if (cached && "endState" in cached && Object.is(state, cached.incoming) || lex(next, state)) next++;
+        if ((cached && "endState" in cached && Object.is(state, cached.incoming)) || lex(next, state)) next++;
     }
 
     function schedule() {
@@ -104,8 +107,8 @@ export function attachLineTokenizer<State extends TokenizerState>(editor: TextEd
             if (!row) return emptyList;
             const shift = line.lineStart - row.from;
             if (!shift || !row.decorations.length) return row.decorations;
-            return row.decorations.map(mark => ({ ...mark, from: mark.from + shift, to: mark.to + shift }));
-        },
+            return row.decorations.map((mark) => ({ ...mark, from: mark.from + shift, to: mark.to + shift }));
+        }
     });
     const unsubscribe = observed.subscribe(() => {
         const previous = document;
@@ -115,14 +118,18 @@ export function attachLineTokenizer<State extends TokenizerState>(editor: TextEd
         scheduled = false;
         requested = -1;
         const change = document?.change;
-        const before = previous?.buffer, after = document?.buffer;
-        const edits = change && change.previousRevision === previous?.revision ? forwardedChanges(change.mapping) : undefined;
+        const before = previous?.buffer,
+            after = document?.buffer;
+        const edits =
+            change && change.previousRevision === previous?.revision ? forwardedChanges(change.mapping) : undefined;
         let first = 0;
         if (before && after && edits?.length) {
             first = before.lineAt(edits[0]!.from);
             const old = rows;
             rows = old.slice(0, first);
-            let oldLine = first, newLine = first, delta = 0;
+            let oldLine = first,
+                newLine = first,
+                delta = 0;
             for (const edit of edits) {
                 const start = before.lineAt(edit.from);
                 if (start >= old.length) break;

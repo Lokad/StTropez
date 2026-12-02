@@ -13,8 +13,12 @@ export function findStatus(state: FindSnapshot): string {
     const interrupted = state.reason === "cancelled" && (state.status === "ready" || state.status === "searching");
     if (state.message && state.reason !== "replaced" && !interrupted) return state.message;
     if (state.status === "replacing") return "Replacing…";
-    const count = state.current !== null ? resultPosition(state.current + 1, state.count)
-        : state.count ? matchCount(state.count) : "";
+    const count =
+        state.current !== null
+            ? resultPosition(state.current + 1, state.count)
+            : state.count
+              ? matchCount(state.count)
+              : "";
     if (state.status === "searching") return count ? `Searching… ${count}` : "Searching…";
     const result = count || "No matches";
     if (state.reason === "replaced") return `${state.message} ${result}`;

@@ -13,14 +13,14 @@ const edits = {
     "insert-line-above": ["Mod+Shift+Enter"],
     "insert-line-below": ["Mod+Enter"],
     "delete-lines": ["Mod+Shift+k"],
-    "indent": ["Tab"],
+    indent: ["Tab"],
     "indent-lines": ["Mod+]"],
-    "outdent": ["Shift+Tab", "Mod+["],
+    outdent: ["Shift+Tab", "Mod+["],
     "line-comment": ["Mod+/"],
     "add-line-comment": ["Mod+k Mod+c"],
     "remove-line-comment": ["Mod+k Mod+u"],
     "block-comment": ["Alt+Shift+a"],
-    "newline": ["Enter", "Shift+Enter"],
+    newline: ["Enter", "Shift+Enter"]
 } satisfies Record<EditingCommand, Shortcuts>;
 
 const definitions = {
@@ -42,8 +42,8 @@ const definitions = {
     "delete-word-forward": [],
     "delete-backward": ["Backspace", "Shift+Backspace"],
     "delete-forward": ["Delete"],
-    "undo": ["Mod+z"],
-    "redo": ["Mod+Shift+z", "Ctrl+y"],
+    undo: ["Mod+z"],
+    redo: ["Mod+Shift+z", "Ctrl+y"]
 } satisfies Record<Exclude<TextEditorCommand, `move-${Movement}` | `select-${Movement}`>, Shortcuts>;
 
 const movements = {
@@ -58,7 +58,7 @@ const movements = {
     "to-document-start": ["to start of document", "Mod+Home", "Meta+ArrowUp"],
     "to-document-end": ["to end of document", "Mod+End", "Meta+ArrowDown"],
     "word-backward": ["to previous word", "Ctrl+ArrowLeft", "Alt+ArrowLeft"],
-    "word-forward": ["to next word", "Ctrl+ArrowRight", "Alt+ArrowRight"],
+    "word-forward": ["to next word", "Ctrl+ArrowRight", "Alt+ArrowRight"]
 } satisfies Record<Movement, [label: string, keys: string, appleKeys?: string]>;
 
 const captions: Partial<Record<TextEditorCommand, string>> = {
@@ -67,7 +67,7 @@ const captions: Partial<Record<TextEditorCommand, string>> = {
     "jump-to-bracket": "Go to matching bracket",
     "undo-caret": "Undo caret change",
     "delete-word-backward": "Delete previous word",
-    "delete-word-forward": "Delete next word",
+    "delete-word-forward": "Delete next word"
 };
 
 const labels = new Map<TextEditorCommand, string>();
@@ -93,7 +93,10 @@ for (const direction of Object.keys(movements) as Movement[]) {
     bind(common, keys);
     if (appleKeys) bind(apple, appleKeys);
 }
-for (const [key, id] of [["Backspace", "delete-word-backward"], ["Delete", "delete-word-forward"]] as const) {
+for (const [key, id] of [
+    ["Backspace", "delete-word-backward"],
+    ["Delete", "delete-word-forward"]
+] as const) {
     common.push(["Ctrl+" + key, id], ["Ctrl+Shift+" + key, id]);
     apple.push(["Alt+" + key, id], ["Alt+Shift+" + key, id]);
 }
@@ -104,6 +107,8 @@ for (const row of appleShortcuts) Object.freeze(row);
 /** Complete base-editor bindings. Feature controllers register their own shortcuts on attachment. */
 export const defaultEditorShortcuts = Object.freeze({
     standard: Object.freeze(common),
-    apple: Object.freeze(appleShortcuts),
+    apple: Object.freeze(appleShortcuts)
 });
-export function editCommand(id: string): id is EditingCommand { return Object.hasOwn(edits, id); }
+export function editCommand(id: string): id is EditingCommand {
+    return Object.hasOwn(edits, id);
+}

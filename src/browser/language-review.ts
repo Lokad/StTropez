@@ -16,9 +16,14 @@ export function releaseDocumentJob(job: DocumentJob): void {
 }
 
 /** One captured review per controller. Drop the old job before releasing its observable resources. */
-export function languageReview<J extends { invalid: boolean }, S>(editor: TextEditor, name: string, idle: S,
-    onError: ((error: unknown) => void) | undefined, reset: (status: "idle" | "expired" | "disposed", job?: J) => void,
-    releaseJob: (job: J) => void) {
+export function languageReview<J extends { invalid: boolean }, S>(
+    editor: TextEditor,
+    name: string,
+    idle: S,
+    onError: ((error: unknown) => void) | undefined,
+    reset: (status: "idle" | "expired" | "disposed", job?: J) => void,
+    releaseJob: (job: J) => void
+) {
     requireLanguageView(editor);
     const { workspace } = editor;
     const scope = workspace.createNotificationScope(onError);
@@ -44,7 +49,12 @@ export function languageReview<J extends { invalid: boolean }, S>(editor: TextEd
     }
     function cancel() {
         const captured = active.job;
-        if (scope.deferCancel(() => { if (active.job === captured) cancel(); })) return;
+        if (
+            scope.deferCancel(() => {
+                if (active.job === captured) cancel();
+            })
+        )
+            return;
         if (!events.signal.aborted) {
             reset("idle", release());
         }
@@ -59,10 +69,21 @@ export function languageReview<J extends { invalid: boolean }, S>(editor: TextEd
                 reset("disposed", job);
             });
         }
-        editor.onEditIntent(() => { if (active.job) cancel(); }, events.signal);
+        editor.onEditIntent(() => {
+            if (active.job) cancel();
+        }, events.signal);
         editor.signal.addEventListener("abort", dispose, { once: true, signal: events.signal });
         return { ...state.observable, cancel, dispose };
     }
-    return { scope, state, signal: events.signal, active, available, release, expire, mount,
-        capture: () => captureViewRequest(editor, { available }) };
+    return {
+        scope,
+        state,
+        signal: events.signal,
+        active,
+        available,
+        release,
+        expire,
+        mount,
+        capture: () => captureViewRequest(editor, { available })
+    };
 }

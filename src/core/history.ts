@@ -3,19 +3,32 @@ import { appendStep, finishSteps, type StepRun, type TextStep } from "./text-tra
 import type { SelectionSet } from "./selections.ts";
 export type { Selection } from "./selections.ts";
 
-export type EditKind = "typing" | "delete" | "paste" | "composition" | "form" | "refactor" | "proposal" | "live" | "replace" | "canonical";
+export type EditKind =
+    "typing" | "delete" | "paste" | "composition" | "form" | "refactor" | "proposal" | "live" | "replace" | "canonical";
 export interface HistorySnapshot {
     readonly undoDepth: number;
     readonly redoDepth: number;
 }
 type HistorySelection = Readonly<{ viewId: string; before: SelectionSet; after: SelectionSet }>;
-export type HistoryChange = TextStep & Readonly<{ documentId: string;
-    units: number; initiatingView: string | null; selections: readonly HistorySelection[] }>;
-export type HistoryEntry = Readonly<{ id: number; origin: string; kind: EditKind; group: string | null;
-    changes: readonly HistoryChange[]; steps: number; units: number }>;
+export type HistoryChange = TextStep &
+    Readonly<{
+        documentId: string;
+        units: number;
+        initiatingView: string | null;
+        selections: readonly HistorySelection[];
+    }>;
+export type HistoryEntry = Readonly<{
+    id: number;
+    origin: string;
+    kind: EditKind;
+    group: string | null;
+    changes: readonly HistoryChange[];
+    steps: number;
+    units: number;
+}>;
 
-const selectionRanges = (change: HistoryChange): number => change.selections.reduce((sum, view) =>
-    sum + view.before.ranges.length + view.after.ranges.length, 0);
+const selectionRanges = (change: HistoryChange): number =>
+    change.selections.reduce((sum, view) => sum + view.before.ranges.length + view.after.ranges.length, 0);
 
 function textStep({ before, after, mapping, parts, wholeText }: HistoryChange): TextStep {
     return { before, after, mapping, parts, wholeText };
@@ -34,13 +47,15 @@ class DocumentHistory {
     put(entry: StoredEntry, change: HistoryChange): void {
         const selections = selectionRanges(change);
         this.slots.set(this.cursor++, { entry, units: change.units, selections });
-        this.units += change.units; this.selections += selections;
+        this.units += change.units;
+        this.selections += selections;
         this.last = entry;
     }
     remove(index: number): StoredEntry {
         const { entry, units, selections } = this.slots.get(index)!;
         this.slots.delete(index);
-        this.units -= units; this.selections -= selections;
+        this.units -= units;
+        this.selections -= selections;
         if (this.last === entry) this.last = undefined;
         return entry;
     }
@@ -64,7 +79,8 @@ export class TextHistory {
         this.#maxSelections = maxSelections;
     }
     snapshot(id: string): HistorySnapshot {
-        const doc = this.#documents.get(id), undoDepth = doc ? doc.cursor - doc.start : 0;
+        const doc = this.#documents.get(id),
+            undoDepth = doc ? doc.cursor - doc.start : 0;
         return Object.freeze({ undoDepth, redoDepth: (doc?.slots.size ?? 0) - undoDepth });
     }
     takeChangedDocuments(): readonly string[] {
@@ -80,51 +96,83 @@ export class TextHistory {
         return doc?.slots.get(direction === "undo" ? doc.cursor - 1 : doc.cursor)?.entry;
     }
     available(entry: HistoryEntry, direction: "undo" | "redo"): boolean {
-        return entry.changes.every(change => this.peek(change.documentId, direction) === entry);
+        return entry.changes.every((change) => this.peek(change.documentId, direction) === entry);
     }
     seal(id: string): void {
-        const doc = this.#documents.get(id); if (doc) doc.last = undefined;
+        const doc = this.#documents.get(id);
+        if (doc) doc.last = undefined;
     }
     record(changes: readonly HistoryChange[], origin: string, kind: EditKind, group?: string): void {
         validateHistoryGroup(group);
-        const ids = changes.map(change => change.documentId);
+        const ids = changes.map((change) => change.documentId);
         this.#clear(ids, true);
-        if (changes.some(change =>
-            change.units > this.#maxUnits || selectionRanges(change) > this.#maxSelections)) {
+        if (changes.some((change) => change.units > this.#maxUnits || selectionRanges(change) > this.#maxSelections)) {
             for (const id of ids) {
                 const top = this.peek(id, "undo");
                 if (top) this.#trimThrough(id, top.id);
             }
             return;
         }
-        const first = changes[0]!, doc = this.#documents.get(first.documentId), previous = doc?.last, old = previous?.changes[0];
+        const first = changes[0]!,
+            doc = this.#documents.get(first.documentId),
+            previous = doc?.last,
+            old = previous?.changes[0];
         let entry: StoredEntry;
-        if (group !== undefined && previous && old && changes.length === 1 && previous.changes.length === 1
-            && previous.origin === origin && previous.kind === kind && previous.group === group
-            && first.before === old.after && first.initiatingView === old.initiatingView
-            && first.selections.length === old.selections.length && first.selections.every((view, i) => view.viewId === old.selections[i]!.viewId)
-            && previous.units + first.units <= this.#maxUnits
-            && old.selections.reduce((sum, view, i) => sum + view.before.ranges.length + first.selections[i]!.after.ranges.length, 0) <= this.#maxSelections) {
+        if (
+            group !== undefined &&
+            previous &&
+            old &&
+            changes.length === 1 &&
+            previous.changes.length === 1 &&
+            previous.origin === origin &&
+            previous.kind === kind &&
+            previous.group === group &&
+            first.before === old.after &&
+            first.initiatingView === old.initiatingView &&
+            first.selections.length === old.selections.length &&
+            first.selections.every((view, i) => view.viewId === old.selections[i]!.viewId) &&
+            previous.units + first.units <= this.#maxUnits &&
+            old.selections.reduce(
+                (sum, view, i) => sum + view.before.ranges.length + first.selections[i]!.after.ranges.length,
+                0
+            ) <= this.#maxSelections
+        ) {
             const run = appendStep(previous.run ?? { size: 1, step: textStep(old) }, textStep(first));
             let joined: TextStep | undefined;
-            const step = () => joined ??= finishSteps(run);
-            const change: HistoryChange = { ...first, before: old.before,
+            const step = () => (joined ??= finishSteps(run));
+            const change: HistoryChange = {
+                ...first,
+                before: old.before,
                 wholeText: first.wholeText || old.wholeText,
-                get mapping() { return step().mapping; }, get parts() { return step().parts; },
+                get mapping() {
+                    return step().mapping;
+                },
+                get parts() {
+                    return step().parts;
+                },
                 units: old.units + first.units,
-                selections: old.selections.map((view, i) => ({ ...view, after: first.selections[i]!.after })),
+                selections: old.selections.map((view, i) => ({ ...view, after: first.selections[i]!.after }))
             };
-            entry = { ...previous, id: ++this.#nextId, changes: [change], steps: previous.steps + 1, units: change.units, run };
+            entry = {
+                ...previous,
+                id: ++this.#nextId,
+                changes: [change],
+                steps: previous.steps + 1,
+                units: change.units,
+                run
+            };
             this.#discard(doc.remove(--doc.cursor));
         } else {
             const units = changes.reduce((sum, change) => sum + change.units, 0);
             entry = { id: ++this.#nextId, origin, kind, group: group ?? null, changes: [...changes], steps: 1, units };
-            ids.forEach(id => this.#changed.add(id));
+            ids.forEach((id) => this.#changed.add(id));
         }
-        this.#retained.add(entry); this.#steps += entry.steps; this.#units += entry.units;
+        this.#retained.add(entry);
+        this.#steps += entry.steps;
+        this.#units += entry.units;
         for (const change of entry.changes) {
             let owner = this.#documents.get(change.documentId);
-            if (!owner) this.#documents.set(change.documentId, owner = new DocumentHistory());
+            if (!owner) this.#documents.set(change.documentId, (owner = new DocumentHistory()));
             owner.put(entry, change);
         }
         for (const id of ids) {
@@ -135,21 +183,29 @@ export class TextHistory {
         }
     }
     move(entry: HistoryEntry, direction: "undo" | "redo"): void {
-        if (!this.available(entry, direction)) throw new Error("History unit is blocked by a later edit in a participating document.");
+        if (!this.available(entry, direction))
+            throw new Error("History unit is blocked by a later edit in a participating document.");
         for (const { documentId } of entry.changes) {
             const doc = this.#documents.get(documentId)!;
-            doc.cursor += direction === "undo" ? -1 : 1; doc.last = undefined; this.#changed.add(documentId);
+            doc.cursor += direction === "undo" ? -1 : 1;
+            doc.last = undefined;
+            this.#changed.add(documentId);
         }
     }
-    forget(id: string): void { this.#clear([id], false); }
+    forget(id: string): void {
+        this.#clear([id], false);
+    }
     #clear(ids: readonly string[], futureOnly: boolean): void {
         const pending = new Set(ids);
         for (const id of pending) {
-            const doc = this.#documents.get(id); if (!doc) continue;
-            const end = doc.start + doc.slots.size, from = futureOnly ? doc.cursor : doc.start;
+            const doc = this.#documents.get(id);
+            if (!doc) continue;
+            const end = doc.start + doc.slots.size,
+                from = futureOnly ? doc.cursor : doc.start;
             if (from < end) this.#changed.add(id);
             for (let i = from; i < end; i++) {
-                const entry = doc.remove(i); this.#discard(entry);
+                const entry = doc.remove(i);
+                this.#discard(entry);
                 for (const change of entry.changes) pending.add(change.documentId);
             }
             if (!doc.slots.size) this.#documents.delete(id);
@@ -159,16 +215,23 @@ export class TextHistory {
     #trimThrough(documentId: string, through: number): void {
         const pending = [{ documentId, through }];
         while (pending.length) {
-            const cut = pending.pop()!, doc = this.#documents.get(cut.documentId)!;
+            const cut = pending.pop()!,
+                doc = this.#documents.get(cut.documentId)!;
             while (doc.start < doc.cursor && doc.slots.get(doc.start)!.entry.id <= cut.through) {
-                const entry = doc.remove(doc.start++); this.#discard(entry); this.#changed.add(cut.documentId);
-                for (const change of entry.changes) if (change.documentId !== cut.documentId) {
-                    pending.push({ documentId: change.documentId, through: entry.id });
-                }
+                const entry = doc.remove(doc.start++);
+                this.#discard(entry);
+                this.#changed.add(cut.documentId);
+                for (const change of entry.changes)
+                    if (change.documentId !== cut.documentId) {
+                        pending.push({ documentId: change.documentId, through: entry.id });
+                    }
             }
         }
     }
     #discard(entry: HistoryEntry): void {
-        if (this.#retained.delete(entry)) { this.#steps -= entry.steps; this.#units -= entry.units; }
+        if (this.#retained.delete(entry)) {
+            this.#steps -= entry.steps;
+            this.#units -= entry.units;
+        }
     }
 }

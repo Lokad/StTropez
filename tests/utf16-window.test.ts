@@ -5,7 +5,8 @@ import { TextBuffer } from "../src/index.ts";
 import { readUtf16Window } from "../src/core/utf16.ts";
 
 test("directional windows preserve raw bounds and count successful and failed surrogate peeks", () => {
-    const head = "a".repeat(255), tail = "z".repeat(255);
+    const head = "a".repeat(255),
+        tail = "z".repeat(255);
     const cases: readonly (readonly [string, number, number, -1 | 1, number, number, number])[] = [
         [head + "😀!", 0, 258, 1, 0, 257, 257],
         [head + "\ud83d!?", 0, 258, 1, 0, 256, 257],
@@ -18,20 +19,32 @@ test("directional windows preserve raw bounds and count successful and failed su
         ["!😀?", 1, 3, 1, 1, 3, 2],
         ["!😀?", 3, 1, -1, 1, 3, 2],
         ["!😀?", 2, 2, 1, 2, 2, 0],
-        ["!😀?", 2, 2, -1, 2, 2, 0],
+        ["!😀?", 2, 2, -1, 2, 2, 0]
     ];
     for (const [text, start, bound, direction, from, to, readUnits] of cases) {
-        const split = Math.min(256, text.length), buffer = TextBuffer.from(text.slice(0, split)).replace(split, split, text.slice(split));
+        const split = Math.min(256, text.length),
+            buffer = TextBuffer.from(text.slice(0, split)).replace(split, split, text.slice(split));
         for (const source of [text, buffer]) {
-            let actualReads = 0, calls = 0;
-            const window = readUtf16Window({ slice(a, b) {
-                assert.ok(a >= Math.min(start, bound) && b <= Math.max(start, bound));
-                assert.ok(b >= a && b - a <= (calls++ ? 1 : 256)); actualReads += b - a;
-                return source.slice(a, b);
-            } }, start, bound, direction);
+            let actualReads = 0,
+                calls = 0;
+            const window = readUtf16Window(
+                {
+                    slice(a, b) {
+                        assert.ok(a >= Math.min(start, bound) && b <= Math.max(start, bound));
+                        assert.ok(b >= a && b - a <= (calls++ ? 1 : 256));
+                        actualReads += b - a;
+                        return source.slice(a, b);
+                    }
+                },
+                start,
+                bound,
+                direction
+            );
             assert.deepEqual(window, { from, to, text: text.slice(from, to), readUnits });
-            assert.equal(actualReads, readUnits); assert.ok(calls <= 2);
+            assert.equal(actualReads, readUnits);
+            assert.ok(calls <= 2);
         }
-        assert.equal(bufferReads(buffer).sliceUnits, readUnits); assert.equal(bufferReads(buffer).textExports, 0);
+        assert.equal(bufferReads(buffer).sliceUnits, readUnits);
+        assert.equal(bufferReads(buffer).textExports, 0);
     }
 });

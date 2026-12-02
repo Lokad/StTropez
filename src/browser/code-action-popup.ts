@@ -18,12 +18,29 @@ export interface CodeActionPopupOptions {
 
 const pageSize = 16;
 
-export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner, actions: CodeActionController,
-    signal: AbortSignal, options: CodeActionPopupOptions, canList: () => boolean) {
-    const { panel, status, list: edits, pages: editPages, showEdits, paging, node, button } =
-        reviewPanel(editor, signal, "st-code-actions", "Quick fixes");
-    const body = node("div"), footer = node("footer");
-    const choices = node("div"), count = node("small"), pages = node("div");
+export function mountCodeActionPopup(
+    editor: TextEditor,
+    owner: LspDocumentOwner,
+    actions: CodeActionController,
+    signal: AbortSignal,
+    options: CodeActionPopupOptions,
+    canList: () => boolean
+) {
+    const {
+        panel,
+        status,
+        list: edits,
+        pages: editPages,
+        showEdits,
+        paging,
+        node,
+        button
+    } = reviewPanel(editor, signal, "st-code-actions", "Quick fixes");
+    const body = node("div"),
+        footer = node("footer");
+    const choices = node("div"),
+        count = node("small"),
+        pages = node("div");
     status.setAttribute("aria-label", "Quick-fix status");
     edits.setAttribute("aria-label", "Quick-fix edits");
     body.append(status, choices, count, pages, edits, editPages);
@@ -33,10 +50,12 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
     const overlay = mountAnchoredOverlay(editor, panel, {
         onHide(reason, focused) {
             if (focused && lostOverlayAnchor(reason)) editor.focus();
-        },
+        }
     });
     onAbort(signal, overlay.dispose);
-    let open = false, command = false, start = 0;
+    let open = false,
+        command = false,
+        start = 0;
     let shown: CodeActionPreview | null = null;
     let list: readonly CodeActionChoice[] | undefined;
     const surface = transientSurface(editor, () => {
@@ -74,7 +93,7 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
             choices.append(control);
         }
         count.textContent = items.length <= pageSize ? "" : `${start + 1}–${start + visible.length} of ${items.length}`;
-        paging(pages, "fixes", start, items.length, pageSize, next => {
+        paging(pages, "fixes", start, items.length, pageSize, (next) => {
             page(items, next);
             markChoice();
         });
@@ -88,8 +107,11 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
     function render() {
         if (!open) return;
         const { status: phase, message, preview, choice, choices: items } = actions.getSnapshot();
-        const finished = phase === "failed" || phase === "executed" || phase === "applied" && command
-            || phase === "ready" && !items.length;
+        const finished =
+            phase === "failed" ||
+            phase === "executed" ||
+            (phase === "applied" && command) ||
+            (phase === "ready" && !items.length);
         if (finished || phase === "idle" || phase === "expired" || phase === "applied") {
             open = false;
             surface.release();
@@ -114,18 +136,18 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
             }
         }
         markChoice();
-        apply.disabled = !preview?.canApply || !!preview.command && !owner.provider.getSnapshot().commandAvailable;
+        apply.disabled = !preview?.canApply || (!!preview.command && !owner.provider.getSnapshot().commandAvailable);
     }
     function selectFirst(items: readonly CodeActionChoice[]) {
         const state = actions.getSnapshot();
         if (!open || items !== state.choices || state.choice !== null) return;
-        const first = items.find(item => item.disabled === null);
+        const first = items.find((item) => item.disabled === null);
         if (first && !first.needsResolve) void first.review();
     }
     function show(items: unknown) {
         const state = actions.getSnapshot();
         if (items !== undefined && (state.status !== "ready" || items !== state.choices)) return false;
-        if (options.beforeOpen?.() === false || items !== undefined && actions.getSnapshot() !== state) return false;
+        if (options.beforeOpen?.() === false || (items !== undefined && actions.getSnapshot() !== state)) return false;
         if (!surface.claim()) return false;
         editor.focus();
         revealSelectionHead(editor);
@@ -133,7 +155,7 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
         if (items === undefined) {
             // A refresh replaces its capture. Keep the open popover in place during the reset.
             open = false;
-            void actions.request().then(reply => {
+            void actions.request().then((reply) => {
                 if (reply.status === "done") selectFirst(reply.value);
             });
         }
@@ -144,9 +166,10 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
         return true;
     }
     function move(direction: number) {
-        const state = actions.getSnapshot(), length = state.choices.length;
+        const state = actions.getSnapshot(),
+            length = state.choices.length;
         const focused = choices.querySelector<HTMLElement>(":focus")?.dataset.choice;
-        const index = focused === undefined ? state.choice ?? (direction > 0 ? -1 : 0) : Number(focused);
+        const index = focused === undefined ? (state.choice ?? (direction > 0 ? -1 : 0)) : Number(focused);
         for (let n = 1; n <= length; n++) {
             const choice = state.choices[(index + n * direction + length) % length]!;
             if (choice.disabled !== null) continue;
@@ -157,20 +180,39 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
         return false;
     }
     const listen = listenUntil(signal);
-    listen(panel, "keydown", event => editor.keymap.handle(event));
-    listen(panel, "pointerdown", event => {
+    listen(panel, "keydown", (event) => editor.keymap.handle(event));
+    listen(panel, "pointerdown", (event) => {
         const control = (event.target as Element).closest("button");
         if (!control || event.button !== 0) return;
         event.preventDefault();
         if (pages.contains(control) || editPages.contains(control)) control.focus({ preventScroll: true });
     });
     onAbort(signal, actions.subscribe(render));
-    onAbort(signal, owner.provider.subscribe(() => { if (shown?.command) render(); }));
-    onAbort(signal, editor.view.subscribe(() => { if (open && command) anchor(); }));
+    onAbort(
+        signal,
+        owner.provider.subscribe(() => {
+            if (shown?.command) render();
+        })
+    );
+    onAbort(
+        signal,
+        editor.view.subscribe(() => {
+            if (open && command) anchor();
+        })
+    );
     function bind(id: string, label: string, key: string, run: (arg: unknown) => boolean | void, opening = false) {
-        const enabled = () => opening ? canList() : !panel.hidden && (editor.getSnapshot().focused || panel.matches(":focus-within"));
-        editor.commands.register({ id, label, category: "Code actions", owner: "editor", enabled, run },
-            { keys: [key], priority: opening ? builtinKeyPriority.open : builtinKeyPriority.quickFix, shared: key !== "Enter", repeat: key !== "Enter", signal });
+        const enabled = () =>
+            opening ? canList() : !panel.hidden && (editor.getSnapshot().focused || panel.matches(":focus-within"));
+        editor.commands.register(
+            { id, label, category: "Code actions", owner: "editor", enabled, run },
+            {
+                keys: [key],
+                priority: opening ? builtinKeyPriority.open : builtinKeyPriority.quickFix,
+                shared: key !== "Enter",
+                repeat: key !== "Enter",
+                signal
+            }
+        );
     }
     bind("code-actions.show", "Show quick fixes", "Mod+.", show, true);
     bind("code-actions.dismiss", "Dismiss quick fixes", "Escape", close);
@@ -182,7 +224,7 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
             if (apply.disabled) return false;
             void state.preview.apply();
         } else if (state.status === "ready") {
-            const first = state.choices.find(item => item.disabled === null);
+            const first = state.choices.find((item) => item.disabled === null);
             if (!first) return false;
             void pick(first);
         } else return false;

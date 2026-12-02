@@ -2,7 +2,11 @@ import { applyTextEdits } from "./changes.ts";
 import type { TextEdit } from "./changes.ts";
 import { PositionMap } from "./positions.ts";
 
-type LineReader = Readonly<{ lineCount: number; offsetAt(line: number): number; slice(from: number, to: number): string }>;
+type LineReader = Readonly<{
+    lineCount: number;
+    offsetAt(line: number): number;
+    slice(from: number, to: number): string;
+}>;
 
 /** Start of a row, including the exclusive boundary after the last row. */
 export function lineBoundary(buffer: LineReader & { readonly length: number }, line: number): number {
@@ -18,7 +22,11 @@ export function lineEnding(buffer: LineReader, line: number): "\n" | "\r\n" {
     return endingBefore(buffer, buffer.offsetAt(line + 1 < buffer.lineCount ? line + 1 : line));
 }
 
-export function lineContentEnd(buffer: LineReader & { readonly length: number }, line: number, read?: LineReader["slice"]): number {
+export function lineContentEnd(
+    buffer: LineReader & { readonly length: number },
+    line: number,
+    read?: LineReader["slice"]
+): number {
     if (line + 1 === buffer.lineCount) return buffer.length;
     const next = buffer.offsetAt(line + 1);
     return next - endingBefore(buffer, next, read).length;

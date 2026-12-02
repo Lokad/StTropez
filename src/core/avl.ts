@@ -1,6 +1,7 @@
 import { invalidState } from "./bounds.ts";
 /** Internal persistent balancing shared by indexed text and measured sequences. */
-type Shape<T> = Readonly<{ kind: "leaf"; height: number }> | Readonly<{ kind: "branch"; height: number; left: T; right: T }>;
+type Shape<T> =
+    Readonly<{ kind: "leaf"; height: number }> | Readonly<{ kind: "branch"; height: number; left: T; right: T }>;
 
 function balanceTrees<T extends Shape<T>>(left: T, right: T, branch: (left: T, right: T) => T): T {
     if (left.height > right.height + 1) {
@@ -18,8 +19,13 @@ function balanceTrees<T extends Shape<T>>(left: T, right: T, branch: (left: T, r
     return branch(left, right);
 }
 
-export function joinTrees<T extends Shape<T>>(left: T | null, right: T | null, branch: (left: T, right: T) => T): T | null {
-    if (!left) return right; if (!right) return left;
+export function joinTrees<T extends Shape<T>>(
+    left: T | null,
+    right: T | null,
+    branch: (left: T, right: T) => T
+): T | null {
+    if (!left) return right;
+    if (!right) return left;
     if (left.height > right.height + 1) {
         if (left.kind !== "branch") invalidState("tree height");
         return balanceTrees(left.left, joinTrees(left.right, right, branch)!, branch);

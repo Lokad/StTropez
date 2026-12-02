@@ -10,7 +10,8 @@ const pageSize = 64;
 
 /** Buttons belong to the page that created them. A held press cannot advance a replacement page. */
 export function reviewPanel(editor: TextEditor, signal: AbortSignal, className: string, title: string) {
-    const excerpt = (value: string, units: number) => units > value.length ? `${value}… (${units} UTF-16 units)` : value;
+    const excerpt = (value: string, units: number) =>
+        units > value.length ? `${value}… (${units} UTF-16 units)` : value;
     const doc = editor.element.ownerDocument;
     const node = <K extends keyof HTMLElementTagNameMap>(tag: K) => doc.createElement(tag);
     const panel = node("section");
@@ -23,12 +24,21 @@ export function reviewPanel(editor: TextEditor, signal: AbortSignal, className: 
     const status = node("p");
     const list = node("ol");
     const pages = node("div");
-    function paging(parent: HTMLElement, subject: string, offset: number, total: number, size: number,
-        change: (next: number) => void) {
+    function paging(
+        parent: HTMLElement,
+        subject: string,
+        offset: number,
+        total: number,
+        size: number,
+        change: (next: number) => void
+    ) {
         const focus = parent.querySelector(":focus")?.textContent;
         parent.replaceChildren();
         if (total <= size) return;
-        for (const [label, next] of [["Previous ", offset - size], ["Next ", offset + size]] as const) {
+        for (const [label, next] of [
+            ["Previous ", offset - size],
+            ["Next ", offset + size]
+        ] as const) {
             const item = controlButton(parent, label + subject, () => {
                 if (item.isConnected && item.parentElement === parent) change(next);
             });
@@ -36,19 +46,23 @@ export function reviewPanel(editor: TextEditor, signal: AbortSignal, className: 
         }
         if (focus) {
             const enabled = [...parent.querySelectorAll<HTMLButtonElement>("button:enabled")];
-            (enabled.find(item => item.textContent === focus) ?? enabled[0])?.focus({ preventScroll: true });
+            (enabled.find((item) => item.textContent === focus) ?? enabled[0])?.focus({ preventScroll: true });
         }
     }
     function showEdits(result: ReadEdits | Pick<LspEditNotes, "notes"> | null, offset = 0): number {
-        const batch = result && ("notes" in result
-            ? { total: result.notes.length, notes: result.notes.slice(offset, offset + pageSize) }
-            : result.readEdits(offset, offset + pageSize));
+        const batch =
+            result &&
+            ("notes" in result
+                ? { total: result.notes.length, notes: result.notes.slice(offset, offset + pageSize) }
+                : result.readEdits(offset, offset + pageSize));
         const total = batch?.total ?? 0;
-        paging(pages, "edits", offset, total, pageSize, next => showEdits(result, next));
+        paging(pages, "edits", offset, total, pageSize, (next) => showEdits(result, next));
         list.replaceChildren();
         list.start = offset + 1;
         for (const note of batch?.notes ?? []) {
-            const { line, column } = editor.workspace.document(note.document as DocumentId).buffer.positionAt(note.from);
+            const { line, column } = editor.workspace
+                .document(note.document as DocumentId)
+                .buffer.positionAt(note.from);
             const row = node("li");
             const code = node("code");
             const before = node("del");

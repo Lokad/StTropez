@@ -18,14 +18,28 @@ export function editPaging(key: number, page: number, count: number, show: (page
     return count > editPageSize ? panelPaging(key, page, count, editPageSize, show) : null;
 }
 
-export function changedFiles(label: string, buttonPrefix: string, files: readonly ChangedFile[], disabled: boolean, open: (id: DocumentId) => void) {
+export function changedFiles(
+    label: string,
+    buttonPrefix: string,
+    files: readonly ChangedFile[],
+    disabled: boolean,
+    open: (id: DocumentId) => void
+) {
     return {
-        label, identity: files, disabled,
-        items: () => files.map(({ documentId: document, title }) => ({ key: document, label: buttonPrefix + title, invoke: () => open(document) })),
+        label,
+        identity: files,
+        disabled,
+        items: () =>
+            files.map(({ documentId: document, title }) => ({
+                key: document,
+                label: buttonPrefix + title,
+                invoke: () => open(document)
+            }))
     };
 }
 
-export const formatEditNote = (at: LspWorkspaceEditNote): string => `${at.title} · ${at.document} @ revision ${at.revision} · [${at.from},${at.to})\nInsert ${JSON.stringify(at.insert)}${at.insertUnits > at.insert.length ? `… (${at.insertUnits} UTF-16 units)` : ""}\nContext: ${at.context}`;
+export const formatEditNote = (at: LspWorkspaceEditNote): string =>
+    `${at.title} · ${at.document} @ revision ${at.revision} · [${at.from},${at.to})\nInsert ${JSON.stringify(at.insert)}${at.insertUnits > at.insert.length ? `… (${at.insertUnits} UTF-16 units)` : ""}\nContext: ${at.context}`;
 
 export type EditNotes = Readonly<{ label: string; page: number; notes: readonly LspWorkspaceEditNote[] | undefined }>;
 
@@ -33,13 +47,21 @@ export function createEditNoteList(owner: Document, label: string) {
     const element = owner.createElement("ol");
     element.setAttribute("aria-label", label);
     let previous: EditNotes["notes"];
-    return { element, render({ page, notes }: EditNotes) {
-        element.start = page * editPageSize + 1;
-        if (notes === previous) return;
-        previous = notes;
-        element.replaceChildren(...(notes ?? []).map(note => {
-            const row = owner.createElement("li"), text = owner.createElement("pre");
-            text.textContent = formatEditNote(note); row.append(text); return row;
-        }));
-    } };
+    return {
+        element,
+        render({ page, notes }: EditNotes) {
+            element.start = page * editPageSize + 1;
+            if (notes === previous) return;
+            previous = notes;
+            element.replaceChildren(
+                ...(notes ?? []).map((note) => {
+                    const row = owner.createElement("li"),
+                        text = owner.createElement("pre");
+                    text.textContent = formatEditNote(note);
+                    row.append(text);
+                    return row;
+                })
+            );
+        }
+    };
 }

@@ -13,10 +13,14 @@ export interface CancelSignal {
 export const rawRequest = Symbol("scoped wire request");
 export type WireRequest = (method: string, params?: JsonValue, timeoutMs?: number) => LspCall<JsonValue>;
 
-export function customRequest(send: WireRequest, snapshot: () => LspWorkspaceSnapshot,
-    generation: () => number | undefined): LspScopeAccess["request"] {
+export function customRequest(
+    send: WireRequest,
+    snapshot: () => LspWorkspaceSnapshot,
+    generation: () => number | undefined
+): LspScopeAccess["request"] {
     return async (method, params, { signal, timeoutMs } = {}) => {
-        const captured = generation(), { epoch, phase } = snapshot();
+        const captured = generation(),
+            { epoch, phase } = snapshot();
         const expired = () => signal?.aborted || generation() !== captured || snapshot().epoch !== epoch;
         if (captured === undefined || signal?.aborted || phase === "disposed") return stale;
         if (phase !== "ready") return disconnected;
@@ -40,11 +44,19 @@ type Report = (error: unknown) => void;
 type Handler = Parameters<LspSession["onRequest"]>[1];
 
 /** The host observes the wire request and the lifetime of its local owner through one context. */
-export function requestContext(parent: Pick<LspRequestContext, "id" | "epoch">, isCurrent: () => boolean, listen: Subscribe,
-    report: Report): LspRequestContext {
+export function requestContext(
+    parent: Pick<LspRequestContext, "id" | "epoch">,
+    isCurrent: () => boolean,
+    listen: Subscribe,
+    report: Report
+): LspRequestContext {
     return Object.freeze({
-        id: parent.id, epoch: parent.epoch, isCurrent,
-        get cancelled() { return !isCurrent(); },
+        id: parent.id,
+        epoch: parent.epoch,
+        isCurrent,
+        get cancelled() {
+            return !isCurrent();
+        },
         onCancel(listener) {
             let active = true;
             let stop = () => {};
@@ -57,56 +69,81 @@ export function requestContext(parent: Pick<LspRequestContext, "id" | "epoch">, 
             stop = listen(check);
             if (!active) stop();
             else check();
-            return () => { active = false; stop(); };
-        },
+            return () => {
+                active = false;
+                stop();
+            };
+        }
     } satisfies LspRequestContext);
 }
 
-export function scopeRequestHandler(handler: Handler, scope: { generation: number; interruptions: Set<() => void> },
-    current: (generation: number) => boolean, report: Report): Handler {
-    return (value, parent) => new Promise((resolve, reject) => {
-        const generation = scope.generation;
-        const isCurrent = () => current(generation) && parent.isCurrent();
-        const listeners = new Set<() => void>();
-        let done = false;
-        let stopRemote = () => {};
-        function finish(complete: () => void) {
-            if (done) return;
-            done = true;
-            scope.interruptions.delete(invalidate);
-            stopRemote();
-            listeners.clear();
-            complete();
-        }
-        function invalidate() {
-            if (isCurrent()) return;
-            for (const notify of listeners) notify();
-            finish(() => reject(cancelledRequest()));
-        }
-        const captured = requestContext(parent, isCurrent, notify => {
-            if (isCurrent()) listeners.add(notify);
-            return () => listeners.delete(notify);
-        }, report);
-        scope.interruptions.add(invalidate);
-        stopRemote = parent.onCancel(invalidate);
-        if (done) stopRemote();
-        else invalidate();
-        void Promise.resolve().then(() => {
-            if (!isCurrent()) throw cancelledRequest();
-            return handler(value, captured);
-        }).then(result => finish(() => {
-            if (isCurrent()) resolve(result);
-            else reject(cancelledRequest());
-        }), error => finish(() => reject(error)));
-    });
+export function scopeRequestHandler(
+    handler: Handler,
+    scope: { generation: number; interruptions: Set<() => void> },
+    current: (generation: number) => boolean,
+    report: Report
+): Handler {
+    return (value, parent) =>
+        new Promise((resolve, reject) => {
+            const generation = scope.generation;
+            const isCurrent = () => current(generation) && parent.isCurrent();
+            const listeners = new Set<() => void>();
+            let done = false;
+            let stopRemote = () => {};
+            function finish(complete: () => void) {
+                if (done) return;
+                done = true;
+                scope.interruptions.delete(invalidate);
+                stopRemote();
+                listeners.clear();
+                complete();
+            }
+            function invalidate() {
+                if (isCurrent()) return;
+                for (const notify of listeners) notify();
+                finish(() => reject(cancelledRequest()));
+            }
+            const captured = requestContext(
+                parent,
+                isCurrent,
+                (notify) => {
+                    if (isCurrent()) listeners.add(notify);
+                    return () => listeners.delete(notify);
+                },
+                report
+            );
+            scope.interruptions.add(invalidate);
+            stopRemote = parent.onCancel(invalidate);
+            if (done) stopRemote();
+            else invalidate();
+            void Promise.resolve()
+                .then(() => {
+                    if (!isCurrent()) throw cancelledRequest();
+                    return handler(value, captured);
+                })
+                .then(
+                    (result) =>
+                        finish(() => {
+                            if (isCurrent()) resolve(result);
+                            else reject(cancelledRequest());
+                        }),
+                    (error) => finish(() => reject(error))
+                );
+        });
 }
 
 /** A feature or follow-up cancels only its own wire calls. Closing the scope interrupts every read. */
-export function readRequest(source: FeatureScope, interruptions: Set<() => void>, interrupted: () => void,
-    documents: () => Iterable<LspDocument>): LspReadRequest {
+export function readRequest(
+    source: FeatureScope,
+    interruptions: Set<() => void>,
+    interrupted: () => void,
+    documents: () => Iterable<LspDocument>
+): LspReadRequest {
     const calls = new Set<() => void>();
     let active = true;
-    const check = () => { if (!active) throw cancelledRequest(); };
+    const check = () => {
+        if (!active) throw cancelledRequest();
+    };
     function dispose() {
         active = false;
         interruptions.delete(interrupt);
@@ -134,7 +171,7 @@ export function readRequest(source: FeatureScope, interruptions: Set<() => void>
     return Object.freeze({
         commandNames: source.commandNames,
         [rawRequest]: send,
-        request: customRequest(send, source.getSnapshot, () => active ? 0 : undefined),
+        request: customRequest(send, source.getSnapshot, () => (active ? 0 : undefined)),
         requestDocument(method, document, params) {
             check();
             return own(source.requestDocument(method, document, params));
@@ -144,7 +181,6 @@ export function readRequest(source: FeatureScope, interruptions: Set<() => void>
             await source.flush(Array.from(documents()));
             check();
         },
-        dispose,
+        dispose
     } satisfies LspReadRequest);
 }
-

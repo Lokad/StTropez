@@ -4,37 +4,181 @@ import type { Page } from "@playwright/test";
 const reference = (p: Page) => p.getByRole("textbox", { name: "Comparison baseline source", exact: true });
 const working = (p: Page) => p.getByRole("textbox", { name: "Comparison working source", exact: true });
 const pane = (p: Page) => p.locator(".st-comparison-panes .st-viewport").first();
-async function exactWorking(p: Page, text: string): Promise<void> { expect(await p.evaluate(text => { const f = window.hostFixture; if (f.snapshot().source.length !== text.length) return false; for (let i = 0; i < text.length; i += 32768) if (f.range(i, Math.min(i + 32768, text.length)) !== text.slice(i, i + 32768)) return false; return true; }, text)).toBe(true); }
-async function copy(p: Page, expected: string): Promise<void> { expect(await reference(p).evaluate((node, text) => { const data = new DataTransfer(), event = new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }); node.dispatchEvent(event); return event.defaultPrevented && event.clipboardData!.getData("text/plain") === text; }, expected)).toBe(true); }
-async function dispose(p: Page): Promise<void> { await p.evaluate(() => window.hostFixture.dispose()); const s = await snapshot(p); expect(s.bindings.comparison).toBeNull(); }
-test(`immutable reference supports source selection, copy, pointer navigation and captured working Save/Run`, async ({ page: p }) => {
-    test.setTimeout(120000); const rows = Array.from({ length: 900 }, (_, i) => `row ${i.toString().padStart(6, "0")}: café😀 é;\r\n`), raw = rows.join(""), prefix = "inserted\r\ninserted\r\n";
-    await setup(p, raw); await p.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: 0, insert: text }]); }, prefix); await waitForReview(p);
-    await p.locator(".st-comparison-panes .st-viewport").last().evaluate((node, row) => { node.scrollTop = 12 + row * window.hostFixture.snapshot().bindings.comparison!.workingViewport.lineHeight; node.dispatchEvent(new Event("scroll")); }, 402); await waitForReview(p);
+async function exactWorking(p: Page, text: string): Promise<void> {
+    expect(
+        await p.evaluate((text) => {
+            const f = window.hostFixture;
+            if (f.snapshot().source.length !== text.length) return false;
+            for (let i = 0; i < text.length; i += 32768)
+                if (f.range(i, Math.min(i + 32768, text.length)) !== text.slice(i, i + 32768)) return false;
+            return true;
+        }, text)
+    ).toBe(true);
+}
+async function copy(p: Page, expected: string): Promise<void> {
+    expect(
+        await reference(p).evaluate((node, text) => {
+            const data = new DataTransfer(),
+                event = new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true });
+            node.dispatchEvent(event);
+            return event.defaultPrevented && event.clipboardData!.getData("text/plain") === text;
+        }, expected)
+    ).toBe(true);
+}
+async function dispose(p: Page): Promise<void> {
+    await p.evaluate(() => window.hostFixture.dispose());
+    const s = await snapshot(p);
+    expect(s.bindings.comparison).toBeNull();
+}
+test(`immutable reference supports source selection, copy, pointer navigation and captured working Save/Run`, async ({
+    page: p
+}) => {
+    test.setTimeout(120000);
+    const rows = Array.from({ length: 900 }, (_, i) => `row ${i.toString().padStart(6, "0")}: café😀 é;\r\n`),
+        raw = rows.join(""),
+        prefix = "inserted\r\ninserted\r\n";
+    await setup(p, raw);
+    await p.evaluate((text) => {
+        const f = window.hostFixture;
+        f.editSource(f.snapshot().source.revision, [{ from: 0, to: 0, insert: text }]);
+    }, prefix);
+    await waitForReview(p);
+    await p
+        .locator(".st-comparison-panes .st-viewport")
+        .last()
+        .evaluate((node, row) => {
+            node.scrollTop = 12 + row * window.hostFixture.snapshot().bindings.comparison!.workingViewport.lineHeight;
+            node.dispatchEvent(new Event("scroll"));
+        }, 402);
+    await waitForReview(p);
     const independentTop = (await snapshot(p)).bindings.comparison!.workingViewport.scrollTop;
-    await p.getByRole("checkbox", { name: "Align review rows", exact: true }).check(); await waitForReview(p); const before = await snapshot(p), c = before.bindings.comparison!;
-    expect(Math.abs(c.workingViewport.scrollTop - independentTop)).toBeLessThan(1); expect(Math.abs(c.referenceViewport!.scrollTop - c.workingViewport.scrollTop)).toBeLessThan(1);
-    await expect(reference(p)).toHaveJSProperty("readOnly", true); await expect(reference(p)).toBeEnabled();
+    await p.getByRole("checkbox", { name: "Align review rows", exact: true }).check();
+    await waitForReview(p);
+    const before = await snapshot(p),
+        c = before.bindings.comparison!;
+    expect(Math.abs(c.workingViewport.scrollTop - independentTop)).toBeLessThan(1);
+    expect(Math.abs(c.referenceViewport!.scrollTop - c.workingViewport.scrollTop)).toBeLessThan(1);
+    await expect(reference(p)).toHaveJSProperty("readOnly", true);
+    await expect(reference(p)).toBeEnabled();
     // Retain the former viewport focus entry point; actual Tab targets the read-only textarea.
-    await pane(p).focus(); await reference(p).press("Control+Home"); await reference(p).press("Control+Shift+End"); await waitForReview(p);
-    let state = (await snapshot(p)).bindings.comparison!; expect(state.referenceViewport!.selection).toMatchObject({ anchor: 0, head: raw.length }); expect(state.selectionSet).toEqual(c.selectionSet);
+    await pane(p).focus();
+    await reference(p).press("Control+Home");
+    await reference(p).press("Control+Shift+End");
+    await waitForReview(p);
+    let state = (await snapshot(p)).bindings.comparison!;
+    expect(state.referenceViewport!.selection).toMatchObject({ anchor: 0, head: raw.length });
+    expect(state.selectionSet).toEqual(c.selectionSet);
     expect(Math.abs(state.referenceViewport!.scrollTop - state.workingViewport.scrollTop)).toBeLessThan(1);
-    expect((await reference(p).inputValue()).length).toBeLessThanOrEqual(257); await copy(p, raw);
-    for (const key of ["H", "Backspace", "Delete", "Enter", "Control+z", "Control+Shift+z"]) { await reference(p).press(key); await waitForReview(p); }
-    await reference(p).evaluate(node => { for (const type of ["cut", "paste"] as const) { const data = new DataTransfer(); data.setData("text/plain", "attempt"); node.dispatchEvent(new ClipboardEvent(type, { clipboardData: data, bubbles: true, cancelable: true })); } }); await waitForReview(p);
-    await reference(p).evaluate(node => { const input = node as HTMLTextAreaElement; input.value = "attempt"; input.dispatchEvent(new InputEvent("input", { inputType: "insertText", data: "attempt", bubbles: true })); }); await waitForReview(p);
-    expect((await snapshot(p)).history).toEqual(before.history); expect((await snapshot(p)).bindings.comparison!.baseline).toEqual(c.baseline); await exactWorking(p, prefix + raw);
-    await reference(p).press("Control+Home"); await reference(p).press("ArrowDown"); await reference(p).press("Home"); await reference(p).press("Shift+End"); await waitForReview(p); await copy(p, rows[1]!.slice(0, -2));
-    await reference(p).press("Control+Home"); await waitForReview(p); await pane(p).scrollIntoViewIfNeeded();
-    const points = await pane(p).evaluate(node => { const row = node.querySelector<HTMLElement>('.st-viewport-row[data-line="0"]')!; const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT), nodes: Text[] = []; let item; while (item = walker.nextNode()) nodes.push(item as Text); const point = (at: number) => { for (const text of nodes) { if (at < text.length) { const r = document.createRange(); r.setStart(text, at); r.setEnd(text, at + 1); const box = r.getBoundingClientRect(); return { x: box.left + box.width * .2, y: box.top + box.height / 2 }; } at -= text.length; } throw new Error("Missing visible source character."); }; return [point(4), point(8)] as const; });
-    await p.mouse.move(points[0].x, points[0].y); await p.mouse.down(); await p.mouse.move(points[1].x, points[1].y); await p.mouse.up(); await waitForReview(p);
-    state = (await snapshot(p)).bindings.comparison!; expect(state.referenceViewport!.selection).toMatchObject({ anchor: 4, head: 8 }); await copy(p, raw.slice(4, 8));
-    await reference(p).press("Control+Home"); await reference(p).press("Shift+PageDown"); await waitForReview(p); expect((await snapshot(p)).bindings.comparison!.referenceViewport!.selection!.head).toBeGreaterThan(rows[0]!.length);
-    await reference(p).press("Control+Home"); await reference(p).press("Control+Shift+End"); await waitForReview(p); const mounted = (await snapshot(p)).bindings.comparison!;
-    await p.evaluate(() => { const f = window.hostFixture; f.unmount(); f.mount(); f.unmount(); f.mount(); }); await waitForReview(p); state = (await snapshot(p)).bindings.comparison!;
-    expect(state.referenceViewport!.selectionSet).toEqual(mounted.referenceViewport!.selectionSet); expect(state.selectionSet).toEqual(mounted.selectionSet); expect(state.baseline).toMatchObject({ version: mounted.baseline!.version, length: mounted.baseline!.length }); await copy(p, raw);
-    await button(p, "Next change").click(); await waitForReview(p); expect((await snapshot(p)).bindings.comparison!.referenceViewport!.selection).toMatchObject({ anchor: 0, head: 0 });
-    await working(p).press("Control+End"); await working(p).pressSequentially("K"); await waitForReview(p); await exactWorking(p, prefix + raw + "K"); await p.getByRole("textbox", { name: "Secondary source", exact: true }).press("Control+z"); await waitForReview(p); await exactWorking(p, prefix + raw); await working(p).press("Control+Shift+z"); await waitForReview(p); await exactWorking(p, prefix + raw + "K");
-    await reference(p).press("Control+s"); let saved = await snapshot(p); expect(saved.pendingSaves).toHaveLength(1); expect(saved.pendingSaves[0]!.revision).toBe(saved.source.revision); expect(saved.pendingSaves[0]!.length).toBe(prefix.length + raw.length + 1);
-    await button(p, "Run captured inputs").click(); expect((await snapshot(p)).activity.lastRun!.sourceRevision).toBe(saved.source.revision); await button(p, "Finish run").click(); await button(p, "Finish save").click(); await waitForReview(p); saved = await snapshot(p); expect(saved.source.dirty).toBe(false); expect(saved.bindings.comparison!.baseline!.version).toBe(c.baseline!.version); await exactWorking(p, prefix + raw + "K"); await dispose(p);
+    expect((await reference(p).inputValue()).length).toBeLessThanOrEqual(257);
+    await copy(p, raw);
+    for (const key of ["H", "Backspace", "Delete", "Enter", "Control+z", "Control+Shift+z"]) {
+        await reference(p).press(key);
+        await waitForReview(p);
+    }
+    await reference(p).evaluate((node) => {
+        for (const type of ["cut", "paste"] as const) {
+            const data = new DataTransfer();
+            data.setData("text/plain", "attempt");
+            node.dispatchEvent(new ClipboardEvent(type, { clipboardData: data, bubbles: true, cancelable: true }));
+        }
+    });
+    await waitForReview(p);
+    await reference(p).evaluate((node) => {
+        const input = node as HTMLTextAreaElement;
+        input.value = "attempt";
+        input.dispatchEvent(new InputEvent("input", { inputType: "insertText", data: "attempt", bubbles: true }));
+    });
+    await waitForReview(p);
+    expect((await snapshot(p)).history).toEqual(before.history);
+    expect((await snapshot(p)).bindings.comparison!.baseline).toEqual(c.baseline);
+    await exactWorking(p, prefix + raw);
+    await reference(p).press("Control+Home");
+    await reference(p).press("ArrowDown");
+    await reference(p).press("Home");
+    await reference(p).press("Shift+End");
+    await waitForReview(p);
+    await copy(p, rows[1]!.slice(0, -2));
+    await reference(p).press("Control+Home");
+    await waitForReview(p);
+    await pane(p).scrollIntoViewIfNeeded();
+    const points = await pane(p).evaluate((node) => {
+        const row = node.querySelector<HTMLElement>('.st-viewport-row[data-line="0"]')!;
+        const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT),
+            nodes: Text[] = [];
+        let item;
+        while ((item = walker.nextNode())) nodes.push(item as Text);
+        const point = (at: number) => {
+            for (const text of nodes) {
+                if (at < text.length) {
+                    const r = document.createRange();
+                    r.setStart(text, at);
+                    r.setEnd(text, at + 1);
+                    const box = r.getBoundingClientRect();
+                    return { x: box.left + box.width * 0.2, y: box.top + box.height / 2 };
+                }
+                at -= text.length;
+            }
+            throw new Error("Missing visible source character.");
+        };
+        return [point(4), point(8)] as const;
+    });
+    await p.mouse.move(points[0].x, points[0].y);
+    await p.mouse.down();
+    await p.mouse.move(points[1].x, points[1].y);
+    await p.mouse.up();
+    await waitForReview(p);
+    state = (await snapshot(p)).bindings.comparison!;
+    expect(state.referenceViewport!.selection).toMatchObject({ anchor: 4, head: 8 });
+    await copy(p, raw.slice(4, 8));
+    await reference(p).press("Control+Home");
+    await reference(p).press("Shift+PageDown");
+    await waitForReview(p);
+    expect((await snapshot(p)).bindings.comparison!.referenceViewport!.selection!.head).toBeGreaterThan(
+        rows[0]!.length
+    );
+    await reference(p).press("Control+Home");
+    await reference(p).press("Control+Shift+End");
+    await waitForReview(p);
+    const mounted = (await snapshot(p)).bindings.comparison!;
+    await p.evaluate(() => {
+        const f = window.hostFixture;
+        f.unmount();
+        f.mount();
+        f.unmount();
+        f.mount();
+    });
+    await waitForReview(p);
+    state = (await snapshot(p)).bindings.comparison!;
+    expect(state.referenceViewport!.selectionSet).toEqual(mounted.referenceViewport!.selectionSet);
+    expect(state.selectionSet).toEqual(mounted.selectionSet);
+    expect(state.baseline).toMatchObject({ version: mounted.baseline!.version, length: mounted.baseline!.length });
+    await copy(p, raw);
+    await button(p, "Next change").click();
+    await waitForReview(p);
+    expect((await snapshot(p)).bindings.comparison!.referenceViewport!.selection).toMatchObject({ anchor: 0, head: 0 });
+    await working(p).press("Control+End");
+    await working(p).pressSequentially("K");
+    await waitForReview(p);
+    await exactWorking(p, prefix + raw + "K");
+    await p.getByRole("textbox", { name: "Secondary source", exact: true }).press("Control+z");
+    await waitForReview(p);
+    await exactWorking(p, prefix + raw);
+    await working(p).press("Control+Shift+z");
+    await waitForReview(p);
+    await exactWorking(p, prefix + raw + "K");
+    await reference(p).press("Control+s");
+    let saved = await snapshot(p);
+    expect(saved.pendingSaves).toHaveLength(1);
+    expect(saved.pendingSaves[0]!.revision).toBe(saved.source.revision);
+    expect(saved.pendingSaves[0]!.length).toBe(prefix.length + raw.length + 1);
+    await button(p, "Run captured inputs").click();
+    expect((await snapshot(p)).activity.lastRun!.sourceRevision).toBe(saved.source.revision);
+    await button(p, "Finish run").click();
+    await button(p, "Finish save").click();
+    await waitForReview(p);
+    saved = await snapshot(p);
+    expect(saved.source.dirty).toBe(false);
+    expect(saved.bindings.comparison!.baseline!.version).toBe(c.baseline!.version);
+    await exactWorking(p, prefix + raw + "K");
+    await dispose(p);
 });

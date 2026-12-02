@@ -3,8 +3,12 @@ import { throwStaleRequest } from "../protocol/wire.ts";
 import type { LspDocumentSnapshot } from "../protocol/lsp-session.ts";
 import { sameEditAuthority } from "./captured-view.ts";
 
-export function observeProjectDocument(workspace: Workspace, expected: () => DocumentSnapshot,
-    expire: () => void, stops: (() => void)[]) {
+export function observeProjectDocument(
+    workspace: Workspace,
+    expected: () => DocumentSnapshot,
+    expire: () => void,
+    stops: (() => void)[]
+) {
     const id = expected().documentId;
     const handle = workspace.observeDocument(id);
     const metadata = workspace.resource(id).metadata;
@@ -14,25 +18,37 @@ export function observeProjectDocument(workspace: Workspace, expected: () => Doc
         const doc = expected();
         if (current?.revision !== doc.revision || current.buffer !== doc.buffer) expire();
     };
-    stops.push(handle.subscribe(checkText), metadata.subscribe(() => {
-        const current = metadata.getSnapshot();
-        if (current.inputPending || !sameEditAuthority(permission, current)) expire();
-    }));
+    stops.push(
+        handle.subscribe(checkText),
+        metadata.subscribe(() => {
+            const current = metadata.getSnapshot();
+            if (current.inputPending || !sameEditAuthority(permission, current)) expire();
+        })
+    );
     checkText();
 }
 
 /** Keep the exact revisions and edit permissions used to interpret a provider reply. */
-export function retainDocuments(workspace: Workspace, available: (documentId: DocumentId) => boolean, expire: () => void, retainedByView?: DocumentId) {
-    const documents = new Map<DocumentId, DocumentSnapshot>(), stops: (() => void)[] = [];
+export function retainDocuments(
+    workspace: Workspace,
+    available: (documentId: DocumentId) => boolean,
+    expire: () => void,
+    retainedByView?: DocumentId
+) {
+    const documents = new Map<DocumentId, DocumentSnapshot>(),
+        stops: (() => void)[] = [];
     let disposed = false;
     function include(snapshot: DocumentSnapshot | LspDocumentSnapshot) {
         const id = snapshot.documentId as DocumentId;
         const existing = documents.get(id);
         let live: DocumentSnapshot;
-        try { live = existing ?? workspace.document(id); }
-        catch { throwStaleRequest(); }
-        if (live.revision !== snapshot.revision
-            || live.buffer !== snapshot.buffer || !available(id) || disposed) throwStaleRequest();
+        try {
+            live = existing ?? workspace.document(id);
+        } catch {
+            throwStaleRequest();
+        }
+        if (live.revision !== snapshot.revision || live.buffer !== snapshot.buffer || !available(id) || disposed)
+            throwStaleRequest();
         if (workspace.resource(id).metadata.getSnapshot().inputPending) throwStaleRequest();
         if (existing) return;
         documents.set(id, live);

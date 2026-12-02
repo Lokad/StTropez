@@ -8,7 +8,7 @@ test("the reference host retains the rejected text when its pane closes during c
         if (review) await page.locator("#changes").click();
         const input = page.locator("#pane textarea:not([readonly])");
         await input.focus();
-        await input.evaluate(node => {
+        await input.evaluate((node) => {
             node.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
             (node as HTMLTextAreaElement).value = "é";
             window.dispatchEvent(new PageTransitionEvent("pagehide"));
@@ -35,7 +35,9 @@ test("the reference Find replaces the selected word, reports wrapping and return
     expect(overlay!.y).toBeCloseTo(before!.y, 0);
     expect(overlay!.x + overlay!.width).toBeCloseTo(before!.x + before!.width, 0);
     const header = pane.locator('.st-viewport-row[data-line="0"]');
-    await expect.poll(async () => (await header.boundingBox())!.y).toBeGreaterThanOrEqual(overlay!.y + overlay!.height - 1);
+    await expect
+        .poll(async () => (await header.boundingBox())!.y)
+        .toBeGreaterThanOrEqual(overlay!.y + overlay!.height - 1);
     await query.fill("quote");
     const status = page.locator(".st-find-status");
     await expect(status).toHaveText("1 of 2");
@@ -53,10 +55,10 @@ test("the reference Find replaces the selected word, reports wrapping and return
 test("a late definition leaves typing in the reference Find bar", async ({ page }) => {
     let release: (() => void) | undefined;
     let hold = true;
-    await page.routeWebSocket("**/lsp-fixture", client => {
+    await page.routeWebSocket("**/lsp-fixture", (client) => {
         const server = client.connectToServer();
-        server.onMessage(packet => client.send(packet));
-        client.onMessage(packet => {
+        server.onMessage((packet) => client.send(packet));
+        client.onMessage((packet) => {
             const request = JSON.parse(packet.toString());
             if (request.method !== "textDocument/definition") return server.send(packet);
             const uri = request.params.textDocument.uri;
@@ -64,8 +66,13 @@ test("a late definition leaves typing in the reference Find bar", async ({ page 
             release = () => {
                 client.send(JSON.stringify({ jsonrpc: "2.0", id: request.id, result: { uri, range } }));
                 // The diagnostic appears after the held reply on the same connection.
-                client.send(JSON.stringify({ jsonrpc: "2.0", method: "textDocument/publishDiagnostics",
-                    params: { uri, diagnostics: [{ range, message: "Definition delivered" }] } }));
+                client.send(
+                    JSON.stringify({
+                        jsonrpc: "2.0",
+                        method: "textDocument/publishDiagnostics",
+                        params: { uri, diagnostics: [{ range, message: "Definition delivered" }] }
+                    })
+                );
             };
             if (!hold) release();
         });
@@ -96,7 +103,8 @@ test("a late definition leaves typing in the reference Find bar", async ({ page 
     await page.mouse.click(point.x, point.y);
     await page.keyboard.up("Control");
     const at = (await source.inputValue()).indexOf("function quote") + "function ".length;
-    await expect.poll(() => source.evaluate((field: HTMLTextAreaElement) => [field.selectionStart, field.selectionEnd]))
+    await expect
+        .poll(() => source.evaluate((field: HTMLTextAreaElement) => [field.selectionStart, field.selectionEnd]))
         .toEqual([at, at]);
 });
 
@@ -113,7 +121,7 @@ test("the reference host highlights the completion that Enter inserts", async ({
     await source.press("ArrowDown");
     await expect(current).toHaveText("sampleWithImport");
     const other = list.getByRole("option", { name: "sample", exact: true });
-    const background = await other.evaluate(button => getComputedStyle(button).backgroundColor);
+    const background = await other.evaluate((button) => getComputedStyle(button).backgroundColor);
     await expect(current).not.toHaveCSS("background-color", background);
     await page.keyboard.press("Enter");
     await expect(page.locator("#pane .st-viewport-row").last()).toHaveText("sampleValue");
@@ -121,14 +129,23 @@ test("the reference host highlights the completion that Enter inserts", async ({
 
 test("the reference shortcut reviews a captured code action at the source", async ({ page }) => {
     let disabledOnly = true;
-    await page.routeWebSocket("**/lsp-fixture", client => {
+    await page.routeWebSocket("**/lsp-fixture", (client) => {
         const server = client.connectToServer();
-        client.onMessage(message => {
+        client.onMessage((message) => {
             const request = JSON.parse(message.toString());
             if (disabledOnly && request.method === "textDocument/codeAction") {
-                client.send(JSON.stringify({ jsonrpc: "2.0", id: request.id, result: [
-                    { title: "Unavailable context example", disabled: { reason: "The fixture requires another context." } },
-                ] }));
+                client.send(
+                    JSON.stringify({
+                        jsonrpc: "2.0",
+                        id: request.id,
+                        result: [
+                            {
+                                title: "Unavailable context example",
+                                disabled: { reason: "The fixture requires another context." }
+                            }
+                        ]
+                    })
+                );
             } else server.send(message);
         });
     });
@@ -139,8 +156,8 @@ test("the reference shortcut reviews a captured code action at the source", asyn
     const source = page.getByRole("textbox", { name: "quote.ts" });
     const panel = page.locator("#pane").getByRole("region", { name: "Quick fixes" });
     const caret = source.locator("..").locator(".st-input-caret");
-    await caret.evaluate(node => window.scrollBy(0, node.getBoundingClientRect().bottom + 30));
-    expect(await caret.evaluate(node => node.getBoundingClientRect().bottom)).toBeLessThan(0);
+    await caret.evaluate((node) => window.scrollBy(0, node.getBoundingClientRect().bottom + 30));
+    expect(await caret.evaluate((node) => node.getBoundingClientRect().bottom)).toBeLessThan(0);
     await page.keyboard.press("ControlOrMeta+.");
     const unavailable = panel.getByRole("button", { name: "Unavailable context example" });
     await expect(unavailable).toBeDisabled();
@@ -162,16 +179,19 @@ test("the reference shortcut reviews a captured code action at the source", asyn
     await expect(code).toHaveCount(0);
 });
 
-test("the reference swatch reviews provider formats and preserves the source selection through Undo", async ({ page }) => {
+test("the reference swatch reviews provider formats and preserves the source selection through Undo", async ({
+    page
+}) => {
     await page.goto("/reference/");
     await page.getByRole("button", { name: "Connect language server" }).click();
     const source = page.getByRole("textbox", { name: "quote.ts" });
     await source.press("ControlOrMeta+End");
     await source.press("Shift+ArrowUp");
-    const selection = () => source.evaluate(node => {
-        const input = node as HTMLTextAreaElement;
-        return input.value.slice(input.selectionStart, input.selectionEnd);
-    });
+    const selection = () =>
+        source.evaluate((node) => {
+            const input = node as HTMLTextAreaElement;
+            return input.value.slice(input.selectionStart, input.selectionEnd);
+        });
     const selected = await selection();
     expect(selected.length).toBeGreaterThan(0);
     const swatch = page.locator(".st-color-swatch").first();
@@ -191,7 +211,7 @@ test("the reference swatch reviews provider formats and preserves the source sel
     await alpha.fill("101");
     await expect(apply).toBeDisabled();
     await expect(dialog).toContainText("Enter an opacity between 0 and 100.");
-    await previous!.evaluate(node => (node as HTMLButtonElement).click());
+    await previous!.evaluate((node) => (node as HTMLButtonElement).click());
     await expect(page.locator(".st-viewport-row").filter({ hasText: "#5fae99" })).toHaveCount(1);
     await alpha.fill("25");
     await format.selectOption({ label: "rgba(95, 174, 153, 0.25)" });
@@ -219,14 +239,14 @@ test("a rename changes the reference document and Undo restores its text", async
     await source.press("ArrowRight");
     await page.addStyleTag({ content: "body { padding-bottom: 200px; }" });
     const pane = page.locator("#pane .st-editor");
-    await pane.evaluate(element => window.scrollBy(0, element.getBoundingClientRect().top + 85));
-    expect(await pane.evaluate(element => element.getBoundingClientRect().top)).toBeLessThan(-80);
+    await pane.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top + 85));
+    expect(await pane.evaluate((element) => element.getBoundingClientRect().top)).toBeLessThan(-80);
     await page.keyboard.press("F2");
     const rename = page.getByRole("dialog", { name: "Rename symbol" });
     const field = rename.getByRole("textbox", { name: "New name" });
     await expect(field).toHaveValue("accent");
     await expect(field).toBeFocused();
-    await expect(field).toBeInViewport({ ratio: .99 });
+    await expect(field).toBeInViewport({ ratio: 0.99 });
     await field.press("Escape");
     await expect(source).toBeFocused();
     await source.press("F2");
@@ -259,7 +279,7 @@ test("two reference tabs review a competing save before replacing it", async ({ 
     await firstSource.press("Control+Home");
     await page.keyboard.insertText("// My draft\n");
     const draft = await firstSource.inputValue();
-    const caret = await firstSource.evaluate(node => (node as HTMLTextAreaElement).selectionStart);
+    const caret = await firstSource.evaluate((node) => (node as HTMLTextAreaElement).selectionStart);
     await secondSource.press("Control+Home");
     await other.keyboard.insertText("// Saved elsewhere\n");
     await other.getByText("Storage simulation", { exact: true }).click();
@@ -308,7 +328,10 @@ test("two reference tabs review a competing save before replacing it", async ({ 
     await expect(firstSource).toHaveValue(draft);
 });
 
-test("a tab without compare-and-swap refuses an observed change until the user adopts it", async ({ page, context }) => {
+test("a tab without compare-and-swap refuses an observed change until the user adopts it", async ({
+    page,
+    context
+}) => {
     await page.goto("/reference/");
     const source = page.getByRole("textbox", { name: "quote.ts" });
     await page.getByText("Storage simulation", { exact: true }).click();
@@ -356,7 +379,7 @@ test("Save captures the completed edit and Changes can undo it in the reference 
     await working.press("Control+z");
     await page.getByRole("textbox", { name: "Comparison baseline source" }).press("ControlOrMeta+s");
     await expect(page.locator("#saved")).toHaveText("Saved");
-    expect(await readSavedQuote(page) === text).toBe(true);
+    expect((await readSavedQuote(page)) === text).toBe(true);
 });
 
 test("returning to Changes restores the saved view and layout across working edits", async ({ page }) => {
@@ -381,12 +404,19 @@ test("returning to Changes restores the saved view and layout across working edi
     const align = page.getByLabel("Align review rows");
     await link.check();
     await align.check();
-    await panes.first().getByRole("button", { name: /Collapse lines/ }).first().click();
+    await panes
+        .first()
+        .getByRole("button", { name: /Collapse lines/ })
+        .first()
+        .click();
     await baseline.press("Control+Home");
     await baseline.press("End");
     await baseline.press("Shift+Home");
-    const selection = () => baseline.evaluate((field: HTMLTextAreaElement) =>
-        [field.value.slice(field.selectionStart, field.selectionEnd), field.selectionDirection]);
+    const selection = () =>
+        baseline.evaluate((field: HTMLTextAreaElement) => [
+            field.value.slice(field.selectionStart, field.selectionEnd),
+            field.selectionDirection
+        ]);
     const original = await selection();
     expect(original).toEqual(['export const accent = "#5fae99";', "backward"]);
 
@@ -416,19 +446,26 @@ test("returning to Changes restores the saved view and layout across working edi
     await expect(align).toBeChecked();
 });
 
-test("the reference app edits, reviews and saves the document while its language tools follow the working view", async ({ page }) => {
+test("the reference app edits, reviews and saves the document while its language tools follow the working view", async ({
+    page
+}) => {
     const bindings: string[] = [];
-    page.on("websocket", socket => socket.on("framesent", frame => {
-        const { method } = JSON.parse(frame.payload.toString());
-        if (method === "textDocument/didOpen" || method === "textDocument/didClose") bindings.push(method);
-    }));
+    page.on("websocket", (socket) =>
+        socket.on("framesent", (frame) => {
+            const { method } = JSON.parse(frame.payload.toString());
+            if (method === "textDocument/didOpen" || method === "textDocument/didClose") bindings.push(method);
+        })
+    );
     await page.goto("/reference/");
     const source = page.getByRole("textbox", { name: "quote.ts" });
     await expect(page.locator("#pane .st-minimap")).toBeVisible();
     const fold = page.getByRole("button", { name: /Collapse lines/ }).first();
     await fold.click();
     await expect(page.locator(".st-fold-summary")).toBeVisible();
-    await page.getByRole("button", { name: /Expand lines/ }).first().click();
+    await page
+        .getByRole("button", { name: /Expand lines/ })
+        .first()
+        .click();
     await page.getByRole("button", { name: "Connect language server" }).click();
     await expect(page.getByRole("button", { name: "Resolve this placeholder." })).toBeVisible();
     await source.press("Control+Home");

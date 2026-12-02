@@ -28,8 +28,11 @@ export function viewportRows(layer: HTMLDivElement) {
                 }
                 // An empty row owns its terminator. Deleting it must retire the correct node.
                 const mapped = mapping.mapRange({
-                    from: start, to: Math.min(mapping.oldLength, Math.max(end, start + 1)),
-                    fromAffinity: "after", toAffinity: "before", onDelete: "invalidate",
+                    from: start,
+                    to: Math.min(mapping.oldLength, Math.max(end, start + 1)),
+                    fromAffinity: "after",
+                    toAffinity: "before",
+                    onDelete: "invalidate"
                 });
                 if (mapped) sources.set(element, { start: mapped.from, end: start === end ? mapped.from : mapped.to });
                 else sources.delete(element);
@@ -42,7 +45,7 @@ export function viewportRows(layer: HTMLDivElement) {
         // A host can flush before this viewport receives its document notification.
         advance(document);
         if (paintedRevision === document.revision || !elements.size) return false;
-        const targets = new Map(next.map(row => [row.start, row]));
+        const targets = new Map(next.map((row) => [row.start, row]));
         const retained = new Map<number, HTMLDivElement>();
         const used = new Set<HTMLDivElement>();
         for (const [element, span] of sources) {
@@ -81,7 +84,7 @@ export function viewportRows(layer: HTMLDivElement) {
     }
 
     function finish(next: readonly Row[], revision: number, dropGeometry: (line: number) => void): void {
-        const visible = new Set(next.map(row => row.line));
+        const visible = new Set(next.map((row) => row.line));
         for (const [line, element] of elements) {
             if (visible.has(line)) continue;
             remove(element);

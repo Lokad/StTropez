@@ -1,54 +1,85 @@
 import { routeLanguageWorker } from "./demo-worker-route.ts";
 import { test, expect } from "./fixtures.ts";
-import { runDemoCompletionCatalogue, runDemoSnippets, runDemoProjectResults, runDemoEditingRules, runDemoFolding, runDemoFoldingBoundaries, runDemoHighlights } from "./demo-walkthrough.ts";
+import {
+    runDemoCompletionCatalogue,
+    runDemoSnippets,
+    runDemoProjectResults,
+    runDemoEditingRules,
+    runDemoFolding,
+    runDemoFoldingBoundaries,
+    runDemoHighlights
+} from "./demo-walkthrough.ts";
 import { holdDemoFolds } from "./demo-folding-gate.ts";
 import { runDemoDiagnosticRetention } from "./demo-diagnostics.ts";
 
 test("diagnostics remain mapped while dirty syntax and dependent semantics are rechecked", async ({ page }, info) => {
     const requests = await runDemoDiagnosticRetention(page);
-    await info.attach("diagnostic-requests", { body: JSON.stringify(requests, null, 2), contentType: "application/json" });
+    await info.attach("diagnostic-requests", {
+        body: JSON.stringify(requests, null, 2),
+        contentType: "application/json"
+    });
 });
 
-test("occurrences follow the caret, edits and large virtualized documents", async ({ page }) => { await runDemoHighlights(page); });
+test("occurrences follow the caret, edits and large virtualized documents", async ({ page }) => {
+    await runDemoHighlights(page);
+});
 
 test("late occurrences cannot follow a changed caret or disposed file view", async ({ page }) => {
-    const replies: (() => void)[] = []; let cancellations = 0;
+    const replies: (() => void)[] = [];
+    let cancellations = 0;
     await routeLanguageWorker(page, (client, server) => {
         const requests = new Set<number>();
-        client.onMessage(message => {
+        client.onMessage((message) => {
             const value = JSON.parse(message);
             if (value.method === "textDocument/documentHighlight") requests.add(value.id);
             if (value.method === "$/cancelRequest" && requests.has(value.params.id)) cancellations++;
             server.send(message);
         });
-        server.onMessage(message => {
+        server.onMessage((message) => {
             const value = JSON.parse(message);
-            if (requests.has(value.id)) replies.push(() => client.send(message)); else client.send(message);
+            if (requests.has(value.id)) replies.push(() => client.send(message));
+            else client.send(message);
         });
     });
     await page.goto("/");
     await expect(page.locator("#language-status")).toHaveText("Language ready", { timeout: 30000 });
     const source = page.getByRole("textbox", { name: "main.ts", exact: true });
-    await source.press("Control+a"); await page.keyboard.insertText("let value = 1;\nvalue += 1;\n");
-    await source.press("Control+Home"); await source.press("Control+ArrowRight"); await source.press("ArrowRight");
+    await source.press("Control+a");
+    await page.keyboard.insertText("let value = 1;\nvalue += 1;\n");
+    await source.press("Control+Home");
+    await source.press("Control+ArrowRight");
+    await source.press("ArrowRight");
     await expect.poll(() => replies.length).toBeGreaterThan(0);
-    await source.press("Control+End"); await expect.poll(() => cancellations).toBeGreaterThan(0);
+    await source.press("Control+End");
+    await expect.poll(() => cancellations).toBeGreaterThan(0);
     for (const reply of replies.splice(0)) reply();
-    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await page.evaluate(
+        () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    );
     await expect(page.locator('#editor [class*="st-occurrence-"]')).toHaveCount(0);
-    await source.press("Control+Home"); await source.press("Control+ArrowRight"); await source.press("ArrowRight");
+    await source.press("Control+Home");
+    await source.press("Control+ArrowRight");
+    await source.press("ArrowRight");
     await expect.poll(() => replies.length).toBeGreaterThan(0);
     await page.getByRole("button", { name: "pricing.ts", exact: true }).click();
     for (const reply of replies.splice(0)) reply();
     await expect(page.getByRole("textbox", { name: "pricing.ts", exact: true })).toBeVisible();
-    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await page.evaluate(
+        () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    );
     await expect(page.locator('#editor [class*="st-occurrence-"]')).toHaveCount(0);
 });
 
-test("automatic folding survives edits, find and independent review views", async ({ page }) => { await runDemoFolding(page); });
-test("review folding preserves adjacent branches and statements in both panes", async ({ page }) => { await runDemoFoldingBoundaries(page); });
+test("automatic folding survives edits, find and independent review views", async ({ page }) => {
+    await runDemoFolding(page);
+});
+test("review folding preserves adjacent branches and statements in both panes", async ({ page }) => {
+    await runDemoFoldingBoundaries(page);
+});
 
-test("configured editing commands, quotes and comments share review and undo", async ({ page }) => { await runDemoEditingRules(page); });
+test("configured editing commands, quotes and comments share review and undo", async ({ page }) => {
+    await runDemoEditingRules(page);
+});
 
 test("project-wide results retain late problems, references and rename edits with bounded pages", async ({ page }) => {
     await runDemoProjectResults(page);
@@ -62,7 +93,9 @@ test("real provider retains the 1200-field catalogue through filtering, acceptan
     await runDemoCompletionCatalogue(page);
 });
 
-test("the type error sample offers a spelling fix from Problems and shows the correction in Changes", async ({ page }) => {
+test("the type error sample offers a spelling fix from Problems and shows the correction in Changes", async ({
+    page
+}) => {
     await page.goto("/?sample=errors");
     await expect(page.locator("#language-status")).toHaveText("Language ready", { timeout: 30_000 });
     const pricingTab = page.getByRole("button", { name: "pricing.ts", exact: true });
@@ -93,19 +126,27 @@ test("the type error sample offers a spelling fix from Problems and shows the co
     await expect(pricingTab).toHaveAttribute("aria-pressed", "true");
     const working = page.getByRole("textbox", { name: "Comparison working source" });
     await expect(working).toBeFocused();
-    await expect.poll(() => working.evaluate((input: HTMLTextAreaElement) =>
-        [input.selectionStart, input.selectionDirection, input.value.slice(input.selectionStart, input.selectionEnd)]))
+    await expect
+        .poll(() =>
+            working.evaluate((input: HTMLTextAreaElement) => [
+                input.selectionStart,
+                input.selectionDirection,
+                input.value.slice(input.selectionStart, input.selectionEnd)
+            ])
+        )
         .toEqual([0, "backward", firstLine]);
 });
 
 test("real member completion preserves provider punctuation, resolves, applies once and undoes", async ({ page }) => {
     let requests = 0;
-    const releaseFolds = await holdDemoFolds(page, "main.ts", method => {
+    const releaseFolds = await holdDemoFolds(page, "main.ts", (method) => {
         if (method === "textDocument/completion") requests++;
     });
-    await page.goto("/"); await expect(page.locator("#language-status")).toHaveText("Language ready", { timeout: 30_000 });
+    await page.goto("/");
+    await expect(page.locator("#language-status")).toHaveText("Language ready", { timeout: 30_000 });
     const source = page.getByRole("textbox", { name: "main.ts", exact: true });
-    await source.press("Control+End"); await page.keyboard.insertText("\nconst basket = cart;\n");
+    await source.press("Control+End");
+    await page.keyboard.insertText("\nconst basket = cart;\n");
     await source.pressSequentially("bask");
     await expect(page.getByRole("option", { name: "basket", exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator(".st-completion pre")).toContainText("basket");
@@ -114,7 +155,8 @@ test("real member completion preserves provider punctuation, resolves, applies o
     await expect(page.getByRole("listbox", { name: "Completions", exact: true })).toBeVisible();
     await expect(page.getByRole("option", { name: "at", exact: true })).toBeVisible();
     const beforePrefix = requests;
-    await source.pressSequentially("ma"); await source.press("Backspace");
+    await source.pressSequentially("ma");
+    await source.press("Backspace");
     await expect(page.getByRole("option", { name: "map", exact: true })).toBeVisible();
     await expect(page.getByRole("option", { name: "at", exact: true })).toHaveCount(0);
     await source.pressSequentially("a");
@@ -122,52 +164,75 @@ test("real member completion preserves provider punctuation, resolves, applies o
     await expect(page.locator(".st-completion")).toBeHidden();
     expect(requests).toBe(beforePrefix);
     await expect(page.locator("#editor")).toContainText("basket.map");
-    await source.press("Control+z"); await expect(page.locator("#editor")).toContainText("basket.ma");
+    await source.press("Control+z");
+    await expect(page.locator("#editor")).toContainText("basket.ma");
     await expect(page.locator("#editor")).not.toContainText("basket.map");
-    await source.press("Control+Space"); await expect(page.getByRole("option", { name: "map", exact: true })).toBeVisible();
+    await source.press("Control+Space");
+    await expect(page.getByRole("option", { name: "map", exact: true })).toBeVisible();
     await expect(page.getByRole("option", { name: "at", exact: true })).toHaveCount(0);
     await expect(page.locator(".st-completion pre")).toContainText("map");
     const manualRequests = requests;
     await source.press("Backspace");
     await expect.poll(() => requests).toBe(manualRequests + 1);
     await expect(page.getByRole("option", { name: "map", exact: true })).toBeVisible();
-    await releaseFolds(); await expect(page.locator("#editor .st-fold-button").first()).toBeVisible();
+    await releaseFolds();
+    await expect(page.locator("#editor .st-fold-button").first()).toBeVisible();
     await expect(page.getByRole("option", { name: "map", exact: true })).toBeVisible();
-    await source.press("Enter"); await expect(page.locator("#editor")).toContainText("basket.map");
-    await source.press("Control+z"); await expect(page.locator("#editor .st-viewport-row").last()).toHaveText("basket.m");
-    await source.press("Control+Space"); await expect(page.getByRole("option", { name: "map", exact: true })).toBeVisible();
-    await source.press("Escape"); await expect(page.locator(".st-completion")).toBeHidden();
+    await source.press("Enter");
+    await expect(page.locator("#editor")).toContainText("basket.map");
+    await source.press("Control+z");
+    await expect(page.locator("#editor .st-viewport-row").last()).toHaveText("basket.m");
+    await source.press("Control+Space");
+    await expect(page.getByRole("option", { name: "map", exact: true })).toBeVisible();
+    await source.press("Escape");
+    await expect(page.locator(".st-completion")).toBeHidden();
     await expect(source).toBeFocused();
 });
 
 test("late real diagnostic responses cannot annotate a newer project or follow later focus", async ({ page }) => {
-    let armed = false, held = false, release: (() => void) | undefined;
+    let armed = false,
+        held = false,
+        release: (() => void) | undefined;
     await routeLanguageWorker(page, (client, provider) => {
         const requests = new Set<number>();
-        client.onMessage(message => {
+        client.onMessage((message) => {
             const value = JSON.parse(message);
-            if (armed && value.method === "sttropez/diagnostics" && value.params.kind === "semantic") requests.add(value.id);
+            if (armed && value.method === "sttropez/diagnostics" && value.params.kind === "semantic")
+                requests.add(value.id);
             provider.send(message);
         });
-        provider.onMessage(message => {
+        provider.onMessage((message) => {
             const value = JSON.parse(message);
-            if (!held && requests.has(value.id) && value.result?.body?.some((problem: { code: number }) => problem.code === 2551)) {
-                held = true; release = () => client.send(message); return;
+            if (
+                !held &&
+                requests.has(value.id) &&
+                value.result?.body?.some((problem: { code: number }) => problem.code === 2551)
+            ) {
+                held = true;
+                release = () => client.send(message);
+                return;
             }
             client.send(message);
         });
     });
-    await page.goto("/"); await expect(page.locator("#language-status")).toHaveText("Language ready", { timeout: 30_000 });
-    armed = true; await page.locator("#sample").selectOption("errors");
+    await page.goto("/");
+    await expect(page.locator("#language-status")).toHaveText("Language ready", { timeout: 30_000 });
+    armed = true;
+    await page.locator("#sample").selectOption("errors");
     await expect.poll(() => held, { timeout: 30_000 }).toBe(true);
     const source = page.getByRole("textbox", { name: "main.ts", exact: true });
-    await source.press("Control+f"); await page.getByRole("textbox", { name: "Find text", exact: true }).fill("quanity");
+    await source.press("Control+f");
+    await page.getByRole("textbox", { name: "Find text", exact: true }).fill("quanity");
     await expect(page.locator(".st-find-status")).toHaveText("1 of 1");
     await page.locator(".st-find-next").click();
-    await page.getByRole("button", { name: "Close", exact: true }).click(); await source.pressSequentially("quantity");
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await source.pressSequentially("quantity");
     await page.getByRole("button", { name: "pricing.ts", exact: true }).click();
-    await expect(page.locator("#language-status")).toHaveText("Language ready", { timeout: 30_000 }); release!();
-    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await expect(page.locator("#language-status")).toHaveText("Language ready", { timeout: 30_000 });
+    release!();
+    await page.evaluate(
+        () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    );
     await page.locator('[data-panel="problems"]').click();
     await expect(page.locator("#panel-content")).toHaveText("No problems in this project.");
     await expect(page.getByRole("textbox", { name: "pricing.ts", exact: true })).toBeVisible();
@@ -175,54 +240,91 @@ test("late real diagnostic responses cannot annotate a newer project or follow l
 
 test("connection and partial mount failures preserve editing and retry their own owners", async ({ page }) => {
     await page.addInitScript(() => {
-        const state = { armed: false, reported: 0, starts: 0, ready: 0, failure: new Error("Injected language control mount failure") };
+        const state = {
+            armed: false,
+            reported: 0,
+            starts: 0,
+            ready: 0,
+            failure: new Error("Injected language control mount failure")
+        };
         Object.assign(window, { demoMountFailure: state });
         window.Worker = class extends Worker {
             constructor(url: string | URL, options?: WorkerOptions) {
                 super(url, options);
                 if (!String(url).endsWith("/demo-language-worker.js")) return;
                 state.starts++;
-                this.addEventListener("message", event => { if (event.data?.ready) state.ready++; });
+                this.addEventListener("message", (event) => {
+                    if (event.data?.ready) state.ready++;
+                });
             }
         };
-        const append = Element.prototype.append, report = console.error;
+        const append = Element.prototype.append,
+            report = console.error;
         Element.prototype.append = function (...nodes) {
             append.apply(this, nodes);
-            if (state.armed && nodes.some(node => node instanceof Element && node.classList.contains("st-code-actions"))) {
-                state.armed = false; throw state.failure;
+            if (
+                state.armed &&
+                nodes.some((node) => node instanceof Element && node.classList.contains("st-code-actions"))
+            ) {
+                state.armed = false;
+                throw state.failure;
             }
         };
         console.error = (...args: unknown[]) => {
-            if (args.length === 1 && args[0] === state.failure) { state.reported++; return; }
+            if (args.length === 1 && args[0] === state.failure) {
+                state.reported++;
+                return;
+            }
             report(...args);
         };
     });
     let attempts = 0;
 
-    await page.route("**/demo-language-worker.js", route => {
+    await page.route("**/demo-language-worker.js", (route) => {
         attempts++;
-        return route.fulfill({ contentType: "text/javascript", body: 'onmessage = () => postMessage({error: "Unavailable"});' });
+        return route.fulfill({
+            contentType: "text/javascript",
+            body: 'onmessage = () => postMessage({error: "Unavailable"});'
+        });
     });
-    await page.goto("/"); await expect(page.locator("#language-status")).toHaveText("Language service unavailable");
+    await page.goto("/");
+    await expect(page.locator("#language-status")).toHaveText("Language service unavailable");
     const source = page.getByRole("textbox", { name: "main.ts", exact: true });
-    await source.press("Control+Home"); await source.pressSequentially("// Offline edit\n"); await source.press("Control+s");
+    await source.press("Control+Home");
+    await source.pressSequentially("// Offline edit\n");
+    await source.press("Control+s");
     await expect(page.locator("#status")).toContainText("Saved in this browser");
-    await expect(page.locator("#folding-status")).toContainText("retried"); expect(attempts).toBe(1);
+    await expect(page.locator("#folding-status")).toContainText("retried");
+    expect(attempts).toBe(1);
     await page.unroute("**/demo-language-worker.js");
-    await page.evaluate(() => { (window as unknown as { demoMountFailure: { armed: boolean } }).demoMountFailure.armed = true; });
+    await page.evaluate(() => {
+        (window as unknown as { demoMountFailure: { armed: boolean } }).demoMountFailure.armed = true;
+    });
     await page.getByRole("button", { name: "Retry language service", exact: true }).click();
     await expect(page.locator("#language-status")).toHaveText("Language controls unavailable");
-    expect(await page.evaluate(() => (window as unknown as { demoMountFailure: { reported: number } }).demoMountFailure.reported)).toBe(1);
-    await expect(page.locator(".st-completion, .demo-snippet, .st-hover, .st-navigation, .st-rename, .st-code-actions")).toHaveCount(0);
-    await source.press("Control+Home"); await source.pressSequentially("// Mount recovery\n"); await source.press("Control+s");
+    expect(
+        await page.evaluate(
+            () => (window as unknown as { demoMountFailure: { reported: number } }).demoMountFailure.reported
+        )
+    ).toBe(1);
+    await expect(
+        page.locator(".st-completion, .demo-snippet, .st-hover, .st-navigation, .st-rename, .st-code-actions")
+    ).toHaveCount(0);
+    await source.press("Control+Home");
+    await source.pressSequentially("// Mount recovery\n");
+    await source.press("Control+s");
     await expect(page.locator("#status")).toContainText("Saved in this browser");
     await page.getByRole("button", { name: "Retry language controls", exact: true }).click();
     await expect(page.locator("#language-status")).toHaveText("Language ready", { timeout: 30_000 });
-    expect(await page.evaluate(() => {
-        const { starts, ready } = (window as unknown as { demoMountFailure: { starts: number; ready: number } }).demoMountFailure;
-        return { starts, ready };
-    })).toEqual({ starts: 2, ready: 1 });
+    expect(
+        await page.evaluate(() => {
+            const { starts, ready } = (window as unknown as { demoMountFailure: { starts: number; ready: number } })
+                .demoMountFailure;
+            return { starts, ready };
+        })
+    ).toEqual({ starts: 2, ready: 1 });
     await expect(page.locator("#editor")).toContainText("// Offline edit");
-    await source.press("Control+End"); await source.pressSequentially("\ncart.");
+    await source.press("Control+End");
+    await source.pressSequentially("\ncart.");
     await expect(page.locator(".st-completion")).toBeVisible();
 });

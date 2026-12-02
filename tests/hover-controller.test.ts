@@ -8,31 +8,65 @@ import type { HoverDiagnostics } from "../src/browser/index.ts";
 import { latch } from "./helpers/latch.ts";
 import { clientFixture, deadlineClock, settled } from "./helpers/lsp-client.ts";
 
-async function fixture(t: TestContext, text: string, diagnostics?: HoverDiagnostics, options?: Parameters<typeof clientFixture>[3]) {
-    const f = clientFixture(t, undefined, undefined, options), { workspace, provider } = f, documentId = f.source.documentId;
-    workspace.edit({ documentId, expectedRevision: f.document().revision, origin: "human", edits: [{ from: 0, to: f.document().buffer.length, insert: text }] });
-    const { editor, view, lifetime: mount, timers, dispose } = controllerEditor(workspace, documentId, {
-        focused: false, focus() { throw new Error("Hover moved focus."); },
+async function fixture(
+    t: TestContext,
+    text: string,
+    diagnostics?: HoverDiagnostics,
+    options?: Parameters<typeof clientFixture>[3]
+) {
+    const f = clientFixture(t, undefined, undefined, options),
+        { workspace, provider } = f,
+        documentId = f.source.documentId;
+    workspace.edit({
+        documentId,
+        expectedRevision: f.document().revision,
+        origin: "human",
+        edits: [{ from: 0, to: f.document().buffer.length, insert: text }]
     });
-    const language = attachEditorLanguage(editor, provider, { ...disabledLanguageFeatures, hover: { control: false, ...(diagnostics && { diagnostics }) } });
+    const {
+        editor,
+        view,
+        lifetime: mount,
+        timers,
+        dispose
+    } = controllerEditor(workspace, documentId, {
+        focused: false,
+        focus() {
+            throw new Error("Hover moved focus.");
+        }
+    });
+    const language = attachEditorLanguage(editor, provider, {
+        ...disabledLanguageFeatures,
+        hover: { control: false, ...(diagnostics && { diagnostics }) }
+    });
     await provider.connect();
     await settled();
-    const hover = language.hover, leases = workspace.metrics().leases;
-    const request = (offset: number, mode?: "refresh" | "reuse") => hover.request({ revision: f.document().revision, offset }, mode);
+    const hover = language.hover,
+        leases = workspace.metrics().leases;
+    const request = (offset: number, mode?: "refresh" | "reuse") =>
+        hover.request({ revision: f.document().revision, offset }, mode);
     function hold() {
-        const entered = latch<void>(), answer = latch<unknown>();
-        f.peer.onRequest("textDocument/hover", () => { entered.resolve(); return answer.promise; });
+        const entered = latch<void>(),
+            answer = latch<unknown>();
+        f.peer.onRequest("textDocument/hover", () => {
+            entered.resolve();
+            return answer.promise;
+        });
         return { entered: entered.promise, reply: answer.resolve };
     }
     const finish = async () => {
-        language.dispose(); dispose(); await settled();
-        assert.equal(timers.size, 0); assert.equal(workspace.metrics().leases, 0);
+        language.dispose();
+        dispose();
+        await settled();
+        assert.equal(timers.size, 0);
+        assert.equal(workspace.metrics().leases, 0);
         assert.equal(provider.metrics().scopes, 0);
     };
     return { ...f, hover, request, hold, view, mount, timers, leases, finish };
 }
-test("hover releases the read lease after a reply with no range and expires on disconnect", async t => {
-    const f = await fixture(t, "const value"), before = f.document();
+test("hover releases the read lease after a reply with no range and expires on disconnect", async (t) => {
+    const f = await fixture(t, "const value"),
+        before = f.document();
     try {
         const wire = f.hold();
         const reading = f.request(2);
@@ -43,19 +77,29 @@ test("hover releases the read lease after a reply with no range and expires on d
         assert.deepEqual(result, { status: "done", value: f.hover.getSnapshot() });
         assert.equal(await reused, result);
         assert.equal(f.sent("textDocument/hover").length, 1);
-        assert.equal(f.hover.getSnapshot().status, "ready"); assert.equal(f.hover.getSnapshot().range, null);
-        assert.equal(f.hover.getSnapshot().text, "<img> literal"); assert.equal(f.workspace.metrics().leases, f.leases);
-        f.provider.disconnect(); await settled(); assert.equal(f.hover.getSnapshot().status, "expired");
+        assert.equal(f.hover.getSnapshot().status, "ready");
+        assert.equal(f.hover.getSnapshot().range, null);
+        assert.equal(f.hover.getSnapshot().text, "<img> literal");
+        assert.equal(f.workspace.metrics().leases, f.leases);
+        f.provider.disconnect();
+        await settled();
+        assert.equal(f.hover.getSnapshot().status, "expired");
         assert.equal(f.document(), before);
-    } finally { await f.finish(); }
+    } finally {
+        await f.finish();
+    }
 });
-test("deferred hover invalidation preserves a newer request after editing and releases obsolete leases", async t => {
+test("deferred hover invalidation preserves a newer request after editing and releases obsolete leases", async (t) => {
     let revision = -1;
     const word = { from: 0, to: 3, message: "Word" };
     const point = { from: 1, to: 1, message: "Point" };
     const ending = { from: 0, to: 1, message: "Previous" };
     const f = await fixture(t, "const café", {
-        getSnapshot: () => ({ diagnosticRevision: revision, diagnosticsPending: true, diagnostics: [ending, word, point] }),
+        getSnapshot: () => ({
+            diagnosticRevision: revision,
+            diagnosticsPending: true,
+            diagnostics: [ending, word, point]
+        }),
         subscribe: () => () => {}
     });
     revision = f.document().revision;
@@ -75,25 +119,38 @@ test("deferred hover invalidation preserves a newer request after editing and re
         await second.entered;
         assert.deepEqual(await obsolete, { status: "stale" });
         assert.equal(f.workspace.metrics().leases, f.leases + 1);
-        assert.equal(f.sent("$/cancelRequest").length, 1); first.reply({ contents: "obsolete" }); await settled();
+        assert.equal(f.sent("$/cancelRequest").length, 1);
+        first.reply({ contents: "obsolete" });
+        await settled();
         assert.equal(f.hover.getSnapshot().status, "pending");
         assert.deepEqual(f.hover.getSnapshot().diagnostics, []);
         second.reply({ contents: "current" });
         assert.deepEqual(await current, { status: "done", value: f.hover.getSnapshot() });
         assert.equal(f.hover.getSnapshot().text, "current");
         assert.deepEqual(f.hover.getSnapshot().diagnostics, []);
-        const selection = f.hold(); f.request(2); await selection.entered;
-        f.view.setSelection({ expectedRevision: f.document().revision, selection: { anchor: 8, head: 8 } }); await settled();
-        assert.equal(f.hover.getSnapshot().status, "expired"); assert.equal(f.workspace.metrics().leases, f.leases);
+        const selection = f.hold();
+        f.request(2);
+        await selection.entered;
+        f.view.setSelection({ expectedRevision: f.document().revision, selection: { anchor: 8, head: 8 } });
+        await settled();
+        assert.equal(f.hover.getSnapshot().status, "expired");
+        assert.equal(f.workspace.metrics().leases, f.leases);
         selection.reply({ contents: "wrong selection" });
-        const pending = f.hold(); f.request(8); await pending.entered;
-        f.mount.abort(); await settled();
+        const pending = f.hold();
+        f.request(8);
+        await pending.entered;
+        f.mount.abort();
+        await settled();
         assert.equal(f.hover.getSnapshot().status, "disposed");
-        assert.equal(f.sent("$/cancelRequest").length, 3); pending.reply({ contents: "old editor" }); await settled();
-    } finally { await f.finish(); }
+        assert.equal(f.sent("$/cancelRequest").length, 3);
+        pending.reply({ contents: "old editor" });
+        await settled();
+    } finally {
+        await f.finish();
+    }
 });
 
-test("a hover deadline releases its capture and cancels the held provider request", async t => {
+test("a hover deadline releases its capture and cancels the held provider request", async (t) => {
     const clock = deadlineClock(60_000);
     const f = await fixture(t, "const value", undefined, clock.options);
     try {
@@ -111,23 +168,34 @@ test("a hover deadline releases its capture and cancels the held provider reques
         held.reply({ contents: "Too late" });
         await settled();
         assert.equal(f.hover.getSnapshot().status, "failed");
-    } finally { await f.finish(); }
+    } finally {
+        await f.finish();
+    }
 });
-test("folding cancels a held hover and reveals the range on selection", async t => {
+test("folding cancels a held hover and reveals the range on selection", async (t) => {
     const f = await fixture(t, "const alpha\r\nconst beta\r\nend");
     try {
-        const folds = f.view.folding, doc = f.document(), offset = doc.buffer.offsetAt(1) + 2;
+        const folds = f.view.folding,
+            doc = f.document(),
+            offset = doc.buffer.offsetAt(1) + 2;
         folds.setRanges(folds.getSnapshot(), [{ id: "body", from: 0, to: doc.buffer.offsetAt(2) }]);
-        const first = f.hold(); f.request(2); await first.entered;
-        folds.setCollapsed(folds.getSnapshot(), "body", true); await settled();
-        assert.equal(f.hover.getSnapshot().status, "expired"); assert.equal(f.workspace.metrics().leases, f.leases);
-        assert.equal(f.sent("$/cancelRequest").length, 1); assert.deepEqual(await f.request(offset), { status: "refused", reason: "unavailable-position" });
+        const first = f.hold();
+        f.request(2);
+        await first.entered;
+        folds.setCollapsed(folds.getSnapshot(), "body", true);
+        await settled();
+        assert.equal(f.hover.getSnapshot().status, "expired");
+        assert.equal(f.workspace.metrics().leases, f.leases);
+        assert.equal(f.sent("$/cancelRequest").length, 1);
+        assert.deepEqual(await f.request(offset), { status: "refused", reason: "unavailable-position" });
         f.view.setSelection({ expectedRevision: doc.revision, selection: { anchor: offset, head: offset } });
         assert.equal(folds.getSnapshot().regions[0]!.collapsed, false);
         const second = f.hold();
         const reading = f.request(offset);
         await second.entered;
-        first.reply({ contents: "folded" }); await settled(); assert.equal(f.hover.getSnapshot().status, "pending");
+        first.reply({ contents: "folded" });
+        await settled();
+        assert.equal(f.hover.getSnapshot().status, "pending");
         second.reply({ contents: "revealed" });
         const result = await reading;
         assert.equal(result.status, "done");
@@ -136,5 +204,7 @@ test("folding cancels a held hover and reveals the range on selection", async t 
         const empty = await f.request(offset);
         assert.equal(empty.status, "done");
         assert.equal(empty.value.status, "empty");
-    } finally { await f.finish(); }
+    } finally {
+        await f.finish();
+    }
 });

@@ -4,15 +4,25 @@ import type { TextEdit } from "./changes.ts";
 import type { DocumentId } from "./workspace.ts";
 import type { TextBuffer } from "./text-buffer.ts";
 
-export type FindQueryCapture = Readonly<{ documentId: DocumentId; revision: number; buffer: TextBuffer; query: string; wholeWord: boolean; matchCase: boolean }>;
+export type FindQueryCapture = Readonly<{
+    documentId: DocumentId;
+    revision: number;
+    buffer: TextBuffer;
+    query: string;
+    wholeWord: boolean;
+    matchCase: boolean;
+}>;
 export type FindSearchCursor = Readonly<{ next: () => SearchStep | PromiseLike<SearchStep>; dispose: () => void }>;
 export type FindPlanStep = Readonly<{ done: boolean; edits: readonly TextEdit[] }>;
 export type FindPlanCursor = Readonly<{ next: () => FindPlanStep | PromiseLike<FindPlanStep>; dispose: () => void }>;
 /** One controller owns the backend until expiry/destruction. Disposal must be idempotent.
  * Return one edit per indexed match, including no-ops. For an unindexed selection that does not
  * match in context, finish with no edits. Only the controller commits. */
-export type FindBackend = Readonly<{ search: (capture: FindQueryCapture) => FindSearchCursor;
-    replace: (capture: FindQueryCapture, replacement: string, range?: SearchMatch) => FindPlanCursor; dispose: () => void }>;
+export type FindBackend = Readonly<{
+    search: (capture: FindQueryCapture) => FindSearchCursor;
+    replace: (capture: FindQueryCapture, replacement: string, range?: SearchMatch) => FindPlanCursor;
+    dispose: () => void;
+}>;
 
 const planStepEdits = 1024;
 
@@ -26,7 +36,8 @@ export function createFindReplacementPlan(positions: FindIndex, total: number, r
             const index = edits.length;
             if (index >= total) throw new Error("Invalid replacement plan.");
             const at = range ?? positions.at(index);
-            if (edit.from !== at.from || edit.to !== at.to) throw new Error("Replacement plan does not match the captured search.");
+            if (edit.from !== at.from || edit.to !== at.to)
+                throw new Error("Replacement plan does not match the captured search.");
             edits.push(Object.freeze({ from: edit.from, to: edit.to, insert: edit.insert }));
         }
         if (!result.done) return;

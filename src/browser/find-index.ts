@@ -20,24 +20,40 @@ export class LiteralFindRepair {
     private readonly suffixFrom: number;
     private readonly length: number;
     private done = false;
-    constructor(buffer: TextBuffer, query: string, options: { wholeWord: boolean; matchCase: boolean }, old: FindIndex,
-        oldLength: number, edges: { prefix: number; suffix: number }) {
+    constructor(
+        buffer: TextBuffer,
+        query: string,
+        options: { wholeWord: boolean; matchCase: boolean },
+        old: FindIndex,
+        oldLength: number,
+        edges: { prefix: number; suffix: number }
+    ) {
         // A line break or a case-folded code point may occupy two source units.
         const variableWidth = !options.matchCase || query.includes("\n");
         let cutoff = Math.max(0, edges.prefix - query.length * (variableWidth ? 2 : 1) - 2);
         if (variableWidth && cutoff > 0 && cutoff < buffer.length) {
             const seam = buffer.slice(cutoff - 1, cutoff + 1);
-            if (seam === "\r\n" || highSurrogate(seam.charCodeAt(0)) && lowSurrogate(seam.charCodeAt(1))) cutoff--;
+            if (seam === "\r\n" || (highSurrogate(seam.charCodeAt(0)) && lowSurrogate(seam.charCodeAt(1)))) cutoff--;
         }
-        const prefix = this.prefixCount = old.lowerBound(cutoff); this.building.appendRange(old, 0, prefix);
+        const prefix = (this.prefixCount = old.lowerBound(cutoff));
+        this.building.appendRange(old, 0, prefix);
         // Include a known match crossing the cutoff. Otherwise no accepted old match
         // crosses it; any unresolved earlier prefix ends before the changed context.
         this.start = Math.max(cutoff, prefix ? old.at(prefix - 1).to : 0);
-        this.old = old; this.delta = buffer.length - oldLength; this.suffixFrom = oldLength - edges.suffix + 2; this.length = buffer.length;
+        this.old = old;
+        this.delta = buffer.length - oldLength;
+        this.suffixFrom = oldLength - edges.suffix + 2;
+        this.length = buffer.length;
         const nextLine = buffer.lineAt(buffer.length - edges.suffix) + 1;
-        this.suffixStart = !/[\r\n]/.test(query) && nextLine < buffer.lineCount ? buffer.offsetAt(nextLine) : buffer.length;
+        this.suffixStart =
+            !/[\r\n]/.test(query) && nextLine < buffer.lineCount ? buffer.offsetAt(nextLine) : buffer.length;
         this.suffixIndex = old.lowerBound(this.suffixStart - this.delta);
-        this.search = new LiteralSearch(buffer, query, { ...options, from: this.start, to: this.suffixStart, lineEndings: "equivalent" });
+        this.search = new LiteralSearch(buffer, query, {
+            ...options,
+            from: this.start,
+            to: this.suffixStart,
+            lineEndings: "equivalent"
+        });
     }
     get index(): FindIndex {
         if (this.done || this.suffixIndex === this.old.count) return this.building;
@@ -54,19 +70,34 @@ export class LiteralFindRepair {
     }
     next(maxUnits = 4096, maxMatches = 64): SearchStep {
         if (this.done) return Object.freeze({ done: true, scanned: this.length, readUnits: 0, matches: emptyList });
-        const result = this.search.next(maxUnits, maxMatches), accepted: SearchMatch[] = [];
+        const result = this.search.next(maxUnits, maxMatches),
+            accepted: SearchMatch[] = [];
         for (const match of result.matches) {
-            this.building.append(match); accepted.push(match);
+            this.building.append(match);
+            accepted.push(match);
             const from = match.from - this.delta;
             if (from < this.suffixFrom) continue;
-            const index = this.old.lowerBound(from), old = index < this.old.count ? this.old.at(index) : undefined;
+            const index = this.old.lowerBound(from),
+                old = index < this.old.count ? this.old.at(index) : undefined;
             if (old?.from !== from || old.to + this.delta !== match.to) continue;
-            this.building.appendRange(this.old, index + 1, this.old.count, this.delta); this.done = true; this.search.dispose(); break;
+            this.building.appendRange(this.old, index + 1, this.old.count, this.delta);
+            this.done = true;
+            this.search.dispose();
+            break;
         }
         if (result.done && !this.done) {
-            this.building.appendRange(this.old, this.suffixIndex, this.old.count, this.delta); this.done = true;
+            this.building.appendRange(this.old, this.suffixIndex, this.old.count, this.delta);
+            this.done = true;
         }
-        return Object.freeze({ done: this.done, scanned: this.done ? this.length : result.scanned, readUnits: result.readUnits, matches: Object.freeze(accepted) });
+        return Object.freeze({
+            done: this.done,
+            scanned: this.done ? this.length : result.scanned,
+            readUnits: result.readUnits,
+            matches: Object.freeze(accepted)
+        });
     }
-    dispose(): void { this.search.dispose(); this.done = true; }
+    dispose(): void {
+        this.search.dispose();
+        this.done = true;
+    }
 }

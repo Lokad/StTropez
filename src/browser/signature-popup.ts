@@ -6,8 +6,11 @@ import { editorElement } from "./editor-element.ts";
 import type { SignatureSnapshot } from "./signature-controller.ts";
 import type { TextEditor } from "./text-editor.ts";
 
-export function mountSignaturePopup(editor: TextEditor, source: Observable<SignatureSnapshot>,
-    options: DocumentationOptions) {
+export function mountSignaturePopup(
+    editor: TextEditor,
+    source: Observable<SignatureSnapshot>,
+    options: DocumentationOptions
+) {
     const owner = editor.element.ownerDocument;
     const popup = editorElement(owner, "div", "signature");
     const label = owner.createElement("pre");
@@ -19,12 +22,14 @@ export function mountSignaturePopup(editor: TextEditor, source: Observable<Signa
     popup.setAttribute("role", "tooltip");
     popup.setAttribute("aria-label", "Signature help");
     parameter.setAttribute("aria-label", "Active signature parameter");
-    popup.onpointerdown = event => event.preventDefault();
+    popup.onpointerdown = (event) => event.preventDefault();
     const documentation = mountDocumentation(popup, options);
     const detail = mountDocumentation(popup, options);
     const controls = owner.createElement("div");
     popup.append(controls);
-    const missing = [{ kind: "plaintext", value: "No declared parameter for this argument in this overload." }] as const;
+    const missing = [
+        { kind: "plaintext", value: "No declared parameter for this argument in this overload." }
+    ] as const;
     const overlay = mountAnchoredOverlay(editor, popup, { prefer: "above" });
     const stop = source.subscribe(() => {
         const state = source.getSnapshot();
@@ -47,7 +52,9 @@ export function mountSignaturePopup(editor: TextEditor, source: Observable<Signa
                 button.textContent = command.label;
                 button.title = editor.keymap.getShortcuts(id).join(", ");
                 button.disabled = !command.enabled;
-                button.onclick = () => { if (source.getSnapshot() === state) editor.commands.run(id); };
+                button.onclick = () => {
+                    if (source.getSnapshot() === state) editor.commands.run(id);
+                };
                 controls.append(button);
             }
         }

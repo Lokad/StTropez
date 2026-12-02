@@ -6,11 +6,14 @@ for (const host of ["plain", "react"]) {
         const snapshot = () => page.evaluate(() => window.hostFixture.snapshot());
         const button = (name: string) => page.getByRole("button", { name, exact: true });
         const input = (name: string) => page.getByRole("textbox", { name, exact: true });
-        const baseline = input("Comparison baseline source"), working = input("Comparison working source");
-        const query = input("Find text"), status = page.locator(".st-find-status");
+        const baseline = input("Comparison baseline source"),
+            working = input("Comparison working source");
+        const query = input("Find text"),
+            status = page.locator(".st-find-status");
         const original = "only baseline";
-        await page.evaluate(text => {
-            const f = window.hostFixture, source = f.snapshot().source;
+        await page.evaluate((text) => {
+            const f = window.hostFixture,
+                source = f.snapshot().source;
             f.editSource(source.revision, [{ from: 0, to: source.length, insert: text }]);
         }, original);
         for (const name of ["Open source review", "Use working baseline"]) {
@@ -30,7 +33,10 @@ for (const host of ["plain", "react"]) {
         const word = button("Match whole word");
         await word.click();
         const mounted = await snapshot();
-        await page.evaluate(() => { window.hostFixture.unmount(); window.hostFixture.mount(); });
+        await page.evaluate(() => {
+            window.hostFixture.unmount();
+            window.hostFixture.mount();
+        });
         await ready(page);
         await expect(query).toHaveValue("only");
         await expect(word).toHaveAttribute("aria-pressed", "true");
@@ -43,9 +49,9 @@ for (const host of ["plain", "react"]) {
         expect(reviewed.bindings.comparison!.selectionSet).toEqual(mounted.bindings.comparison!.selectionSet);
         expect(reviewed.history).toEqual(mounted.history);
         await query.press("Control+s");
-        await expect.poll(async () => (await snapshot()).pendingSaves).toMatchObject([
-            { revision: mounted.source.revision, length: (original + " only").length }
-        ]);
+        await expect
+            .poll(async () => (await snapshot()).pendingSaves)
+            .toMatchObject([{ revision: mounted.source.revision, length: (original + " only").length }]);
         await query.press("Escape");
         await expect(baseline).toBeFocused();
         await page.evaluate(() => window.hostFixture.dispose());

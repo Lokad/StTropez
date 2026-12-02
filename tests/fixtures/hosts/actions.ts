@@ -1,25 +1,40 @@
 import type { HostController } from "./controller.ts";
 import type { ViewBindings } from "./bindings.ts";
 
-export function actions(controller: HostController, bindings: ViewBindings): readonly Readonly<{ label: string; invoke: () => void }>[] {
+export function actions(
+    controller: HostController,
+    bindings: ViewBindings
+): readonly Readonly<{ label: string; invoke: () => void }>[] {
     return [
         { label: "Editor commands", invoke: bindings.openCommands },
-        { label: "Preview proposal", invoke: controller.previewProposal }, { label: "Apply proposal", invoke: controller.applyProposal },
+        { label: "Preview proposal", invoke: controller.previewProposal },
+        { label: "Apply proposal", invoke: controller.applyProposal },
         { label: "Save source", invoke: controller.save },
-        { label: "Finish save", invoke: controller.finishSave }, { label: "Fail save", invoke: controller.failSave },
+        { label: "Finish save", invoke: controller.finishSave },
+        { label: "Fail save", invoke: controller.failSave },
         { label: "Simulate external source change", invoke: controller.simulateExternalWrite },
-        { label: "Open source review", invoke: controller.openReview }, { label: "Close source review", invoke: controller.closeReview },
+        { label: "Open source review", invoke: controller.openReview },
+        { label: "Close source review", invoke: controller.closeReview },
         { label: "Use saved baseline", invoke: bindings.useSavedBaseline },
         { label: "Use working baseline", invoke: bindings.useWorkingBaseline },
-        { label: "Run captured inputs", invoke: controller.run }, { label: "Finish run", invoke: controller.finishRun },
-        { label: "Fail run", invoke: controller.failRun }, { label: "Queue setting and run", invoke: controller.demonstrateOrdering },
-        { label: "Inspect recovered input", invoke: controller.inspectRecovery }, { label: "Discard recovered input", invoke: controller.discardRecovery },
+        { label: "Run captured inputs", invoke: controller.run },
+        { label: "Finish run", invoke: controller.finishRun },
+        { label: "Fail run", invoke: controller.failRun },
+        { label: "Queue setting and run", invoke: controller.demonstrateOrdering },
+        { label: "Inspect recovered input", invoke: controller.inspectRecovery },
+        { label: "Discard recovered input", invoke: controller.discardRecovery },
         { label: "Dismiss message", invoke: controller.clearError },
-        { label: "Move primary view", invoke: controller.move }, { label: "Toggle views", invoke: controller.toggleViews },
-        { label: "Prompt close", invoke: controller.openClosePrompt }, { label: "Confirm close", invoke: controller.confirmClose },
-        { label: "Cancel close", invoke: controller.cancelClose }, { label: "Replace primary panel", invoke: controller.replacePrimary },
-        { label: "Reopen primary source", invoke: controller.reopenPrimary }, { label: "Begin delayed load", invoke: controller.beginDeferredLoad },
-        { label: "Finish delayed load", invoke: controller.finishLoad }, { label: "Reopen loaded source", invoke: controller.reopenLoaded },
-        { label: "Discard loaded source", invoke: controller.discardLoadedSource }, { label: "Inject form error", invoke: controller.injectFormError },
+        { label: "Move primary view", invoke: controller.move },
+        { label: "Toggle views", invoke: controller.toggleViews },
+        { label: "Prompt close", invoke: controller.openClosePrompt },
+        { label: "Confirm close", invoke: controller.confirmClose },
+        { label: "Cancel close", invoke: controller.cancelClose },
+        { label: "Replace primary panel", invoke: controller.replacePrimary },
+        { label: "Reopen primary source", invoke: controller.reopenPrimary },
+        { label: "Begin delayed load", invoke: controller.beginDeferredLoad },
+        { label: "Finish delayed load", invoke: controller.finishLoad },
+        { label: "Reopen loaded source", invoke: controller.reopenLoaded },
+        { label: "Discard loaded source", invoke: controller.discardLoadedSource },
+        { label: "Inject form error", invoke: controller.injectFormError }
     ];
 }

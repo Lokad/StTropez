@@ -1,6 +1,12 @@
 import { Workspace } from "sttropez";
-import { attachEditorLanguage, BrowserLspWorkspace, mountFindBar, mountTextComparison,
-    mountTextEditor, openWebSocketTransport } from "sttropez/browser";
+import {
+    attachEditorLanguage,
+    BrowserLspWorkspace,
+    mountFindBar,
+    mountTextComparison,
+    mountTextEditor,
+    openWebSocketTransport
+} from "sttropez/browser";
 import "sttropez/editor.css";
 
 const workspace = new Workspace();
@@ -10,38 +16,47 @@ const file = workspace.createTextResource({
     key: { scope: "controls", resource: name, variant: "working" },
     text: 'const accent = "#5fae99";\nuse(accent);',
     uri: "file:///colors.ts",
-    languageId: "typescript",
+    languageId: "typescript"
 });
 export const editor = mountTextEditor(document.querySelector("main")!, workspace, file.documentId);
-editor.configure<boolean>({ language: { tokenizer: {
-    initialState: () => false,
-    tokenize(line, insideComment) {
-        const comment = insideComment || line.text.trimStart().startsWith("/*");
-        return { endState: comment && !line.text.includes("*/"), decorations: comment
-            ? [{ from: line.from, to: line.to, className: "fixture-comment" }] : [] };
-    },
-} } });
+editor.configure<boolean>({
+    language: {
+        tokenizer: {
+            initialState: () => false,
+            tokenize(line, insideComment) {
+                const comment = insideComment || line.text.trimStart().startsWith("/*");
+                return {
+                    endState: comment && !line.text.includes("*/"),
+                    decorations: comment ? [{ from: line.from, to: line.to, className: "fixture-comment" }] : []
+                };
+            }
+        }
+    }
+});
 const find = mountFindBar(document.querySelector("#find")!);
 find.attach(editor);
 const provider = new BrowserLspWorkspace(workspace, {
-    connect: signal => openWebSocketTransport(new URL("/lsp-fixture", location.href.replace(/^http/, "ws")).href, { signal }),
+    connect: (signal) =>
+        openWebSocketTransport(new URL("/lsp-fixture", location.href.replace(/^http/, "ws")).href, { signal })
 });
 const language = attachEditorLanguage(editor, provider, {
     colors: { control: true },
     reviewCommandEdit: () => false,
     codeActions: {
-        commandPolicy: ({ command }) => command === "fixture.status" ? { kind: "server" } : null,
+        commandPolicy: ({ command }) => (command === "fixture.status" ? { kind: "server" } : null)
     },
     linkPolicy: {
-        canOpenLink: uri => uri.startsWith("file:///"),
-        openLink: uri => { editor.element.dataset.openedLink = uri; },
+        canOpenLink: (uri) => uri.startsWith("file:///"),
+        openLink: (uri) => {
+            editor.element.dataset.openedLink = uri;
+        }
     },
-    hover: { control: true },
+    hover: { control: true }
 });
-void provider.connect().then(result => {
+void provider.connect().then((result) => {
     if (result.status === "failed") editor.element.dataset.connectionError = String(result.error);
 });
-window.addEventListener("pagehide", event => {
+window.addEventListener("pagehide", (event) => {
     if (event.persisted) return;
     language.dispose();
     provider.dispose();
@@ -56,9 +71,13 @@ export function readDefaultShortcuts() {
     editor.configure({ language: { folds: true } });
     let comparison: ReturnType<typeof mountTextComparison> | undefined;
     try {
-        comparison = mountTextComparison(container, workspace, { working: file.documentId, baseline: {
-            text: workspace.document(file.documentId).buffer, version: "saved",
-        } });
+        comparison = mountTextComparison(container, workspace, {
+            working: file.documentId,
+            baseline: {
+                text: workspace.document(file.documentId).buffer,
+                version: "saved"
+            }
+        });
         const rows = new Map<string, { id: string; category: string; keys: readonly string[] }>();
         for (const pane of [editor, comparison.panes.working]) {
             for (const { id, owner, category } of pane.commands.list()) {

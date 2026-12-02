@@ -23,29 +23,66 @@ export function bindFindCommands(editor: TextEditor, options: FindCommandOptions
         editor.signal.removeEventListener("abort", dispose);
         for (const handle of handles.splice(0)) handle();
     }
-    function bind(id: string, label: string, key: string, action: Action | undefined, priority: number, repeat = false) {
-        if (action) handles.push(editor.commands.register({ ...action, id: "find." + id, label, owner: "editor", category: "Find" },
-            { keys: [key], shared: true, priority, repeat }));
+    function bind(
+        id: string,
+        label: string,
+        key: string,
+        action: Action | undefined,
+        priority: number,
+        repeat = false
+    ) {
+        if (action)
+            handles.push(
+                editor.commands.register(
+                    { ...action, id: "find." + id, label, owner: "editor", category: "Find" },
+                    { keys: [key], shared: true, priority, repeat }
+                )
+            );
     }
     try {
         bind("open", "Find", "Mod+f", { run: () => options.open(false) }, keys.editor, true);
         bind("replace", "Find and replace", "Mod+h", { run: () => options.open(true) }, keys.editor, true);
         for (const [id, direction, shortcut, enter, label] of [
-            ["next", 1, "F3", "Enter", "Next match"], ["previous", -1, "Shift+F3", "Shift+Enter", "Previous match"],
+            ["next", 1, "F3", "Enter", "Next match"],
+            ["previous", -1, "Shift+F3", "Shift+Enter", "Previous match"]
         ] as const) {
             bind(id, label, shortcut, { run: () => options.navigate(direction) }, keys.editor, true);
-            bind("query-" + id, "Select " + id + " match", enter,
-                { enabled: options.queryFocused, run: () => { editor.commands.run("find." + id); } }, keys.field);
+            bind(
+                "query-" + id,
+                "Select " + id + " match",
+                enter,
+                {
+                    enabled: options.queryFocused,
+                    run: () => {
+                        editor.commands.run("find." + id);
+                    }
+                },
+                keys.field
+            );
         }
         bind("replace-current", "Replace current match", "Enter", options.replaceCurrent, keys.replacement);
         bind("replace-all", "Replace all matches", "Ctrl+Alt+Enter", options.replaceAll, keys.editor);
-        bind("insert-line-break", "Insert a line break in Find or Replace", "Mod+Enter", options.insertLineBreak, keys.field);
+        bind(
+            "insert-line-break",
+            "Insert a line break in Find or Replace",
+            "Mod+Enter",
+            options.insertLineBreak,
+            keys.field
+        );
         bind("close", "Close Find", "Escape", options.close, keys.editor);
         if (options.close && options.toolbarFocused) {
-            bind("toolbar-close", "Close Find", "Escape",
-                { enabled: options.toolbarFocused, run: () => editor.commands.run("find.close") }, keys.field);
+            bind(
+                "toolbar-close",
+                "Close Find",
+                "Escape",
+                { enabled: options.toolbarFocused, run: () => editor.commands.run("find.close") },
+                keys.field
+            );
         }
         editor.signal.addEventListener("abort", dispose, { once: true });
-    } catch (error) { dispose(); throw error; }
+    } catch (error) {
+        dispose();
+        throw error;
+    }
     return dispose;
 }

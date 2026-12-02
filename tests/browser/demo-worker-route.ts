@@ -13,23 +13,37 @@ declare global {
 }
 
 /** Intercept JSON-RPC in the published language worker while leaving startup and other workers alone. */
-export async function routeLanguageWorker(page: Page, connect: (client: Endpoint & { close(reason: string): void }, worker: Endpoint) => void) {
+export async function routeLanguageWorker(
+    page: Page,
+    connect: (client: Endpoint & { close(reason: string): void }, worker: Endpoint) => void
+) {
     const routes = new Map<string, Route>();
     await page.exposeBinding("demoWorkerRoute", ({ frame }, id: string, source: Direction, data: string) => {
         let route = routes.get(id);
         if (!route) {
             const deliver = (destination: Delivery["destination"], data: string) => {
-                void frame.evaluate(delivery => window.deliverDemoWorkerMessage(delivery), { id, destination, data })
-                    .catch(error => {
-                        if (!frame.isDetached() && !page.isClosed() && !String(error).includes("Execution context was destroyed")) throw error;
+                void frame
+                    .evaluate((delivery) => window.deliverDemoWorkerMessage(delivery), { id, destination, data })
+                    .catch((error) => {
+                        if (
+                            !frame.isDetached() &&
+                            !page.isClosed() &&
+                            !String(error).includes("Execution context was destroyed")
+                        )
+                            throw error;
                     });
             };
-            const listeners: Route = { client: data => deliver("worker", data), worker: data => deliver("client", data) };
+            const listeners: Route = {
+                client: (data) => deliver("worker", data),
+                worker: (data) => deliver("client", data)
+            };
             const endpoint = (side: Direction): Endpoint => ({
-                send: data => deliver(side, data),
-                onMessage: receive => { listeners[side] = receive; },
+                send: (data) => deliver(side, data),
+                onMessage: (receive) => {
+                    listeners[side] = receive;
+                }
             });
-            connect({ ...endpoint("client"), close: reason => deliver("close", reason) }, endpoint("worker"));
+            connect({ ...endpoint("client"), close: (reason) => deliver("close", reason) }, endpoint("worker"));
             routes.set(id, listeners);
             route = listeners;
         }
@@ -42,7 +56,8 @@ export async function routeLanguageWorker(page: Page, connect: (client: Endpoint
             const worker = workers.get(id);
             if (!worker) return;
             if (destination === "worker") NativeWorker.prototype.postMessage.call(worker, data);
-            else if (destination === "close") worker.dispatchEvent(new ErrorEvent("error", { message: data, cancelable: true }));
+            else if (destination === "close")
+                worker.dispatchEvent(new ErrorEvent("error", { message: data, cancelable: true }));
             else worker.dispatchEvent(new MessageEvent("message", { data }));
         };
         window.Worker = class extends NativeWorker {
@@ -50,9 +65,9 @@ export async function routeLanguageWorker(page: Page, connect: (client: Endpoint
             constructor(url: string | URL, options?: WorkerOptions) {
                 super(url, options);
                 if (!new URL(url, document.baseURI).pathname.endsWith("/demo-language-worker.js")) return;
-                const id = this.routeId = crypto.randomUUID();
+                const id = (this.routeId = crypto.randomUUID());
                 workers.set(id, this);
-                this.addEventListener("message", event => {
+                this.addEventListener("message", (event) => {
                     if (!event.isTrusted || typeof event.data !== "string") return;
                     event.stopImmediatePropagation();
                     void window.demoWorkerRoute(id, "worker", event.data);

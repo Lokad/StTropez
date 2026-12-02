@@ -30,7 +30,9 @@ export interface DecorationLayers {
     /** Create a revision-checked decoration layer owned by this editor. */
     readonly add: (options: DecorationLayerOptions) => DecorationLayer;
     /** Ask the host for spans or classes as visible lines are painted. */
-    readonly addProvider: (options: DecorationLayerOptions & Readonly<{ provide?: LineDecorator; lineClass?: LineClass }>) => DecorationProvider;
+    readonly addProvider: (
+        options: DecorationLayerOptions & Readonly<{ provide?: LineDecorator; lineClass?: LineClass }>
+    ) => DecorationProvider;
 }
 
 type Entry = { order: number; minimap: boolean; provide?: LineDecorator; lineClass?: LineClass; ranges?: RangeIndex };
@@ -39,11 +41,22 @@ type Dirty = (row: Fragment) => boolean;
 const all = () => true;
 
 function sameRange(a: InlineDecoration, b: InlineDecoration): boolean {
-    if (a.from !== b.from || a.to !== b.to || a.className !== b.className || a.before !== b.before
-        || a.afterLine !== b.afterLine || a.afterLineColumn !== b.afterLineColumn || a.afterLineTitle !== b.afterLineTitle) return false;
+    if (
+        a.from !== b.from ||
+        a.to !== b.to ||
+        a.className !== b.className ||
+        a.before !== b.before ||
+        a.afterLine !== b.afterLine ||
+        a.afterLineColumn !== b.afterLineColumn ||
+        a.afterLineTitle !== b.afterLineTitle
+    )
+        return false;
     if (a.properties === b.properties) return true;
     const aKeys = Object.keys(a.properties ?? {}) as `--${string}`[];
-    return aKeys.length === Object.keys(b.properties ?? {}).length && aKeys.every(key => a.properties?.[key] === b.properties?.[key]);
+    return (
+        aKeys.length === Object.keys(b.properties ?? {}).length &&
+        aKeys.every((key) => a.properties?.[key] === b.properties?.[key])
+    );
 }
 
 /** Keep short edit maps; move the ranges themselves when a map would cost more. */
@@ -55,31 +68,43 @@ class RangeIndex {
     revision: number;
     constructor(revision: number, length: number, ranges: readonly InlineDecoration[]) {
         this.revision = revision;
-        this.ranges = ranges.map(range => {
-            const { from, to } = range;
-            if (!isOffsetRange(from, to, length))
-                invalidRange("decoration range");
-            if (!validInlineClasses(range.className) || (range.before !== undefined && !validDecorationClass(range.before)))
-                invalidType("decoration class");
-            return Object.freeze({ ...range, from, to, ...(range.properties && { properties: Object.freeze({ ...range.properties }) }) });
-        }).sort((a, b) => a.from - b.from);
-        this.annotations = this.ranges.filter(r => r.afterLine).sort((a, b) => a.to - b.to);
+        this.ranges = ranges
+            .map((range) => {
+                const { from, to } = range;
+                if (!isOffsetRange(from, to, length)) invalidRange("decoration range");
+                if (
+                    !validInlineClasses(range.className) ||
+                    (range.before !== undefined && !validDecorationClass(range.before))
+                )
+                    invalidType("decoration class");
+                return Object.freeze({
+                    ...range,
+                    from,
+                    to,
+                    ...(range.properties && { properties: Object.freeze({ ...range.properties }) })
+                });
+            })
+            .sort((a, b) => a.from - b.from);
+        this.annotations = this.ranges.filter((r) => r.afterLine).sort((a, b) => a.to - b.to);
         const index = (low: number, high: number): number => {
             if (low === high) return -1;
             const mid = low + Math.floor((high - low) / 2);
-            return this.ends[mid] = Math.max(this.ranges[mid]!.to, index(low, mid), index(mid + 1, high));
+            return (this.ends[mid] = Math.max(this.ranges[mid]!.to, index(low, mid), index(mid + 1, high)));
         };
         index(0, this.ranges.length);
     }
     advance(change: DocumentChange): RangeIndex | undefined {
-        const prior = this.mapping, next = change.mapping;
+        const prior = this.mapping,
+            next = change.mapping;
         if (positionMapSize(next) + (prior ? positionMapSize(prior) : 0) > this.ranges.length) {
             const ranges: InlineDecoration[] = [];
             for (const r of this.ranges) {
-                const previous = prior?.map(r.from, "after"), start = next.map(previous?.offset ?? r.from, "after");
+                const previous = prior?.map(r.from, "after"),
+                    start = next.map(previous?.offset ?? r.from, "after");
                 if (r.from === r.to && (previous?.deleted || start.deleted)) continue;
                 const from = start.offset;
-                const to = r.from === r.to ? from : next.map(prior?.map(r.to, "before").offset ?? r.to, "before").offset;
+                const to =
+                    r.from === r.to ? from : next.map(prior?.map(r.to, "before").offset ?? r.to, "before").offset;
                 if (r.from === r.to || from < to) ranges.push({ ...r, from, to });
             }
             return ranges.length ? new RangeIndex(change.revision, next.newLength, ranges) : undefined;
@@ -92,12 +117,15 @@ class RangeIndex {
         const map = this.mapping;
         const visit = (low: number, high: number): void => {
             if (low === high) return;
-            const mid = low + Math.floor((high - low) / 2), max = this.ends[mid]!;
+            const mid = low + Math.floor((high - low) / 2),
+                max = this.ends[mid]!;
             if ((map?.map(max, "after").offset ?? max) < from) return;
             visit(low, mid);
-            const r = this.ranges[mid]!, start = map?.map(r.from, "after"), left = start?.offset ?? r.from;
+            const r = this.ranges[mid]!,
+                start = map?.map(r.from, "after"),
+                left = start?.offset ?? r.from;
             if (left > to) return;
-            const right = r.from === r.to ? left : map?.map(r.to, "before").offset ?? r.to;
+            const right = r.from === r.to ? left : (map?.map(r.to, "before").offset ?? r.to);
             if (r.from === r.to ? !start?.deleted && left >= from : right > from && left < right && left < to) {
                 matches.push(map ? { ...r, from: left, to: right } : r);
             }
@@ -108,13 +136,20 @@ class RangeIndex {
     /** A label can reach the visible end of a line whose annotated text has scrolled out to the left. */
     private earlierAnnotations(start: number, from: number, matches: InlineDecoration[]): void {
         const map = this.mapping;
-        const first = partitionPoint(this.annotations.length, i => (map?.map(this.annotations[i]!.to, "after").offset ?? this.annotations[i]!.to) < start);
+        const first = partitionPoint(
+            this.annotations.length,
+            (i) => (map?.map(this.annotations[i]!.to, "after").offset ?? this.annotations[i]!.to) < start
+        );
         for (let i = first; i < this.annotations.length; i++) {
-            const r = this.annotations[i]!, right = map?.map(r.to, "before").offset ?? r.to;
+            const r = this.annotations[i]!,
+                right = map?.map(r.to, "before").offset ?? r.to;
             if (right > from) break;
-            const mapped = map?.map(r.from, "after"), left = mapped?.offset ?? r.from;
-            const point = r.from === r.to, to = point ? left : right;
-            if (to >= start && to <= from && left < from && (point ? !mapped?.deleted : left < to)) matches.push(map ? { ...r, from: left, to } : r);
+            const mapped = map?.map(r.from, "after"),
+                left = mapped?.offset ?? r.from;
+            const point = r.from === r.to,
+                to = point ? left : right;
+            if (to >= start && to <= from && left < from && (point ? !mapped?.deleted : left < to))
+                matches.push(map ? { ...r, from: left, to } : r);
         }
     }
     collect(from: number, to: number, start: number, endsLine: boolean, matches: InlineDecoration[]): void {
@@ -123,8 +158,12 @@ class RangeIndex {
     }
 }
 
-export function createDecorationLayers(current: () => DocumentSnapshot | undefined,
-    invalidate: (dirty: Dirty, minimap: boolean) => void, live: () => boolean, scope = new NotificationScope()) {
+export function createDecorationLayers(
+    current: () => DocumentSnapshot | undefined,
+    invalidate: (dirty: Dirty, minimap: boolean) => void,
+    live: () => boolean,
+    scope = new NotificationScope()
+) {
     const entries: Entry[] = [];
     let disposed = false;
     function register(options: DecorationLayerOptions): Entry {
@@ -132,12 +171,14 @@ export function createDecorationLayers(current: () => DocumentSnapshot | undefin
         if (!live()) throw new Error("Decoration layers require a live view.");
         if (!Number.isFinite(options.order)) invalidRange("decoration order");
         const entry: Entry = { order: options.order, minimap: options.minimap !== false };
-        const at = partitionPoint(entries.length, i => entries[i]!.order <= entry.order);
+        const at = partitionPoint(entries.length, (i) => entries[i]!.order <= entry.order);
         entries.splice(at, 0, entry);
         return entry;
     }
     function release(entry: Entry): void {
-        delete entry.provide; delete entry.lineClass; delete entry.ranges;
+        delete entry.provide;
+        delete entry.lineClass;
+        delete entry.ranges;
     }
     function remove(entry: Entry): void {
         const index = entries.indexOf(entry);
@@ -150,7 +191,8 @@ export function createDecorationLayers(current: () => DocumentSnapshot | undefin
             const index = entry.ranges;
             if (index?.revision === change.previousRevision) {
                 const next = index.advance(change);
-                if (next) entry.ranges = next; else delete entry.ranges;
+                if (next) entry.ranges = next;
+                else delete entry.ranges;
                 mapped = true;
             }
         }
@@ -162,9 +204,11 @@ export function createDecorationLayers(current: () => DocumentSnapshot | undefin
             function replace(next?: RangeIndex): void {
                 const old = entry.ranges;
                 if (old === next) return;
-                if (next) entry.ranges = next; else delete entry.ranges;
-                invalidate(row => {
-                    const before: InlineDecoration[] = [], after: InlineDecoration[] = [];
+                if (next) entry.ranges = next;
+                else delete entry.ranges;
+                invalidate((row) => {
+                    const before: InlineDecoration[] = [],
+                        after: InlineDecoration[] = [];
                     old?.collect(row.from, row.to, row.start, row.endsLine, before);
                     next?.collect(row.from, row.to, row.start, row.endsLine, after);
                     return before.length !== after.length || before.some((range, i) => !sameRange(range, after[i]!));
@@ -173,12 +217,16 @@ export function createDecorationLayers(current: () => DocumentSnapshot | undefin
             return Object.freeze({
                 set(revision: number, ranges: readonly InlineDecoration[]) {
                     const document = current();
-                    if (disposed || !entries.includes(entry) || !document || document.revision !== revision) return false;
+                    if (disposed || !entries.includes(entry) || !document || document.revision !== revision)
+                        return false;
                     replace(ranges.length ? new RangeIndex(revision, document.buffer.length, ranges) : undefined);
                     return true;
                 },
                 clear: () => replace(),
-                dispose: () => { replace(); remove(entry); }
+                dispose: () => {
+                    replace();
+                    remove(entry);
+                }
             });
         },
         addProvider(options) {
@@ -189,13 +237,20 @@ export function createDecorationLayers(current: () => DocumentSnapshot | undefin
             return Object.freeze({
                 invalidate(fromLine = 0, toLine?: number) {
                     if (disposed || !entries.includes(entry)) return;
-                    if (!isNonNegativeInteger(fromLine) || (toLine !== undefined && (!Number.isSafeInteger(toLine) || toLine < fromLine)))
+                    if (
+                        !isNonNegativeInteger(fromLine) ||
+                        (toLine !== undefined && (!Number.isSafeInteger(toLine) || toLine < fromLine))
+                    )
                         invalidRange("decoration line interval");
-                    invalidate(row => fromLine <= row.line && (toLine === undefined || row.line < toLine), entry.minimap);
+                    invalidate(
+                        (row) => fromLine <= row.line && (toLine === undefined || row.line < toLine),
+                        entry.minimap
+                    );
                 },
                 dispose() {
                     if (!entries.includes(entry)) return;
-                    remove(entry); invalidate(all, entry.minimap);
+                    remove(entry);
+                    invalidate(all, entry.minimap);
                 }
             });
         }
@@ -210,8 +265,13 @@ export function createDecorationLayers(current: () => DocumentSnapshot | undefin
             }
             try {
                 const provided = entry.provide?.(line);
-                if (provided?.length) { result ??= []; for (const range of provided) result.push(range); }
-            } catch (error) { scope.report(error); }
+                if (provided?.length) {
+                    result ??= [];
+                    for (const range of provided) result.push(range);
+                }
+            } catch (error) {
+                scope.report(error);
+            }
         }
         return result ?? emptyList;
     }
@@ -222,12 +282,21 @@ export function createDecorationLayers(current: () => DocumentSnapshot | undefin
             try {
                 const name = entry.lineClass?.(line);
                 if (name && validDecorationClass(name)) result += (result ? " " : "") + name;
-            } catch (error) { scope.report(error); }
+            } catch (error) {
+                scope.report(error);
+            }
         }
         return result;
     }
-    return { handle, present, lineClasses, advance, dispose() {
-        disposed = true;
-        entries.forEach(release); entries.length = 0;
-    } };
+    return {
+        handle,
+        present,
+        lineClasses,
+        advance,
+        dispose() {
+            disposed = true;
+            entries.forEach(release);
+            entries.length = 0;
+        }
+    };
 }

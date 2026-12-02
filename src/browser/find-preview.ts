@@ -3,10 +3,17 @@ import { clientBox } from "./dom-coordinates.ts";
 import type { TextViewport } from "./viewport.ts";
 
 /** Prefer text inside the viewport over a highlight clipped by its edge. */
-export function visibleFindMatch(viewport: TextViewport, matches: FindIndex, preferred: number, foldedHeader?: number): number | undefined {
+export function visibleFindMatch(
+    viewport: TextViewport,
+    matches: FindIndex,
+    preferred: number,
+    foldedHeader?: number
+): number | undefined {
     viewport.flush();
-    const root = viewport.element, box = clientBox(root, viewport.settings().minimap, viewport.getSnapshot().gutterWidth);
-    let best: number | undefined, bestRank = Infinity;
+    const root = viewport.element,
+        box = clientBox(root, viewport.settings().minimap, viewport.getSnapshot().gutterWidth);
+    let best: number | undefined,
+        bestRank = Infinity;
     for (const row of root.querySelectorAll<HTMLElement>(".st-viewport-row")) {
         const bounds = row.getBoundingClientRect();
         if (bounds.bottom <= box.top || bounds.top >= box.bottom) continue;
@@ -19,11 +26,18 @@ export function visibleFindMatch(viewport: TextViewport, matches: FindIndex, pre
                     // A match can continue from the previous line or span several styled fragments.
                     const index = matches.firstIntersecting(offset);
                     if (index < matches.count) {
-                        const inside = bounds.top >= box.top && bounds.bottom <= box.bottom && rect.left >= box.left && rect.right <= box.right;
+                        const inside =
+                            bounds.top >= box.top &&
+                            bounds.bottom <= box.bottom &&
+                            rect.left >= box.left &&
+                            rect.right <= box.right;
                         const distance = (index - preferred + matches.count) % matches.count;
                         const rank = inside ? distance : matches.count + distance;
                         if (rank === 0) return index;
-                        if (rank < bestRank) { bestRank = rank; best = index; }
+                        if (rank < bestRank) {
+                            bestRank = rank;
+                            best = index;
+                        }
                     }
                 }
             }

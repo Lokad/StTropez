@@ -20,9 +20,12 @@ export interface EditorDiagnostic extends Pick<LspDiagnostic, "message" | "sever
 const severities = ["error", "warning", "information", "hint"] as const;
 
 /** The same marks serve provider pushes and host-supplied diagnostics. */
-export function diagnosticDecoration(
-    { from, to, severity, tags }: Pick<EditorDiagnostic, "from" | "to"> & Partial<Pick<LspDiagnostic, "severity" | "tags">>
-): InlineDecoration {
+export function diagnosticDecoration({
+    from,
+    to,
+    severity,
+    tags
+}: Pick<EditorDiagnostic, "from" | "to"> & Partial<Pick<LspDiagnostic, "severity" | "tags">>): InlineDecoration {
     const level = severities[(severity ?? 1) - 1] ?? "error";
     const deprecated = tags?.includes(2) ? " st-deprecated" : "";
     return { from, to, className: `st-diagnostic st-diagnostic-${level}${deprecated}` };
@@ -42,57 +45,109 @@ export interface DiagnosticController extends Observable<DiagnosticSnapshot> {
     readonly dispose: () => void;
 }
 
-const empty: DiagnosticSnapshot = Object.freeze({ diagnostics: emptyList, diagnosticRevision: -1,
-    diagnosticsPending: false, unversionedDiagnostics: emptyList });
+const empty: DiagnosticSnapshot = Object.freeze({
+    diagnostics: emptyList,
+    diagnosticRevision: -1,
+    diagnosticsPending: false,
+    unversionedDiagnostics: emptyList
+});
 
 /** Displays pushed diagnostics for one view, including positions mapped while analysis is pending. */
-export function mountDiagnostic(editor: TextEditor, { scope, binding }: LspDocumentOwner,
-    options: DiagnosticControllerOptions & LanguageServices): DiagnosticController {
+export function mountDiagnostic(
+    editor: TextEditor,
+    { scope, binding }: LspDocumentOwner,
+    options: DiagnosticControllerOptions & LanguageServices
+): DiagnosticController {
     const { workspace } = editor;
     const source = scope.observeDiagnostics(binding);
     const layer = options.paint ? editor.decorations.add({ order: 40 }) : undefined;
     const notifications = workspace.createNotificationScope(options.onError);
     const cell = new Store<DiagnosticSnapshot>(empty, notifications);
-    let displayed: LspDiagnostics | null = null, disposed = false, stop: (() => void) | undefined;
+    let displayed: LspDiagnostics | null = null,
+        disposed = false,
+        stop: (() => void) | undefined;
     const available = () => !disposed && isMountedEditor(editor);
     const clear = () => {
         displayed = null;
-        if (cell.get() !== empty) { layer?.clear(); notifications.publish(cell, empty); }
+        if (cell.get() !== empty) {
+            layer?.clear();
+            notifications.publish(cell, empty);
+        }
     };
     const update = () => {
-        const state = source.getSnapshot(), result = state.result;
-        if (!stop || !result || !available() || !state.isPlacementCurrent()) { clear(); return; }
+        const state = source.getSnapshot(),
+            result = state.result;
+        if (!stop || !result || !available() || !state.isPlacementCurrent()) {
+            clear();
+            return;
+        }
         if (result === displayed) return;
         displayed = result;
-        const diagnostics: EditorDiagnostic[] = [], messages: string[] = [];
+        const diagnostics: EditorDiagnostic[] = [],
+            messages: string[] = [];
         for (const item of result.items) {
             const { from, to, message, severity, code, tags } = item;
-            if (from === null || to === null) { messages.push(message + " (range outside the current snapshot)"); continue; }
+            if (from === null || to === null) {
+                messages.push(message + " (range outside the current snapshot)");
+                continue;
+            }
             if (result.freshness === "unversioned") messages.push(message + " (provider version unknown)");
             const select = (): boolean => {
                 notifications.assertWritable();
                 const now = source.getSnapshot();
-                if (!available() || displayed !== result || now.result !== result || !now.isPlacementCurrent()
-                    || cell.get().diagnostics !== diagnostics || !isEditorIdle(editor)) return false;
-                return editor.reveal({ from, to, revision: result.snapshotRevision }, { select: true, focus: true }).status === "done";
+                if (
+                    !available() ||
+                    displayed !== result ||
+                    now.result !== result ||
+                    !now.isPlacementCurrent() ||
+                    cell.get().diagnostics !== diagnostics ||
+                    !isEditorIdle(editor)
+                )
+                    return false;
+                return (
+                    editor.reveal({ from, to, revision: result.snapshotRevision }, { select: true, focus: true })
+                        .status === "done"
+                );
             };
-            diagnostics.push(Object.freeze({
-                from, to, message, severity, source: item.source, select,
-                ...(code !== undefined && { code }), ...(tags && { tags })
-            }));
+            diagnostics.push(
+                Object.freeze({
+                    from,
+                    to,
+                    message,
+                    severity,
+                    source: item.source,
+                    select,
+                    ...(code !== undefined && { code }),
+                    ...(tags && { tags })
+                })
+            );
         }
         layer?.set(result.snapshotRevision, diagnostics.map(diagnosticDecoration));
-        notifications.publish(cell, Object.freeze({ diagnostics: Object.freeze(diagnostics), diagnosticRevision: result.snapshotRevision,
-            diagnosticsPending: state.status === "pending", unversionedDiagnostics: Object.freeze(messages) }));
+        notifications.publish(
+            cell,
+            Object.freeze({
+                diagnostics: Object.freeze(diagnostics),
+                diagnosticRevision: result.snapshotRevision,
+                diagnosticsPending: state.status === "pending",
+                unversionedDiagnostics: Object.freeze(messages)
+            })
+        );
     };
     const dispose = () => {
         if (disposed || notifications.deferCleanup(dispose)) return;
         cell.close("Diagnostic controller", () => {
             disposed = true;
-            stop?.(); clear();
+            stop?.();
+            clear();
             layer?.dispose();
         });
     };
-    try { stop = source.subscribe(update); update(); } catch (error) { dispose(); throw error; }
+    try {
+        stop = source.subscribe(update);
+        update();
+    } catch (error) {
+        dispose();
+        throw error;
+    }
     return Object.freeze({ ...cell.observable, dispose });
 }

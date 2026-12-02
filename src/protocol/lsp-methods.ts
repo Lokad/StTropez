@@ -21,7 +21,14 @@ export const executeCommandMethod = "workspace/executeCommand";
 export const prepareRenameMethod = "textDocument/prepareRename";
 export const publishDiagnosticsMethod = "textDocument/publishDiagnostics";
 
-export function featureChanged(before: LspSessionSnapshot | undefined, after: LspSessionSnapshot, method: LspDocumentFeature) {
-    return before?.phase !== after.phase || before.epoch !== after.epoch
-        || before.registrationVersion(method) !== after.registrationVersion(method);
+export function featureChanged(
+    before: LspSessionSnapshot | undefined,
+    after: LspSessionSnapshot,
+    method: LspDocumentFeature
+) {
+    return (
+        before?.phase !== after.phase ||
+        before.epoch !== after.epoch ||
+        before.registrationVersion(method) !== after.registrationVersion(method)
+    );
 }

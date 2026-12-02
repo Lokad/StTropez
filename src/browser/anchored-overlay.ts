@@ -25,7 +25,11 @@ export type AnchoredOverlayOptions = Readonly<{
     dismissOn?: readonly DismissEvent[];
     onHide?: (reason: OverlayHideReason, hadFocus: boolean) => void;
 }>;
-export type AnchoredOverlay = Readonly<{ show: (anchor: OverlayAnchor, focusTarget?: HTMLElement) => void; hide: () => void; dispose: () => void }>;
+export type AnchoredOverlay = Readonly<{
+    show: (anchor: OverlayAnchor, focusTarget?: HTMLElement) => void;
+    hide: () => void;
+    dispose: () => void;
+}>;
 
 type Placement = { priority: number; rectangle: DOMRect | undefined; schedule: () => void };
 const activeOverlays = new WeakMap<TextEditor, Set<Placement>>();
@@ -35,21 +39,31 @@ type Point = Readonly<{ left: number; top: number; height: number }>;
 type Slot = { top: number; bottom: number; above: boolean };
 
 /** The anchor and higher-priority popups divide the window into free vertical intervals. */
-function popupSlot(top: number, bottom: number, line: Point, occupied: { top: number; bottom: number }[],
-    height: number, previous: Slot | undefined, preferAbove: boolean): Slot | undefined {
+function popupSlot(
+    top: number,
+    bottom: number,
+    line: Point,
+    occupied: { top: number; bottom: number }[],
+    height: number,
+    previous: Slot | undefined,
+    preferAbove: boolean
+): Slot | undefined {
     occupied.push({ top: line.top - 4, bottom: line.top + line.height + 4 });
     occupied.sort((a, b) => a.top - b.top);
-    let best: Slot | undefined, visible = 0, distance = Infinity;
+    let best: Slot | undefined,
+        visible = 0,
+        distance = Infinity;
     let start = top;
     for (const rect of [...occupied, { top: bottom, bottom }]) {
         const end = Math.min(bottom, rect.top);
         if (start < end) {
-            const above = end <= line.top, fit = Math.min(height, end - start);
+            const above = end <= line.top,
+                fit = Math.min(height, end - start);
             if (fit === height && previous?.top === start && previous.bottom === end && previous.above === above) {
                 return previous;
             }
             const gap = above ? line.top - end : start - (line.top + line.height);
-            if (fit > visible || fit === visible && (gap < distance || gap === distance && above === preferAbove)) {
+            if (fit > visible || (fit === visible && (gap < distance || (gap === distance && above === preferAbove)))) {
                 best = { top: start, bottom: end, above };
                 visible = fit;
                 distance = gap;
@@ -62,25 +76,36 @@ function popupSlot(top: number, bottom: number, line: Point, occupied: { top: nu
 }
 
 function visibleAnchor(editor: TextEditor, anchor: OverlayAnchor, buffer: TextBuffer, clip: Clip): Point | undefined {
-    const { viewport, view } = editor, folds = view.folding.getSnapshot();
+    const { viewport, view } = editor,
+        folds = view.folding.getSnapshot();
     if (clip.left >= clip.right || clip.top >= clip.bottom) return;
     const caret = (offset: number, affinity?: Affinity) => {
         if (offset > buffer.length || folds.index.hiddenBy(buffer.lineAt(offset))) return;
         const point = viewport.coordsAt(offset, affinity);
-        if (point && point.left >= clip.left && point.left < clip.right && point.top + point.height > clip.top && point.top < clip.bottom) return point;
+        if (
+            point &&
+            point.left >= clip.left &&
+            point.left < clip.right &&
+            point.top + point.height > clip.top &&
+            point.top < clip.bottom
+        )
+            return point;
     };
     if ("offset" in anchor) return caret(anchor.offset, anchor.affinity);
     if (anchor.from === anchor.to) return caret(anchor.from);
     const paint = viewport.activity();
-    if (anchor.to > buffer.length || paint.revision !== anchor.revision || paint.foldGeneration !== folds.generation) return;
+    if (anchor.to > buffer.length || paint.revision !== anchor.revision || paint.foldGeneration !== folds.generation)
+        return;
     let first: Point | undefined;
     function consider(rect: Point): void {
-        if (!first || rect.top < first.top || rect.top === first.top && rect.left < first.left) first = rect;
+        if (!first || rect.top < first.top || (rect.top === first.top && rect.left < first.left)) first = rect;
     }
     // Mounted rows include overscan and may be out of DOM order after scrolling.
     for (const row of viewport.element.querySelectorAll<HTMLElement>(".st-viewport-row")) {
-        const start = Number(row.dataset.from), end = Number(row.dataset.to);
-        const from = Math.max(anchor.from, start), to = Math.min(anchor.to, end);
+        const start = Number(row.dataset.from),
+            end = Number(row.dataset.to);
+        const from = Math.max(anchor.from, start),
+            to = Math.min(anchor.to, end);
         if (from < to) {
             const bounds = row.getBoundingClientRect();
             if (bounds.bottom <= clip.top || bounds.top >= clip.bottom) continue;
@@ -93,8 +118,13 @@ function visibleAnchor(editor: TextEditor, anchor: OverlayAnchor, buffer: TextBu
         } else if (anchor.from <= end + 1 && end < anchor.to && end < buffer.length) {
             // CRLF has two source units at one painted edge. A clipped row is not a line ending.
             const line = Number(row.dataset.line);
-            if (line + 1 < buffer.lineCount && end === buffer.line(line).to && anchor.from < buffer.offsetAt(line + 1)) {
-                const point = caret(end, "before"); if (point) consider(point);
+            if (
+                line + 1 < buffer.lineCount &&
+                end === buffer.line(line).to &&
+                anchor.from < buffer.offsetAt(line + 1)
+            ) {
+                const point = caret(end, "before");
+                if (point) consider(point);
             }
         }
     }
@@ -102,8 +132,14 @@ function visibleAnchor(editor: TextEditor, anchor: OverlayAnchor, buffer: TextBu
 }
 
 /** Positions a host popup against a painted source position without scrolling or focusing the editor. */
-export function mountAnchoredOverlay(editor: TextEditor, element: HTMLElement, options: AnchoredOverlayOptions = {}): AnchoredOverlay {
-    const { viewport, view, workspace } = editor, owner = editor.element.ownerDocument, win = owner.defaultView!;
+export function mountAnchoredOverlay(
+    editor: TextEditor,
+    element: HTMLElement,
+    options: AnchoredOverlayOptions = {}
+): AnchoredOverlay {
+    const { viewport, view, workspace } = editor,
+        owner = editor.element.ownerDocument,
+        win = owner.defaultView!;
     if (element.parentNode || element.ownerDocument !== owner || editor.signal.aborted)
         throw new Error("An overlay needs a detached element from the live editor’s document.");
     const { priority = 0, onHide } = options;
@@ -119,12 +155,20 @@ export function mountAnchoredOverlay(editor: TextEditor, element: HTMLElement, o
     editor.element.append(element);
     element.classList.add("st-editor-overlay");
     element.hidden = true;
-    let anchor: OverlayAnchor | undefined, events: AbortController | undefined, frame: number | undefined, disposed = false;
+    let anchor: OverlayAnchor | undefined,
+        events: AbortController | undefined,
+        frame: number | undefined,
+        disposed = false;
     let focusTarget: HTMLElement | undefined;
     function report(rectangle?: DOMRect): void {
         const old = placement.rectangle;
-        if (old?.left === rectangle?.left && old?.right === rectangle?.right
-            && old?.top === rectangle?.top && old?.bottom === rectangle?.bottom) return;
+        if (
+            old?.left === rectangle?.left &&
+            old?.right === rectangle?.right &&
+            old?.top === rectangle?.top &&
+            old?.bottom === rectangle?.bottom
+        )
+            return;
         placement.rectangle = rectangle;
         for (const peer of peers) if (peer.priority < priority) peer.schedule();
     }
@@ -137,17 +181,25 @@ export function mountAnchoredOverlay(editor: TextEditor, element: HTMLElement, o
         // A scroll can arrive before the rows for its new position have been painted.
         if (viewport.activity().pending) return;
         const box = clientBox(viewport.element, viewport.settings().minimap, viewport.getSnapshot().gutterWidth);
-        const visual = win.visualViewport, left = visual?.offsetLeft ?? 0, top = visual?.offsetTop ?? 0;
-        const right = left + (visual?.width ?? owner.documentElement.clientWidth), bottom = top + (visual?.height ?? owner.documentElement.clientHeight);
-        const point = visibleAnchor(editor, anchor, document.buffer, { left: Math.max(left, box.left), right: Math.min(right, box.right),
-            top: Math.max(top, box.top), bottom: Math.min(bottom, box.bottom) });
+        const visual = win.visualViewport,
+            left = visual?.offsetLeft ?? 0,
+            top = visual?.offsetTop ?? 0;
+        const right = left + (visual?.width ?? owner.documentElement.clientWidth),
+            bottom = top + (visual?.height ?? owner.documentElement.clientHeight);
+        const point = visibleAnchor(editor, anchor, document.buffer, {
+            left: Math.max(left, box.left),
+            right: Math.min(right, box.right),
+            top: Math.max(top, box.top),
+            bottom: Math.min(bottom, box.bottom)
+        });
         if (!point) return hide("clipped");
         element.hidden = false;
         if (!element.matches(":popover-open")) element.showPopover();
         // Measure at the host's preferred size before choosing a side. A prior short window may have constrained it.
         style.maxWidth = "";
         style.maxHeight = "";
-        const zoom = cssZoom(element), width = Math.max(0, right - left - 16);
+        const zoom = cssZoom(element),
+            width = Math.max(0, right - left - 16);
         if (element.getBoundingClientRect().width > width) style.maxWidth = `${width / zoom}px`;
         const size = element.getBoundingClientRect();
         const x = Math.max(left + 8, Math.min(point.left, right - size.width - 8));
@@ -157,8 +209,15 @@ export function mountAnchoredOverlay(editor: TextEditor, element: HTMLElement, o
             if (peer.priority > priority && rect && rect.right > x && rect.left < x + size.width)
                 occupied.push({ top: rect.top - 4, bottom: rect.bottom + 4 });
         }
-        const slot = popupSlot(top + 8, bottom - 8, point, occupied, size.height, previousSlot,
-            previousSlot?.above ?? options.prefer === "above");
+        const slot = popupSlot(
+            top + 8,
+            bottom - 8,
+            point,
+            occupied,
+            size.height,
+            previousSlot,
+            previousSlot?.above ?? options.prefer === "above"
+        );
         if (!slot) return hide("clipped");
         previousSlot = slot;
         const room = slot.bottom - slot.top;
@@ -175,7 +234,10 @@ export function mountAnchoredOverlay(editor: TextEditor, element: HTMLElement, o
     function schedule(): void {
         if (anchor && frame === undefined) frame = win.requestAnimationFrame(position);
     }
-    function reconsider(): void { previousSlot = undefined; schedule(); }
+    function reconsider(): void {
+        previousSlot = undefined;
+        schedule();
+    }
     const resize = new win.ResizeObserver(schedule);
     const surface = options.transient ? transientSurface(editor, () => hide("superseded")) : undefined;
     function hide(reason: OverlayHideReason = "hide"): void {
@@ -201,7 +263,8 @@ export function mountAnchoredOverlay(editor: TextEditor, element: HTMLElement, o
     }
     function show(next: OverlayAnchor, target?: HTMLElement): void {
         if (disposed) return;
-        const from = "offset" in next ? next.offset : next.from, to = "offset" in next ? next.offset : next.to;
+        const from = "offset" in next ? next.offset : next.from,
+            to = "offset" in next ? next.offset : next.to;
         if (!isOffsetRange(from, to)) invalidRange("overlay anchor");
         if (target && !element.contains(target)) invalidRange("overlay focus target");
         if (surface && !surface.claim()) return;
@@ -219,15 +282,26 @@ export function mountAnchoredOverlay(editor: TextEditor, element: HTMLElement, o
                     const next = event.relatedTarget;
                     if (next instanceof win.Node && (editor.element.contains(next) || element.contains(next))) return;
                     queueMicrotask(() => {
-                        if (!signal.aborted && !editor.element.matches(":focus-within") && !element.matches(":focus-within")) hide("focus-leave");
+                        if (
+                            !signal.aborted &&
+                            !editor.element.matches(":focus-within") &&
+                            !element.matches(":focus-within")
+                        )
+                            hide("focus-leave");
                     });
                 };
                 listen(editor.element, "focusout", left);
             }
-            if (dismissOn.has("outside-pointerdown")) listen(owner, "pointerdown", event => {
-                const path = event.composedPath();
-                if (!path.includes(element) && !path.includes(editor.element)) hide("outside-pointerdown");
-            }, { capture: true });
+            if (dismissOn.has("outside-pointerdown"))
+                listen(
+                    owner,
+                    "pointerdown",
+                    (event) => {
+                        const path = event.composedPath();
+                        if (!path.includes(element) && !path.includes(editor.element)) hide("outside-pointerdown");
+                    },
+                    { capture: true }
+                );
             onAbort(signal, viewport.onRender(schedule));
             resize.observe(element);
             onAbort(signal, source.subscribe(schedule));

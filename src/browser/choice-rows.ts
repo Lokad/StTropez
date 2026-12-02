@@ -6,8 +6,12 @@ export function choiceRows(parent: HTMLElement, rowHeight: number, part: string)
     const list = editorElement(doc, "div", part);
     parent.append(list);
     list.style.setProperty("--st-completion-row", rowHeight + "px");
-    let count = 0, selected = 0, first = -1, followSelection = true;
-    let lastScroll = 0, pendingReveal = false;
+    let count = 0,
+        selected = 0,
+        first = -1,
+        followSelection = true;
+    let lastScroll = 0,
+        pendingReveal = false;
     let makeRow: ((index: number, button: HTMLButtonElement) => void) | undefined;
 
     function paint(top: number) {
@@ -34,7 +38,8 @@ export function choiceRows(parent: HTMLElement, rowHeight: number, part: string)
         followSelection = top >= lastScroll && top + rowHeight <= lastScroll + list.clientHeight + 1;
     }
     function reveal() {
-        const top = selected * rowHeight, height = list.clientHeight;
+        const top = selected * rowHeight,
+            height = list.clientHeight;
         if (height && pendingReveal) {
             pendingReveal = false;
             followSelection = true;
@@ -48,7 +53,10 @@ export function choiceRows(parent: HTMLElement, rowHeight: number, part: string)
     }
     list.onscroll = () => {
         if (!list.clientHeight) return;
-        if (pendingReveal) { reveal(); return; }
+        if (pendingReveal) {
+            reveal();
+            return;
+        }
         trackScroll();
         paint(list.scrollTop);
     };
@@ -66,11 +74,17 @@ export function choiceRows(parent: HTMLElement, rowHeight: number, part: string)
         },
         reveal,
         pageSize: () => Math.floor(list.clientHeight / rowHeight),
-        dispose() { resize.disconnect(); list.onscroll = null; list.replaceChildren(); makeRow = undefined; },
+        dispose() {
+            resize.disconnect();
+            list.onscroll = null;
+            list.replaceChildren();
+            makeRow = undefined;
+        }
     };
 }
 
 export function moveChoice(current: number, count: number, direction: -1 | 1, page?: number) {
-    return page === undefined ? (current + direction + count) % count
+    return page === undefined
+        ? (current + direction + count) % count
         : Math.max(0, Math.min(count - 1, current + direction * page));
 }

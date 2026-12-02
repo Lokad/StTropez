@@ -5,58 +5,67 @@ test("host shortcuts override Find and restore its bindings on disposal", async 
     await page.goto("/controls/");
     const bindings = await page.evaluateHandle(async () => {
         const path = "/controls/app.js";
-        const { editor } = await import(path) as typeof import("../fixtures/controls/main.ts");
+        const { editor } = (await import(path)) as typeof import("../fixtures/controls/main.ts");
         const calls: string[] = [];
         function bind(id: string, keys: string[], run: () => void) {
             return editor.commands.register({ id, label: id, run }, { keys, shared: true });
         }
-        const host = bind("host.search", ["Mod+f", "Escape", "F3"], () => { calls.push("host"); });
-        const newest = bind("host.temporary", ["Mod+f"], () => { calls.push("temporary"); });
+        const host = bind("host.search", ["Mod+f", "Escape", "F3"], () => {
+            calls.push("host");
+        });
+        const newest = bind("host.temporary", ["Mod+f"], () => {
+            calls.push("temporary");
+        });
         return { calls, host, newest };
     });
     const source = page.getByRole("textbox", { name: "colors.ts" });
     for (const key of ["Control+f", "Escape", "F3"]) await source.press(key);
-    await bindings.evaluate(b => b.newest());
+    await bindings.evaluate((b) => b.newest());
     await source.press("Control+f");
-    expect(await bindings.evaluate(b => b.calls)).toEqual(["temporary", "host", "host", "host"]);
-    await bindings.evaluate(b => b.host());
+    expect(await bindings.evaluate((b) => b.calls)).toEqual(["temporary", "host", "host", "host"]);
+    await bindings.evaluate((b) => b.host());
     await source.press("Control+f");
     await expect(page.getByRole("textbox", { name: "Find text" })).toBeFocused();
     await bindings.dispose();
 });
 
 async function contrast(element: Locator, property = "color", descendant = "") {
-    return element.evaluate((root, { property, descendant }) => {
-        const node = descendant ? root.querySelector(descendant) : root;
-        if (!node) throw new Error("Missing contrast sample: " + descendant);
-        const ctx = document.createElement("canvas").getContext("2d")!;
-        const layers = [];
-        for (let el: Element | null = node; el; el = el.parentElement) layers.push(getComputedStyle(el).backgroundColor);
-        function paint(color: string) {
-            ctx.fillStyle = color;
-            ctx.fillRect(0, 0, 1, 1);
-        }
-        function luminance() {
-            const rgb = ctx.getImageData(0, 0, 1, 1).data.slice(0, 3);
-            const [r, g, b] = Array.from(rgb, byte => {
-                const v = byte / 255;
-                return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
-            });
-            return .2126 * r! + .7152 * g! + .0722 * b!;
-        }
-        paint("white");
-        layers.reverse().forEach(paint);
-        const background = luminance();
-        paint(getComputedStyle(node).getPropertyValue(property));
-        const text = luminance();
-        return (Math.max(text, background) + .05) / (Math.min(text, background) + .05);
-    }, { property, descendant });
+    return element.evaluate(
+        (root, { property, descendant }) => {
+            const node = descendant ? root.querySelector(descendant) : root;
+            if (!node) throw new Error("Missing contrast sample: " + descendant);
+            const ctx = document.createElement("canvas").getContext("2d")!;
+            const layers = [];
+            for (let el: Element | null = node; el; el = el.parentElement)
+                layers.push(getComputedStyle(el).backgroundColor);
+            function paint(color: string) {
+                ctx.fillStyle = color;
+                ctx.fillRect(0, 0, 1, 1);
+            }
+            function luminance() {
+                const rgb = ctx.getImageData(0, 0, 1, 1).data.slice(0, 3);
+                const [r, g, b] = Array.from(rgb, (byte) => {
+                    const v = byte / 255;
+                    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+                });
+                return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+            }
+            paint("white");
+            layers.reverse().forEach(paint);
+            const background = luminance();
+            paint(getComputedStyle(node).getPropertyValue(property));
+            const text = luminance();
+            return (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05);
+        },
+        { property, descendant }
+    );
 }
 
 test("a host palette keeps Find, completion and review text legible", async ({ page }) => {
     const source = page.getByRole("textbox", { name: "colors.ts" });
     for (const [background, foreground, selection] of [
-        ["#f4f4f4", "#383a42", "#b7d7fa"], ["#131b27", "#e1e7ef", "#24496b"]
+        ["#f4f4f4", "#383a42", "#b7d7fa"],
+        ["#131b27", "#e1e7ef", "#24496b"]
     ]) {
         const content = `:root {
             --st-background: ${background}; --st-foreground: ${foreground}; --st-selection: ${selection};
@@ -74,7 +83,7 @@ test("a host palette keeps Find, completion and review text legible", async ({ p
         await expect(current).toBeVisible();
         await expect(other).toBeVisible();
         for (const mark of [current, other]) await expect.poll(() => contrast(mark)).toBeGreaterThanOrEqual(4.5);
-        const inactiveFill = await other.evaluate(node => getComputedStyle(node).backgroundColor);
+        const inactiveFill = await other.evaluate((node) => getComputedStyle(node).backgroundColor);
         await expect(current).not.toHaveCSS("background-color", inactiveFill);
         await query.press("Escape");
         await source.press("Control+Home");
@@ -99,7 +108,7 @@ test("a host palette keeps Find, completion and review text legible", async ({ p
         await name.press("Escape");
         await page.evaluate(async () => {
             const path = "/controls/app.js";
-            const { editor } = await import(path) as typeof import("../fixtures/controls/main.ts");
+            const { editor } = (await import(path)) as typeof import("../fixtures/controls/main.ts");
             const folding = editor.view.folding;
             const length = editor.workspace.document(editor.view.documentId).buffer.length;
             folding.setRanges(folding.getSnapshot(), [{ id: "body", from: 0, to: length, collapsed: true }]);
@@ -110,9 +119,14 @@ test("a host palette keeps Find, completion and review text legible", async ({ p
         expect(await contrast(page.locator("main"), "color", ".st-fold-summary")).toBeGreaterThanOrEqual(4.5);
         await page.goto("/comparison/");
         await page.addStyleTag({ content });
-        for (const selector of [".st-comparison h3", ".st-line-numbers span:not([data-current])",
-            ".st-comparison-line-baseline", ".st-comparison-line-working", ".st-comparison-removed",
-            ".st-comparison-added"]) {
+        for (const selector of [
+            ".st-comparison h3",
+            ".st-line-numbers span:not([data-current])",
+            ".st-comparison-line-baseline",
+            ".st-comparison-line-working",
+            ".st-comparison-removed",
+            ".st-comparison-added"
+        ]) {
             const node = page.locator(selector).first();
             await expect(node).toBeVisible();
             expect(await contrast(node), selector).toBeGreaterThanOrEqual(4.5);
@@ -122,7 +136,10 @@ test("a host palette keeps Find, completion and review text legible", async ({ p
     }
 });
 
-test("forced colors distinguish a chosen completion, quick fix and pressed Find flag", async ({ page, browserName }) => {
+test("forced colors distinguish a chosen completion, quick fix and pressed Find flag", async ({
+    page,
+    browserName
+}) => {
     test.skip(browserName !== "chromium", "Chromium emulates the forced-colors system palette.");
     await page.emulateMedia({ forcedColors: "active" });
     await page.goto("/controls/");
@@ -130,7 +147,7 @@ test("forced colors distinguish a chosen completion, quick fix and pressed Find 
     async function marked(chosen: Locator, other: Locator) {
         await expect(chosen).toBeVisible();
         await expect(chosen).toHaveCSS("outline-style", "solid");
-        const background = await other.evaluate(el => getComputedStyle(el).backgroundColor);
+        const background = await other.evaluate((el) => getComputedStyle(el).backgroundColor);
         await expect(chosen).not.toHaveCSS("background-color", background);
     }
     await source.press("Control+Space");
@@ -139,7 +156,10 @@ test("forced colors distinguish a chosen completion, quick fix and pressed Find 
     await source.press("Control+.");
     await expect(page.locator(".st-code-actions [data-choice]").first()).toBeVisible();
     await source.press("ArrowDown");
-    await marked(page.locator('.st-code-actions [data-chosen="true"]'), page.locator('.st-code-actions [data-chosen="false"]').first());
+    await marked(
+        page.locator('.st-code-actions [data-chosen="true"]'),
+        page.locator('.st-code-actions [data-chosen="false"]').first()
+    );
     await source.press("Escape");
     await source.press("Control+f");
     const flag = page.getByRole("button", { name: "Match case" });
@@ -220,11 +240,18 @@ test("completion inside an argument shares the caret with signature help", async
         await expect(list.getByRole("option").first()).toBeVisible();
         await expect(signature).toContainText("lookup");
         const row = page.locator(".st-viewport-row").filter({ hasText: "lookup(" });
-        await expect.poll(async () => {
-            const [hint, caret, choices] = await Promise.all([signature, row, list].map(el => el.boundingBox()));
-            return !!hint && !!caret && !!choices && hint.y + hint.height <= caret.y
-                && caret.y + caret.height <= choices.y + 1;
-        }).toBe(true);
+        await expect
+            .poll(async () => {
+                const [hint, caret, choices] = await Promise.all([signature, row, list].map((el) => el.boundingBox()));
+                return (
+                    !!hint &&
+                    !!caret &&
+                    !!choices &&
+                    hint.y + hint.height <= caret.y &&
+                    caret.y + caret.height <= choices.y + 1
+                );
+            })
+            .toBe(true);
         await expect(source).toBeFocused();
         await source.press("Escape");
         await expect(list).toBeHidden();
@@ -245,7 +272,9 @@ test("accepting a completion keeps its visible line at the same scroll position"
     await page.keyboard.insertText("sa\n".repeat(120));
     await source.press("Control+Home");
     const viewport = page.locator(".st-viewport");
-    await viewport.evaluate(el => { el.scrollTop = 700; });
+    await viewport.evaluate((el) => {
+        el.scrollTop = 700;
+    });
     const row = viewport.locator('.st-viewport-row[data-line="36"]');
     await row.click({ position: { x: 5, y: 5 } });
     await source.press("End");
@@ -257,11 +286,11 @@ test("accepting a completion keeps its visible line at the same scroll position"
     await source.press("ArrowRight");
     await expect(list).toHaveAttribute("aria-busy", "false");
     await expect(source).toBeFocused();
-    const top = await viewport.evaluate(el => el.scrollTop);
+    const top = await viewport.evaluate((el) => el.scrollTop);
     expect(top).toBeGreaterThan(0);
     await source.press("Enter");
     await expect(row).toContainText("sample");
-    expect(await viewport.evaluate(el => el.scrollTop)).toBe(top);
+    expect(await viewport.evaluate((el) => el.scrollTop)).toBe(top);
     await page.keyboard.type("(2);");
     await expect(row).toHaveText("sample(2);");
 });
@@ -292,9 +321,11 @@ test("clicking the rename status or disabled Apply keeps the next keystroke in t
 
 test("pointer inspection yields to the picker and one Escape closes it", async ({ page }) => {
     let scans = 0;
-    page.on("websocket", socket => socket.on("framesent", ({ payload }) => {
-        if (JSON.parse(payload.toString()).method === "textDocument/documentColor") scans++;
-    }));
+    page.on("websocket", (socket) =>
+        socket.on("framesent", ({ payload }) => {
+            if (JSON.parse(payload.toString()).method === "textDocument/documentColor") scans++;
+        })
+    );
     await page.goto("/controls/");
     const source = page.getByRole("textbox", { name: "colors.ts" });
     const row = page.locator(".st-viewport-row").first();
@@ -333,22 +364,24 @@ test("pointer inspection yields to the picker and one Escape closes it", async (
 });
 
 test("hover actions use the inspected position and expire with the card", async ({ page }) => {
-    await page.routeWebSocket("**/lsp-fixture", client => {
+    await page.routeWebSocket("**/lsp-fixture", (client) => {
         const server = client.connectToServer();
         const range = { start: { line: 0, character: 6 }, end: { line: 0, character: 12 } };
-        server.onMessage(packet => {
+        server.onMessage((packet) => {
             const message = JSON.parse(packet.toString());
             if (message.method === "textDocument/publishDiagnostics") {
                 message.params.diagnostics = [{ range, message: "Check this declaration." }];
                 client.send(JSON.stringify(message));
             } else client.send(packet);
         });
-        client.onMessage(packet => {
+        client.onMessage((packet) => {
             const request = JSON.parse(packet.toString());
             if (request.method === "textDocument/hover" && request.params.position.character === 18) {
                 client.send(JSON.stringify({ jsonrpc: "2.0", id: request.id, result: null }));
             } else if (request.method === "textDocument/documentLink") {
-                client.send(JSON.stringify({ jsonrpc: "2.0", id: request.id, result: [{ range, target: "file:///guide" }] }));
+                client.send(
+                    JSON.stringify({ jsonrpc: "2.0", id: request.id, result: [{ range, target: "file:///guide" }] })
+                );
             } else server.send(packet);
         });
     });
@@ -356,10 +389,13 @@ test("hover actions use the inspected position and expire with the card", async 
     const source = page.getByRole("textbox", { name: "colors.ts" });
     await expect(page.locator(".st-color-swatch")).toBeVisible();
     async function inspect(offset: number) {
-        await page.evaluate(async offset => {
+        await page.evaluate(async (offset) => {
             const path = "/controls/app.js";
-            const { editor } = await import(path) as typeof import("../fixtures/controls/main.ts");
-            editor.reveal({ revision: editor.view.getSnapshot().revision, from: offset, to: offset }, { select: true, focus: true });
+            const { editor } = (await import(path)) as typeof import("../fixtures/controls/main.ts");
+            editor.reveal(
+                { revision: editor.view.getSnapshot().revision, from: offset, to: offset },
+                { select: true, focus: true }
+            );
             editor.commands.run("hover.inspect");
         }, offset);
     }
@@ -372,7 +408,7 @@ test("hover actions use the inspected position and expire with the card", async 
     const root = page.locator(".st-editor");
     await page.evaluate(async () => {
         const path = "/controls/app.js";
-        const { editor } = await import(path) as typeof import("../fixtures/controls/main.ts");
+        const { editor } = (await import(path)) as typeof import("../fixtures/controls/main.ts");
         editor.reveal({ revision: editor.view.getSnapshot().revision, from: 3, to: 3 }, { select: true });
     });
     await expect(card).toBeHidden();
@@ -382,7 +418,7 @@ test("hover actions use the inspected position and expire with the card", async 
     await expect(page.getByRole("dialog", { name: "Color picker" })).toBeVisible();
     await page.keyboard.press("Escape");
     await inspect(6);
-    await old!.evaluate(button => (button as HTMLButtonElement).click());
+    await old!.evaluate((button) => (button as HTMLButtonElement).click());
     await expect(page.getByRole("dialog", { name: "Color picker" })).toBeHidden();
     await old!.dispose();
     await card.getByRole("button", { name: "Open link" }).click();
@@ -391,15 +427,22 @@ test("hover actions use the inspected position and expire with the card", async 
     await expect(page.getByRole("region", { name: "Quick fixes" })).toBeVisible();
     await expect(card).toBeHidden();
     await source.press("Escape");
-    const runAt = (id: string, at: number) => page.evaluate(async ({ command, offset }) => {
-        const path = "/controls/app.js";
-        const { editor } = await import(path) as typeof import("../fixtures/controls/main.ts");
-        editor.reveal({ revision: editor.view.getSnapshot().revision, from: offset, to: offset }, { select: true, focus: true });
-        delete editor.element.dataset.openedLink;
-        if (!editor.commands.get(command)?.enabled) return false;
-        editor.commands.run(command);
-        return true;
-    }, { command: id, offset: at });
+    const runAt = (id: string, at: number) =>
+        page.evaluate(
+            async ({ command, offset }) => {
+                const path = "/controls/app.js";
+                const { editor } = (await import(path)) as typeof import("../fixtures/controls/main.ts");
+                editor.reveal(
+                    { revision: editor.view.getSnapshot().revision, from: offset, to: offset },
+                    { select: true, focus: true }
+                );
+                delete editor.element.dataset.openedLink;
+                if (!editor.commands.get(command)?.enabled) return false;
+                editor.commands.run(command);
+                return true;
+            },
+            { command: id, offset: at }
+        );
     expect(await runAt("links.open", 6)).toBe(true);
     await expect(root).toHaveAttribute("data-opened-link", "file:///guide");
     expect(await runAt("colors.edit", 6)).toBe(false);
@@ -409,13 +452,16 @@ test("hover actions use the inspected position and expire with the card", async 
 
 test("several definitions offer a choice and a single reference opens directly", async ({ page, browserName }) => {
     if (browserName === "chromium") await page.emulateMedia({ forcedColors: "active" });
-    await page.routeWebSocket("**/lsp-fixture", client => {
+    await page.routeWebSocket("**/lsp-fixture", (client) => {
         const server = client.connectToServer();
-        client.onMessage(packet => {
+        client.onMessage((packet) => {
             const request = JSON.parse(packet.toString());
-            if (!["textDocument/definition", "textDocument/references"].includes(request.method)) return server.send(packet);
-            const location = (line: number, character: number) => ({ uri: request.params.textDocument.uri,
-                range: { start: { line, character }, end: { line, character: character + 6 } } });
+            if (!["textDocument/definition", "textDocument/references"].includes(request.method))
+                return server.send(packet);
+            const location = (line: number, character: number) => ({
+                uri: request.params.textDocument.uri,
+                range: { start: { line, character }, end: { line, character: character + 6 } }
+            });
             const result = [location(0, 6)];
             if (request.method === "textDocument/definition") result.push(location(1, 4));
             client.send(JSON.stringify({ jsonrpc: "2.0", id: request.id, result }));
@@ -430,7 +476,10 @@ test("several definitions offer a choice and a single reference opens directly",
     await expect(list.getByRole("option").first()).toHaveText(/^colors\.ts/);
     if (browserName === "chromium") {
         const selected = list.getByRole("option", { selected: true });
-        await expect(selected.locator("code")).toHaveCSS("color", await selected.evaluate(el => getComputedStyle(el).color));
+        await expect(selected.locator("code")).toHaveCSS(
+            "color",
+            await selected.evaluate((el) => getComputedStyle(el).color)
+        );
     }
     await source.press("ArrowDown");
     await source.press("Enter");
@@ -444,10 +493,12 @@ test("several definitions offer a choice and a single reference opens directly",
 
 test("clicking an allowed command action runs it once", async ({ page }) => {
     const executed: string[] = [];
-    page.on("websocket", socket => socket.on("framesent", frame => {
-        const request = JSON.parse(frame.payload.toString());
-        if (request.method === "workspace/executeCommand") executed.push(request.params.command);
-    }));
+    page.on("websocket", (socket) =>
+        socket.on("framesent", (frame) => {
+            const request = JSON.parse(frame.payload.toString());
+            if (request.method === "workspace/executeCommand") executed.push(request.params.command);
+        })
+    );
     await page.goto("/controls/");
     await expect(page.locator(".st-color-swatch")).toBeVisible();
     const source = page.getByRole("textbox", { name: "colors.ts" });
@@ -467,13 +518,25 @@ test("clicking an allowed command action runs it once", async ({ page }) => {
 
 test("empty, pending and failed language requests leave Enter with the editor", async ({ page }) => {
     let mode = "empty";
-    await page.routeWebSocket("**/lsp-fixture", client => {
+    await page.routeWebSocket("**/lsp-fixture", (client) => {
         const server = client.connectToServer();
-        client.onMessage(packet => {
+        client.onMessage((packet) => {
             const request = JSON.parse(packet.toString());
-            if (["textDocument/codeAction", "textDocument/definition", "textDocument/references"].includes(request.method)) {
-                if (mode !== "pending") client.send(JSON.stringify({ jsonrpc: "2.0", id: request.id,
-                    ...(mode === "empty" ? { result: [] } : { error: { code: -32001, message: "Provider offline" } }) }));
+            if (
+                ["textDocument/codeAction", "textDocument/definition", "textDocument/references"].includes(
+                    request.method
+                )
+            ) {
+                if (mode !== "pending")
+                    client.send(
+                        JSON.stringify({
+                            jsonrpc: "2.0",
+                            id: request.id,
+                            ...(mode === "empty"
+                                ? { result: [] }
+                                : { error: { code: -32001, message: "Provider offline" } })
+                        })
+                    );
             } else server.send(packet);
         });
     });
@@ -481,8 +544,11 @@ test("empty, pending and failed language requests leave Enter with the editor", 
     await expect(page.locator(".st-color-swatch")).toBeVisible();
     const source = page.getByRole("textbox", { name: "colors.ts" });
     await source.press("Control+End");
-    for (const [key, message] of [["Control+.", /no .*actions/i], ["F12", /no definition/i],
-        ["Shift+F12", /no references/i]] as const) {
+    for (const [key, message] of [
+        ["Control+.", /no .*actions/i],
+        ["F12", /no definition/i],
+        ["Shift+F12", /no references/i]
+    ] as const) {
         await source.press(key);
         await expect(page.locator(".st-control-notice")).toHaveText(message);
         await expect(page.locator(".st-navigation, .st-code-actions").filter({ visible: true })).toHaveCount(0);
@@ -490,7 +556,10 @@ test("empty, pending and failed language requests leave Enter with the editor", 
     }
     await expect(source).toHaveValue('const accent = "#5fae99";\nuse(accent);\n\n\n');
     for (mode of ["pending", "failed"]) {
-        for (const [key, panel] of [["F12", ".st-navigation"], ["Control+.", ".st-code-actions"]]) {
+        for (const [key, panel] of [
+            ["F12", ".st-navigation"],
+            ["Control+.", ".st-code-actions"]
+        ]) {
             await source.press(key!);
             if (mode === "pending") await expect(page.locator(panel!)).toBeVisible();
             else await expect(page.locator(".st-control-notice")).toHaveText("Provider offline");

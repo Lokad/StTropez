@@ -3,17 +3,38 @@ import { test, expect } from "./fixtures.ts";
 test("caret-only copy and cut take whole lines and paste above the destination caret", async ({ page }) => {
     await page.goto("/editing/");
     const result = await page.evaluate(() => {
-        const f = window.editingFixture, original = "alpha\r\nbeta\nlast";
-        f.setText(original); f.selections([{ anchor: 1, head: 1 }, { anchor: 4, head: 4 }]); f.focus("primary");
-        const before = f.snapshot(), input = document.querySelector('textarea[aria-label="Primary source"]')!;
+        const f = window.editingFixture,
+            original = "alpha\r\nbeta\nlast";
+        f.setText(original);
+        f.selections([
+            { anchor: 1, head: 1 },
+            { anchor: 4, head: 4 }
+        ]);
+        f.focus("primary");
+        const before = f.snapshot(),
+            input = document.querySelector('textarea[aria-label="Primary source"]')!;
         const dispatch = (type: string, contents?: DataTransfer) => {
-            const event = new ClipboardEvent(type, { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
-            if (contents) for (const format of contents.types) event.clipboardData!.setData(format, contents.getData(format));
-            input.dispatchEvent(event); return event.clipboardData!;
+            const event = new ClipboardEvent(type, {
+                clipboardData: new DataTransfer(),
+                bubbles: true,
+                cancelable: true
+            });
+            if (contents)
+                for (const format of contents.types) event.clipboardData!.setData(format, contents.getData(format));
+            input.dispatchEvent(event);
+            return event.clipboardData!;
         };
-        const copied = dispatch("copy"), cut = dispatch("cut"), remaining = f.range(0, f.snapshot().document!.length);
-        f.selections([{ anchor: 7, head: 7 }]); dispatch("paste", copied);
-        return { copied: copied.getData("text/plain"), cut: cut.getData("text/plain"), remaining, history: f.snapshot().history!.undoDepth - before.history!.undoDepth };
+        const copied = dispatch("copy"),
+            cut = dispatch("cut"),
+            remaining = f.range(0, f.snapshot().document!.length);
+        f.selections([{ anchor: 7, head: 7 }]);
+        dispatch("paste", copied);
+        return {
+            copied: copied.getData("text/plain"),
+            cut: cut.getData("text/plain"),
+            remaining,
+            history: f.snapshot().history!.undoDepth - before.history!.undoDepth
+        };
     });
     expect(result).toEqual({ copied: "alpha\r\n", cut: "alpha\r\n", remaining: "beta\nlast", history: 2 });
     await page.keyboard.type("X");
@@ -23,74 +44,165 @@ test("caret-only copy and cut take whole lines and paste above the destination c
 test("caret-line Cut and Copy include a collapsed body once and paste it as whole lines", async ({ page }) => {
     await page.goto("/editing/");
     const result = await page.evaluate(() => {
-        const f = window.editingFixture, original = "start\r\nhead\r\nbody\r\nend";
-        f.setText(original); f.folds([{ id: "last", from: 7, to: original.length, collapsed: true }]);
-        f.selections([{ anchor: 8, head: 8 }, { anchor: 10, head: 10 }]); f.focus("primary");
+        const f = window.editingFixture,
+            original = "start\r\nhead\r\nbody\r\nend";
+        f.setText(original);
+        f.folds([{ id: "last", from: 7, to: original.length, collapsed: true }]);
+        f.selections([
+            { anchor: 8, head: 8 },
+            { anchor: 10, head: 10 }
+        ]);
+        f.focus("primary");
         const input = document.querySelector('textarea[aria-label="Primary source"]')!;
         const dispatch = (type: string, contents?: DataTransfer) => {
-            const event = new ClipboardEvent(type, { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
-            if (contents) for (const format of contents.types) event.clipboardData!.setData(format, contents.getData(format));
-            input.dispatchEvent(event); return event.clipboardData!;
+            const event = new ClipboardEvent(type, {
+                clipboardData: new DataTransfer(),
+                bubbles: true,
+                cancelable: true
+            });
+            if (contents)
+                for (const format of contents.types) event.clipboardData!.setData(format, contents.getData(format));
+            input.dispatchEvent(event);
+            return event.clipboardData!;
         };
-        const copy = dispatch("copy").getData("text/plain"), cut = dispatch("cut");
+        const copy = dispatch("copy").getData("text/plain"),
+            cut = dispatch("cut");
         const remaining = f.range(0, f.snapshot().document!.length);
         dispatch("paste", cut);
         return { copy, cut: cut.getData("text/plain"), remaining, restored: f.range(0, f.snapshot().document!.length) };
     });
-    expect(result).toEqual({ copy: "head\r\nbody\r\nend\r\n", cut: "head\r\nbody\r\nend\r\n", remaining: "start", restored: "head\nbody\nend\nstart" });
-    await page.keyboard.type("X"); await expect(page.locator("#primary .st-viewport-row").last()).toHaveText("startX");
+    expect(result).toEqual({
+        copy: "head\r\nbody\r\nend\r\n",
+        cut: "head\r\nbody\r\nend\r\n",
+        remaining: "start",
+        restored: "head\nbody\nend\nstart"
+    });
+    await page.keyboard.type("X");
+    await expect(page.locator("#primary .st-viewport-row").last()).toHaveText("startX");
 });
 
 test("host-cancelled copy/cut/paste preserve captured text, clipboard ownership and selections", async ({ page }) => {
     await page.goto("/editing/");
     const result = await page.evaluate(() => {
-        const f = window.editingFixture; f.setText("before\r\nend"); f.select("primary", { anchor: 3, head: 1 }); f.focus("primary");
-        const input = document.querySelector('textarea[aria-label="Primary source"]')!, original = f.snapshot(), events = [];
+        const f = window.editingFixture;
+        f.setText("before\r\nend");
+        f.select("primary", { anchor: 3, head: 1 });
+        f.focus("primary");
+        const input = document.querySelector('textarea[aria-label="Primary source"]')!,
+            original = f.snapshot(),
+            events = [];
         for (const type of ["copy", "cut", "paste"] as const) {
-            input.addEventListener(type, event => { const e = event as ClipboardEvent; e.clipboardData!.setData("text/plain", "host-owned"); e.preventDefault(); }, { capture: true, once: true });
-            const data = new DataTransfer(), event = new ClipboardEvent(type, { clipboardData: data, bubbles: true, cancelable: true }); input.dispatchEvent(event);
-            events.push({ type, text: f.range(0, f.snapshot().document!.length), clipboard: event.clipboardData!.getData("text/plain"), prevented: event.defaultPrevented });
+            input.addEventListener(
+                type,
+                (event) => {
+                    const e = event as ClipboardEvent;
+                    e.clipboardData!.setData("text/plain", "host-owned");
+                    e.preventDefault();
+                },
+                { capture: true, once: true }
+            );
+            const data = new DataTransfer(),
+                event = new ClipboardEvent(type, { clipboardData: data, bubbles: true, cancelable: true });
+            input.dispatchEvent(event);
+            events.push({
+                type,
+                text: f.range(0, f.snapshot().document!.length),
+                clipboard: event.clipboardData!.getData("text/plain"),
+                prevented: event.defaultPrevented
+            });
         }
-        return { events, before: original.primary.selection, after: f.snapshot().primary.selection, revisionBefore: original.document!.revision, revisionAfter: f.snapshot().document!.revision };
+        return {
+            events,
+            before: original.primary.selection,
+            after: f.snapshot().primary.selection,
+            revisionBefore: original.document!.revision,
+            revisionAfter: f.snapshot().document!.revision
+        };
     });
-    expect(result.events).toEqual(["copy", "cut", "paste"].map(type => ({ type, text: "before\r\nend", clipboard: "host-owned", prevented: true })));
-    expect(result.after).toEqual(result.before); expect(result.revisionAfter).toBe(result.revisionBefore);
-    await page.evaluate(() => window.editingFixture.dispose()); expect((await page.evaluate(() => window.editingFixture.snapshot())).diagnostics).toMatchObject({ views: 0, leases: 0, subscriptions: 0 });
+    expect(result.events).toEqual(
+        ["copy", "cut", "paste"].map((type) => ({
+            type,
+            text: "before\r\nend",
+            clipboard: "host-owned",
+            prevented: true
+        }))
+    );
+    expect(result.after).toEqual(result.before);
+    expect(result.revisionAfter).toBe(result.revisionBefore);
+    await page.evaluate(() => window.editingFixture.dispose());
+    expect((await page.evaluate(() => window.editingFixture.snapshot())).diagnostics).toMatchObject({
+        views: 0,
+        leases: 0,
+        subscriptions: 0
+    });
 });
 
-test("a line copied from the unterminated final row pastes above the new caret after word navigation", async ({ page }) => {
+test("a line copied from the unterminated final row pastes above the new caret after word navigation", async ({
+    page
+}) => {
     await page.goto("/editing/");
     await page.evaluate(() => {
-        const f = window.editingFixture, end = 200_000;
-        f.setText("w".repeat(end) + "\r\nlast"); f.selections([{ anchor: end + 3, head: end + 3 }]); f.focus("primary");
+        const f = window.editingFixture,
+            end = 200_000;
+        f.setText("w".repeat(end) + "\r\nlast");
+        f.selections([{ anchor: end + 3, head: end + 3 }]);
+        f.focus("primary");
         const input = document.querySelector("#primary textarea")!;
         const copy = new ClipboardEvent("copy", { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
         input.dispatchEvent(copy);
         f.selections([{ anchor: 0, head: 0 }]);
-        input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", ctrlKey: true, bubbles: true, cancelable: true }));
+        input.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "ArrowRight", ctrlKey: true, bubbles: true, cancelable: true })
+        );
         if (f.snapshot().primary.selection.head !== end) throw new Error("Word navigation did not reach the target.");
-        const paste = new ClipboardEvent("paste", { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
-        for (const format of copy.clipboardData!.types) paste.clipboardData!.setData(format, copy.clipboardData!.getData(format));
+        const paste = new ClipboardEvent("paste", {
+            clipboardData: new DataTransfer(),
+            bubbles: true,
+            cancelable: true
+        });
+        for (const format of copy.clipboardData!.types)
+            paste.clipboardData!.setData(format, copy.clipboardData!.getData(format));
         input.dispatchEvent(paste);
     });
     await page.keyboard.type("X");
     await expect.poll(() => page.evaluate(() => window.editingFixture.snapshot().primary.selection.head)).toBe(200_007);
-    expect(await page.evaluate(() => [window.editingFixture.range(0, 6), window.editingFixture.range(200_005, 200_013)])).toEqual(["last\r\n", "wX\r\nlast"]);
+    expect(
+        await page.evaluate(() => [window.editingFixture.range(0, 6), window.editingFixture.range(200_005, 200_013)])
+    ).toEqual(["last\r\n", "wX\r\nlast"]);
 });
 
 test("empty or nontext clipboard payloads cannot turn a selected range into a deletion", async ({ page }) => {
     await page.goto("/editing/");
     const result = await page.evaluate(() => {
-        const f = window.editingFixture; f.setText("before\r\nend"); f.select("primary", { anchor: 3, head: 1 }); f.focus("primary");
-        const input = document.querySelector('textarea[aria-label="Primary source"]')!, before = f.snapshot();
+        const f = window.editingFixture;
+        f.setText("before\r\nend");
+        f.select("primary", { anchor: 3, head: 1 });
+        f.focus("primary");
+        const input = document.querySelector('textarea[aria-label="Primary source"]')!,
+            before = f.snapshot();
         for (const kind of ["empty", "html", "file"] as const) {
-            const event = new ClipboardEvent("paste", { clipboardData: new DataTransfer(), bubbles: true, cancelable: true }), data = event.clipboardData!;
-            if (kind === "empty") data.setData("text/plain", ""); if (kind === "html") data.setData("text/html", "<b>no plain text</b>");
-            if (kind === "file") data.items.add(new File(["bytes"], "sample.bin", { type: "application/octet-stream" }));
+            const event = new ClipboardEvent("paste", {
+                    clipboardData: new DataTransfer(),
+                    bubbles: true,
+                    cancelable: true
+                }),
+                data = event.clipboardData!;
+            if (kind === "empty") data.setData("text/plain", "");
+            if (kind === "html") data.setData("text/html", "<b>no plain text</b>");
+            if (kind === "file")
+                data.items.add(new File(["bytes"], "sample.bin", { type: "application/octet-stream" }));
             input.dispatchEvent(event);
         }
-        return { text: f.range(0, f.snapshot().document!.length), revisionBefore: before.document!.revision, revisionAfter: f.snapshot().document!.revision, before: before.primary.selection, after: f.snapshot().primary.selection };
+        return {
+            text: f.range(0, f.snapshot().document!.length),
+            revisionBefore: before.document!.revision,
+            revisionAfter: f.snapshot().document!.revision,
+            before: before.primary.selection,
+            after: f.snapshot().primary.selection
+        };
     });
-    expect(result.text).toBe("before\r\nend"); expect(result.revisionAfter).toBe(result.revisionBefore); expect(result.after).toEqual(result.before);
+    expect(result.text).toBe("before\r\nend");
+    expect(result.revisionAfter).toBe(result.revisionBefore);
+    expect(result.after).toEqual(result.before);
     await page.evaluate(() => window.editingFixture.dispose());
 });

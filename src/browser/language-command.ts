@@ -26,14 +26,24 @@ export function changedDocument(doc: DocumentSnapshot): ChangedDocument {
 export type CommandEditReviewer = (request: LspApplyEdit, context: LspRequestContext) => boolean | Promise<boolean>;
 export interface ServerCommands extends Observable<readonly ChangedDocument[]> {
     /** Execute an authorized command against the captured project. */
-    readonly run: (name: string, args?: readonly JsonValue[]) => Promise<Outcome<readonly ChangedDocument[], "read-only" | "command-unavailable" | "view-unavailable" | "declined">>;
+    readonly run: (
+        name: string,
+        args?: readonly JsonValue[]
+    ) => Promise<
+        Outcome<readonly ChangedDocument[], "read-only" | "command-unavailable" | "view-unavailable" | "declined">
+    >;
     /** Cancel the active command and its pending approval. */
     readonly cancel: () => void;
     readonly dispose: () => void;
 }
 
 /** Retain the requesting view and its exact edit targets until the caller releases the operation. */
-export function captureEditCommand(editor: TextEditor, options: LanguageServices, expire: () => void, selectionBound = true) {
+export function captureEditCommand(
+    editor: TextEditor,
+    options: LanguageServices,
+    expire: () => void,
+    selectionBound = true
+) {
     const available = () => isEditorIdle(editor);
     const capture = () => captureRequest(editor, { available }, selectionBound);
     const first = capture();
@@ -47,7 +57,9 @@ export function captureEditCommand(editor: TextEditor, options: LanguageServices
     }
     function watch(next: typeof source) {
         source = next;
-        onAbort(next.signal, () => { if (source === next) invalidate(); });
+        onAbort(next.signal, () => {
+            if (source === next) invalidate();
+        });
     }
     const project = retainEditProject(editor, available, invalidate);
     function dispose() {
@@ -57,7 +69,9 @@ export function captureEditCommand(editor: TextEditor, options: LanguageServices
     }
     watch(first);
     return {
-        first, project, dispose,
+        first,
+        project,
+        dispose,
         collectDocuments() {
             project.capture(first.document, options.documents?.());
         },
@@ -76,23 +90,33 @@ export function captureEditCommand(editor: TextEditor, options: LanguageServices
 
 export type CapturedCommand = NonNullable<ReturnType<typeof captureEditCommand>>;
 
-export function commandTransaction(editor: TextEditor, captured: CapturedCommand, isCurrent: () => boolean,
-    reviewEdit: CommandEditReviewer | undefined, renew: boolean, notifications: NotificationScope,
+export function commandTransaction(
+    editor: TextEditor,
+    captured: CapturedCommand,
+    isCurrent: () => boolean,
+    reviewEdit: CommandEditReviewer | undefined,
+    renew: boolean,
+    notifications: NotificationScope,
     source: "code-action" | "server-command",
-    changed?: (changes: readonly ChangedDocument[]) => void) {
+    changed?: (changes: readonly ChangedDocument[]) => void
+) {
     const { workspace, view } = editor;
     const changes = new Map<DocumentId, ChangedDocument>();
     function write(edit: LspWorkspaceEdit) {
         if (!isCurrent() || !writableEdit(editor, edit)) throwStaleRequest();
         notifications.batch(() => {
             const documents = applyLspWorkspaceEdit(workspace, edit, {
-                origin: "host", requiredOrigins: ["human"], source, historyKind: "refactor", view
+                origin: "host",
+                requiredOrigins: ["human"],
+                source,
+                historyKind: "refactor",
+                view
             });
             for (const doc of documents) {
                 captured.project.documents.set(doc.documentId, doc);
                 changes.set(doc.documentId, changedDocument(doc));
             }
-            if (renew && documents.some(doc => doc.documentId === view.documentId)) captured.renew();
+            if (renew && documents.some((doc) => doc.documentId === view.documentId)) captured.renew();
             if (documents.length) changed?.(Object.freeze([...changes.values()]));
         });
     }
@@ -104,38 +128,62 @@ export function commandTransaction(editor: TextEditor, captured: CapturedCommand
             if (!reviewEdit || !context.isCurrent()) return { applied: false };
             if (!writableEdit(editor, request.edit)) return { applied: false, failureReason: "read-only" };
             let stop!: () => void;
-            const cancelled = new Promise<boolean>(resolve => { stop = context.onCancel(() => resolve(false)); });
+            const cancelled = new Promise<boolean>((resolve) => {
+                stop = context.onCancel(() => resolve(false));
+            });
             try {
-                if (!await Promise.race([reviewEdit(request, context), cancelled]) || !context.isCurrent()) {
+                if (!(await Promise.race([reviewEdit(request, context), cancelled])) || !context.isCurrent()) {
                     return { applied: false };
                 }
                 write(request.edit);
                 return { applied: true };
-            } finally { stop(); }
+            } finally {
+                stop();
+            }
         }
     };
     return { write, changes, scope };
 }
 
-export function mountLanguageCommands(editor: TextEditor, owner: LspDocumentOwner, options: LanguageServices,
-    reviewEdit?: CommandEditReviewer): ServerCommands {
+export function mountLanguageCommands(
+    editor: TextEditor,
+    owner: LspDocumentOwner,
+    options: LanguageServices,
+    reviewEdit?: CommandEditReviewer
+): ServerCommands {
     const events = new AbortController();
     const scope = editor.workspace.createNotificationScope(options.onError);
     const changes = new Store<readonly ChangedDocument[]>(emptyList, scope);
     const publish = (next: readonly ChangedDocument[]) => scope.publish(changes, next);
     let active: CapturedCommand | undefined;
     let bindings: ReadonlyMap<string, LspDocument> = new Map();
-    const runner = commandRunner(owner.scope, undefined, snapshots => bindings = owner.replace(bindings, snapshots), owner.prepare);
+    const runner = commandRunner(
+        owner.scope,
+        undefined,
+        (snapshots) => (bindings = owner.replace(bindings, snapshots)),
+        owner.prepare
+    );
     function cancel() {
         const captured = active;
-        if (!captured || scope.deferCancel(() => { if (active === captured) cancel(); })) return;
+        if (
+            !captured ||
+            scope.deferCancel(() => {
+                if (active === captured) cancel();
+            })
+        )
+            return;
         active = undefined;
         runner.cancel();
         captured.dispose();
         owner.release(bindings);
         bindings = new Map();
     }
-    async function run(name: string, args: readonly JsonValue[] = []): Promise<Outcome<readonly ChangedDocument[], "read-only" | "command-unavailable" | "view-unavailable" | "declined">> {
+    async function run(
+        name: string,
+        args: readonly JsonValue[] = []
+    ): Promise<
+        Outcome<readonly ChangedDocument[], "read-only" | "command-unavailable" | "view-unavailable" | "declined">
+    > {
         if (events.signal.aborted) return stale;
         if (editor.getSnapshot().readOnly) return readOnlyRefusal;
         if (active || !owner.scope.getSnapshot().commandAvailable || !owner.scope.commandNames().includes(name)) {
@@ -143,17 +191,33 @@ export function mountLanguageCommands(editor: TextEditor, owner: LspDocumentOwne
         }
         let captured: CapturedCommand | undefined;
         try {
-            captured = captureEditCommand(editor, options, () => queueMicrotask(() => {
-                if (captured && active === captured) cancel();
-            }), false);
+            captured = captureEditCommand(
+                editor,
+                options,
+                () =>
+                    queueMicrotask(() => {
+                        if (captured && active === captured) cancel();
+                    }),
+                false
+            );
             if (!captured) return viewUnavailable;
             active = captured;
             captured.collectDocuments();
             publish(emptyList);
-            const transaction = commandTransaction(editor, captured, captured.current, reviewEdit, true, scope, "server-command", publish);
+            const transaction = commandTransaction(
+                editor,
+                captured,
+                captured.current,
+                reviewEdit,
+                true,
+                scope,
+                "server-command",
+                publish
+            );
             const receipt = await runner.run(name, args, transaction.scope);
             if (!captured.current()) return stale;
-            if (receipt.decision?.applied === false) return refused(receipt.decision.failureReason === "read-only" ? "read-only" : "declined");
+            if (receipt.decision?.applied === false)
+                return refused(receipt.decision.failureReason === "read-only" ? "read-only" : "declined");
             return done(changes.get());
         } catch (error) {
             return (captured && captured !== active) || isStaleRequest(error) ? stale : failed(error);
@@ -162,12 +226,17 @@ export function mountLanguageCommands(editor: TextEditor, owner: LspDocumentOwne
         }
     }
     editor.onEditIntent(cancel, events.signal);
-    return Object.freeze({ ...changes.observable, run, cancel, dispose: function dispose() {
-        if (events.signal.aborted || scope.deferCleanup(dispose)) return;
-        changes.close("Command controller", () => {
-            events.abort();
-            cancel();
-            runner.dispose();
-        });
-    } });
+    return Object.freeze({
+        ...changes.observable,
+        run,
+        cancel,
+        dispose: function dispose() {
+            if (events.signal.aborted || scope.deferCleanup(dispose)) return;
+            changes.close("Command controller", () => {
+                events.abort();
+                cancel();
+                runner.dispose();
+            });
+        }
+    });
 }

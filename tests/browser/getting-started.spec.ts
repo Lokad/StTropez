@@ -5,19 +5,22 @@ import { parseDocumentation } from "../../scripts/documentation-audit.mjs";
 import { expect, test } from "./fixtures.ts";
 
 const serveModules = fixtureModules(
-    Object.fromEntries(libraryModules.map(entry => [entry.output.slice(0, -3), entry.source])),
+    Object.fromEntries(libraryModules.map((entry) => [entry.output.slice(0, -3), entry.source]))
 );
 
 test("the tutorial saves a split edit and detects a conflicting save", async ({ page }) => {
     const path = "docs/getting-started.md";
     const guide = parseDocumentation(path, await readFile(path, "utf8"));
-    const html = guide.tree.children.find(node => node.type === "code" && node.lang === "html");
+    const html = guide.tree.children.find((node) => node.type === "code" && node.lang === "html");
     if (html?.type !== "code") throw new Error("Missing tutorial HTML.");
-    const assets = new Map([["", html.value], ["sttropez/editor.css", await readFile(libraryCss.source, "utf8")]]);
+    const assets = new Map([
+        ["", html.value],
+        ["sttropez/editor.css", await readFile(libraryCss.source, "utf8")]
+    ]);
     for (const { file, code } of guide.examples) {
         if (file) assets.set(file, code);
     }
-    await page.route("**/checklist/**", route => {
+    await page.route("**/checklist/**", (route) => {
         const name = new URL(route.request().url()).pathname.slice("/checklist/".length);
         const body = assets.get(name);
         if (body === undefined) return route.abort();

@@ -21,7 +21,7 @@ StTropez is a standalone TypeScript editor and workspace foundation.
 - At milestones run `npm run check` and select affected browser, package, demo and measurement checks from [Testing](docs/testing.md). CI runs full Chromium and the restored consumer. Report failed CI runs and their causes. Record pending device checks or decisions in the local roadmap.
 - Keep one documentation page per contract. Explain what hosts must do and why. Change prose for a fix only if it changes the host's obligations. Use headings suited to the subject and compile TypeScript examples against public entries.
 - Keep support limits in `docs/README.md` and clock definitions in `docs/testing.md`. Link to the owning page. Describe current behavior in present tense. Keep investigation notes in ignored research and use Git for change history.
-- Use one statement per line and aim for 120 columns in new or edited code. Run `npm run format` for example and script code. Measure footprint on built assets.
+- Use one statement per line and aim for 120 columns in new or edited code. Run `npm run format` for TypeScript, examples, scripts and Playwright configs. `check:format` enforces it. Measure footprint on built assets.
 - On a shared desktop, keep browser automation headless or in the background. Do not activate applications, inject global input or change the OS clipboard without coordinating with the user. Keep test servers separate from the user's interactive demo server.
 - Do not add a WASM compiler or runtime until a measured kernel experiment justifies it. Keep a TypeScript implementation and test semantic equivalence.
 - CI deploys the demo to GitHub Pages on a qualifying push. NuGet publication requires separate owner approval.

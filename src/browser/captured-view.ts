@@ -1,5 +1,12 @@
 import { throwDisposed } from "../core/bounds.ts";
-import type { DocumentSnapshot, DocumentView, EditOrigin, ResourceMetadata, TextResourceHandle, Workspace } from "../core/workspace.ts";
+import type {
+    DocumentSnapshot,
+    DocumentView,
+    EditOrigin,
+    ResourceMetadata,
+    TextResourceHandle,
+    Workspace
+} from "../core/workspace.ts";
 import type { FoldingSnapshot } from "../core/folding.ts";
 import type { SelectionSet } from "../core/selections.ts";
 import type { TextEditor } from "./text-editor.ts";
@@ -11,8 +18,13 @@ export function observeEditorResource(resource: TextResourceHandle, changed: () 
     return metadata.subscribe(() => {
         const previous = last;
         last = metadata.getSnapshot();
-        if (previous.inputPending === last.inputPending || (Object.keys(last) as (keyof ResourceMetadata)[])
-            .some(key => key !== "inputPending" && previous[key] !== last[key])) changed();
+        if (
+            previous.inputPending === last.inputPending ||
+            (Object.keys(last) as (keyof ResourceMetadata)[]).some(
+                (key) => key !== "inputPending" && previous[key] !== last[key]
+            )
+        )
+            changed();
     });
 }
 
@@ -22,7 +34,8 @@ function ownsEditorView(editor: TextEditor) {
 
 export function requireLanguageView(editor: TextEditor): void {
     if (editor.signal.aborted) throwDisposed("Editor");
-    if (!editor.workspace.ownsDocumentView(editor.view)) throw new Error("Language features require a live document view.");
+    if (!editor.workspace.ownsDocumentView(editor.view))
+        throw new Error("Language features require a live document view.");
 }
 
 export function isMountedEditor(editor: TextEditor, workspace = editor.workspace): boolean {
@@ -36,14 +49,21 @@ export function hasPendingInput(editor: TextEditor): boolean {
 /** A mounted, enabled editor with no composition, insertion or replacement in progress. */
 export function isEditorIdle(editor: TextEditor): boolean {
     const state = editor.getSnapshot();
-    return isMountedEditor(editor) && !state.disabled && state.input === "idle"
-        && !editor.workspace.viewInputPending(editor.view);
+    return (
+        isMountedEditor(editor) &&
+        !state.disabled &&
+        state.input === "idle" &&
+        !editor.workspace.viewInputPending(editor.view)
+    );
 }
 
 /** Changes to the text, selections or fold projection can retire a view request. */
 export function observeViewSource(workspace: Workspace, view: DocumentView, changed: () => void) {
-    const stops = [workspace.observeDocument(view.documentId).subscribe(changed), view.subscribe(changed),
-        view.folding.subscribe(changed)];
+    const stops = [
+        workspace.observeDocument(view.documentId).subscribe(changed),
+        view.subscribe(changed),
+        view.folding.subscribe(changed)
+    ];
 
     return stops;
 }
@@ -74,54 +94,109 @@ export interface CapturedViewRequest {
 }
 
 export function sameEditAuthority(before: ResourceMetadata, after: ResourceMetadata): boolean {
-    const left = before.capabilities.edit, right = after.capabilities.edit;
-    return before === after || before.state === after.state
-        && (left === right || left.length === right.length && left.every((origin, index) => origin === right[index]));
+    const left = before.capabilities.edit,
+        right = after.capabilities.edit;
+    return (
+        before === after ||
+        (before.state === after.state &&
+            (left === right ||
+                (left.length === right.length && left.every((origin, index) => origin === right[index]))))
+    );
 }
 
-
 /** Capture a request until the editor closes or its source changes. */
-export function captureViewRequest(editor: Pick<TextEditor, "workspace" | "view" | "signal">, options: CapturedViewOptions = {}): CapturedViewRequest | undefined {
+export function captureViewRequest(
+    editor: Pick<TextEditor, "workspace" | "view" | "signal">,
+    options: CapturedViewOptions = {}
+): CapturedViewRequest | undefined {
     return captureRequest(editor, options, true);
 }
 
-export function captureRequest({ workspace, view, signal }: Pick<TextEditor, "workspace" | "view" | "signal">,
-    options: CapturedViewOptions, selectionBound: boolean): CapturedViewRequest | undefined {
+export function captureRequest(
+    { workspace, view, signal }: Pick<TextEditor, "workspace" | "view" | "signal">,
+    options: CapturedViewOptions,
+    selectionBound: boolean
+): CapturedViewRequest | undefined {
     const { editOrigin, available = () => true } = options;
     if (signal.aborted || !workspace.ownsDocumentView(view) || !available()) return;
-    const document = workspace.observeDocument(view.documentId).getSnapshot(); if (!document) return;
-    const resource = workspace.resource(document.documentId), permission = resource.metadata.getSnapshot();
-    if (permission.state !== "ready" || editOrigin !== undefined && !permission.capabilities.edit.includes(editOrigin)) return;
-    const selectionSet = view.getSnapshot().selectionSet, folding = view.folding.getSnapshot();
-    const lease = workspace.acquire(document.documentId), abort = new AbortController();
+    const document = workspace.observeDocument(view.documentId).getSnapshot();
+    if (!document) return;
+    const resource = workspace.resource(document.documentId),
+        permission = resource.metadata.getSnapshot();
+    if (
+        permission.state !== "ready" ||
+        (editOrigin !== undefined && !permission.capabilities.edit.includes(editOrigin))
+    )
+        return;
+    const selectionSet = view.getSnapshot().selectionSet,
+        folding = view.folding.getSnapshot();
+    const lease = workspace.acquire(document.documentId),
+        abort = new AbortController();
     const notifications = workspace.createNotificationScope();
-    let active = true; const stops: (() => void)[] = [];
-    const detach = () => { active = false; for (const stop of stops.splice(0)) stop(); };
-    const release = () => { try { lease.dispose(); } finally { abort.abort(); } };
+    let active = true;
+    const stops: (() => void)[] = [];
+    const detach = () => {
+        active = false;
+        for (const stop of stops.splice(0)) stop();
+    };
+    const release = () => {
+        try {
+            lease.dispose();
+        } finally {
+            abort.abort();
+        }
+    };
     const cancel = (deferred = false) => {
-        if (!active) return; detach();
+        if (!active) return;
+        detach();
         if (deferred) notifications.afterCommand(release);
         else if (!notifications.deferCleanup(release)) release();
     };
     const matches = () => {
-        return !signal.aborted && lease.active() && workspace.ownsDocumentView(view)
-            && workspace.observeDocument(document.documentId).getSnapshot()?.revision === document.revision
-            && (!selectionBound || view.getSnapshot().selectionSet === selectionSet && folding.index.sameProjection(view.folding.getSnapshot().index))
-            && sameEditAuthority(permission, resource.metadata.getSnapshot()) && available();
+        return (
+            !signal.aborted &&
+            lease.active() &&
+            workspace.ownsDocumentView(view) &&
+            workspace.observeDocument(document.documentId).getSnapshot()?.revision === document.revision &&
+            (!selectionBound ||
+                (view.getSnapshot().selectionSet === selectionSet &&
+                    folding.index.sameProjection(view.folding.getSnapshot().index))) &&
+            sameEditAuthority(permission, resource.metadata.getSnapshot()) &&
+            available()
+        );
     };
     const isCurrent = () => {
         if (!active) return false;
-        try { if (!matches()) cancel(true); } catch (error) { cancel(true); throw error; }
+        try {
+            if (!matches()) cancel(true);
+        } catch (error) {
+            cancel(true);
+            throw error;
+        }
         return active;
     };
-    const changed = () => { isCurrent(); };
+    const changed = () => {
+        isCurrent();
+    };
     stops.push(...observeViewSource(workspace, view, changed), resource.metadata.subscribe(changed));
     signal.addEventListener("abort", () => cancel(), { once: true, signal: abort.signal });
     if (!isCurrent()) return;
-    return Object.freeze<CapturedViewRequest | undefined>({ view, document, selectionSet, folding, signal: abort.signal, isCurrent,
-        cancel: () => cancel(), commit: operation => {
+    return Object.freeze<CapturedViewRequest | undefined>({
+        view,
+        document,
+        selectionSet,
+        folding,
+        signal: abort.signal,
+        isCurrent,
+        cancel: () => cancel(),
+        commit: (operation) => {
             if (!isCurrent()) return false;
             detach();
-            try { return operation(); } finally { release(); }
-        } });
+            try {
+                return operation();
+            } finally {
+                release();
+            }
+        }
+    });
 }

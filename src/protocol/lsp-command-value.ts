@@ -12,9 +12,18 @@ export interface LspCommand {
 export function decodeLspCommand(value: unknown): LspCommand {
     if (!isRecord(value)) throw new ProtocolDecodeError("Malformed LSP command.");
     const command = value;
-    if (typeof command.title !== "string" || typeof command.command !== "string" || !command.command
-        || command.arguments !== undefined && !Array.isArray(command.arguments)) throw new ProtocolDecodeError("Malformed LSP command.");
-    return Object.freeze({ title: command.title, command: command.command, arguments: decodeJson(command.arguments ?? []) as readonly JsonValue[] });
+    if (
+        typeof command.title !== "string" ||
+        typeof command.command !== "string" ||
+        !command.command ||
+        (command.arguments !== undefined && !Array.isArray(command.arguments))
+    )
+        throw new ProtocolDecodeError("Malformed LSP command.");
+    return Object.freeze({
+        title: command.title,
+        command: command.command,
+        arguments: decodeJson(command.arguments ?? []) as readonly JsonValue[]
+    });
 }
 
 /** Freeze and bound the arguments before reserving or dispatching a command. */

@@ -28,7 +28,7 @@ export class BrowserLspWorkspace extends LspWorkspace {
                 } finally {
                     stop();
                 }
-            },
+            }
         });
     }
 }

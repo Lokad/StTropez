@@ -3,21 +3,23 @@ import { expect, type Page } from "@playwright/test";
 export const snapshot = (page: Page) => page.evaluate(() => window.hostFixture.snapshot());
 export const input = (page: Page, name = "Primary source") => page.getByRole("textbox", { name, exact: true });
 export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-export const sourceText = (page: Page) => page.evaluate(() => {
-    const host = window.hostFixture;
-    return host.range(0, host.snapshot().source.length);
-});
+export const sourceText = (page: Page) =>
+    page.evaluate(() => {
+        const host = window.hostFixture;
+        return host.range(0, host.snapshot().source.length);
+    });
 
 export async function replaceSource(page: Page, text: string) {
-    await page.evaluate(text => {
-        const host = window.hostFixture, source = host.snapshot().source;
+    await page.evaluate((text) => {
+        const host = window.hostFixture,
+            source = host.snapshot().source;
         const result = host.editSource(source.revision, [{ from: 0, to: source.length, insert: text }]);
         if (result.status !== "done") throw new Error("Could not seed the source document.");
     }, text);
 }
 
 export async function waitForReview(page: Page, views?: number) {
-    await page.waitForFunction(count => {
+    await page.waitForFunction((count) => {
         const host = window.hostFixture;
         if (!host?.settled) return false;
         const { bindings } = host.snapshot();
@@ -37,7 +39,7 @@ export async function mountReview(page: Page, text: string) {
 export async function seedCompletion(page: Page, text: string, offset = text.indexOf("saMORE") + 2) {
     await replaceSource(page, text);
     await input(page).focus();
-    await page.evaluate(offset => {
+    await page.evaluate((offset) => {
         const host = window.hostFixture;
         if (!host.selectSource("primary", host.snapshot().source.revision, { anchor: offset, head: offset })) {
             throw new Error("Could not place the completion caret.");

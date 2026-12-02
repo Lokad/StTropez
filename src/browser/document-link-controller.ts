@@ -27,7 +27,9 @@ export interface DocumentLinkChoice {
     /** Indicates whether the provider can resolve a missing link target. */
     readonly canResolve: boolean;
     /** Resolve the target if needed and pass the current URI to the host. */
-    readonly open: (present: (uri: string) => void) => Promise<Outcome<string, "view-unavailable" | "resolving" | "no-target">>;
+    readonly open: (
+        present: (uri: string) => void
+    ) => Promise<Outcome<string, "view-unavailable" | "resolving" | "no-target">>;
 }
 export interface DocumentLinkSnapshot {
     readonly status: "idle" | "pending" | "ready" | "resolving" | "expired" | "failed" | "disposed";
@@ -50,33 +52,61 @@ export interface DocumentLinkController extends Observable<DocumentLinkSnapshot>
 type Watched = { item: LspDocumentLink; isCurrent(): boolean };
 type Job = {
     watched?: Watched | undefined;
-    client: LspLinkClient; project: ReturnType<typeof retainDocuments>; source?: CapturedViewRequest;
-    reply?: Awaited<ReturnType<LspLinkClient["run"]>["result"]>; connection?: ReturnType<LspWorkspace["getSnapshot"]>;
-    invalid: boolean; failure?: ReturnType<typeof failed>;
+    client: LspLinkClient;
+    project: ReturnType<typeof retainDocuments>;
+    source?: CapturedViewRequest;
+    reply?: Awaited<ReturnType<LspLinkClient["run"]>["result"]>;
+    connection?: ReturnType<LspWorkspace["getSnapshot"]>;
+    invalid: boolean;
+    failure?: ReturnType<typeof failed>;
 };
 const idle: DocumentLinkSnapshot = Object.freeze({ status: "idle", links: emptyList, message: "" });
 
-const watchLinks = documentRangeWatch<LspDocumentLink>(documentLinkMethod, linkClient,
-    ({ from, to }) => ({ from, to, className: "st-document-link" }), { order: 30 });
+const watchLinks = documentRangeWatch<LspDocumentLink>(
+    documentLinkMethod,
+    linkClient,
+    ({ from, to }) => ({ from, to, className: "st-document-link" }),
+    { order: 30 }
+);
 
 /** Discover links for one editor. Only a current user action hands an opaque target to the host. */
-export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, options: DocumentLinkControllerOptions & LanguageServices): DocumentLinkController {
+export function mountDocumentLinks(
+    editor: TextEditor,
+    owner: LspDocumentOwner,
+    options: DocumentLinkControllerOptions & LanguageServices
+): DocumentLinkController {
     const { provider } = owner;
     const { workspace, view } = editor;
-    const { scope, state, signal, active, available, capture, release, expire, mount } =
-        languageReview<Job, DocumentLinkSnapshot>(editor, "Document link", idle, options.onError,
-            status => publish(status), releaseDocumentJob);
-    function publish(status: DocumentLinkSnapshot["status"], links: readonly DocumentLinkChoice[] = emptyList, message = "") {
+    const { scope, state, signal, active, available, capture, release, expire, mount } = languageReview<
+        Job,
+        DocumentLinkSnapshot
+    >(editor, "Document link", idle, options.onError, (status) => publish(status), releaseDocumentJob);
+    function publish(
+        status: DocumentLinkSnapshot["status"],
+        links: readonly DocumentLinkChoice[] = emptyList,
+        message = ""
+    ) {
         scope.publish(state, Object.freeze({ status, links, message }));
     }
     function captureCurrent(j: Job) {
-        return active.job === j && !j.invalid && workspace.ownsDocumentView(view) && available()
-            && (!j.watched || j.watched.isCurrent()) && (!j.source || j.source.isCurrent());
+        return (
+            active.job === j &&
+            !j.invalid &&
+            workspace.ownsDocumentView(view) &&
+            available() &&
+            (!j.watched || j.watched.isCurrent()) &&
+            (!j.source || j.source.isCurrent())
+        );
     }
-    function current(j: Job) { return captureCurrent(j) && (!j.reply || j.reply.isCurrent()); }
+    function current(j: Job) {
+        return captureCurrent(j) && (!j.reply || j.reply.isCurrent());
+    }
     function providerChanged(j: Job) {
         const connection = provider.getSnapshot();
-        return j.connection && (connection.phase !== "ready" || featureChanged(j.connection, connection, documentLinkMethod));
+        return (
+            j.connection &&
+            (connection.phase !== "ready" || featureChanged(j.connection, connection, documentLinkMethod))
+        );
     }
     function fail(j: Job | undefined, error: unknown): Outcome<never> {
         if (j?.failure) return j.failure;
@@ -86,7 +116,9 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
                     expire(j);
                     return stale;
                 }
-            } catch (captureError) { error = captureError; }
+            } catch (captureError) {
+                error = captureError;
+            }
         }
         const failure = failed(error);
         if (j) {
@@ -98,10 +130,14 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
     }
     function bindCapture(j: Job, source: NonNullable<Job["source"]>) {
         j.source = source;
-        onAbort(source.signal, () => { if (j.source === source) expire(j); });
+        onAbort(source.signal, () => {
+            if (j.source === source) expire(j);
+        });
     }
     function finishCapture(j: Job) {
-        const source = j.source; delete j.source; source?.cancel();
+        const source = j.source;
+        delete j.source;
+        source?.cancel();
     }
     function start(watched?: Watched) {
         release();
@@ -113,8 +149,12 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
         let pending: Job | undefined;
         try {
             const client = linkClient(owner, watched);
-            const j: Job = { client, watched, invalid: false,
-                project: retainDocuments(workspace, available, () => expire(j)) };
+            const j: Job = {
+                client,
+                watched,
+                invalid: false,
+                project: retainDocuments(workspace, available, () => expire(j))
+            };
             pending = active.job = j;
             bindCapture(j, source);
             j.project.include(source.document);
@@ -125,13 +165,22 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
         }
     }
     function choice(item: LspDocumentLink, index: number, watched?: Watched): DocumentLinkChoice {
-        const result: DocumentLinkChoice = Object.freeze<DocumentLinkChoice>({ from: item.from, to: item.to, target: item.target,
-            tooltip: item.tooltip, canResolve: item.target === null && !!item.resolve,
-            open: present => open(result, index, present, watched) });
+        const result: DocumentLinkChoice = Object.freeze<DocumentLinkChoice>({
+            from: item.from,
+            to: item.to,
+            target: item.target,
+            tooltip: item.tooltip,
+            canResolve: item.target === null && !!item.resolve,
+            open: (present) => open(result, index, present, watched)
+        });
         return result;
     }
-    async function open(selected: DocumentLinkChoice, index: number, present: (uri: string) => void,
-        watched?: Watched): Promise<Outcome<string, "view-unavailable" | "resolving" | "no-target">> {
+    async function open(
+        selected: DocumentLinkChoice,
+        index: number,
+        present: (uri: string) => void,
+        watched?: Watched
+    ): Promise<Outcome<string, "view-unavailable" | "resolving" | "no-target">> {
         scope.assertWritable();
         const beforeJob = active.job;
         let j: Job | undefined;
@@ -150,15 +199,22 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
                 if (!j?.reply || before.links[index] !== selected) return stale;
                 if (before.status === "resolving") return refused("resolving");
             }
-            if (!current(j)) { expire(j); return stale; }
+            if (!current(j)) {
+                expire(j);
+                return stale;
+            }
             if (target === null && selected.canResolve) {
                 const source = j.source ?? capture();
                 if (!source) return viewUnavailable;
                 if (!j.source) bindCapture(j, source);
                 publish("resolving", watched ? emptyList : before.links);
-                const resolved = watched ? (await j.client.run({ document: source.document }).result).items[0]!
+                const resolved = watched
+                    ? (await j.client.run({ document: source.document }).result).items[0]!
                     : await j.reply!.resolve(j.reply!.items[index]!);
-                if (!current(j)) { expire(j); return stale; }
+                if (!current(j)) {
+                    expire(j);
+                    return stale;
+                }
                 finishCapture(j);
                 if (!watched) {
                     const links = before.links.slice();
@@ -172,9 +228,15 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
                 release();
                 publish("idle");
             }
-        } catch (error) { return fail(j, error); }
+        } catch (error) {
+            return fail(j, error);
+        }
         if (target === null) return refused("no-target");
-        try { present(target); } catch (error) { return failed(error); }
+        try {
+            present(target);
+        } catch (error) {
+            return failed(error);
+        }
         return done(target);
     }
     async function request(): Promise<Outcome<readonly DocumentLinkChoice[], LanguageRefusal>> {
@@ -189,7 +251,10 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
             pending = j;
             publish("pending");
             j.reply = await j.client.run({ document: j.source!.document }).result;
-            if (!current(j)) { expire(j); return stale; }
+            if (!current(j)) {
+                expire(j);
+                return stale;
+            }
             j.connection = provider.getSnapshot();
             finishCapture(j);
             const links = Object.freeze(j.reply.items.map((item, index) => choice(item, index)));
@@ -203,7 +268,8 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
         const j = active.job;
         // A malformed resolve reply invalidates the protocol result before its rejection reaches open().
         if (!j) return;
-        if (j.watched ? providerChanged(j) : j.reply && !j.reply.isCurrent() && (!j.source || providerChanged(j))) expire(j);
+        if (j.watched ? providerChanged(j) : j.reply && !j.reply.isCurrent() && (!j.source || providerChanged(j)))
+            expire(j);
     });
     let paint: ReturnType<typeof watchLinks> | undefined;
     const choices = new WeakMap<LspDocumentLink, DocumentLinkChoice>();
@@ -212,12 +278,17 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
         paint?.dispose();
         paint = undefined;
     });
-    try { if (options.paint) paint = watchLinks(editor, owner); } catch (error) { controls.dispose(); throw error; }
+    try {
+        if (options.paint) paint = watchLinks(editor, owner);
+    } catch (error) {
+        controls.dispose();
+        throw error;
+    }
     function linkAt(offset: number) {
         if (!Number.isSafeInteger(offset)) return;
         const snapshot = state.get();
         if (active.job?.reply && snapshot.status === "ready" && current(active.job)) {
-            const choice = snapshot.links.find(link => link.from <= offset && offset < link.to);
+            const choice = snapshot.links.find((link) => link.from <= offset && offset < link.to);
             if (choice) return choice;
         }
         const mounted = paint;

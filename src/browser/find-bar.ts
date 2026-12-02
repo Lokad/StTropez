@@ -40,8 +40,10 @@ function selectedFindQuery(source: TextEditor, regex: boolean): string | undefin
     const limit = 4096;
     if (Math.abs(head - anchor) > limit) return;
     const buffer = source.document().buffer;
-    const text = anchor === head ? identifierAt(buffer, head, limit)
-        : buffer.slice(Math.min(anchor, head), Math.max(anchor, head));
+    const text =
+        anchor === head
+            ? identifierAt(buffer, head, limit)
+            : buffer.slice(Math.min(anchor, head), Math.max(anchor, head));
     if (!text || /[\r\n]/.test(text)) return;
     const query = regex ? text.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&") : text;
     return query.length <= limit ? query : undefined;
@@ -67,7 +69,9 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         input.wrap = "off";
         input.spellcheck = false;
         input.rows = 1;
-        input.oninput = () => { input.rows = input.value.includes("\n") ? 2 : 1; };
+        input.oninput = () => {
+            input.rows = input.value.includes("\n") ? 2 : 1;
+        };
         return input;
     }
     function button(parent: HTMLElement, part: string, caption: string, action: () => void, label = caption) {
@@ -93,11 +97,17 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
     flags.setAttribute("role", "group");
     flags.setAttribute("aria-label", "Search options");
     function toggle(part: string, caption: string, label: string) {
-        const el = button(flags, part, caption, () => {
-            el.setAttribute("aria-pressed", String(!pressed(el)));
-            query.focus();
-            find?.setFlags(searchFlags());
-        }, label);
+        const el = button(
+            flags,
+            part,
+            caption,
+            () => {
+                el.setAttribute("aria-pressed", String(!pressed(el)));
+                query.focus();
+                find?.setFlags(searchFlags());
+            },
+            label
+        );
         el.setAttribute("aria-pressed", "false");
         return el;
     }
@@ -115,7 +125,8 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
     const name = node("span", "find-target", bar);
     const status = node("output", "find-status", bar);
     function value() {
-        return pressed(regex) ? replacement.value.replace(/\\([\\n])/g, (_, ch) => ch === "n" ? "\n" : "\\")
+        return pressed(regex)
+            ? replacement.value.replace(/\\([\\n])/g, (_, ch) => (ch === "n" ? "\n" : "\\"))
             : replacement.value;
     }
     function showReplacement(show: boolean) {
@@ -149,24 +160,31 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         // Review controls and pane headings stay above the bar.
         const comparison = target.element.closest(".st-comparison");
         const top = comparison
-            ? (viewport.top - parent.getBoundingClientRect().top) / cssZoom(parent) - parent.clientTop + parent.scrollTop : 0;
+            ? (viewport.top - parent.getBoundingClientRect().top) / cssZoom(parent) -
+              parent.clientTop +
+              parent.scrollTop
+            : 0;
         bar.style.top = Math.max(0, top) + "px";
         const box = bar.getBoundingClientRect();
         for (const pane of panes.keys()) {
             const rect = pane.element.getBoundingClientRect();
             const sameReview = comparison?.contains(pane.element);
-            const overlap = (sameReview || box.left < rect.right && box.right > rect.left) && box.top < rect.bottom;
+            const overlap = (sameReview || (box.left < rect.right && box.right > rect.left)) && box.top < rect.bottom;
             inset(pane, overlap ? Math.max(0, Math.ceil((box.bottom - rect.top) / cssZoom(pane.element))) : 0);
         }
     }
     let placementFrame: number | undefined;
     const win = doc.defaultView!;
-    const overlaySize = options.placement === "overlay" ? new ResizeObserver(() => {
-        if (placementFrame === undefined) placementFrame = win.requestAnimationFrame(() => {
-            placementFrame = undefined;
-            placeOverlay();
-        });
-    }) : undefined;
+    const overlaySize =
+        options.placement === "overlay"
+            ? new ResizeObserver(() => {
+                  if (placementFrame === undefined)
+                      placementFrame = win.requestAnimationFrame(() => {
+                          placementFrame = undefined;
+                          placeOverlay();
+                      });
+              })
+            : undefined;
     overlaySize?.observe(bar);
     function release() {
         cached = undefined;
@@ -189,27 +207,38 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         status.classList.toggle("no-matches", ready && !matches && !!state.query);
         status.classList.toggle("search-failed", state?.status === "failed");
         query.ariaInvalid = String(state?.reason === "invalid-pattern");
-        previous.disabled = next.disabled = !(searching || ready && matches);
-        replace.disabled = readOnly || !matches || !(ready || searching && state.retained);
+        previous.disabled = next.disabled = !(searching || (ready && matches));
+        replace.disabled = readOnly || !matches || !(ready || (searching && state.retained));
         all.disabled = readOnly || !matches || !ready;
-        const reason = readOnly ? (label ?? "") + " is read-only."
-            : searching ? "Waiting for search results." : state?.status === "replacing"
-            ? "Replacement in progress." : message || "Enter text to find.";
+        const reason = readOnly
+            ? (label ?? "") + " is read-only."
+            : searching
+              ? "Waiting for search results."
+              : state?.status === "replacing"
+                ? "Replacement in progress."
+                : message || "Enter text to find.";
         replace.title = replace.disabled ? reason : "Replace the current match";
         all.title = all.disabled ? reason : "Replace all matches";
         scope.publish(store, state ?? null);
         const capture = cached;
         if (capture && state?.revision !== capture.revision) {
-            queueMicrotask(() => { if (cached === capture) release(); });
+            queueMicrotask(() => {
+                if (cached === capture) release();
+            });
         }
     }
     function search() {
         if (!find && target) {
             const createWorker = options.createWorker;
-            find = createFindController(target, { highlightMatches: !bar.hidden,
-                ...(createWorker && { regularExpressionBackend: createRegexFindBackend({
-                    createWorker, clock: doc.defaultView!,
-                }) }) });
+            find = createFindController(target, {
+                highlightMatches: !bar.hidden,
+                ...(createWorker && {
+                    regularExpressionBackend: createRegexFindBackend({
+                        createWorker,
+                        clock: doc.defaultView!
+                    })
+                })
+            });
             unsubscribe = find.subscribe(render);
             find.setFlags(searchFlags());
             find.setQuery(query.value);
@@ -265,8 +294,10 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         find?.setQuery(query.value, { preview: true });
         if (!query.value) revealCaret();
     });
-    bar.onkeydown = event => { target?.keymap.handle(event); };
-    bar.onpointerdown = event => {
+    bar.onkeydown = (event) => {
+        target?.keymap.handle(event);
+    };
+    bar.onpointerdown = (event) => {
         if (event.button !== 0) return;
         const control = (event.target as Element).closest("button");
         if (event.target === status || event.target === name) event.preventDefault();
@@ -280,7 +311,10 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         const first = attachPane(target.panes.working);
         try {
             const second = attachPane(target.panes.baseline);
-            return () => { first(); second(); };
+            return () => {
+                first();
+                second();
+            };
         } catch (error) {
             first();
             throw error;
@@ -310,7 +344,10 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         }
         try {
             const bindings = bindFindCommands(editor, {
-                open(replace) { setTarget(editor); open({ replace }); },
+                open(replace) {
+                    setTarget(editor);
+                    open({ replace });
+                },
                 navigate(direction) {
                     if (!query.value) return false;
                     setTarget(editor);
@@ -321,12 +358,17 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
                 },
                 queryFocused: () => owns() && focused() === query,
                 replaceCurrent: {
-                    enabled: from => owns() && (from === "button" ? !replace.disabled : focused() === replacement),
-                    run() { if (!replace.disabled) find?.replaceCurrent(value()); },
+                    enabled: (from) => owns() && (from === "button" ? !replace.disabled : focused() === replacement),
+                    run() {
+                        if (!replace.disabled) find?.replaceCurrent(value());
+                    }
                 },
                 replaceAll: {
                     enabled: () => owns() && !row.hidden && !all.disabled,
-                    run() { replacement.focus({ preventScroll: true }); find?.replaceAll(value()); },
+                    run() {
+                        replacement.focus({ preventScroll: true });
+                        find?.replaceAll(value());
+                    }
                 },
                 insertLineBreak: {
                     enabled: () => owns() && (focused() === query || focused() === replacement),
@@ -334,10 +376,10 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
                         const input = focused() === query ? query : replacement;
                         input.setRangeText("\n", input.selectionStart, input.selectionEnd, "end");
                         input.dispatchEvent(new Event("input", { bubbles: true }));
-                    },
+                    }
                 },
                 close: { enabled: owns, run: close },
-                toolbarFocused: () => owns() && bar.matches(":focus-within"),
+                toolbarFocused: () => owns() && bar.matches(":focus-within")
             });
             onAbort(signal, bindings);
             panes.set(editor, detach);
@@ -359,12 +401,21 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         return detach;
     }
     render();
-    return Object.freeze({ element: bar, ...store.observable, metrics: () => find?.metrics() ?? null, attach, setTarget, open, close, dispose() {
-        disposed = true;
-        overlaySize?.disconnect();
-        if (placementFrame !== undefined) win.cancelAnimationFrame(placementFrame);
-        for (const detach of panes.values()) detach();
-        store.close("Find bar");
-        bar.remove();
-    } });
+    return Object.freeze({
+        element: bar,
+        ...store.observable,
+        metrics: () => find?.metrics() ?? null,
+        attach,
+        setTarget,
+        open,
+        close,
+        dispose() {
+            disposed = true;
+            overlaySize?.disconnect();
+            if (placementFrame !== undefined) win.cancelAnimationFrame(placementFrame);
+            for (const detach of panes.values()) detach();
+            store.close("Find bar");
+            bar.remove();
+        }
+    });
 }

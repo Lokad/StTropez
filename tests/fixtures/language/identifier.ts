@@ -14,7 +14,8 @@ export function identifierAt(source: Pick<TextBuffer, "length" | "slice">, offse
         const to = from + name.length;
         if (offset < from) break;
         if (offset > to) continue;
-        if (name.length > maxIdentifierUnits || from === start && start > 0 || to === end && end < source.length) break;
+        if (name.length > maxIdentifierUnits || (from === start && start > 0) || (to === end && end < source.length))
+            break;
         return { name, from, to };
     }
 }

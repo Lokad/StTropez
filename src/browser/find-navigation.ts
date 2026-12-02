@@ -18,8 +18,13 @@ export function indexedSelection(matches: FindIndex, { anchor, head }: Selection
 }
 
 /** Recheck a manually selected overlap that the non-overlapping result index can omit. */
-export function replacementRange(matches: FindIndex, state: FindSnapshot, buffer: TextBuffer,
-    { anchor, head }: Selection, replacedPoint: boolean): SearchMatch | undefined {
+export function replacementRange(
+    matches: FindIndex,
+    state: FindSnapshot,
+    buffer: TextBuffer,
+    { anchor, head }: Selection,
+    replacedPoint: boolean
+): SearchMatch | undefined {
     if (!state.query) return;
     const from = Math.min(anchor, head);
     const to = Math.max(anchor, head);
@@ -27,14 +32,20 @@ export function replacementRange(matches: FindIndex, state: FindSnapshot, buffer
     if (matchesRange(matches, index, from, to) && !(from === to && replacedPoint)) return { from, to };
     if (state.status !== "ready") return;
     // The regex backend validates the candidate against its captured pattern before replacing.
-    if (state.regularExpression) return to > from && index > 0 && matches.at(index - 1).to > from ? { from, to } : undefined;
+    if (state.regularExpression)
+        return to > from && index > 0 && matches.at(index - 1).to > from ? { from, to } : undefined;
     if (state.wholeWord) return;
     const length = to - from;
     if (state.matchCase && !state.query.includes("\n")) {
         return length === state.query.length && buffer.slice(from, to) === state.query ? { from, to } : undefined;
     }
     if (length < Math.ceil(state.query.length / 2) || length > state.query.length * 2) return;
-    const search = new LiteralSearch(buffer, state.query, { from, to, matchCase: state.matchCase, lineEndings: "equivalent" });
+    const search = new LiteralSearch(buffer, state.query, {
+        from,
+        to,
+        matchCase: state.matchCase,
+        lineEndings: "equivalent"
+    });
     try {
         const match = search.next(length + 3, 1).matches[0];
         return match?.from === from && match.to === to ? match : undefined;
@@ -44,9 +55,17 @@ export function replacementRange(matches: FindIndex, state: FindSnapshot, buffer
 }
 
 /** During repair only navigate through source already covered by the current index. */
-export function nextIndexedMatch(matches: FindIndex, direction: 1 | -1, { anchor, head }: Selection,
-    preview: number | undefined, navigated: number | undefined, replacedPoint: boolean,
-    ready: boolean, repair: LiteralFindRepair | undefined, scannedTo: number) {
+export function nextIndexedMatch(
+    matches: FindIndex,
+    direction: 1 | -1,
+    { anchor, head }: Selection,
+    preview: number | undefined,
+    navigated: number | undefined,
+    replacedPoint: boolean,
+    ready: boolean,
+    repair: LiteralFindRepair | undefined,
+    scannedTo: number
+) {
     const count = matches.count;
     const bound = direction === 1 ? Math.max(anchor, head) : Math.min(anchor, head);
     let index = matches.lowerBound(bound);

@@ -27,14 +27,16 @@ export class HostHoverTools {
     controllerOptions(editor: TextEditor): HoverControllerOptions {
         const { canCapture } = this.options;
         return {
-            control: { beforeOpen: () => {
-                if (canCapture?.(editor.view.documentId) === false) return false;
-                const session = [...this.sessions.values()].find(item => item.editor === editor);
-                if (!session) return false;
-                if (session !== this.current) this.dismiss();
-                this.current = session;
-                return true;
-            } },
+            control: {
+                beforeOpen: () => {
+                    if (canCapture?.(editor.view.documentId) === false) return false;
+                    const session = [...this.sessions.values()].find((item) => item.editor === editor);
+                    if (!session) return false;
+                    if (session !== this.current) this.dismiss();
+                    this.current = session;
+                    return true;
+                }
+            }
         };
     }
     prepare(access: LspScopeAccess, settings: Settings) {

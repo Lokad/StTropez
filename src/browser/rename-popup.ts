@@ -32,7 +32,7 @@ const nameLimit = 256;
 
 async function preparedName(owner: LspDocumentOwner, source: Source, offset: number, fallback: string) {
     const { scope, binding } = owner;
-    const call = scope.requestDocument(prepareRenameMethod, binding, index => ({ position: index.at(offset) }));
+    const call = scope.requestDocument(prepareRenameMethod, binding, (index) => ({ position: index.at(offset) }));
     onAbort(source.signal, call.cancel);
     try {
         const reply = await call.result;
@@ -53,14 +53,24 @@ async function preparedName(owner: LspDocumentOwner, source: Source, offset: num
     }
 }
 
-export function mountRenamePopup(editor: TextEditor, owner: LspDocumentOwner, review: Review,
-    capture: () => Source | undefined, signal: AbortSignal, options: RenamePopupOptions) {
+export function mountRenamePopup(
+    editor: TextEditor,
+    owner: LspDocumentOwner,
+    review: Review,
+    capture: () => Source | undefined,
+    signal: AbortSignal,
+    options: RenamePopupOptions
+) {
     const { element, commands } = editor;
     const doc = element.ownerDocument;
     const win = doc.defaultView!;
     const listen = listenUntil(signal);
-    const { panel, node, button, status, pages, list, showEdits } =
-        reviewPanel(editor, signal, "st-rename", "Rename symbol");
+    const { panel, node, button, status, pages, list, showEdits } = reviewPanel(
+        editor,
+        signal,
+        "st-rename",
+        "Rename symbol"
+    );
     panel.setAttribute("role", "dialog");
     const label = node("label");
     const name = node("input");
@@ -79,7 +89,10 @@ export function mountRenamePopup(editor: TextEditor, owner: LspDocumentOwner, re
     let pendingSubmit: "preview" | "apply" | undefined;
     let shown: RenamePreview | null = null;
     let editCount = 0;
-    const preview = button(controls, "Preview rename", () => { name.focus(); submit("preview"); });
+    const preview = button(controls, "Preview rename", () => {
+        name.focus();
+        submit("preview");
+    });
     let apply = button(controls, "Apply rename", () => {});
     button(controls, "Cancel rename", () => close(true));
     const overlay = mountAnchoredOverlay(editor, panel, {
@@ -88,9 +101,11 @@ export function mountRenamePopup(editor: TextEditor, owner: LspDocumentOwner, re
             if (reason === "superseded") close(false);
             else if (lostOverlayAnchor(reason) && source) {
                 const target = source;
-                queueMicrotask(() => { if (source === target) close(focused); });
+                queueMicrotask(() => {
+                    if (source === target) close(focused);
+                });
             }
-        },
+        }
     });
     onAbort(signal, overlay.dispose);
     function hide(focus: boolean) {
@@ -122,15 +137,22 @@ export function mountRenamePopup(editor: TextEditor, owner: LspDocumentOwner, re
             apply = button(controls, "Apply rename", () => accept(result), apply);
             editCount = showEdits(result);
         }
-        status.textContent = result?.canApply ? `Review ${editCount} ${editCount === 1 ? "change" : "changes"}.`
-            : checking ? "Checking rename target…" : state.message || hint;
+        status.textContent = result?.canApply
+            ? `Review ${editCount} ${editCount === 1 ? "change" : "changes"}.`
+            : checking
+              ? "Checking rename target…"
+              : state.message || hint;
         apply.disabled = !result?.canApply;
     }
     function submit(mode: "preview" | "apply") {
         const target = source;
-        if (!target?.isCurrent() || name.readOnly || !name.value.trim() || review.getSnapshot().status === "pending") return;
-        if (checking) { pendingSubmit = mode; return; }
-        void review.submit(name.value, mode === "preview").then(applied => {
+        if (!target?.isCurrent() || name.readOnly || !name.value.trim() || review.getSnapshot().status === "pending")
+            return;
+        if (checking) {
+            pendingSubmit = mode;
+            return;
+        }
+        void review.submit(name.value, mode === "preview").then((applied) => {
             if (mode === "apply" && applied && source === target) hide(panel.matches(":focus-within"));
         });
     }
@@ -147,13 +169,17 @@ export function mountRenamePopup(editor: TextEditor, owner: LspDocumentOwner, re
         name.value = identifierAt(target.document.buffer, offset, nameLimit) ?? "";
         edited = false;
         pendingSubmit = undefined;
-        checking = owner.provider.queryFeatureOptions(renameMethod, target.document).some(o => o.prepareProvider === true);
+        checking = owner.provider
+            .queryFeatureOptions(renameMethod, target.document)
+            .some((o) => o.prepareProvider === true);
         render();
         name.setSelectionRange(0, name.value.length);
         overlay.show({ revision: target.document.revision, offset, affinity: caret.headAffinity ?? "after" }, name);
-        onAbort(target.signal, () => queueMicrotask(() => {
-            if (source === target) close(panel.matches(":focus-within"));
-        }));
+        onAbort(target.signal, () =>
+            queueMicrotask(() => {
+                if (source === target) close(panel.matches(":focus-within"));
+            })
+        );
         if (checking) {
             const reject = (message: string) => {
                 if (source !== target || !target.isCurrent()) return;
@@ -167,17 +193,20 @@ export function mountRenamePopup(editor: TextEditor, owner: LspDocumentOwner, re
                     preview.disabled = true;
                 }
             };
-            void preparedName(owner, target, offset, name.value).then(value => {
-                if (source !== target || !target.isCurrent()) return;
-                if (value === null) return reject("Place the caret on a name to rename it.");
-                checking = false;
-                if (!edited) {
-                    name.value = value;
-                    if (isFocused(name)) name.select();
-                }
-                render();
-                if (pendingSubmit) submit(pendingSubmit);
-            }, () => reject("The language provider could not prepare a rename here."));
+            void preparedName(owner, target, offset, name.value).then(
+                (value) => {
+                    if (source !== target || !target.isCurrent()) return;
+                    if (value === null) return reject("Place the caret on a name to rename it.");
+                    checking = false;
+                    if (!edited) {
+                        name.value = value;
+                        if (isFocused(name)) name.select();
+                    }
+                    render();
+                    if (pendingSubmit) submit(pendingSubmit);
+                },
+                () => reject("The language provider could not prepare a rename here.")
+            );
         }
         return true;
     }
@@ -186,27 +215,67 @@ export function mountRenamePopup(editor: TextEditor, owner: LspDocumentOwner, re
         pendingSubmit = undefined;
         review.cancel();
     });
-    listen(panel, "keydown", event => {
+    listen(panel, "keydown", (event) => {
         if (event.target === name || event.key === "Escape") editor.keymap.handle(event);
     });
-    listen(panel, "focusout", event => {
+    listen(panel, "focusout", (event) => {
         if (checking && !panel.contains(event.relatedTarget as Node | null)) close(false);
     });
-    listen(win, "blur", () => { if (checking) close(false); });
-    editor.onEditIntent(() => { if (source) close(false); }, signal);
+    listen(win, "blur", () => {
+        if (checking) close(false);
+    });
+    editor.onEditIntent(() => {
+        if (source) close(false);
+    }, signal);
     onAbort(signal, () => hide(false));
     onAbort(signal, review.subscribe(render));
-    function bind(id: string, label: string, key: string, enabled: () => boolean, run: (arg: unknown) => boolean | void, priority: number) {
-        commands.register({ id, label, owner: "editor", category: "Rename", enabled, run },
-            { keys: [key], priority, shared: true, signal });
+    function bind(
+        id: string,
+        label: string,
+        key: string,
+        enabled: () => boolean,
+        run: (arg: unknown) => boolean | void,
+        priority: number
+    ) {
+        commands.register(
+            { id, label, owner: "editor", category: "Rename", enabled, run },
+            { keys: [key], priority, shared: true, signal }
+        );
     }
-    bind("rename.start", "Rename symbol", "F2", () => !editor.getSnapshot().readOnly && !owner.refusal(renameMethod), open, builtinKeyPriority.open);
-    bind("rename.dismiss", "Dismiss rename", "Escape", () => !!source, arg => close(arg !== false), builtinKeyPriority.renameDismiss);
-    bind("rename.submit", "Rename symbol", "Enter", () => isFocused(name), () => {
-        if (shown) accept(shown);
-        else submit(options.review ? "preview" : "apply");
-    }, builtinKeyPriority.renameSubmit);
-    bind("rename.preview", "Preview rename", "Mod+Enter", () => isFocused(name),
-        () => submit("preview"), builtinKeyPriority.renameSubmit);
+    bind(
+        "rename.start",
+        "Rename symbol",
+        "F2",
+        () => !editor.getSnapshot().readOnly && !owner.refusal(renameMethod),
+        open,
+        builtinKeyPriority.open
+    );
+    bind(
+        "rename.dismiss",
+        "Dismiss rename",
+        "Escape",
+        () => !!source,
+        (arg) => close(arg !== false),
+        builtinKeyPriority.renameDismiss
+    );
+    bind(
+        "rename.submit",
+        "Rename symbol",
+        "Enter",
+        () => isFocused(name),
+        () => {
+            if (shown) accept(shown);
+            else submit(options.review ? "preview" : "apply");
+        },
+        builtinKeyPriority.renameSubmit
+    );
+    bind(
+        "rename.preview",
+        "Preview rename",
+        "Mod+Enter",
+        () => isFocused(name),
+        () => submit("preview"),
+        builtinKeyPriority.renameSubmit
+    );
     return () => hide(false);
 }

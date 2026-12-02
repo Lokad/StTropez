@@ -5,7 +5,9 @@ export function mountSample(text: string, css: string, options: TextEditorOption
     const { retainView, ...settings } = options;
     const workspace = new Workspace();
     const resource = workspace.createTextResource({
-        title: "Source", key: { scope: "test", resource: "source", variant: "working" }, text,
+        title: "Source",
+        key: { scope: "test", resource: "source", variant: "working" },
+        text
     });
     const host = document.body.appendChild(document.createElement("main"));
     host.style.cssText = css;

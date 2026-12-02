@@ -14,9 +14,14 @@ export function graphemeBoundaries(text: string, from = 0): readonly number[] {
 
 /** The editor asks for all four neighbors at once when moving or deleting. */
 export function pointAtBoundaries(boundaries: readonly number[], offset: number): GraphemePoint {
-    const next = partitionPoint(boundaries.length, index => boundaries[index]! <= offset);
+    const next = partitionPoint(boundaries.length, (index) => boundaries[index]! <= offset);
     const floor = boundaries[next - 1]!;
     const following = boundaries[next] ?? null;
-    return { offset, floor, ceil: floor === offset ? floor : following!,
-        preceding: floor === offset ? boundaries[next - 2] ?? null : floor, following };
+    return {
+        offset,
+        floor,
+        ceil: floor === offset ? floor : following!,
+        preceding: floor === offset ? (boundaries[next - 2] ?? null) : floor,
+        following
+    };
 }

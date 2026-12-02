@@ -11,12 +11,25 @@ export default defineConfig({
     forbidOnly: true,
     retries: 0,
     workers: Math.min(4, availableParallelism()),
-    reporter: process.argv.includes("--list") ? "list" : [["list"], ["json", { outputFile: "artifacts/browser-results.json" }]],
-    use: { baseURL, headless: true, viewport: { width: 1440, height: 900 },
-        trace: "retain-on-failure", screenshot: "only-on-failure" },
-    projects: (["chromium", "firefox", "webkit"] as const).map(browserName => ({
+    reporter: process.argv.includes("--list")
+        ? "list"
+        : [["list"], ["json", { outputFile: "artifacts/browser-results.json" }]],
+    use: {
+        baseURL,
+        headless: true,
+        viewport: { width: 1440, height: 900 },
+        trace: "retain-on-failure",
+        screenshot: "only-on-failure"
+    },
+    projects: (["chromium", "firefox", "webkit"] as const).map((browserName) => ({
         name: browserName,
-        use: { browserName },
+        use: { browserName }
     })),
-    webServer: { command: "node scripts/serve.mjs --no-watch", env: { STTROPEZ_PORT: port }, url: baseURL, reuseExistingServer: false, timeout: 30_000 },
+    webServer: {
+        command: "node scripts/serve.mjs --no-watch",
+        env: { STTROPEZ_PORT: port },
+        url: baseURL,
+        reuseExistingServer: false,
+        timeout: 30_000
+    }
 });

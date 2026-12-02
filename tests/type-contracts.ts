@@ -1,5 +1,18 @@
-import type { DiscoveredFold, DocumentSnapshot, DocumentView, TextResourceOptions, Workspace, ComparisonBaseline } from "../src/index.ts";
-import { attachEditorLanguage, mountTextComparison, type EditorLanguageOptions, type TextEditor, type TextViewport } from "../src/browser/index.ts";
+import type {
+    DiscoveredFold,
+    DocumentSnapshot,
+    DocumentView,
+    TextResourceOptions,
+    Workspace,
+    ComparisonBaseline
+} from "../src/index.ts";
+import {
+    attachEditorLanguage,
+    mountTextComparison,
+    type EditorLanguageOptions,
+    type TextEditor,
+    type TextViewport
+} from "../src/browser/index.ts";
 import type { JsonRpcConnection, JsonValue, LspWorkspace, LspWorkspaceScope } from "../src/protocol/index.ts";
 
 export function providerOptions(group: string | undefined, version: string | undefined) {
@@ -68,7 +81,12 @@ export function languageAttachment(editor: TextEditor, provider: LspWorkspace, o
     attachEditorLanguage(editor, provider, { hover: {}, completions: {} });
 }
 
-export function guardedEditorCalls(host: HTMLElement, workspace: Workspace, editor: TextEditor, saved: ComparisonBaseline): void {
+export function guardedEditorCalls(
+    host: HTMLElement,
+    workspace: Workspace,
+    editor: TextEditor,
+    saved: ComparisonBaseline
+): void {
     const { documentId, revision } = editor.document();
     mountTextComparison(host, workspace, { working: documentId, baseline: saved });
     // @ts-expect-error Only the baseline side accepts an immutable comparison buffer.

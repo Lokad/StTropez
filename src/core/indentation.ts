@@ -5,10 +5,17 @@ export function validateTabSize(tabSize: number): void {
 }
 
 export function nextColumn(column: number, unit: number, tabSize: number): number {
-    return column + (unit === 9 ? tabSize - column % tabSize : 1);
+    return column + (unit === 9 ? tabSize - (column % tabSize) : 1);
 }
 
-export function leadingColumns(text: string, from: number, to: number, tabSize: number, column = 0, tabEnds?: number[]) {
+export function leadingColumns(
+    text: string,
+    from: number,
+    to: number,
+    tabSize: number,
+    column = 0,
+    tabEnds?: number[]
+) {
     let offset = from;
     while (offset < to) {
         const unit = text.charCodeAt(offset);
@@ -21,7 +28,7 @@ export function leadingColumns(text: string, from: number, to: number, tabSize: 
 }
 
 export function indentUnits(from: number, to: number, tabSize: number, insertSpaces: boolean) {
-    const first = tabSize - from % tabSize;
+    const first = tabSize - (from % tabSize);
     const width = to - from;
     const tabs = insertSpaces || width < first ? 0 : 1 + Math.floor((width - first) / tabSize);
     const spaces = width - (tabs ? first + (tabs - 1) * tabSize : 0);

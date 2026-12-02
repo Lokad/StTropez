@@ -6,5 +6,5 @@ export async function sourceDiagnosticUri(page: Page): Promise<string> {
 }
 
 export async function publishFixtureDiagnostics(page: Page, uri: string, mode: string): Promise<void> {
-    await page.evaluate(params => window.hostFixture.providerCustom("fixture/diagnostics", params), { uri, mode });
+    await page.evaluate((params) => window.hostFixture.providerCustom("fixture/diagnostics", params), { uri, mode });
 }

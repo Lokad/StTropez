@@ -5,7 +5,14 @@ import type { RegexFindBackendOptions } from "./regex-find.ts";
 import type { TextBuffer } from "../core/text-buffer.ts";
 import { splitsSurrogatePair } from "../core/utf16.ts";
 import { throwDisposed, isNonNegativeInteger } from "../core/bounds.ts";
-import { readRegexResult, regexIdentity, regexOptions, regexOutputLimit, regexProtocolVersion, regexQuery } from "../protocol/regex.ts";
+import {
+    readRegexResult,
+    regexIdentity,
+    regexOptions,
+    regexOutputLimit,
+    regexProtocolVersion,
+    regexQuery
+} from "../protocol/regex.ts";
 import type { RegexRequest, RegexResult } from "../protocol/regex.ts";
 
 type Capture = Pick<FindQueryCapture, "documentId" | "revision" | "buffer">;
@@ -40,14 +47,30 @@ export function createRegexClient(host: RegexFindBackendOptions) {
             active?.fail(error);
             if (worker === created) terminate();
         };
-        created.addEventListener("error", event => {
-            event.preventDefault();
-            failed(event.error instanceof Error ? event.error : new Error(event.message || "Regex worker failed to load or run."));
-        }, { signal: listeners.signal });
-        created.addEventListener("messageerror", () => failed(new Error("Regex worker response could not be decoded.")), { signal: listeners.signal });
-        created.addEventListener("message", event => {
-            if (worker === created) active?.receive(event.data);
-        }, { signal: listeners.signal });
+        created.addEventListener(
+            "error",
+            (event) => {
+                event.preventDefault();
+                failed(
+                    event.error instanceof Error
+                        ? event.error
+                        : new Error(event.message || "Regex worker failed to load or run.")
+                );
+            },
+            { signal: listeners.signal }
+        );
+        created.addEventListener(
+            "messageerror",
+            () => failed(new Error("Regex worker response could not be decoded.")),
+            { signal: listeners.signal }
+        );
+        created.addEventListener(
+            "message",
+            (event) => {
+                if (worker === created) active?.receive(event.data);
+            },
+            { signal: listeners.signal }
+        );
         return created;
     }
     function createCursor(capture: FindQueryCapture, replacement?: string, selected?: SearchMatch) {
@@ -55,9 +78,19 @@ export function createRegexClient(host: RegexFindBackendOptions) {
         const { documentId, revision, query: pattern, matchCase, wholeWord } = capture;
         const length = capture.buffer.length;
         const query = { length, pattern, matchCase, wholeWord };
-        const options = { replacement, range: selected, maxOutputUnits: replacement === undefined ? undefined : host.maxOutputUnits };
+        const options = {
+            replacement,
+            range: selected,
+            maxOutputUnits: replacement === undefined ? undefined : host.maxOutputUnits
+        };
         const maxOutput = regexOutputLimit(length, options);
-        if (!documentId || typeof documentId !== "string" || !isNonNegativeInteger(revision) || !regexQuery(query) || !regexOptions(options, length))
+        if (
+            !documentId ||
+            typeof documentId !== "string" ||
+            !isNonNegativeInteger(revision) ||
+            !regexQuery(query) ||
+            !regexOptions(options, length)
+        )
             throw new RangeError("Unsupported regex capture.");
         const range = selected && { from: selected.from, to: selected.to };
         active?.dispose();
@@ -90,8 +123,13 @@ export function createRegexClient(host: RegexFindBackendOptions) {
             source = undefined;
         }
         const job: Job = {
-            fail(error) { failure = error; release(error, true); },
-            dispose() { release(new Error("Regex search cancelled."), !!pending); },
+            fail(error) {
+                failure = error;
+                release(error, true);
+            },
+            dispose() {
+                release(new Error("Regex search cancelled."), !!pending);
+            },
             receive(value) {
                 if (!regexIdentity(value)) return job.fail(new Error("Malformed regex response."));
                 if (value.id !== id || value.revision !== revision) return;
@@ -101,8 +139,10 @@ export function createRegexClient(host: RegexFindBackendOptions) {
                     host.clock.clearTimeout(pending.timer);
                     pending.resolve(reply);
                     pending = undefined;
-                } catch (error) { job.fail(error as Error); }
-            },
+                } catch (error) {
+                    job.fail(error as Error);
+                }
+            }
         };
         active = job;
         async function next(): Promise<CursorStep> {
@@ -114,16 +154,30 @@ export function createRegexClient(host: RegexFindBackendOptions) {
             try {
                 if (!result) {
                     const lane = connect();
-                    const reuse = cached?.documentId === documentId && cached.revision === revision && cached.buffer === buffer;
+                    const reuse =
+                        cached?.documentId === documentId && cached.revision === revision && cached.buffer === buffer;
                     if (!reuse) cached = undefined;
                     source = reuse ? cached! : { id, documentId, revision, buffer, text: buffer.slice(0, length) };
                     readUnits = reuse ? 0 : length;
-                    const request: RegexRequest = { id, revision, version: regexProtocolVersion, source: source.id,
-                        ...query, ...(replacing && { replacement, maxOutputUnits: maxOutput }), ...(range && { range }),
-                        ...(reuse ? {} : { text: source.text }) };
+                    const request: RegexRequest = {
+                        id,
+                        revision,
+                        version: regexProtocolVersion,
+                        source: source.id,
+                        ...query,
+                        ...(replacing && { replacement, maxOutputUnits: maxOutput }),
+                        ...(range && { range }),
+                        ...(reuse ? {} : { text: source.text })
+                    };
                     const reply = await new Promise<RegexResult>((resolve, reject) => {
-                        pending = { resolve, reject, timer: host.clock.setTimeout(
-                            () => job.fail(new Error("Regex search timed out; narrow the expression.")), timeout) };
+                        pending = {
+                            resolve,
+                            reject,
+                            timer: host.clock.setTimeout(
+                                () => job.fail(new Error("Regex search timed out; narrow the expression.")),
+                                timeout
+                            )
+                        };
                         lane.postMessage(request);
                     });
                     if (active !== job) throw failure ?? new Error("Regex search cancelled.");
@@ -136,8 +190,14 @@ export function createRegexClient(host: RegexFindBackendOptions) {
                 for (; position < end; position += stride) {
                     const from = result.offsets[position]!;
                     const to = result.offsets[position + 1]!;
-                    if (from <= lastFrom || from < lastTo || to < from || to > length
-                        || splitsSurrogatePair(source!.text, from) || splitsSurrogatePair(source!.text, to))
+                    if (
+                        from <= lastFrom ||
+                        from < lastTo ||
+                        to < from ||
+                        to > length ||
+                        splitsSurrogatePair(source!.text, from) ||
+                        splitsSurrogatePair(source!.text, to)
+                    )
                         throw new Error("Invalid raw regex range.");
                     if (range && (from !== range.from || to !== range.to))
                         throw new Error("Invalid captured regex replacement range.");
@@ -146,7 +206,8 @@ export function createRegexClient(host: RegexFindBackendOptions) {
                     if (result.operation === "regex-matches") matches.push(Object.freeze({ from, to }));
                     else {
                         const nextEnd = result.offsets[position + 2]!;
-                        if (nextEnd < inserted || nextEnd > result.insertions.length) throw new Error("Invalid regex insertion offset.");
+                        if (nextEnd < inserted || nextEnd > result.insertions.length)
+                            throw new Error("Invalid regex insertion offset.");
                         edits.push(Object.freeze({ from, to, insert: result.insertions.slice(inserted, nextEnd) }));
                         inserted = nextEnd;
                     }
@@ -158,19 +219,30 @@ export function createRegexClient(host: RegexFindBackendOptions) {
                         throw new Error("Invalid regex result size.");
                     release();
                 }
-                return Object.freeze({ done, readUnits, scanned, matches: Object.freeze(matches), edits: Object.freeze(edits) });
+                return Object.freeze({
+                    done,
+                    readUnits,
+                    scanned,
+                    matches: Object.freeze(matches),
+                    edits: Object.freeze(edits)
+                });
             } catch (cause) {
                 const error = cause instanceof Error ? cause : new Error("Regex search failed.");
                 job.fail(error);
                 throw error;
-            } finally { busy = false; }
+            } finally {
+                busy = false;
+            }
         }
         return Object.freeze({ next, dispose: job.dispose });
     }
-    return Object.freeze({ createCursor, dispose: () => {
-        if (disposed) return;
-        disposed = true;
-        active?.dispose();
-        terminate();
-    } });
+    return Object.freeze({
+        createCursor,
+        dispose: () => {
+            if (disposed) return;
+            disposed = true;
+            active?.dispose();
+            terminate();
+        }
+    });
 }

@@ -16,5 +16,9 @@ export function mountLocationsDock(host: HTMLElement, { links }: Pick<ViewBindin
     host.replaceChildren(status, list.element);
     render();
     const stop = links.state.subscribe(render);
-    return () => { stop(); list.dispose(); host.replaceChildren(); };
+    return () => {
+        stop();
+        list.dispose();
+        host.replaceChildren();
+    };
 }

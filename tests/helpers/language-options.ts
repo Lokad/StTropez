@@ -10,5 +10,5 @@ export const disabledLanguageFeatures = {
     diagnostics: false,
     serverCommands: false,
     occurrences: false,
-    links: false,
+    links: false
 } as const;

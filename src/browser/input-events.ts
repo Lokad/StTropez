@@ -4,12 +4,25 @@ import type { TextEdit } from "../core/changes.ts";
 /** Character input accepted by this editor, once per committed gesture or replay batch. */
 export const typedTextEvent = "sttropez-typed-text";
 export type TypedTextDetail = Readonly<{ before: DocumentViewSnapshot; after: DocumentViewSnapshot; text: string }>;
-export function dispatchTypedText(root: HTMLElement, before: DocumentViewSnapshot, after: DocumentViewSnapshot, text: string): void {
-    root.dispatchEvent(new CustomEvent<TypedTextDetail>(typedTextEvent, { bubbles: true,
-        detail: Object.freeze({ before, after, text }) }));
+export function dispatchTypedText(
+    root: HTMLElement,
+    before: DocumentViewSnapshot,
+    after: DocumentViewSnapshot,
+    text: string
+): void {
+    root.dispatchEvent(
+        new CustomEvent<TypedTextDetail>(typedTextEvent, {
+            bubbles: true,
+            detail: Object.freeze({ before, after, text })
+        })
+    );
 }
 
-export function acceptedTypedText(event: Event, root: HTMLElement, view: DocumentViewSnapshot): TypedTextDetail | undefined {
+export function acceptedTypedText(
+    event: Event,
+    root: HTMLElement,
+    view: DocumentViewSnapshot
+): TypedTextDetail | undefined {
     const detail = (event as CustomEvent<TypedTextDetail>).detail;
     if (event.target === root && detail?.after === view && typeof detail.text === "string") return detail;
 }

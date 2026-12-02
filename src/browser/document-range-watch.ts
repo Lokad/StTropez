@@ -16,8 +16,12 @@ type Client<T> = {
 };
 
 /** Panes share a scan for one provider, feature and document. Each keeps its own decoration layer. */
-export function documentRangeWatch<T extends { from: number; to: number }>(method: LspDocumentFeature,
-    clientFor: (owner: LspDocumentOwner) => Client<T>, decorate: (item: T) => InlineDecoration, layerOptions: DecorationLayerOptions) {
+export function documentRangeWatch<T extends { from: number; to: number }>(
+    method: LspDocumentFeature,
+    clientFor: (owner: LspDocumentOwner) => Client<T>,
+    decorate: (item: T) => InlineDecoration,
+    layerOptions: DecorationLayerOptions
+) {
     const scans = new WeakMap<LspWorkspace, WeakMap<Document, ReturnType<typeof scanDocument>>>();
 
     function scanDocument(document: Document, provider: LspWorkspace) {
@@ -70,9 +74,10 @@ export function documentRangeWatch<T extends { from: number; to: number }>(metho
             }
         }
         function schedule() {
-            const doc = document.getSnapshot(), state = provider.getSnapshot();
+            const doc = document.getSnapshot(),
+                state = provider.getSnapshot();
             const changed = featureChanged(connection, state, method);
-            if (!changed && (last === doc || doc && sameDocument(last, doc))) return;
+            if (!changed && (last === doc || (doc && sameDocument(last, doc)))) return;
             if (changed || last?.language !== doc?.language || !doc) clear();
             else cancel();
             last = doc;
@@ -82,12 +87,20 @@ export function documentRangeWatch<T extends { from: number; to: number }>(metho
         const stopProvider = provider.subscribe(schedule);
         const stopDocument = document.subscribe(schedule);
         return {
-            accept, clear,
+            accept,
+            clear,
             at(offset: number, matches?: (item: T) => boolean) {
                 const doc = document.getSnapshot();
-                if (!paint || !isNonNegativeInteger(offset) || paint.revision !== doc?.revision || doc.language !== last?.language) return;
-                return paint.items.find(item => matches ? item.from === offset && matches(item)
-                    : item.from <= offset && offset < item.to);
+                if (
+                    !paint ||
+                    !isNonNegativeInteger(offset) ||
+                    paint.revision !== doc?.revision ||
+                    doc.language !== last?.language
+                )
+                    return;
+                return paint.items.find((item) =>
+                    matches ? item.from === offset && matches(item) : item.from <= offset && offset < item.to
+                );
             },
             add(layer: DecorationLayer, owner: LspDocumentOwner) {
                 panes.set(layer, owner);
@@ -105,7 +118,7 @@ export function documentRangeWatch<T extends { from: number; to: number }>(metho
                     cancel();
                     timer = setTimeout(scan, 0);
                 }
-            },
+            }
         };
     }
 
@@ -125,9 +138,14 @@ export function documentRangeWatch<T extends { from: number; to: number }>(metho
             layer.dispose();
             throw error;
         }
-        return { at: group.at, accept: group.accept, clear: group.clear, dispose() {
-            group.remove(layer);
-            layer.dispose();
-        } };
+        return {
+            at: group.at,
+            accept: group.accept,
+            clear: group.clear,
+            dispose() {
+                group.remove(layer);
+                layer.dispose();
+            }
+        };
     };
 }

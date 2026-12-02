@@ -16,7 +16,7 @@ const ranges = [
     [0xfff0, 0xfff8],
     [0x1bca0, 0x1bca3],
     [0x1d173, 0x1d17a],
-    [0xe0000, 0xe0fff],
+    [0xe0000, 0xe0fff]
 ] as const;
 
 export function defaultIgnorable(cp: number): boolean {

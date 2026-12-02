@@ -19,7 +19,7 @@ export function mountCompletionList(editor: TextEditor, source: Observable<Compl
     popup.append(detail);
     const overlay = mountAnchoredOverlay(editor, popup, { priority: 1 });
     let current: CompletionSnapshot | undefined;
-    popup.onpointerdown = event => event.preventDefault();
+    popup.onpointerdown = (event) => event.preventDefault();
     function render() {
         const state = source.getSnapshot();
         if (!state.anchor) {
@@ -28,14 +28,18 @@ export function mountCompletionList(editor: TextEditor, source: Observable<Compl
             overlay.hide();
             return;
         }
-        count.textContent = resultPosition(state.choiceIndex + 1, state.choices.length)
-            + (state.completionIncomplete ? " · partial list" : "")
-            + (state.omittedCompletions.length ? " · " + state.omittedCompletions.length + " unsupported" : "")
-            + " · type to filter";
-        count.title = state.omittedCompletions.map(item => item.label + ": " + item.reason).join("\n");
+        count.textContent =
+            resultPosition(state.choiceIndex + 1, state.choices.length) +
+            (state.completionIncomplete ? " · partial list" : "") +
+            (state.omittedCompletions.length ? " · " + state.omittedCompletions.length + " unsupported" : "") +
+            " · type to filter";
+        count.title = state.omittedCompletions.map((item) => item.label + ": " + item.reason).join("\n");
         popup.setAttribute("aria-busy", String(state.pending));
-        detail.textContent = state.resolving ? "Loading details…"
-            : state.status === "pending" ? "Updating suggestions…" : state.completionDetail;
+        detail.textContent = state.resolving
+            ? "Loading details…"
+            : state.status === "pending"
+              ? "Updating suggestions…"
+              : state.completionDetail;
         if (current?.choices !== state.choices || current?.choiceIndex !== state.choiceIndex) {
             current = state;
             rows.set(state.choices.length, state.choiceIndex, (index, button) => {
@@ -49,10 +53,13 @@ export function mountCompletionList(editor: TextEditor, source: Observable<Compl
         overlay.show(state.anchor);
     }
     const stop = source.subscribe(render);
-    return { pageSize: rows.pageSize, dispose() {
-        stop();
-        rows.dispose();
-        overlay.dispose();
-        current = undefined;
-    } };
+    return {
+        pageSize: rows.pageSize,
+        dispose() {
+            stop();
+            rows.dispose();
+            overlay.dispose();
+            current = undefined;
+        }
+    };
 }

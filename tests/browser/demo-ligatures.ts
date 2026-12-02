@@ -7,26 +7,34 @@ export async function checkDemoLigatures(page: Page, url: string) {
     await expect(row.locator(".demo-token-keyword").first()).toHaveText("const");
     expect(await page.evaluate(async () => (await document.fonts.load('14px "Fira Code"')).length)).toBe(1);
     await expect(row).toHaveCSS("font-family", /Fira Code/);
-    const menu = page.locator("#view-menu summary"), toggle = page.locator("#view-ligatures");
+    const menu = page.locator("#view-menu summary"),
+        toggle = page.locator("#view-ligatures");
     await expect(toggle).toBeChecked();
 
     // Compare painted ink: Fira Code keeps the same advance width in either mode.
-    const crop = await row.evaluate(el => {
+    const crop = await row.evaluate((el) => {
         const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
             const at = node.textContent!.indexOf("!==");
             if (at < 0) continue;
             const range = document.createRange();
-            range.setStart(node, at); range.setEnd(node, at + 3);
+            range.setStart(node, at);
+            range.setEnd(node, at + 3);
             const box = range.getBoundingClientRect();
-            return { x: Math.floor(box.x), y: Math.floor(box.y),
-                width: Math.ceil(box.right) - Math.floor(box.x), height: Math.ceil(box.bottom) - Math.floor(box.y) };
+            return {
+                x: Math.floor(box.x),
+                y: Math.floor(box.y),
+                width: Math.ceil(box.right) - Math.floor(box.x),
+                height: Math.ceil(box.bottom) - Math.floor(box.y)
+            };
         }
         throw new Error("Missing inequality operator.");
     });
     const ink = () => page.screenshot({ clip: crop });
     const toggleLigatures = async () => {
-        await menu.click(); await toggle.click(); await menu.press("Escape");
+        await menu.click();
+        await toggle.click();
+        await menu.press("Escape");
     };
     const on = await ink();
     await toggleLigatures();
@@ -39,8 +47,10 @@ export async function checkDemoLigatures(page: Page, url: string) {
     const input = source.getByRole("textbox");
     await input.press("Shift+ArrowRight");
     await expect(row.locator(".st-viewport-selected")).toHaveText("=");
-    expect(await input.evaluate(el => {
-        const text = el as HTMLTextAreaElement;
-        return text.value.slice(text.selectionStart - 1, text.selectionEnd + 1);
-    })).toBe("!==");
+    expect(
+        await input.evaluate((el) => {
+            const text = el as HTMLTextAreaElement;
+            return text.value.slice(text.selectionStart - 1, text.selectionEnd + 1);
+        })
+    ).toBe("!==");
 }

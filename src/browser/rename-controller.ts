@@ -44,21 +44,49 @@ export interface RenameController extends Observable<RenameSnapshot> {
     /** Inspect the proposed edits for a new name. */
     review(name: string): Promise<Outcome<RenamePreview, LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
     /** Apply a new name across the captured project. */
-    apply(name: string): Promise<Outcome<readonly ChangedDocument[], LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
+    apply(
+        name: string
+    ): Promise<Outcome<readonly ChangedDocument[], LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
     /** Discard the rename preview and cancel any outstanding request. */
     cancel(): void;
     dispose(): void;
 }
-type Job = { source: CapturedViewRequest; project: ReturnType<typeof retainEditProject>;
-    client: LspRenameClient; invalid: boolean; edit?: LspWorkspaceEdit; review?: LspWorkspaceEdit };
+type Job = {
+    source: CapturedViewRequest;
+    project: ReturnType<typeof retainEditProject>;
+    client: LspRenameClient;
+    invalid: boolean;
+    edit?: LspWorkspaceEdit;
+    review?: LspWorkspaceEdit;
+};
 const idle: RenameSnapshot = Object.freeze({ status: "idle", message: "", preview: null, changes: emptyList });
 
 /** Apply or review a rename at the captured caret across its project. */
-export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options: RenameControllerOptions & LanguageServices): RenameController {
+export function mountRename(
+    editor: TextEditor,
+    owner: LspDocumentOwner,
+    options: RenameControllerOptions & LanguageServices
+): RenameController {
     const { workspace, view } = editor;
-    const { scope, state: cell, signal, active, available, capture, release, expire, mount } =
-        languageReview<Job, RenameSnapshot>(editor, "Rename", idle, options.onError,
-            status => publish({ status, ...(status === "expired" && { message: "The captured source or target changed." }) }), releaseDocumentJob);
+    const {
+        scope,
+        state: cell,
+        signal,
+        active,
+        available,
+        capture,
+        release,
+        expire,
+        mount
+    } = languageReview<Job, RenameSnapshot>(
+        editor,
+        "Rename",
+        idle,
+        options.onError,
+        (status) =>
+            publish({ status, ...(status === "expired" && { message: "The captured source or target changed." }) }),
+        releaseDocumentJob
+    );
     const publish = (patch: Partial<RenameSnapshot>) => scope.publish(cell, Object.freeze({ ...idle, ...patch }));
     function current(j: Job) {
         return active.job === j && !j.invalid && j.source.isCurrent() && (!j.edit || j.edit.isCurrent());
@@ -71,7 +99,11 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
     function refusalMessage(hasChanges: boolean) {
         return hasChanges ? "A rename target is read-only or locked." : "No edits for this name.";
     }
-    function apply(j: Job, hasChanges: boolean, canApply = true): Outcome<readonly ChangedDocument[], "read-only" | "no-change"> {
+    function apply(
+        j: Job,
+        hasChanges: boolean,
+        canApply = true
+    ): Outcome<readonly ChangedDocument[], "read-only" | "no-change"> {
         try {
             const edit = j.edit;
             if (!edit || !current(j)) {
@@ -86,13 +118,19 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
                 return refused(hasChanges ? "read-only" : "no-change");
             }
             let changes: Changes = emptyList;
-            if (!j.source.commit(() => {
-                const changed = applyLspWorkspaceEdit(workspace, edit, {
-                    origin: "host", requiredOrigins: ["human"], source: "rename", historyKind: "refactor", view
-                });
-                changes = Object.freeze(changed.map(changedDocument));
-                return true;
-            })) {
+            if (
+                !j.source.commit(() => {
+                    const changed = applyLspWorkspaceEdit(workspace, edit, {
+                        origin: "host",
+                        requiredOrigins: ["human"],
+                        source: "rename",
+                        historyKind: "refactor",
+                        view
+                    });
+                    changes = Object.freeze(changed.map(changedDocument));
+                    return true;
+                })
+            ) {
                 expire(j);
                 return stale;
             }
@@ -105,18 +143,28 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
     }
     function makePreview(name: string, hasChanges: boolean, canApply: boolean): RenamePreview {
         // A retained button keeps the identity of its preview, never the project's old buffers.
-        const preview: RenamePreview = Object.freeze<RenamePreview>({ name, canApply, readEdits(first, end) {
-            const j = active.job;
-            if (cell.get().preview !== preview || !j?.review || !current(j)) return;
-            return j.project.readEdits(j.review, first, end);
-        }, apply() {
-            scope.assertWritable();
-            const j = active.job;
-            return j && cell.get().preview === preview ? apply(j, hasChanges, canApply) : stale;
-        } });
+        const preview: RenamePreview = Object.freeze<RenamePreview>({
+            name,
+            canApply,
+            readEdits(first, end) {
+                const j = active.job;
+                if (cell.get().preview !== preview || !j?.review || !current(j)) return;
+                return j.project.readEdits(j.review, first, end);
+            },
+            apply() {
+                scope.assertWritable();
+                const j = active.job;
+                return j && cell.get().preview === preview ? apply(j, hasChanges, canApply) : stale;
+            }
+        });
         return preview;
     }
-    async function prepare(name: string, review: boolean): Promise<Outcome<RenamePreview | readonly ChangedDocument[], LanguageRefusal | "empty-name" | "read-only" | "no-change">> {
+    async function prepare(
+        name: string,
+        review: boolean
+    ): Promise<
+        Outcome<RenamePreview | readonly ChangedDocument[], LanguageRefusal | "empty-name" | "read-only" | "no-change">
+    > {
         if (signal.aborted) return stale;
         const refusal = owner.refusal(renameMethod);
         if (refusal) return refusal;
@@ -134,14 +182,23 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
                 return viewUnavailable;
             }
             const client = renameClient(owner);
-            const j: Job = { source, client, project: retainEditProject(editor, available, () => expire(j)), invalid: false };
+            const j: Job = {
+                source,
+                client,
+                project: retainEditProject(editor, available, () => expire(j)),
+                invalid: false
+            };
             active.job = pending = j;
             j.project.capture(source.document, options.documents?.());
             onAbort(source.signal, () => expire(j));
             const offset = source.selectionSet.ranges[source.selectionSet.primary]!.head;
             publish({ status: "pending", message: "Requesting rename…" });
-            const edit = await client.run({ document: source.document, project: [...j.project.documents.values()],
-                offset, newName: name }).result;
+            const edit = await client.run({
+                document: source.document,
+                project: [...j.project.documents.values()],
+                offset,
+                newName: name
+            }).result;
             j.edit = edit;
             if (!current(j)) {
                 expire(j);
@@ -149,14 +206,26 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
             }
             j.project.includeEdit(edit);
             if (!review) {
-                return apply(j, edit.documents.some(({ target, edits }) => edits.some(change => changesText(target.document.buffer, change))));
+                return apply(
+                    j,
+                    edit.documents.some(({ target, edits }) =>
+                        edits.some((change) => changesText(target.document.buffer, change))
+                    )
+                );
             }
-            const documents = edit.documents.map(({ target, edits }) => ({ target, edits: changedTextEdits(target.document.buffer, edits) }));
+            const documents = edit.documents.map(({ target, edits }) => ({
+                target,
+                edits: changedTextEdits(target.document.buffer, edits)
+            }));
             j.review = { ...edit, documents };
-            const hasChanges = documents.some(part => part.edits.length);
+            const hasChanges = documents.some((part) => part.edits.length);
             const canApply = hasChanges && writableEdit(editor, edit);
             const preview = makePreview(name, hasChanges, canApply);
-            publish({ status: "ready", preview, message: canApply ? "Review the rename." : refusalMessage(hasChanges) });
+            publish({
+                status: "ready",
+                preview,
+                message: canApply ? "Review the rename." : refusalMessage(hasChanges)
+            });
             return done(preview);
         } catch (error) {
             if (pending && pending !== active.job) return stale;
@@ -166,35 +235,63 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
                         expire(pending);
                         return stale;
                     }
-                } catch (captureError) { error = captureError; }
+                } catch (captureError) {
+                    error = captureError;
+                }
             }
             if (!pending) source?.cancel();
             return reportFailure(error);
         }
     }
     let hidePopup: (() => void) | undefined;
-    function request(name: string, review: true): Promise<Outcome<RenamePreview, LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
-    function request(name: string, review: false): Promise<Outcome<readonly ChangedDocument[], LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
+    function request(
+        name: string,
+        review: true
+    ): Promise<Outcome<RenamePreview, LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
+    function request(
+        name: string,
+        review: false
+    ): Promise<Outcome<readonly ChangedDocument[], LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
     function request(name: string, review: boolean) {
         scope.assertWritable();
         hidePopup?.();
         return prepare(name, review);
     }
-    const stop = owner.provider.subscribe(() => { const j = active.job; if (j?.edit && !j.edit.isCurrent()) expire(j); });
+    const stop = owner.provider.subscribe(() => {
+        const j = active.job;
+        if (j?.edit && !j.edit.isCurrent()) expire(j);
+    });
     const controls = mount(stop);
     try {
         if (options.control) {
-            hidePopup = mountRenamePopup(editor, owner, {
-                ...controls, submit: async (name, review) => (await prepare(name, review)).status === "done",
-            }, capture, signal, options.control === true ? {} : options.control);
+            hidePopup = mountRenamePopup(
+                editor,
+                owner,
+                {
+                    ...controls,
+                    submit: async (name, review) => (await prepare(name, review)).status === "done"
+                },
+                capture,
+                signal,
+                options.control === true ? {} : options.control
+            );
         }
-        return Object.freeze({ ...controls, review: (name: string) => request(name, true), apply: (name: string) => request(name, false),
+        return Object.freeze({
+            ...controls,
+            review: (name: string) => request(name, true),
+            apply: (name: string) => request(name, false),
             cancel: function cancel() {
-            const captured = active.job;
-            if (scope.deferCancel(() => { if (active.job === captured) cancel(); })) return;
-            hidePopup?.();
-            controls.cancel();
-        } });
+                const captured = active.job;
+                if (
+                    scope.deferCancel(() => {
+                        if (active.job === captured) cancel();
+                    })
+                )
+                    return;
+                hidePopup?.();
+                controls.cancel();
+            }
+        });
     } catch (error) {
         controls.dispose();
         throw error;

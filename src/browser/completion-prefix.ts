@@ -7,7 +7,8 @@ import type { LspCompletionFallback } from "../protocol/lsp-features.ts";
 const word = new RegExp(`^(?:${codeWordConstituentPattern})$`, "u");
 // A word prefix can end in digits. A run of decimal digits on its own has no name to complete.
 const namedPrefix = new RegExp(`(?:\\$|(?!\\p{Nd})${codeWordConstituentPattern})\\p{Nd}*$`, "u");
-export const hasNamedPrefix = (buffer: TextBuffer, head: number) => namedPrefix.test(buffer.slice(Math.max(0, head - 2048), head));
+export const hasNamedPrefix = (buffer: TextBuffer, head: number) =>
+    namedPrefix.test(buffer.slice(Math.max(0, head - 2048), head));
 
 export function isCompletionWord(text: string): boolean {
     for (const point of text) {
@@ -31,17 +32,21 @@ export function completionWordRange(buffer: TextBuffer, offset: number): LspComp
         if (!word.test(point)) break;
         high += point.length;
     }
-    if (low === 0 && from > 0 || high === text.length && to < buffer.length) {
+    if ((low === 0 && from > 0) || (high === text.length && to < buffer.length)) {
         invalidRange("completion prefix");
     }
     return { from: from + low, to: offset, replaceTo: from + high };
 }
 
 /** Providers can include punctuation in their edit range. Read each distinct prefix once. */
-export function filterCompletions(items: readonly LspCompletion[], buffer: TextBuffer, caret: number,
-    selected: LspCompletion | undefined) {
+export function filterCompletions(
+    items: readonly LspCompletion[],
+    buffer: TextBuffer,
+    caret: number,
+    selected: LspCompletion | undefined
+) {
     const prefixes = new Map<number, string>();
-    const visible = items.filter(item => {
+    const visible = items.filter((item) => {
         const from = item.primary.from;
         let content = prefixes.get(from);
         if (content === undefined) {
@@ -51,6 +56,12 @@ export function filterCompletions(items: readonly LspCompletion[], buffer: TextB
         return !content || item.filterText.toLowerCase().startsWith(content);
     });
     const index = selected ? visible.indexOf(selected) : -1;
-    const choice = index >= 0 ? index : Math.max(0, visible.findIndex(item => item.preselect));
+    const choice =
+        index >= 0
+            ? index
+            : Math.max(
+                  0,
+                  visible.findIndex((item) => item.preselect)
+              );
     return { visible, choice };
 }

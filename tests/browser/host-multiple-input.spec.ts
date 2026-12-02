@@ -4,129 +4,324 @@ import type { Page } from "@playwright/test";
 import type { Selection } from "../../src/index.ts";
 
 async function clipboard(page: Page, type: "copy" | "cut" | "paste", text = ""): Promise<string> {
-    return input(page).evaluate((node, { type, text }) => {
-        const event = new ClipboardEvent(type, { bubbles: true, cancelable: true, clipboardData: new DataTransfer() });
-        if (!event.clipboardData) throw new Error("Synthetic clipboard fixture requires an event data store.");
-        if (type === "paste") event.clipboardData.setData("text/plain", text);
-        node.dispatchEvent(event); return event.clipboardData.getData("text/plain");
-    }, { type, text });
+    return input(page).evaluate(
+        (node, { type, text }) => {
+            const event = new ClipboardEvent(type, {
+                bubbles: true,
+                cancelable: true,
+                clipboardData: new DataTransfer()
+            });
+            if (!event.clipboardData) throw new Error("Synthetic clipboard fixture requires an event data store.");
+            if (type === "paste") event.clipboardData.setData("text/plain", text);
+            node.dispatchEvent(event);
+            return event.clipboardData.getData("text/plain");
+        },
+        { type, text }
+    );
 }
 
 async function exact(page: Page, text: string): Promise<void> {
-    expect(await page.evaluate(text => { const f = window.hostFixture; return f.snapshot().source.length === text.length && f.range(0, text.length) === text; }, text)).toBe(true);
+    expect(
+        await page.evaluate((text) => {
+            const f = window.hostFixture;
+            return f.snapshot().source.length === text.length && f.range(0, text.length) === text;
+        }, text)
+    ).toBe(true);
 }
-async function select(page: Page, ranges: readonly Selection[], primary = 0, id: "primary" | "secondary" | "comparison" = "primary"): Promise<void> {
-    expect(await page.evaluate(({ id, ranges, primary }) => { const f = window.hostFixture; return f.selectSourceSet(id, f.snapshot().source.revision, ranges, primary); }, { id, ranges, primary })).toBe(true); await ready(page);
+async function select(
+    page: Page,
+    ranges: readonly Selection[],
+    primary = 0,
+    id: "primary" | "secondary" | "comparison" = "primary"
+): Promise<void> {
+    expect(
+        await page.evaluate(
+            ({ id, ranges, primary }) => {
+                const f = window.hostFixture;
+                return f.selectSourceSet(id, f.snapshot().source.revision, ranges, primary);
+            },
+            { id, ranges, primary }
+        )
+    ).toBe(true);
+    await ready(page);
 }
 async function mount(page: Page, text: string): Promise<void> {
     await mountReview(page, text);
-    await input(page).evaluate(n => n.focus({ preventScroll: true }));
+    await input(page).evaluate((n) => n.focus({ preventScroll: true }));
 }
 function replace(text: string, ranges: readonly Selection[], insert: string): { text: string; ranges: Selection[] } {
-    let end = 0, output = ""; const carets: Selection[] = [];
-    for (const range of ranges) { const from = Math.min(range.anchor, range.head), to = Math.max(range.anchor, range.head);
-        output += text.slice(end, from) + insert; carets.push({ anchor: output.length, head: output.length }); end = to; }
+    let end = 0,
+        output = "";
+    const carets: Selection[] = [];
+    for (const range of ranges) {
+        const from = Math.min(range.anchor, range.head),
+            to = Math.max(range.anchor, range.head);
+        output += text.slice(end, from) + insert;
+        carets.push({ anchor: output.length, head: output.length });
+        end = to;
+    }
     return { text: output + text.slice(end), ranges: carets };
 }
 const coords = (ranges: readonly Selection[]) => ranges.map(({ anchor, head }) => ({ anchor, head }));
 
 test(`actual multiple-range typing shares history, saved captures and remount`, async ({ page }) => {
     test.setTimeout(60000);
-    const header = "same same\r\nleft 👩‍💻 right\r\nsame", line = "const sample = 123;\r\n", original = header + "\r\n" + line.repeat(100) + "tail";
+    const header = "same same\r\nleft 👩‍💻 right\r\nsame",
+        line = "const sample = 123;\r\n",
+        original = header + "\r\n" + line.repeat(100) + "tail";
     await mount(page, original);
-    const ranges = [{ anchor: 4, head: 0 }, { anchor: header.indexOf("right"), head: header.indexOf("right") }, { anchor: header.length - 4, head: header.length },
-        { anchor: 500, head: 100 }, { anchor: header.length + 80 * line.length, head: header.length + 80 * line.length }];
-    await select(page, ranges, 3); const before = await snapshot(page), beforeSet = before.bindings.views.find(v => v.id === "primary")!.selectionSet;
-    await input(page).pressSequentially("xy"); await ready(page);
-    const expected = replace(original, ranges, "xy"), after = await snapshot(page);
-    await exact(page, expected.text); expect(after.source.revision).toBe(before.source.revision + 2);
+    const ranges = [
+        { anchor: 4, head: 0 },
+        { anchor: header.indexOf("right"), head: header.indexOf("right") },
+        { anchor: header.length - 4, head: header.length },
+        { anchor: 500, head: 100 },
+        { anchor: header.length + 80 * line.length, head: header.length + 80 * line.length }
+    ];
+    await select(page, ranges, 3);
+    const before = await snapshot(page),
+        beforeSet = before.bindings.views.find((v) => v.id === "primary")!.selectionSet;
+    await input(page).pressSequentially("xy");
+    await ready(page);
+    const expected = replace(original, ranges, "xy"),
+        after = await snapshot(page);
+    await exact(page, expected.text);
+    expect(after.source.revision).toBe(before.source.revision + 2);
     expect(after.history.undoDepth).toBe(before.history.undoDepth + 1);
-    expect(coords(after.bindings.views.find(v => v.id === "primary")!.selectionSet.ranges)).toEqual(expected.ranges);
-    await input(page, "Secondary source").press("Control+z"); await ready(page); await exact(page, original);
-    expect((await snapshot(page)).bindings.views.find(v => v.id === "primary")!.selectionSet).toEqual(beforeSet);
-    await input(page, "Comparison working source").press("Control+Shift+z"); await ready(page); await exact(page, expected.text);
-    const primary = input(page); await primary.evaluate(n => n.focus({ preventScroll: true })); await primary.press("Control+s");
+    expect(coords(after.bindings.views.find((v) => v.id === "primary")!.selectionSet.ranges)).toEqual(expected.ranges);
+    await input(page, "Secondary source").press("Control+z");
+    await ready(page);
+    await exact(page, original);
+    expect((await snapshot(page)).bindings.views.find((v) => v.id === "primary")!.selectionSet).toEqual(beforeSet);
+    await input(page, "Comparison working source").press("Control+Shift+z");
+    await ready(page);
+    await exact(page, expected.text);
+    const primary = input(page);
+    await primary.evaluate((n) => n.focus({ preventScroll: true }));
+    await primary.press("Control+s");
     await expect.poll(async () => (await snapshot(page)).pendingSaves.length).toBe(1);
-    await primary.pressSequentially("z"); await ready(page); const late = replace(expected.text, expected.ranges, "z");
-    await page.evaluate(() => window.hostFixture.finishSave()); await expect.poll(async () => (await snapshot(page)).source.serverVersion).toBe("v1"); await ready(page);
-    await exact(page, late.text); expect((await snapshot(page)).source.dirty).toBe(true);
-    await input(page, "Secondary source").press("Control+z"); await ready(page); await exact(page, expected.text); expect((await snapshot(page)).source.dirty).toBe(false);
-    await input(page, "Secondary source").press("Control+Shift+z"); await ready(page); await exact(page, late.text);
-    const retained = await snapshot(page); await page.evaluate(() => { window.hostFixture.unmount(); window.hostFixture.mount(); }); await ready(page);
-    const remounted = await snapshot(page); expect(remounted.history).toEqual(retained.history);
-    expect(remounted.bindings.views.map(v => v.selectionSet)).toEqual(retained.bindings.views.map(v => v.selectionSet));
+    await primary.pressSequentially("z");
+    await ready(page);
+    const late = replace(expected.text, expected.ranges, "z");
+    await page.evaluate(() => window.hostFixture.finishSave());
+    await expect.poll(async () => (await snapshot(page)).source.serverVersion).toBe("v1");
+    await ready(page);
+    await exact(page, late.text);
+    expect((await snapshot(page)).source.dirty).toBe(true);
+    await input(page, "Secondary source").press("Control+z");
+    await ready(page);
+    await exact(page, expected.text);
+    expect((await snapshot(page)).source.dirty).toBe(false);
+    await input(page, "Secondary source").press("Control+Shift+z");
+    await ready(page);
+    await exact(page, late.text);
+    const retained = await snapshot(page);
+    await page.evaluate(() => {
+        window.hostFixture.unmount();
+        window.hostFixture.mount();
+    });
+    await ready(page);
+    const remounted = await snapshot(page);
+    expect(remounted.history).toEqual(retained.history);
+    expect(remounted.bindings.views.map((v) => v.selectionSet)).toEqual(
+        retained.bindings.views.map((v) => v.selectionSet)
+    );
     // The remounted controller has its own epoch; the immutable reference identity/content remain.
     expect(retained.bindings.comparison!.baseline).toEqual(before.bindings.comparison!.baseline);
-    expect(remounted.bindings.comparison!.baseline).toMatchObject({ version: before.bindings.comparison!.baseline!.version, length: original.length });
-    expect(await page.evaluate(n => window.hostFixture.referenceRange(0, n), original.length)).toBe(original);
+    expect(remounted.bindings.comparison!.baseline).toMatchObject({
+        version: before.bindings.comparison!.baseline!.version,
+        length: original.length
+    });
+    expect(await page.evaluate((n) => window.hostFixture.referenceRange(0, n), original.length)).toBe(original);
     await page.evaluate(() => window.hostFixture.dispose());
 });
 
 test(`repeated replacements and plain clipboard apply one original-coordinate plan`, async ({ page }) => {
-    const original = "aaaa|aaaa"; await mount(page, original);
-    await select(page, [{ anchor: 2, head: 1 }, { anchor: 7, head: 6 }], 1);
-    const before = await snapshot(page); await input(page).pressSequentially("a"); await ready(page); await exact(page, original);
-    let state = await snapshot(page); expect(state.source.revision).toBe(before.source.revision); expect(state.history).toEqual(before.history);
-    expect(coords(state.bindings.views.find(v => v.id === "primary")!.selectionSet.ranges)).toEqual([{ anchor: 2, head: 2 }, { anchor: 7, head: 7 }]);
-    const ranges = [{ anchor: 0, head: 2 }, { anchor: 9, head: 7 }]; await select(page, ranges, 1);
+    const original = "aaaa|aaaa";
+    await mount(page, original);
+    await select(
+        page,
+        [
+            { anchor: 2, head: 1 },
+            { anchor: 7, head: 6 }
+        ],
+        1
+    );
+    const before = await snapshot(page);
+    await input(page).pressSequentially("a");
+    await ready(page);
+    await exact(page, original);
+    let state = await snapshot(page);
+    expect(state.source.revision).toBe(before.source.revision);
+    expect(state.history).toEqual(before.history);
+    expect(coords(state.bindings.views.find((v) => v.id === "primary")!.selectionSet.ranges)).toEqual([
+        { anchor: 2, head: 2 },
+        { anchor: 7, head: 7 }
+    ]);
+    const ranges = [
+        { anchor: 0, head: 2 },
+        { anchor: 9, head: 7 }
+    ];
+    await select(page, ranges, 1);
     const copied = await clipboard(page, "copy");
     expect(copied).toBe("aa\naa");
     await clipboard(page, "cut");
-    await ready(page); await exact(page, replace(original, ranges, "").text);
-    await input(page).press("Control+z"); await ready(page); await exact(page, original);
+    await ready(page);
+    await exact(page, replace(original, ranges, "").text);
+    await input(page).press("Control+z");
+    await ready(page);
+    await exact(page, original);
     const pasted = "$&\r\n😀";
     await clipboard(page, "paste", pasted);
-    await ready(page); await exact(page, "$&aa|aa😀");
-    await input(page).press("Control+z"); await ready(page); await exact(page, original);
-    await page.evaluate(() => window.hostFixture.setSourceReadOnly(true)); const locked = await snapshot(page);
-    await clipboard(page, "cut"); await clipboard(page, "paste", "blocked");
-    await ready(page); await exact(page, original); state = await snapshot(page); expect(state.history).toEqual(locked.history);
+    await ready(page);
+    await exact(page, "$&aa|aa😀");
+    await input(page).press("Control+z");
+    await ready(page);
+    await exact(page, original);
+    await page.evaluate(() => window.hostFixture.setSourceReadOnly(true));
+    const locked = await snapshot(page);
+    await clipboard(page, "cut");
+    await clipboard(page, "paste", "blocked");
+    await ready(page);
+    await exact(page, original);
+    state = await snapshot(page);
+    expect(state.history).toEqual(locked.history);
     await page.evaluate(() => window.hostFixture.setSourceReadOnly(false));
-    await select(page, ranges, 1); const captured = await snapshot(page);
-    await input(page).evaluate(node => { const input = node as HTMLTextAreaElement, f = window.hostFixture;
+    await select(page, ranges, 1);
+    const captured = await snapshot(page);
+    await input(page).evaluate((node) => {
+        const input = node as HTMLTextAreaElement,
+            f = window.hostFixture;
         input.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, inputType: "insertText", data: "x" }));
-        f.selectSourceSet("primary", f.snapshot().source.revision, [{ anchor: 1, head: 1 }, { anchor: 9, head: 7 }], 1);
-        input.setRangeText("x", input.selectionStart, input.selectionEnd, "end"); input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: "x" })); });
-    await ready(page); await exact(page, original); state = await snapshot(page);
-    expect(state.history).toEqual(captured.history); expect(state.inputRecovery.at(-1)?.reason).toBe("stale-text-input");
+        f.selectSourceSet(
+            "primary",
+            f.snapshot().source.revision,
+            [
+                { anchor: 1, head: 1 },
+                { anchor: 9, head: 7 }
+            ],
+            1
+        );
+        input.setRangeText("x", input.selectionStart, input.selectionEnd, "end");
+        input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: "x" }));
+    });
+    await ready(page);
+    await exact(page, original);
+    state = await snapshot(page);
+    expect(state.history).toEqual(captured.history);
+    expect(state.inputRecovery.at(-1)?.reason).toBe("stale-text-input");
     await page.evaluate(() => window.hostFixture.dispose());
 });
 
 test(`Unicode and word deletion merge overlapping targets into one undo transaction`, async ({ page }) => {
-    const original = "a😀b e\u0301c\r\nword word"; await mount(page, original);
-    const ranges = [2, 3, 7, 10].map(offset => ({ anchor: offset, head: offset })); ranges.push({ anchor: 19, head: 15 });
-    await select(page, ranges, 3); const before = await snapshot(page);
-    await input(page).press("Backspace"); await ready(page); await exact(page, "ab cword ");
-    const after = await snapshot(page); expect(after.history.undoDepth).toBe(before.history.undoDepth + 1); expect(after.source.revision).toBe(before.source.revision + 1);
-    await input(page, "Secondary source").press("Control+z"); await ready(page); await exact(page, original);
-    expect((await snapshot(page)).bindings.views.find(v => v.id === "primary")!.selectionSet).toEqual(before.bindings.views.find(v => v.id === "primary")!.selectionSet);
-    await input(page).evaluate(n => n.focus({ preventScroll: true })); await select(page, [{ anchor: 14, head: 14 }, { anchor: 19, head: 19 }], 1);
-    await input(page).press("Control+Backspace"); await ready(page); await exact(page, "a😀b e\u0301c\r\n ");
-    await input(page).press("Control+z"); await ready(page); await exact(page, original);
-    await select(page, [{ anchor: 0, head: 1 }, { anchor: 19, head: 15 }]);
-    await input(page).evaluate(node => { const input = node as HTMLTextAreaElement;
-        input.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, inputType: "deleteContentForward", cancelable: false }));
-        input.setRangeText("", input.selectionStart, input.selectionEnd, "end"); input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentForward" })); });
-    await ready(page); await exact(page, "😀b e\u0301c\r\nword ");
+    const original = "a😀b e\u0301c\r\nword word";
+    await mount(page, original);
+    const ranges = [2, 3, 7, 10].map((offset) => ({ anchor: offset, head: offset }));
+    ranges.push({ anchor: 19, head: 15 });
+    await select(page, ranges, 3);
+    const before = await snapshot(page);
+    await input(page).press("Backspace");
+    await ready(page);
+    await exact(page, "ab cword ");
+    const after = await snapshot(page);
+    expect(after.history.undoDepth).toBe(before.history.undoDepth + 1);
+    expect(after.source.revision).toBe(before.source.revision + 1);
+    await input(page, "Secondary source").press("Control+z");
+    await ready(page);
+    await exact(page, original);
+    expect((await snapshot(page)).bindings.views.find((v) => v.id === "primary")!.selectionSet).toEqual(
+        before.bindings.views.find((v) => v.id === "primary")!.selectionSet
+    );
+    await input(page).evaluate((n) => n.focus({ preventScroll: true }));
+    await select(
+        page,
+        [
+            { anchor: 14, head: 14 },
+            { anchor: 19, head: 19 }
+        ],
+        1
+    );
+    await input(page).press("Control+Backspace");
+    await ready(page);
+    await exact(page, "a😀b e\u0301c\r\n ");
+    await input(page).press("Control+z");
+    await ready(page);
+    await exact(page, original);
+    await select(page, [
+        { anchor: 0, head: 1 },
+        { anchor: 19, head: 15 }
+    ]);
+    await input(page).evaluate((node) => {
+        const input = node as HTMLTextAreaElement;
+        input.dispatchEvent(
+            new InputEvent("beforeinput", { bubbles: true, inputType: "deleteContentForward", cancelable: false })
+        );
+        input.setRangeText("", input.selectionStart, input.selectionEnd, "end");
+        input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentForward" }));
+    });
+    await ready(page);
+    await exact(page, "😀b e\u0301c\r\nword ");
     const many = "ab ".repeat(1024);
-    await page.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]); }, many);
-    await select(page, Array.from({ length: 1024 }, (_, index) => ({ anchor: index * 3 + 2, head: index * 3 + 2 })), 1023);
-    const manyBefore = await snapshot(page); await input(page).press("Backspace"); await ready(page); await exact(page, "a ".repeat(1024));
-    expect((await snapshot(page)).source.revision).toBe(manyBefore.source.revision + 1); expect((await snapshot(page)).history.undoDepth).toBe(manyBefore.history.undoDepth + 1);
+    await page.evaluate((text) => {
+        const f = window.hostFixture;
+        f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]);
+    }, many);
+    await select(
+        page,
+        Array.from({ length: 1024 }, (_, index) => ({ anchor: index * 3 + 2, head: index * 3 + 2 })),
+        1023
+    );
+    const manyBefore = await snapshot(page);
+    await input(page).press("Backspace");
+    await ready(page);
+    await exact(page, "a ".repeat(1024));
+    expect((await snapshot(page)).source.revision).toBe(manyBefore.source.revision + 1);
+    expect((await snapshot(page)).history.undoDepth).toBe(manyBefore.history.undoDepth + 1);
     await page.evaluate(() => window.hostFixture.dispose());
 });
 
 test(`multiple carets pair brackets and selected lines indent once`, async ({ page }) => {
-    const original = "a b\r\n    c d\r\n"; await mount(page, original);
-    await select(page, [{ anchor: 1, head: 1 }, { anchor: 3, head: 3 }], 1);
-    await input(page).press("("); await ready(page); await exact(page, "a() b()\r\n    c d\r\n");
-    expect(coords((await snapshot(page)).bindings.views.find(v => v.id === "primary")!.selectionSet.ranges)).toEqual([{ anchor: 2, head: 2 }, { anchor: 6, head: 6 }]);
-    await input(page).press(")"); await ready(page); await exact(page, "a() b()\r\n    c d\r\n");
-    expect(coords((await snapshot(page)).bindings.views.find(v => v.id === "primary")!.selectionSet.ranges)).toEqual([{ anchor: 3, head: 3 }, { anchor: 7, head: 7 }]);
-    await input(page).press("Control+z"); await ready(page); await exact(page, original);
-    await select(page, [{ anchor: 0, head: 3 }, { anchor: 12, head: 5 }], 1);
-    const before = await snapshot(page); await input(page).press("Tab"); await ready(page); await exact(page, "    a b\r\n        c d\r\n");
+    const original = "a b\r\n    c d\r\n";
+    await mount(page, original);
+    await select(
+        page,
+        [
+            { anchor: 1, head: 1 },
+            { anchor: 3, head: 3 }
+        ],
+        1
+    );
+    await input(page).press("(");
+    await ready(page);
+    await exact(page, "a() b()\r\n    c d\r\n");
+    expect(coords((await snapshot(page)).bindings.views.find((v) => v.id === "primary")!.selectionSet.ranges)).toEqual([
+        { anchor: 2, head: 2 },
+        { anchor: 6, head: 6 }
+    ]);
+    await input(page).press(")");
+    await ready(page);
+    await exact(page, "a() b()\r\n    c d\r\n");
+    expect(coords((await snapshot(page)).bindings.views.find((v) => v.id === "primary")!.selectionSet.ranges)).toEqual([
+        { anchor: 3, head: 3 },
+        { anchor: 7, head: 7 }
+    ]);
+    await input(page).press("Control+z");
+    await ready(page);
+    await exact(page, original);
+    await select(
+        page,
+        [
+            { anchor: 0, head: 3 },
+            { anchor: 12, head: 5 }
+        ],
+        1
+    );
+    const before = await snapshot(page);
+    await input(page).press("Tab");
+    await ready(page);
+    await exact(page, "    a b\r\n        c d\r\n");
     expect((await snapshot(page)).history.undoDepth).toBe(before.history.undoDepth + 1);
-    await input(page).press("Shift+Tab"); await ready(page); await exact(page, original);
+    await input(page).press("Shift+Tab");
+    await ready(page);
+    await exact(page, original);
     await page.evaluate(() => window.hostFixture.dispose());
 });

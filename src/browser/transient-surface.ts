@@ -18,8 +18,8 @@ export function transientSurface(editor: TextEditor, dismiss: () => void, kind?:
                 owner.priority = Math.max(owner.priority, priority);
                 return true;
             }
-            const displaced = [...owners].filter(peer => !kind || !peer.kind || peer.kind === kind);
-            if (trigger !== "explicit" && displaced.some(peer => priority <= peer.priority)) return false;
+            const displaced = [...owners].filter((peer) => !kind || !peer.kind || peer.kind === kind);
+            if (trigger !== "explicit" && displaced.some((peer) => priority <= peer.priority)) return false;
             scope.assertWritable();
             for (const peer of displaced) owners.delete(peer);
             owner.priority = priority;
@@ -29,6 +29,6 @@ export function transientSurface(editor: TextEditor, dismiss: () => void, kind?:
         },
         release() {
             owners.delete(owner);
-        },
+        }
     };
 }
