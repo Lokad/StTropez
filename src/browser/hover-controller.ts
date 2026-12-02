@@ -50,11 +50,10 @@ export interface HoverController extends Observable<HoverSnapshot> {
 
 const idle: HoverSnapshot = Object.freeze({ status: "idle", message: "", revision: null, range: null, text: "", diagnostics: emptyList });
 type Inspection = { revision: number; selection: SelectionSet; folds: FoldIndex; offset: number;
-    stops: (() => void)[]; timer?: number; capture?: CapturedViewRequest; symbol?: LspHoverResult; failure?: ReturnType<typeof failed> };
-
+    stops: (() => void)[]; capture?: CapturedViewRequest; symbol?: LspHoverResult; failure?: ReturnType<typeof failed> };
 /** A mounted view owns the range, provider reply and diagnostic messages displayed together. */
 export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options: HoverControllerOptions & LanguageServices): HoverController {
-    const { workspace, view } = editor, win = editor.element.ownerDocument.defaultView!;
+    const { workspace, view } = editor;
     const notifications = workspace.createNotificationScope(options.onError), cell = new Store(idle, notifications);
     const client = hoverClient(owner);
     let inspection: Inspection | undefined, disposed = false;
@@ -67,7 +66,6 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
         const capture = current.capture;
         if (!capture) return;
         pending = undefined;
-        win.clearTimeout(current.timer);
         delete current.capture;
         capture.cancel();
         if (inspection === current) {
@@ -142,17 +140,11 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
         }
     }
     async function read(current: Inspection, capture: NonNullable<Inspection["capture"]>): Promise<Outcome<HoverSnapshot, LanguageRefusal | "unavailable-position">> {
-        let timedOut = false;
         let symbol: LspHoverResult | null = null;
         try {
-            const result = client.run({ document: capture.document, offset: current.offset }).result;
-            current.timer = win.setTimeout(() => {
-                timedOut = true;
-                client.cancel();
-            }, 5000);
-            symbol = await result;
+            symbol = await client.run({ document: capture.document, offset: current.offset }).result;
         } catch (error) {
-            current.failure = failed(timedOut ? new Error("Symbol information timed out.") : error);
+            current.failure = failed(error);
         }
         if (inspection !== current) return stale;
         const failure = current.failure;

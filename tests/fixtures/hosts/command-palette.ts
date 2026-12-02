@@ -71,6 +71,6 @@ export function registerCommandPalette(editor: TextEditor): () => void {
         return true;
     }
     const command = editor.commands.register({ id: "host.commands", label: "Editor commands", enabled: () => !dismiss, run: open },
-        { keys: ["Mod+k Mod+p"], repeat: false });
+        { keys: ["Mod+k Mod+p"] });
     return () => { dismiss?.(); command(); };
 }

@@ -125,7 +125,7 @@ export class HostActionsTools {
             register({ id: "actions.request", label: "Preview module action", enabled: () => this.available(s),
                 run: from => { this.active = s; this.start(from !== "panel"); } }, { keys: ["Mod+."] });
             register({ id: "actions.submitModule", label: "Preview the entered module", enabled: ownsModule,
-                run: () => editor.commands.run("actions.request", "panel") }, { keys: ["Enter"], shared: true, priority: 35, repeat: false });
+                run: () => editor.commands.run("actions.request", "panel") }, { keys: ["Enter"], shared: true, priority: 35 });
             register({ id: "actions.dismiss", label: "Dismiss action preview", enabled: ownsModule,
                 run: () => { this.cancel(); focusSourceCaret(editor); } }, { keys: ["Escape"], shared: true, priority: 6 });
         }, () => {

@@ -89,6 +89,8 @@ factory.
 Concurrent `connect()` calls share initialization, UTF-16 negotiation and synchronization.
 
 Headless clients supply transport and a cancellable scheduler that defers zero-delay callbacks.
+Set `rpc.timeoutMs` to change the feature request deadline (15 seconds by default). It includes host
+preparation, document synchronization and waiting for the server.
 
 `JsonRpcConnection` owns the transport and supports bidirectional calls, notifications and batches.
 Cancellation rejects the call and releases its deadline. Validate immutable custom JSON results. Feature

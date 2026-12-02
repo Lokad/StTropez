@@ -103,7 +103,7 @@ export class HostRenameTools {
                     if (state.pending) return;
                     if (!state.preview) this.prepareIn(session);
                     else this.apply(state.preview);
-                } }, { keys: ["Enter"], shared: true, priority: 33, repeat: false });
+                } }, { keys: ["Enter"], shared: true, priority: 33 });
             register({ id: "rename.cancel", label: "Cancel rename", enabled: ownsField,
                 run: () => { this.cancel(); focusSourceCaret(editor); } }, { keys: ["Escape"], shared: true, priority: 9 });
             onSourceFocus(editor, signal, () => { this.active = session; this.publish(); });

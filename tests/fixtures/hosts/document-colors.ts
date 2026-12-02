@@ -158,7 +158,7 @@ export class HostDocumentColors {
                 run: () => { this.active = s; this.start(true); } }, { keys: ["F6"] });
             const ownsValue = () => (this.owner ?? this.active) === s && this.valueField.focused;
             register({ id: "colors.preview", label: "Preview color presentations",
-                enabled: () => this.owner === s && ownsValue(), run: this.preview }, { keys: ["Enter"], shared: true, priority: 34, repeat: false });
+                enabled: () => this.owner === s && ownsValue(), run: this.preview }, { keys: ["Enter"], shared: true, priority: 34 });
             register({ id: "colors.dismiss", label: "Dismiss color preview",
                 enabled: () => ownsValue() || (this.owner === s && this.colorList.focused),
                 run: () => { this.cancel(); focusSourceCaret(editor); } }, { keys: ["Escape"], shared: true, priority: 8 });

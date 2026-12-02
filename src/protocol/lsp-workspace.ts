@@ -147,6 +147,11 @@ export class LspWorkspace {
     /** @internal Browser attachments must bind documents from the provider's workspace. */
     ownsWorkspace(workspace: Workspace): boolean { return this.#workspace === workspace; }
 
+    /** @internal Include host preparation in the configured feature request deadline. */
+    scheduleFeatureDeadline(expire: () => void): () => void {
+        return this.#options.schedule(this.#options.rpc?.timeoutMs ?? wireLimits.timeoutMs, expire);
+    }
+
     constructor(workspace: Workspace, options: LspWorkspaceOptions) {
         this.#workspace = workspace; this.#options = options;
         if (!isPositiveInteger(options.maxScopes ?? wireLimits.scopes)) invalidRange("provider scope limit");

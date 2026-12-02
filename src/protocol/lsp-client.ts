@@ -40,7 +40,7 @@ export interface LspFeatureClient<Method extends LspDocumentFeature, Request, Re
     readonly run: (request: Request) => LspCall<Result>;
 }
 
-type Request = { wire: LspReadRequest; pending: number; reject: (error: unknown) => void;
+type Request = { wire: LspReadRequest; pending: number; stopDeadline?: () => void; reject: (error: unknown) => void;
     cancellation: Promise<never>; cleanups: Set<() => void>; identities: ReadonlyMap<LspDocument, LspDocumentSnapshot> };
 
 type Project = ReadonlyMap<string, LspDocument>;
@@ -117,6 +117,8 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
         const previous = latest;
         latest = undefined;
         if (previous) {
+            previous.stopDeadline?.();
+            delete previous.stopDeadline;
             previous.reject(reason);
             previous.wire.dispose();
             for (const cleanup of [...previous.cleanups]) cleanup(); previous.cleanups.clear();
@@ -134,12 +136,28 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
         guard(request);
         request.pending++;
         queueNotify();
-        try { return await Promise.race([work(), request.cancellation]); }
+        try {
+            const result = async () => {
+                if (request.pending === 1) {
+                    request.stopDeadline = provider.scheduleFeatureDeadline(() => {
+                        if (current(request)) invalidate(true, new RpcError(rpcCodes.timeout, "Language request timed out."));
+                    });
+                }
+                return work();
+            };
+            return await Promise.race([result(), request.cancellation]);
+        }
         catch (error) {
             if (current(request) && !interrupted?.()) invalidate(true, error);
             throw error;
         }
-        finally { request.pending--; if (current(request)) notify(); }
+        finally {
+            if (--request.pending === 0) {
+                request.stopDeadline?.();
+                delete request.stopDeadline;
+            }
+            if (current(request) || !latest) notify();
+        }
     };
     type Params = (capture: LspDocumentCapture) => Record<string, JsonValue>;
     async function receive(op: Request, { document, project, prepare }: LspProjectRequest, method: LspDocumentFeature,
@@ -246,18 +264,16 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
         } catch (error) {
             return Object.freeze({ result: Promise.reject(error), cancel: () => {} });
         }
-        const op: Request = { wire, identities: new Map(), pending: 1, cancellation, reject, cleanups: new Set() };
+        const op: Request = { wire, identities: new Map(), pending: 0, cancellation, reject, cleanups: new Set() };
         latest = op;
         let finished = false;
-        const work = receive(op, input, method, params, wireMethod).then(value => { guard(op); return read(value); });
-        const result = Promise.race([work, cancellation]).catch(error => {
-            if (current(op)) invalidate(true);
-            throw error;
-        }).finally(() => {
-            finished = true; op.pending--;
-            if (latest === op || !latest) notify();
+        const result = wait(op, async () => {
+            try {
+                const value = await receive(op, input, method, params, wireMethod);
+                guard(op);
+                return await read(value);
+            } finally { finished = true; }
         });
-        queueNotify();
         // Completed calls may be released by a view without invalidating their published result.
         return Object.freeze({ result, cancel: () => {
             if (!finished && current(op)) invalidate(false);

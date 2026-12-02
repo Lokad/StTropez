@@ -439,7 +439,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
             ["comparison.next-change", "Next change", "F7", 1],
             ["comparison.previous-change", "Previous change", "Shift+F7", -1],
         ] as const) commands.register({ id, label, owner: "editor", category: strings.text("Comparison"),
-            enabled: () => stateStore.get().canNavigate, run: (_, pane) => navigateFrom(pane, direction) }, { keys: [key], priority: builtinKeyPriority.editor });
+            enabled: () => stateStore.get().canNavigate, run: (_, pane) => navigateFrom(pane, direction) }, { keys: [key], priority: builtinKeyPriority.editor, repeat: true });
         const review: TextComparison = Object.freeze({ element: root, controller, commands, panes: editors, activePane, ...stateStore.observable, navigateHunk, revertSelectedHunk, hunkAt, setScrollLinked, setRowsAligned,
             captureView() {
                 const state = controller.getSnapshot();

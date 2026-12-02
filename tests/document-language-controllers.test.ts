@@ -6,13 +6,13 @@ import { attachEditorLanguage, type TextEditor } from "../src/browser/index.ts";
 import { createDecorationLayers } from "../src/browser/decoration-layers.ts";
 import { editorState } from "./helpers/editor-state.ts";
 import { latch } from "./helpers/latch.ts";
-import { clientFixture, settled } from "./helpers/lsp-client.ts";
+import { clientFixture, deadlineClock, settled } from "./helpers/lsp-client.ts";
 import { ResponseError } from "vscode-languageserver-protocol/node.js";
 
 const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } };
 
-async function fixture(t: TestContext) {
-    const f = clientFixture(t);
+async function fixture(t: TestContext, options?: Parameters<typeof clientFixture>[3]) {
+    const f = clientFixture(t, undefined, undefined, options);
     const { workspace, provider } = f;
     const scope = provider.createScope();
     const binding = scope.attachDocument(f.source.documentId);
@@ -259,13 +259,10 @@ test("direct rename applies its whole project in one undo step or refuses it", a
 
 for (const method of ["textDocument/codeAction", "textDocument/rename", "textDocument/documentColor", "textDocument/colorPresentation"] as const) {
     test(`a ${method} deadline settles during host preparation and releases its capture`, { timeout: 5000 }, async t => {
-        const f = await fixture(t);
+        const clock = deadlineClock(45_000);
+        const f = await fixture(t, clock.options);
         const started = latch<void>();
         const finish = latch<void>();
-        const clock = f.editor.element.ownerDocument.defaultView!;
-        let deadline: (() => void) | undefined;
-        t.mock.method(clock, "setTimeout", (callback: () => void) => { deadline = callback; return 1; });
-        t.mock.method(clock, "clearTimeout", () => { deadline = undefined; });
         const prepare = async () => {
             started.resolve();
             await finish.promise;
@@ -287,8 +284,7 @@ for (const method of ["textDocument/codeAction", "textDocument/rename", "textDoc
         try {
             const pending = run();
             await started.promise;
-            assert.ok(deadline);
-            deadline();
+            clock.expire();
             const result = await pending;
             assert.equal(result.status, "failed");
             assert.ok(result.error instanceof Error);

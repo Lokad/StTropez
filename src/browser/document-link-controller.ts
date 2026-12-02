@@ -55,7 +55,7 @@ type Job = {
     watched?: Watched | undefined;
     client: LspLinkClient; project: ReturnType<typeof retainDocuments>; source?: CapturedViewRequest;
     reply?: Awaited<ReturnType<LspLinkClient["run"]>["result"]>; connection?: ReturnType<LspWorkspace["getSnapshot"]>;
-    invalid: boolean; timer?: number; failure?: ReturnType<typeof failed>;
+    invalid: boolean; failure?: ReturnType<typeof failed>;
 };
 const idle: DocumentLinkSnapshot = Object.freeze({ status: "idle", links: emptyList, message: "" });
 
@@ -65,7 +65,7 @@ const watchLinks = documentRangeWatch<LspDocumentLink>(documentLinkMethod, linkC
 /** Discover links for one editor. Only a current user action hands an opaque target to the host. */
 export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, options: DocumentLinkControllerOptions & LanguageServices): DocumentLinkController {
     const { provider } = owner;
-    const { workspace, view } = editor, win = editor.element.ownerDocument.defaultView!;
+    const { workspace, view } = editor;
     const { scope, state, signal, active, available, capture, release, expire, mount } =
         languageReview<Job, DocumentLinkSnapshot>(editor, "Document link", idle, options.onError,
             status => publish(status));
@@ -103,10 +103,8 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
     function bindCapture(j: Job, source: NonNullable<Job["source"]>) {
         j.source = source;
         onAbort(source.signal, () => { if (j.source === source) expire(j); });
-        j.timer = win.setTimeout(() => fail(j, new Error("Document link request timed out.")), 30000);
     }
     function finishCapture(j: Job) {
-        win.clearTimeout(j.timer);
         const source = j.source; delete j.source; source?.cancel();
     }
     function start(watched?: Watched) {

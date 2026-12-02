@@ -44,7 +44,7 @@ export interface SignatureController extends Observable<SignatureSnapshot> {
 }
 type Call = ReturnType<LspSignatureClient["run"]>;
 type Request = { capture: CapturedViewRequest; call?: Call; help?: NonNullable<Awaited<Call["result"]>>;
-    timer?: number; typing?: boolean; argumentKey?: string; chosen: string | undefined };
+    typing?: boolean; argumentKey?: string; chosen: string | undefined };
 const idle: SignatureSnapshot = Object.freeze({ status: "idle", message: "", anchor: null, signature: null, activeSignature: 0, signatureCount: 0 });
 const manual = Object.freeze({ triggerKind: 1, isRetrigger: false } as const);
 const changed = Object.freeze({ triggerKind: 3, isRetrigger: true } as const);
@@ -71,7 +71,7 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
     const available = () => !signal.aborted && isEditorIdle(editor);
     function stopTimer() { win.clearTimeout(queued?.timer); queued = undefined; }
     function releaseRequest(previous: Request | undefined) {
-        if (previous) { win.clearTimeout(previous.timer); previous.call?.cancel(); previous.capture.cancel(); }
+        if (previous) { previous.call?.cancel(); previous.capture.cancel(); }
     }
     function release() {
         const previous = job; job = undefined; releaseRequest(previous);
@@ -138,7 +138,6 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
         const refusal = owner.refusal(signatureHelpMethod);
         if (refusal) return refusal;
         let current: Request | undefined;
-        let timedOut = false;
         try {
             if (!available()) return viewUnavailable;
             options.beforeRequest?.();
@@ -159,10 +158,6 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
             const doc = capture.document, offset = capture.selectionSet.ranges[capture.selectionSet.primary]!.head;
             const call = client.run({ document: doc, offset, context });
             current.call = call;
-            current.timer = win.setTimeout(() => {
-                timedOut = true;
-                call.cancel();
-            }, 30000);
             if (!retained) publish({ ...idle, status: "pending", message: "Reading signature help.", anchor: Object.freeze({ revision: doc.revision, offset }) });
             const help = await call.result;
             if (current !== job) return stale;
@@ -170,7 +165,6 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
                 expire(current);
                 return stale;
             }
-            win.clearTimeout(current.timer);
             if (!help?.signatures.length) {
                 end();
                 return done(publish({ ...idle, status: "empty", message: "No signature at this position." }));
@@ -188,7 +182,6 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
             return done(show(help, index));
         } catch (error) {
             if (current && current !== job) return stale;
-            if (timedOut) error = new Error("Signature help timed out.");
             if (current && (isStaleRequest(error) || !current.capture.isCurrent())) {
                 expire(current, !current.capture.isCurrent());
                 return stale;
@@ -273,7 +266,7 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
         armed = true; schedule(context, after);
     }
     function bind(id: string, label: string, keys: string[], enabled: () => boolean, run: () => void | boolean) {
-        const registration = editor.commands.register({ id, label, owner: "editor", category: "Signature help", enabled, run }, { keys, priority: builtinKeyPriority.signature });
+        const registration = editor.commands.register({ id, label, owner: "editor", category: "Signature help", enabled, run }, { keys, priority: builtinKeyPriority.signature, repeat: keys[0]?.startsWith("Arrow") ?? false });
         onDispose(registration);
     }
     let providerState = provider.getSnapshot();

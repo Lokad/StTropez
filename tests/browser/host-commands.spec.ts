@@ -24,6 +24,20 @@ test.describe(`plain integrated pilot commands`, () => {
 
         await page.goto(`/hosts/plain/`); await expect(primary(page)).toBeVisible(); await ready(page);
     });
+    test("holding Save through its reply submits once and releasing the key rearms it", async ({ page }) => {
+        await primary(page).fill("save this");
+        await page.keyboard.down("Control");
+        await page.keyboard.down("s");
+        await expect.poll(async () => (await snapshot(page)).pendingSaves.length).toBe(1);
+        await page.evaluate(() => window.hostFixture.finishSave());
+        await expect.poll(async () => (await snapshot(page)).pendingCommands).toBe(0);
+        await page.keyboard.down("s");
+        expect((await snapshot(page)).pendingCommands).toBe(0);
+        await page.keyboard.up("s");
+        await page.keyboard.press("s");
+        await page.keyboard.up("Control");
+        await expect.poll(async () => (await snapshot(page)).pendingSaves.length).toBe(1);
+    });
     test("the command palette filters the originating pane's commands and retires on remount", async ({ page }) => {
         const original = "one\ntwo\nthree";
         await setSource(page, original);

@@ -85,7 +85,7 @@ function mount(review: boolean) {
                 save();
             }
         },
-        { keys: ["Mod+s"], repeat: false }
+        { keys: ["Mod+s"] }
     );
     function showReviewSave() {
         saveReviewed.hidden = adopt.hidden = !comparison || !competing;

@@ -67,7 +67,6 @@ export function createRegexClient(host: RegexFindBackendOptions) {
         let result: RegexResult | undefined;
         let pending: { resolve(value: RegexResult): void; reject(error: Error): void; timer: number } | undefined;
         let failure: Error | undefined;
-        let sent = false;
         let busy = false;
         let position = 0;
         let lastFrom = -1;
@@ -75,7 +74,7 @@ export function createRegexClient(host: RegexFindBackendOptions) {
         let inserted = 0;
         let scanned = 0;
         const replacing = replacement !== undefined;
-        function release(error?: Error) {
+        function release(error?: Error, discardWorker = false) {
             if (pending) {
                 host.clock.clearTimeout(pending.timer);
                 if (error) pending.reject(error);
@@ -83,16 +82,16 @@ export function createRegexClient(host: RegexFindBackendOptions) {
             }
             if (active === job) {
                 active = undefined;
-                if (error && sent) terminate();
-                else if (!error) cached = source;
+                if (discardWorker) terminate();
+                else if (source) cached = source;
             }
             result = undefined;
             buffer = undefined;
             source = undefined;
         }
         const job: Job = {
-            fail(error) { failure = error; release(error); },
-            dispose() { release(new Error("Regex search cancelled.")); },
+            fail(error) { failure = error; release(error, true); },
+            dispose() { release(new Error("Regex search cancelled."), !!pending); },
             receive(value) {
                 if (!regexIdentity(value)) return job.fail(new Error("Malformed regex response."));
                 if (value.id !== id || value.revision !== revision) return;
@@ -125,7 +124,6 @@ export function createRegexClient(host: RegexFindBackendOptions) {
                     const reply = await new Promise<RegexResult>((resolve, reject) => {
                         pending = { resolve, reject, timer: host.clock.setTimeout(
                             () => job.fail(new Error("Regex search timed out; narrow the expression.")), timeout) };
-                        sent = true;
                         lane.postMessage(request);
                     });
                     if (active !== job) throw failure ?? new Error("Regex search cancelled.");

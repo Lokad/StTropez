@@ -9,8 +9,25 @@ import { Workspace } from "../../src/index.ts";
 import * as protocol from "../../src/protocol/index.ts";
 export { protocol };
 export const settled = async () => { await setImmediate(); await setImmediate(); };
+// Only positive deadlines are manual. Zero-delay synchronization still gets a real turn.
+export function deadlineClock(timeoutMs: number) {
+    const deadlines = new Map<() => void, number>();
+    const options = { rpc: { timeoutMs }, schedule(ms: number, fire: () => void) {
+        if (ms === 0) {
+            const timer = setTimeout(fire, 0);
+            return () => clearTimeout(timer);
+        }
+        deadlines.set(fire, ms);
+        return () => { deadlines.delete(fire); };
+    } };
+    return { options, expire() {
+        assert.ok(deadlines.size, "No deadline on the provider scheduler");
+        assert.ok([...deadlines.values()].every(ms => ms === timeoutMs));
+        deadlines.keys().next().value!();
+    } };
+}
 export function clientFixture(t: TestContext, connect?: () => Promise<void>, resolveTarget?: LspTargetResolver,
-    options?: Partial<Pick<LspWorkspaceOptions, "now" | "schedule" | "maxScopes" | "applyEdit">>) {
+    options?: Partial<Pick<LspWorkspaceOptions, "now" | "schedule" | "maxScopes" | "applyEdit" | "rpc">>) {
     const workspace = new Workspace();
     const source = workspace.createTextResource({
         title: "Source",

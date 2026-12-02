@@ -461,11 +461,22 @@ test("a failed or superseded subscription releases its transport before the next
         await assert.rejects(session.connect(), error => failure === "refused"
             ? error === refused : error instanceof RpcError && error.code === -32097);
         assert.equal(session.getSnapshot().phase, "disconnected");
+        const disconnected = session.getSnapshot();
+        assert.ok(disconnected.error);
+        const publications: unknown[] = [];
+        const unsubscribe = session.subscribe(() => publications.push(session.getSnapshot()));
+        const other = session.bindDocument(input("other", "fixture:/other", "other"));
+        const attached = session.getSnapshot();
+        other.dispose();
+        assert.deepEqual([attached.error, session.getSnapshot().error], [disconnected.error, disconnected.error]);
+        assert.deepEqual(publications, []);
+        unsubscribe();
         assert.deepEqual(sent, []);
         assert.equal(unsubscribed, failure === "disconnect");
         await session.connect();
         await settled();
         assert.deepEqual(host.peers[0]!.events, ["initialize", "initialized", "open"]);
+        assert.equal(session.getSnapshot().error, null);
         assert.equal(host.peers[0]!.documents.get(source.uri)?.getText(), "current document");
     }
 });

@@ -114,7 +114,6 @@ export interface LspSessionSnapshot {
     readonly registrations: readonly LspRegistration[];
     readonly registrationGeneration: number;
     readonly registrationVersion: (method: LspFeature | "textDocument/didChange") => number;
-    readonly documents: number;
     readonly error: string | null;
 }
 /** Provide the connection factory, scheduler and configuration for a protocol session. */
@@ -302,7 +301,7 @@ export class LspSession {
         const versions = this.#methodVersions, sync = this.#syncGeneration;
         const registrationVersion = (method: RegistrationMethod) => Math.max(sync, versions.get(method) ?? 0);
         return Object.freeze({ phase, registrationVersion, epoch: this.#epoch, clientFeatures: this.#clientFeatures, capabilities: this.#capabilities,
-            registrations: Object.freeze([...this.#registrations.values()].map(item => item.value)), registrationGeneration: this.#generation, documents: this.#documents.size, error });
+            registrations: Object.freeze([...this.#registrations.values()].map(item => item.value)), registrationGeneration: this.#generation, error });
     }
     #publish(phase = this.#phase, error: string | null = null): void {
         this.#scope.publish(this.#store, this.#snapshot(phase, error));
@@ -525,12 +524,11 @@ export class LspSession {
                 before => edits && { before, edits: edits.map(({ from, to, insert }) => ({ from, to, insert })) }),
             dispose: () => {
                 if (this.#phase === "disposed") return; this.#writable(); if (this.#documents.get(uri) !== entry) return;
-                this.#documents.delete(uri); delete entry.change; delete entry.selectors; this.#totalUnits -= entry.snapshot.buffer.length; this.#publish(); this.#kick(uri);
+                this.#documents.delete(uri); delete entry.change; delete entry.selectors; this.#totalUnits -= entry.snapshot.buffer.length; this.#kick(uri);
             } });
         this.#handles.set(handle, entry);
         this.#documents.set(uri, entry);
         this.#totalUnits += buffer.length;
-        this.#publish();
         this.#kick(uri);
         return handle;
     }

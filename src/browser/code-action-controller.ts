@@ -153,10 +153,6 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
         finish("failed", asError(error).message);
         return outcome;
     };
-    const timeout = (j: Job) => {
-        win.clearTimeout(j.timer);
-        j.timer = win.setTimeout(() => requestFailed(j, new Error("Code action request timed out.")), 30000);
-    };
     const disabled = (batch: LspActionResult, action: LspCodeAction) => action.disabled ?? (action.command
         ? !reviewEdit || !batch.supports(action.command) ? "This command is unavailable." : null
         : !action.resolve && !action.edit?.documents.some(part => part.edits.length) ? "The provider returned no text changes." : null);
@@ -235,7 +231,6 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
         previous?.finish();
         if (previous?.index !== index) {
             delete j.resolving;
-            win.clearTimeout(j.timer);
             batch.cancelResolve();
         }
         if (!action.resolve) return present(j, index, action, review);
@@ -248,11 +243,9 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
             }
             const choice = j.resolving = { index, finish };
             publish({ ...cell.get(), status: "resolving", choice: index, preview: null, message: "Resolving the selected action." });
-            timeout(j);
             void batch.resolve(action).then(resolved => {
                 if (job !== j || j.resolving !== choice) return;
                 if (!current(j)) { expire(j); return; }
-                win.clearTimeout(j.timer);
                 if (resolved.edit) j.capture.project.includeEdit(resolved.edit);
                 delete j.resolving;
                 choice.finish(resolved);
@@ -285,7 +278,6 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
             capture.collectDocuments();
             const { document, selectionSet } = capture.first;
             const range = selectionSet.ranges[selectionSet.primary]!;
-            timeout(j);
             publish({ ...empty, status: "pending", message: "Requesting code actions." });
             const batch = await client.run({ document, project: [...j.capture.project.documents.values()],
                 from: Math.min(range.anchor, range.head), to: Math.max(range.anchor, range.head) }).result;
@@ -294,7 +286,6 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
                 expire(j);
                 return stale;
             }
-            win.clearTimeout(j.timer);
             for (const action of batch.actions) if (action.edit) j.capture.project.includeEdit(action.edit);
             const choices = Object.freeze(batch.actions.map((action, index) =>
                 actionChoice(action, index, disabled(batch, action), review => choose(source, index, review))));

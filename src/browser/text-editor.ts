@@ -375,7 +375,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         } });
     }
     for (const [keys, command] of apple ? defaultEditorShortcuts.apple : defaultEditorShortcuts.standard) {
-        registry.keymap.bind(keys, command, { priority: builtinKeyPriority.editor });
+        registry.keymap.bind(keys, command, { priority: builtinKeyPriority.editor, repeat: true });
     }
     const caretLayer = mountInputCaret(root, input, view, viewport,
         source.getSnapshot, () => composing);

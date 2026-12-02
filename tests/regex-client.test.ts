@@ -82,6 +82,23 @@ test("retained regex source requires document, revision and buffer identity, inc
     client.dispose(); assert.equal(f.workers[1]!.terminated, true); assert.throws(() => client.createCursor(capture), /disposed/);
 });
 
+test("changing a regex while paging matches or edits reuses the idle worker and source", async t => {
+    for (const replacement of [undefined, "!"]) {
+        const f = workerFixture();
+        const client = createRegexClient(f.options);
+        t.after(client.dispose);
+        const capture = { query: "x", matchCase: true, wholeWord: false, documentId: "one" as DocumentId,
+            revision: 1, buffer: TextBuffer.from("x".repeat(8193)) };
+        const first = client.createCursor(capture, replacement);
+        assert.equal((await first.next()).done, false);
+        const second = client.createCursor({ ...capture, query: "z" });
+        assert.deepEqual((await second.next()).matches, []);
+        assert.equal(f.workers.length, 1);
+        assert.equal(f.workers[0]!.messages.length, 2);
+        assert.equal(f.workers[0]!.messages[1]!.text, undefined);
+    }
+});
+
 test("cancelled retained queries cannot tear down their successor and timeout drops cached source", async t => {
     const f = workerFixture(), client = createRegexClient(f.options); t.after(() => client.dispose());
     const capture = { query: "beta", matchCase: true, wholeWord: false, documentId: "one" as DocumentId, revision: 1, buffer: TextBuffer.from("beta") };

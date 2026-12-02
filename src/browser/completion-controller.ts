@@ -606,7 +606,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
             notifications.assertWritable();
             const started = clock.performance.now();
             try { return run(); } finally { lastCompletionCommandMs = clock.performance.now() - started; }
-        } }, { keys, priority }));
+        } }, { keys, priority, repeat: keys.some(key => key.includes("Arrow") || key.startsWith("Page")) }));
     }
     function moveCaret(direction: "left" | "right") {
         const captured = job;

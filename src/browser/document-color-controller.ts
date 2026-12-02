@@ -82,9 +82,8 @@ export interface DocumentColorController extends Observable<DocumentColorSnapsho
     readonly dispose: () => void;
 }
 type Capture = CapturedViewRequest;
-type TimedRequest = { timeout?: ReturnType<typeof failed> };
-type Preview = TimedRequest & { capture: Capture; reference: DocumentColorChoice; proposed: LspColor; result?: readonly LspColorPresentation[] };
-type Job = TimedRequest & { client: LspColorClient; project: ReturnType<typeof retainDocuments>; source: Capture; invalid: boolean; timer?: number;
+type Preview = { capture: Capture; reference: DocumentColorChoice; proposed: LspColor; result?: readonly LspColorPresentation[] };
+type Job = { client: LspColorClient; project: ReturnType<typeof retainDocuments>; source: Capture; invalid: boolean;
     reply?: Awaited<ReturnType<LspColorClient["run"]>["result"]>; registration?: number; preview?: Preview };
 const idle: DocumentColorSnapshot = Object.freeze({ status: "idle", colors: emptyList, presentations: emptyList, review: null, message: "", changed: false });
 
@@ -103,7 +102,7 @@ function colorChoice(label: string, index: number,
 /** Review one provider color presentation and apply all its edits as one undo command. */
 export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner, options: DocumentColorControllerOptions & LanguageServices): DocumentColorController {
     const { provider } = owner;
-    const { workspace, view } = editor, win = editor.element.ownerDocument.defaultView!;
+    const { workspace, view } = editor;
     const { scope, state, signal, active, available, capture, release, expire, mount } =
         languageReview<Job, DocumentColorSnapshot>(editor, "Document color", idle, options.onError,
             status => publish(status), j => j.preview?.capture.cancel());
@@ -135,19 +134,12 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
     function current(j: Job) {
         return active.job === j && !j.invalid && available() && workspace.ownsDocumentView(view) && (j.reply?.isCurrent() ?? j.source.isCurrent());
     }
-    function startTimer(j: Job, call: TimedRequest) {
-        win.clearTimeout(j.timer);
-        j.timer = win.setTimeout(() => {
-            if (active.job === j && !j.invalid && (call === j || j.preview === call)) {
-                call.timeout = fail(new Error("Color provider request timed out."), call === j);
-            }
-        }, 30000);
-    }
     function dismissPreview() {
         scope.assertWritable();
         const j = active.job, p = j?.preview;
         if (!j || !p) return;
-        delete j.preview; win.clearTimeout(j.timer); p.capture.cancel();
+        delete j.preview;
+        p.capture.cancel();
         if (current(j)) publish("ready", { colors: state.get().colors });
         else expire(j);
     }
@@ -214,7 +206,6 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
             onAbort(source.signal, () => {
                 queueMicrotask(() => { if (active.job === j && j.preview === p && !j.invalid) dismissPreview(); });
             });
-            startTimer(j, p);
             publish("previewing", { colors });
             p.result = await j.reply.presentations(j.reply.items[index]!, proposed, undefined, cancel => {
                 if (source.signal.aborted) cancel();
@@ -230,12 +221,10 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
                 dismissPreview();
                 return stale;
             }
-            win.clearTimeout(j.timer);
             const choices = Object.freeze(p.result.map((item, index) => colorChoice(item.label, index, choose)));
             publish("presentations", { colors, presentations: choices });
             return done(choices);
         } catch (error) {
-            if (p?.timeout) return p.timeout;
             if (active.job !== j || j.invalid || p && (j.preview !== p || p.capture.signal.aborted)) return stale;
             if (isStaleRequest(error)) {
                 dismissPreview();
@@ -265,7 +254,6 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
             pending = active.job = j;
             j.project.include(document);
             onAbort(source.signal, () => { if (!j.reply) expire(j); });
-            startTimer(j, j);
             publish("discovering");
             const reply = await client.run({ document }).result;
             if (!current(j) || !reply.isCurrent()) {
@@ -275,7 +263,6 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
             j.reply = reply;
             j.registration = provider.getSnapshot().registrationVersion(colorPresentationMethod);
             source.cancel();
-            win.clearTimeout(j.timer);
             const colors = Object.freeze(reply.items.map((raw, index) => {
                 const item: DocumentColorChoice = Object.freeze<DocumentColorChoice>({
                     ...raw, revision: document.revision, presentations: color => preview(item, index, color),
@@ -286,7 +273,6 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
             publish("ready", { colors });
             return done(colors);
         } catch (error) {
-            if (pending?.timeout) return pending.timeout;
             if (!pending) source?.cancel();
             else if (active.job !== pending || pending.invalid || isStaleRequest(error)) {
                 expire(pending);

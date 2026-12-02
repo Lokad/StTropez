@@ -42,6 +42,26 @@ test("malformed named keys and comma-separated chords roll back the registration
     registry.dispose();
 });
 
+test("registered and separately bound host shortcuts repeat only on opt-in", () => {
+    const registry = createCommandRegistry(false, () => true, () => () => true, () => ({} as TextEditor));
+    let runs = 0;
+    registry.commands.register({ id: "host.run", label: "Run", run() { runs++; } }, { keys: ["F2"] });
+    registry.keymap.bind("F3", "host.run");
+    registry.keymap.bind("F4", "host.run", { repeat: true });
+    for (const [key, count] of [["F2", 1], ["F3", 1], ["F4", 2]] as const) {
+        runs = 0;
+        for (const repeat of [false, true]) {
+            const event = Object.assign(new Event("keydown", { cancelable: true }), {
+                key, code: key, repeat, getModifierState: () => false,
+            }) as unknown as KeyboardEvent;
+            assert.ok(registry.handleEditor(event, registry.commands.run));
+        }
+        registry.releaseKey();
+        assert.equal(runs, count, key);
+    }
+    registry.dispose();
+});
+
 for (const layout of ["US QWERTY and US International", "French AZERTY"]) {
     test(`default editing shortcuts on ${layout}`, t => {
         const pane = {} as TextEditor;

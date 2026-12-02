@@ -927,7 +927,7 @@ function bindCommands(commands: EditorCommands): void {
                 enabled: (from) => from !== "menu" || !!project?.navigation.getSnapshot()[direction],
                 run: () => navigateHistory(direction)
             },
-            { keys: usesAppleShortcuts() ? [] : [previous ? "Alt+ArrowLeft" : "Alt+ArrowRight"], repeat: false }
+            { keys: usesAppleShortcuts() ? [] : [previous ? "Alt+ArrowLeft" : "Alt+ArrowRight"] }
         );
     }
 }

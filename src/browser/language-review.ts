@@ -6,7 +6,6 @@ import type { TextEditor } from "./text-editor.ts";
 
 type Job = {
     invalid: boolean;
-    timer?: number;
     source?: CapturedViewRequest;
     project: { dispose(): void };
     client: { dispose(): void };
@@ -26,7 +25,6 @@ export function languageReview<J extends Job, S>(editor: TextEditor, name: strin
         const j = active.job;
         active.job = undefined;
         if (!j) return;
-        editor.element.ownerDocument.defaultView!.clearTimeout(j.timer);
         releaseExtra?.(j);
         j.source?.cancel();
         j.project.dispose();

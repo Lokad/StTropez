@@ -53,12 +53,12 @@ export interface RenameController extends Observable<RenameSnapshot> {
     dispose(): void;
 }
 type Job = { source: CapturedViewRequest; project: ReturnType<typeof retainEditProject>;
-    client: LspRenameClient; invalid: boolean; timer?: number; edit?: LspWorkspaceEdit; review?: LspWorkspaceEdit };
+    client: LspRenameClient; invalid: boolean; edit?: LspWorkspaceEdit; review?: LspWorkspaceEdit };
 const idle: RenameSnapshot = Object.freeze({ status: "idle", message: "", preview: null, changes: emptyList });
 
 /** Apply or review a rename at the captured caret across its project. */
 export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options: RenameControllerOptions & LanguageServices): RenameController {
-    const { workspace, view } = editor, win = editor.element.ownerDocument.defaultView!;
+    const { workspace, view } = editor;
     const { scope, state: cell, signal, active, available, capture, release, expire, mount } =
         languageReview<Job, RenameSnapshot>(editor, "Rename", idle, options.onError,
             status => publish({ status, ...(status === "expired" && { message: "The captured source or target changed." }) }));
@@ -130,7 +130,6 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
         }
         let source: Job["source"] | undefined;
         let pending: Job | undefined;
-        let timedOut = false;
         try {
             source = capture();
             if (!source) {
@@ -142,10 +141,6 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
             active.job = pending = j;
             j.project.capture(source.document, options.documents?.());
             onAbort(source.signal, () => expire(j));
-            j.timer = win.setTimeout(() => {
-                timedOut = true;
-                client.cancel();
-            }, 30000);
             const offset = source.selectionSet.ranges[source.selectionSet.primary]!.head;
             publish({ status: "pending", message: "Requesting rename…" });
             const edit = await client.run({ document: source.document, project: [...j.project.documents.values()],
@@ -155,7 +150,6 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
                 expire(j);
                 return stale;
             }
-            win.clearTimeout(j.timer);
             j.project.includeEdit(edit);
             if (!review) {
                 return apply(j, edit.documents.some(({ target, edits }) => edits.some(change => changesText(target.document.buffer, change))));
@@ -167,9 +161,8 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
             const preview = makePreview(name, hasChanges, canApply);
             publish({ status: "ready", preview, message: canApply ? "Review the rename." : refusalMessage(hasChanges) });
             return done(preview);
-        } catch (cause) {
+        } catch (error) {
             if (pending && pending !== active.job) return stale;
-            let error = timedOut ? new Error("Rename request timed out.") : cause;
             if (pending) {
                 try {
                     if (isStaleRequest(error) || !current(pending)) {

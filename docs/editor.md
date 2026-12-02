@@ -226,7 +226,7 @@ Use a character, a named editing or function key, or `Code:` followed by a physi
   commands (`false`) fall through.
 - Duplicate IDs and single-key/chord-prefix conflicts throw. Both strokes need the same control,
   selection and revision within 1.5 seconds.
-- Use `repeat: false` for one activation per press. To share a shortcut with a toolbar, set
+- A host shortcut runs once per press. Set `repeat: true` to run it while the key is held. To share a shortcut with a toolbar, set
   `shared: true` and forward its event to that pane's `keymap.handle`.
 
 

@@ -6,10 +6,10 @@ import assert from "node:assert/strict";
 import { attachEditorLanguage } from "../src/browser/index.ts";
 import type { HoverDiagnostics, TextEditor } from "../src/browser/index.ts";
 import { latch } from "./helpers/latch.ts";
-import { clientFixture, settled } from "./helpers/lsp-client.ts";
+import { clientFixture, deadlineClock, settled } from "./helpers/lsp-client.ts";
 
-async function fixture(t: TestContext, text: string, diagnostics?: HoverDiagnostics) {
-    const f = clientFixture(t), { workspace, provider } = f, documentId = f.source.documentId;
+async function fixture(t: TestContext, text: string, diagnostics?: HoverDiagnostics, options?: Parameters<typeof clientFixture>[3]) {
+    const f = clientFixture(t, undefined, undefined, options), { workspace, provider } = f, documentId = f.source.documentId;
     workspace.edit({ documentId, expectedRevision: f.document().revision, origin: "human", edits: [{ from: 0, to: f.document().buffer.length, insert: text }] });
     const view = workspace.createDocumentView(documentId);
     const timers = new Map<number, () => void>(); let serial = 0;
@@ -98,14 +98,14 @@ test("deferred hover invalidation preserves a newer request after editing and re
 });
 
 test("a hover deadline releases its capture and cancels the held provider request", async t => {
-    const f = await fixture(t, "const value");
+    const clock = deadlineClock(60_000);
+    const f = await fixture(t, "const value", undefined, clock.options);
     try {
         const held = f.hold();
         const reading = f.request(2);
         await held.entered;
-        const [timeout] = f.timers.values();
-        assert.ok(timeout);
-        timeout();
+        assert.equal(f.timers.size, 0, "Hover installed its own browser deadline");
+        clock.expire();
         const result = await reading;
         assert.equal(result.status, "failed");
         assert.match(String(result.error), /timed out/);

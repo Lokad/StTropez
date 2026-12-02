@@ -50,7 +50,7 @@ export interface KeyBindingOptions {
     readonly shared?: boolean;
     /** Order competing bindings when resolving a keypress. */
     readonly priority?: number;
-    /** Allow dispatch on repeated keydown events. */
+    /** Dispatch on repeated keydown events. Defaults to false. */
     readonly repeat?: boolean;
 }
 // Host shortcuts default to zero. Fields and open popups claim their keys before ordinary editing.
@@ -277,7 +277,7 @@ export function createCommandRegistry(apple: boolean, available: () => boolean, 
             if (!Number.isFinite(priority)) invalidRange("key binding priority");
             if (last ? group.has("") : group.size && !group.has(""))
                 throw new Error(`Key binding conflicts: ${keys}`);
-            const binding = { id, keys: keys.trim().replace(/\s+/g, " "), shared: options?.shared ?? false, priority, repeat: options?.repeat ?? true };
+            const binding = { id, keys: keys.trim().replace(/\s+/g, " "), shared: options?.shared ?? false, priority, repeat: options?.repeat ?? false };
             reset(); group.set(last, [binding, ...choices].sort((a, b) => b.priority - a.priority)); bindings.set(first, group);
             return () => remove(first, last, candidate => candidate !== binding);
         },

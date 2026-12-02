@@ -90,7 +90,7 @@ export class HostNavigationTools {
             const apple = /Mac|iPhone|iPad|iPod/.test(editor.element.ownerDocument.defaultView!.navigator.platform);
             register({ id: "navigation.back", label: "Back to previous location",
                 enabled: () => this.host.history.getSnapshot() > 0, run: this.returnToOrigin },
-                { keys: apple ? [] : ["Alt+ArrowLeft"], repeat: false });
+                { keys: apple ? [] : ["Alt+ArrowLeft"] });
             const stop = session.controller?.subscribe(() => { if (this.active === session) this.publish(); });
             if (stop) signal.addEventListener("abort", stop, { once: true });
         }, () => {
