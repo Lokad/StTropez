@@ -12,12 +12,10 @@ export async function openDemoProvider(
     const transports = new Set<() => void>();
     let closed = false;
     return Object.freeze({
-        endpoint: "worker:typescript",
         rootUri: "file:///sttropez/",
         documents: Object.fromEntries(
             names.map((name) => [name, { uri: `file:///sttropez/${name}`, path: `/sttropez/${name}` }])
         ),
-        versions: { server: "browser-demo-v1", typescript: "5.9.3", protocol: "3.17", positions: "utf-16" },
         connect: (signal: AbortSignal) =>
             new Promise<RpcTransport>((resolve, reject) => {
                 if (closed || signal.aborted) {

@@ -119,11 +119,7 @@ export async function startServer(port, { watch = true } = {}) {
         response.setHeader("Cache-Control", "no-store");
         sendAsset(request, response, path, bytes);
     }
-    const releaseProtocolFixture = attachProtocolFixture(server, { allowOtherUpgrades: true });
-    server.on("upgrade", (request, socket) => {
-        const path = new URL(/** @type {string} */ (request.url), "http://localhost").pathname;
-        if (path !== "/lsp-fixture") socket.destroy();
-    });
+    const releaseProtocolFixture = attachProtocolFixture(server);
     /** @param {readonly unknown[]} [failures] */
     const release = (failures = []) =>
         closePackageResources(

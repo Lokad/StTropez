@@ -35,10 +35,10 @@ function moduleUris(value: unknown): readonly Readonly<{ module: string; uri: st
 }
 
 /** Generic development LSP peer, excluded from production assets. */
-export function attachProtocolFixture(server: Server, options: Readonly<{ allowOtherUpgrades?: boolean }> = {}) {
+export function attachProtocolFixture(server: Server) {
     const sockets = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024 }), release = new Set<() => void>();
     const onUpgrade = (request: import("node:http").IncomingMessage, socket: import("node:stream").Duplex, head: Buffer) => {
-        if (new URL(request.url ?? "/", "http://localhost").pathname !== "/lsp-fixture") { if (!options.allowOtherUpgrades) socket.destroy(); return; }
+        if (new URL(request.url ?? "/", "http://localhost").pathname !== "/lsp-fixture") { socket.destroy(); return; }
         sockets.handleUpgrade(request, socket, head, connection => sockets.emit("connection", connection, request));
     };
     server.on("upgrade", onUpgrade);

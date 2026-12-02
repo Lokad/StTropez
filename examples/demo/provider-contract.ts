@@ -1,18 +1,12 @@
 import type { RpcTransport } from "sttropez/protocol";
 
 /** Example host bootstrap; never part of the shipped editor package. */
-export type DemoProviderBootstrap = Readonly<{
-    endpoint: string;
+export type DemoProvider = Readonly<{
     rootUri: string;
     documents: Readonly<Record<string, Readonly<{ uri: string; path: string }>>>;
-    versions: Readonly<{ server: string; typescript: string; protocol: string; positions: string }>;
+    connect: (signal: AbortSignal) => Promise<RpcTransport>;
+    close: () => Promise<void>;
 }>;
-
-export type DemoProvider = DemoProviderBootstrap &
-    Readonly<{
-        connect: (signal: AbortSignal) => Promise<RpcTransport>;
-        close: () => Promise<void>;
-    }>;
 export type DemoProviderFactory = (
     sample: string,
     signal: AbortSignal,

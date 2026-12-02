@@ -42,12 +42,9 @@ test("browser-only demo completes the real editing and review walkthrough below 
     const requests: string[] = [], sockets: string[] = [];
     page.on("request", request => requests.push(request.url())); page.on("websocket", socket => sockets.push(socket.url()));
     const root = new URL(baseURL!);
-    // A link copied from the server fixture must still open the published worker playground.
-    root.searchParams.set("provider", "server");
     await runDemoWalkthrough(page, root.href);
     expect(sockets).toEqual([]);
     expect(requests.every(request => { const url = new URL(request); return url.origin === root.origin && url.pathname.startsWith(root.pathname); })).toBe(true);
-    expect(requests.some(request => new URL(request).pathname.includes("demo-provider"))).toBe(false);
 });
 
 test("browser worker failure leaves typing/save usable and Retry synchronizes the latest code", async ({ page, baseURL }) => {

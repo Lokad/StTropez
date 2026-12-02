@@ -6,7 +6,7 @@ const harness = await openHarness();
 try {
     await mkdir(directory, { recursive: true });
     const { page } = harness;
-    await page.goto("/?provider=browser");
+    await page.goto("/");
     await page.locator("#language-status").filter({ hasText: "Language ready" }).waitFor();
     await page.screenshot({ path: directory + "/demo.png", fullPage: true });
 
