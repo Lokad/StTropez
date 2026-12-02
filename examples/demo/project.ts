@@ -6,13 +6,13 @@ import type {
     SaveResponse,
     SaveSubmission,
     SaveTicket,
+    TextBuffer,
     TextResourceHandle
 } from "sttropez";
 import { createBrowserDraftStore } from "../shared/draft-store.ts";
 import type { DraftStore, StoredDraft } from "../shared/draft-store.ts";
 import { demoSample } from "./samples.ts";
 import type { DemoSample, SampleId } from "./samples.ts";
-import { DemoRecovery, matchesText } from "./recovery.ts";
 import { DemoLanguage } from "./language.ts";
 import type { DemoProviderFactory } from "./provider-contract.ts";
 import { HostSourceNotes } from "../shared/source-notes.ts";
@@ -27,6 +27,16 @@ type ProjectStorage = Readonly<{
     createStore?: (name: string) => DraftStore;
     peerChanged?: (project: DemoProject) => void;
 }>;
+
+function matchesText(buffer: TextBuffer, text: string): boolean {
+    if (buffer.length !== text.length) return false;
+    let offset = 0;
+    for (const chunk of buffer.chunks()) {
+        if (!text.startsWith(chunk, offset)) return false;
+        offset += chunk.length;
+    }
+    return true;
+}
 
 function readProject(stored: StoredDraft, names: readonly string[]): StoredProject {
     const candidate = stored.value as Partial<StoredProject> | null;
@@ -56,13 +66,9 @@ export class DemoProject {
     }
     private readonly unloaded: Record<string, string>;
     readonly sample: DemoSample;
-    // Only open() publishes a project, after both services have been acquired.
-    private services!: Readonly<{ recovery: DemoRecovery; language: DemoLanguage }>;
-    get recovery(): DemoRecovery {
-        return this.services.recovery;
-    }
+    private languageService!: DemoLanguage;
     get language(): DemoLanguage {
-        return this.services.language;
+        return this.languageService;
     }
     private readonly fileOwners = new CleanupScope();
     private readonly store: DraftStore;
@@ -160,7 +166,7 @@ export class DemoProject {
                 text: value,
                 serverVersion: this.token,
                 capabilities: readOnly ? { edit: [], save: false } : undefined,
-                ...(this.services?.language.languageFor(name) ?? null)
+                ...(this.languageService?.languageFor(name) ?? null)
             });
             owners.defer(() => {
                 this.workspace.release(resource.documentId, { discard: true });
@@ -181,8 +187,7 @@ export class DemoProject {
             return owners.rollback(error);
         }
         if (!readOnly) for (const capture of this.captureOpenedFile) capture(file);
-        this.services?.recovery.filesChanged();
-        this.services?.language.filesChanged();
+        this.languageService?.filesChanged();
         return file;
     }
     private prepareEditable(): void {
@@ -198,7 +203,7 @@ export class DemoProject {
         }: ProjectStorage = {}
     ): Promise<DemoProject> {
         const store = createStore("sttropez-demo-projects-v1");
-        let project: DemoProject | undefined, recoveryStore: DraftStore | undefined, recovery: DemoRecovery | undefined;
+        let project: DemoProject | undefined;
         try {
             let changedWhileOpening = false;
             const stopWatching = store.watch(() => {
@@ -219,42 +224,20 @@ export class DemoProject {
                 // Retain a null token so saving cannot overwrite an unreadable stored copy.
                 message = error instanceof Error ? error.message : "Local storage is unavailable. You can still edit.";
             }
-            recoveryStore = createStore("sttropez-demo-recovery-v1");
             const next = (project = new DemoProject(id, store, token, saved, inputIdle, peerChanged));
             next.fileOwners.defer(stopWatching);
             for (const name of next.sample.initialFiles ?? Object.keys(next.sample.files)) next.load(name);
-            recovery = new DemoRecovery(
-                next.workspace,
-                () => next.editable,
-                id,
-                () => next.token,
-                inputIdle,
-                recoveryStore,
-                {
-                    names: Object.keys(next.sample.files),
-                    unloaded: () => next.unloaded,
-                    prepare: () => next.prepareEditable()
-                }
-            );
-            const language = new DemoLanguage(next.workspace, () => next.files, id, openProvider, {
+            next.languageService = new DemoLanguage(next.workspace, () => next.files, id, openProvider, {
                 names: Object.keys({ ...next.sample.files, ...next.sample.declarations }),
                 backing: () => ({ ...next.unloaded, ...next.sample.declarations }),
                 load: (name, text) => next.load(name, text)
             });
-            next.services = { recovery, language };
             if (message !== undefined) next.notice = { text: message, keepOnEdit: true };
             if (changedWhileOpening) next.queuePeerRead();
             return next;
         } catch (error) {
             const errors = [error];
             if (project) project.disposed = true;
-            // Recovery owns its store only after construction; settle its work before releasing files.
-            try {
-                if (recovery) await recovery.dispose();
-                else await recoveryStore?.close();
-            } catch (cleanupError) {
-                errors.push(cleanupError);
-            }
             try {
                 project?.fileOwners.dispose();
             } catch (cleanupError) {
@@ -434,7 +417,6 @@ export class DemoProject {
             this.conflict = undefined;
             this.review = undefined;
             this.message = "Using the reviewed saved files.";
-            await this.recovery.settleSavedDraft();
         } catch (error) {
             if (!this.disposed && stillOpen())
                 this.message = error instanceof Error ? error.message : "Could not read the saved copy.";
@@ -579,7 +561,6 @@ export class DemoProject {
                     // A queued press cannot inherit permission to replace a conflicting or deleted copy.
                     return acknowledged;
                 }
-                await this.recovery.settleSavedDraft();
                 if (!this.disposed && this.lastSave?.captured === captured) {
                     this.notice = this.dirty() ? { text: "Saved in this browser. Later edits remain unsaved." } : {};
                 }
@@ -642,7 +623,6 @@ export class DemoProject {
         if (this.disposed) return;
         this.disposed = true;
         this.navigation.dispose();
-        void this.recovery.dispose();
         for (const model of this.noteModels.values()) model.dispose();
         this.noteModels.clear();
         void this.language.dispose().then(() => {

@@ -114,7 +114,7 @@ find.subscribe((afterDelivery) => {
     if ((state?.status === "replacing") !== (previous?.status === "replacing")) scheduleMetadata();
 });
 let metadataFrame: number | undefined;
-let stopWorkspace: (() => void) | undefined, stopRecovery: (() => void) | undefined;
+let stopWorkspace: (() => void) | undefined;
 let stopLanguage: (() => void) | undefined, languageView: ReturnType<typeof mountDemoLanguage> | undefined;
 let languageViewFailure: Readonly<{ error: unknown }> | undefined;
 let stopReference: (() => void) | undefined;
@@ -392,33 +392,6 @@ function renderMetadata(): void {
     // maps and lose provisional colors when several edits arrive before one frame.
     presentation.update(project.workspace.document(active.resource.documentId), hostLanguage());
 }
-function paintRecovery(project: DemoProject): void {
-    const recovery = project.recovery.state.getSnapshot();
-    element("recovery-offer").hidden = !recovery.present;
-    element("recovery-message").textContent = recovery.message;
-    const versions = element("recovery-version") as HTMLSelectElement;
-    versions.hidden = recovery.versions < 2;
-    versions.disabled = recovery.busy;
-    if (versions.options.length !== recovery.versions) {
-        versions.replaceChildren(
-            ...Array.from(
-                { length: recovery.versions },
-                (_, index) =>
-                    new Option(
-                        index === 0 ? "Most recent draft" : index === 1 ? "Previous draft" : `${index} drafts earlier`,
-                        String(index)
-                    )
-            )
-        );
-    }
-    versions.selectedIndex = recovery.selected;
-    element("recovery-status").textContent = recovery.present ? "Recovery draft available" : recovery.message;
-    button("recovery-review").hidden = !recovery.canReview;
-    button("recovery-review").disabled = recovery.busy;
-    element("recovery-retry").hidden = recovery.status !== "failed";
-    button("recovery-restore").disabled = !project.recovery.canRestore();
-    button("recovery-keep").disabled = button("recovery-discard").disabled = recovery.busy;
-}
 function paintMetadata(): void {
     if (!project || !active || disposed) return;
     renderCodeMenu();
@@ -445,7 +418,6 @@ function paintMetadata(): void {
     button("conflict-save").disabled = button("conflict-take").disabled = !project.canSaveReviewed() || projectBusy();
     button("conflict-review").disabled = project.saving;
     if (reviewLabel) reviewLabel.textContent = project.referenceLabel();
-    paintRecovery(project);
     for (const file of project.files) {
         let tab = element("files").querySelector<HTMLButtonElement>(`[data-file="${file.name}"]`);
         if (!tab) {
@@ -817,8 +789,6 @@ async function openSample(id: SampleId, openProvider: DemoProviderFactory): Prom
     }
     stopWorkspace?.();
     stopWorkspace = undefined;
-    stopRecovery?.();
-    stopRecovery = undefined;
     stopLanguage?.();
     stopLanguage = undefined;
     rememberView();
@@ -840,7 +810,6 @@ async function openSample(id: SampleId, openProvider: DemoProviderFactory): Prom
     });
     element("files").replaceChildren(...tabs);
     stopWorkspace = next.workspace.subscribe(renderMetadata);
-    stopRecovery = next.recovery.state.subscribe(renderMetadata);
     stopLanguage = next.language.state.subscribe(renderLanguage);
     mountFile(next.files.find((file) => file.name === activeFiles.get(id)) ?? next.files[0]!);
     for (const control of document.querySelectorAll<HTMLButtonElement>("#compare:disabled, [data-panel]:disabled"))
@@ -1110,7 +1079,7 @@ on("reset", () => {
     if (!project || project.sample.id !== sample.value || refusePendingEdit(projectBusy())) return;
     if (
         !window.confirm(
-            `Restore the original files in “${project.sample.title}”? You can undo this change. Other samples and recovery drafts are kept. The saved copy changes only when you save locally.`
+            `Restore the original files in “${project.sample.title}”? You can undo this change. The saved copy changes only when you save locally.`
         )
     )
         return;
@@ -1154,42 +1123,6 @@ onFileAction("conflict-take", () => {
         if (stillOpen()) refreshReviewBaseline();
     });
 });
-onFileAction("recovery-restore", () => {
-    void project?.recovery.restore();
-});
-element("recovery-version").addEventListener(
-    "change",
-    (event) => {
-        project?.recovery.selectVersion((event.currentTarget as HTMLSelectElement).selectedIndex);
-    },
-    { signal: listeners.signal }
-);
-onFileAction("recovery-keep", () => project?.recovery.setOfferVisible(false));
-onFileAction("recovery-discard", () => {
-    void project?.recovery.discardOffered();
-});
-on("recovery-review", () => {
-    if (!project) return;
-    project.recovery.setOfferVisible(true);
-    if (project.recovery.state.getSnapshot().present) {
-        paintRecovery(project);
-        button("recovery-keep").focus();
-    }
-});
-element("recovery-offer").addEventListener(
-    "keydown",
-    (event) => {
-        if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || button("recovery-keep").disabled)
-            return;
-        event.preventDefault();
-        event.stopPropagation();
-        button("recovery-keep").click();
-    },
-    { signal: listeners.signal }
-);
-on("recovery-retry", () => {
-    void project?.recovery.refresh();
-});
 function download(text: string, name: string): void {
     const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     const link = document.createElement("a");
@@ -1198,10 +1131,6 @@ function download(text: string, name: string): void {
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
-on("recovery-download", () => {
-    const draft = project?.recovery.download();
-    if (draft) download(draft, `${project!.sample.id}-recovery.json`);
-});
 on("download", () => {
     if (!project) return;
     download(project.download(), `${project.sample.id}-changes.json`);
@@ -1281,7 +1210,6 @@ window.addEventListener(
         opening++;
         listeners.abort();
         stopWorkspace?.();
-        stopRecovery?.();
         stopLanguage?.();
         detachView();
         find.dispose();

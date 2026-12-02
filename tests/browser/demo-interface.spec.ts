@@ -1020,74 +1020,7 @@ test("visible presentation survives edits, history and scrolling while compiler 
     await info.attach("presentation-continuity", { body: JSON.stringify(observation, null, 2), contentType: "application/json" });
 });
 
-test("peer recovery reads only the changed sample while unrelated samples stay cached", async ({ page, baseURL }, info) => {
-    type Probe = { reads: string[]; notices: number };
-    await page.addInitScript(() => {
-        const probe: Probe = { reads: [], notices: 0 }, name = "sttropez-demo-recovery-v1";
-        Object.assign(window, { demoRecoveryProbe: probe });
-        const get = IDBObjectStore.prototype.get, Native = BroadcastChannel;
-        IDBObjectStore.prototype.get = function (key) {
-            if (this.transaction.db.name === name) probe.reads.push(String(key));
-            return get.call(this, key);
-        };
-        window.BroadcastChannel = class extends Native {
-            constructor(channel: string) { super(channel); if (channel === name) this.addEventListener("message", () => { probe.notices++; }); }
-        };
-    });
-    await page.goto(browserDemo(baseURL!)); await expect(page.locator("#recovery-status")).toHaveText("Recovery is ready.");
-    await page.locator("#sample").selectOption("host");
-    await expect(page.locator("#recovery-status")).toHaveText("Recovery is ready.");
-    const peer = await page.context().newPage();
-    try {
-        await peer.goto(browserDemo(baseURL!)); await expect(peer.locator("#recovery-status")).toHaveText("Recovery is ready.");
-        await page.evaluate(() => { const probe = (window as unknown as { demoRecoveryProbe: Probe }).demoRecoveryProbe; probe.reads = []; probe.notices = 0; });
-        const source = peer.getByRole("textbox", { name: "main.ts", exact: true });
-        await source.press("Control+Home"); await peer.keyboard.insertText("// Peer recovery\n");
-        await expect(peer.locator("#recovery-status")).toHaveText("Recovery draft captured in this browser.");
-        // Both cached stores receive the native broadcast. Only its owning slot may read.
-        await page.waitForFunction(() => {
-            const probe = (window as unknown as { demoRecoveryProbe: Probe }).demoRecoveryProbe;
-            return probe.notices === 2 && probe.reads.includes("pricing");
-        });
-        const work = await page.evaluate(() => (window as unknown as { demoRecoveryProbe: Probe }).demoRecoveryProbe);
-        await info.attach("recovery-work", { body: JSON.stringify(work, null, 2), contentType: "application/json" });
-        expect(work.reads).toEqual(["pricing"]);
-        await expect(page.locator("#recovery-offer")).toBeHidden();
-        await expect(page.locator("#recovery-status")).toHaveText("Recovery is ready.");
-        await page.locator("#sample").selectOption("pricing");
-        const offer = page.locator("#recovery-offer");
-        const review = page.getByRole("button", { name: "Review draft", exact: true });
-        await expect(review).toBeVisible(); await expect(offer).toBeHidden();
-        await review.click();
-        await expect(page.locator("#recovery-message")).toHaveText("This browser has an unsaved draft for main.ts.");
-        await page.getByRole("button", { name: "Keep current files", exact: true }).click();
-        await expect(review).toBeVisible(); await expect(offer).toBeHidden();
-        const priorReads = await page.evaluate(() => (window as unknown as { demoRecoveryProbe: Probe }).demoRecoveryProbe.reads.length);
-        await source.press("Control+Home"); await peer.keyboard.insertText("// Latest from peer\n");
-        await expect.poll(() => page.evaluate(() => (window as unknown as { demoRecoveryProbe: Probe }).demoRecoveryProbe.reads.length)).toBeGreaterThan(priorReads);
-        await page.reload(); await expect(review).toBeVisible(); await expect(offer).toBeHidden();
-        await expect(page.locator("#editor")).not.toContainText("// Peer recovery");
-        await peer.reload(); await expect(peer.locator("#recovery-restore")).toBeEnabled();
-        await peer.locator("#recovery-restore").click();
-        await expect(peer.locator("#editor")).toContainText("// Latest from peer");
-        await expect(peer.locator("#editor")).toContainText("// Peer recovery");
-        await review.click();
-        await expect(page.getByRole("button", { name: "Keep current files", exact: true })).toBeFocused();
-        await page.keyboard.press("Tab");
-        await expect(page.getByRole("button", { name: "Discard offered drafts", exact: true })).toBeFocused();
-        await page.keyboard.press("Escape");
-        await expect(review).toBeVisible(); await expect(offer).toBeHidden();
-        const local = page.getByRole("textbox", { name: "main.ts", exact: true });
-        await expect(local).toBeFocused();
-        const before = await local.inputValue();
-        await page.keyboard.type("x");
-        await expect(local).not.toHaveValue(before);
-        await page.keyboard.press("Control+z");
-        await expect(local).toHaveValue(before);
-    } finally { if (!peer.isClosed()) await peer.close(); }
-});
-
-test("reset names its sample and recovery follows the stored draft across sample switches and reload", async ({ page, baseURL }) => {
+test("reset names the selected sample and preserves Undo", async ({ page, baseURL }) => {
     const prompts: string[] = []; page.on("dialog", dialog => { prompts.push(dialog.message()); void dialog.accept(); });
     const startup = latch<void>();
     await page.route("**/app.js", async route => { await startup.promise; await route.continue(); }, { times: 1 });
@@ -1100,27 +1033,13 @@ test("reset names its sample and recovery follows the stored draft across sample
     expect(prompts.at(-1)).toContain("Shopping cart");
     await page.locator("#sample").selectOption("large");
     const source = page.getByRole("textbox", { name: "large.ts", exact: true }); await expect(source).toBeVisible();
-    await expect(page.locator("#recovery-status")).toHaveText("Recovery is ready.");
-    await expect(page.locator("#recovery-offer")).toBeHidden();
-    await source.press("Control+Home"); await source.pressSequentially("// My previous large-file edits\n");
-    await expect(page.locator("#recovery-status")).toHaveText("Recovery draft captured in this browser.");
-    await page.reload(); await page.getByRole("button", { name: "Reset sample", exact: true }).click();
-    await expect(page.locator("#recovery-offer")).toBeHidden();
-    await page.locator("#sample").selectOption("large");
-    await expect(page.locator("#recovery-offer")).toBeVisible();
-    await expect(page.locator("#recovery-message")).toContainText("unsaved draft for large.ts");
-    await page.getByRole("button", { name: "Restore draft", exact: true }).click();
-    await expect(page.locator("#editor")).toContainText("// My previous large-file edits");
+    await source.press("Control+Home");
+    await page.keyboard.insertText("// large-file edit\n");
     await page.getByRole("button", { name: "Reset sample", exact: true }).click();
     expect(prompts.at(-1)).toContain("Large file");
     await expect(page.locator("#status")).toContainText("Sample restored.");
     await source.press("Control+z"); await expect(page.locator("#status")).toHaveText("Unsaved changes.");
     await source.press("Control+y"); await expect(page.locator("#status")).toHaveText("Files match the original sample.");
-    await expect(page.locator("#recovery-status")).toHaveText("No local recovery draft.");
-    await page.reload(); await page.locator("#sample").selectOption("large");
-    await expect(page.locator("#recovery-status")).toHaveText("Recovery is ready.");
-    await expect(page.locator("#recovery-offer")).toBeHidden();
-    await expect(page.locator("#editor")).not.toContainText("My previous large-file edits");
 });
 
 test("completion holds its prefix and side while filtering", async ({ page, baseURL }) => {

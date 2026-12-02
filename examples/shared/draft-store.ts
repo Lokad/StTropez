@@ -2,7 +2,6 @@ export type StoredDraft = Readonly<{ token: string; value: unknown }>;
 export type DraftStore = Readonly<{
     read: () => Promise<StoredDraft | null>;
     write: (value: StoredDraft, expected: string | null) => Promise<void>;
-    remove: (expected: string) => Promise<void>;
     watch: (changed: () => void) => () => void;
     close: () => Promise<void>;
 }>;
@@ -10,11 +9,9 @@ export type DraftStore = Readonly<{
 /** Example-host service. The editor package never opens storage. */
 export function createBrowserDraftStore(
     owner: Window & typeof globalThis,
-    options: Readonly<{ name?: string; slot?: string }> = {}
+    { name, slot }: Readonly<{ name: string; slot: string }>
 ): DraftStore {
-    const name = options.name ?? "sttropez-example-drafts-v1",
-        slot = options.slot ?? "working-inputs",
-        watchers = new Set<() => void>();
+    const watchers = new Set<() => void>();
     let opening: Promise<IDBDatabase> | undefined,
         closed = false;
     let channel: BroadcastChannel | undefined;
@@ -41,13 +38,13 @@ export function createBrowserDraftStore(
                 };
                 request.onblocked = () => {
                     failed = true;
-                    reject(new Error("Recovery database upgrade is blocked."));
+                    reject(new Error("Project database upgrade is blocked."));
                 };
                 request.onsuccess = () => {
                     const db = request.result;
                     if (failed || closed) {
                         db.close();
-                        reject(new Error("Recovery store is closed."));
+                        reject(new Error("Project store is closed."));
                         return;
                     }
                     db.onversionchange = () => {
@@ -75,10 +72,10 @@ export function createBrowserDraftStore(
                   value: !!raw && typeof raw === "object" && "value" in raw ? raw.value : raw
               });
     const transact = async (
-        change?: Readonly<{ expected: string | null; value?: StoredDraft }>
+        change?: Readonly<{ expected: string | null; value: StoredDraft }>
     ): Promise<StoredDraft | null> => {
         const db = await database();
-        if (closed) throw new Error("Recovery store is closed.");
+        if (closed) throw new Error("Project store is closed.");
         return new Promise((resolve, reject) => {
             const tx = change
                 ? db.transaction("drafts", "readwrite", { durability: "strict" })
@@ -96,15 +93,14 @@ export function createBrowserDraftStore(
                         /* Token checks remain authoritative if notification fails. */
                     }
             };
-            tx.onabort = tx.onerror = () => reject(failure ?? tx.error ?? new Error("Recovery transaction failed."));
+            tx.onabort = tx.onerror = () => reject(failure ?? tx.error ?? new Error("Project transaction failed."));
             get.onsuccess = () => {
                 try {
                     result = envelope(get.result);
                     if (change) {
                         if ((result?.token ?? null) !== change.expected)
-                            throw new Error("The stored draft changed in another page.");
-                        if (change.value) store.put(change.value, slot);
-                        else store.delete(slot);
+                            throw new Error("The saved project changed in another page.");
+                        store.put(change.value, slot);
                     }
                 } catch (error) {
                     failure = error;
@@ -117,9 +113,6 @@ export function createBrowserDraftStore(
         read: () => transact(),
         write: async (value, expected) => {
             await transact({ value, expected });
-        },
-        remove: async (expected) => {
-            await transact({ expected });
         },
         watch: (changed) => {
             watchers.add(changed);

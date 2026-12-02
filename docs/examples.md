@@ -37,8 +37,7 @@ replace all with `quantity: $1 + 1`. One Undo restores both quantities.
 To try conflicts, edit the same sample in two tabs and save one. In the other, **Review saved copy** lets
 you keep your version or take the saved files. Identical saves preserve the peer’s Undo. **Save locally**
 recreates a removed save. Each Save press captures its text, even during an earlier write. Later edits stay
-dirty. Reload selects this tab’s latest available draft. **Recovery version** lists alternatives for the
-sample.
+dirty. Reload opens the last saved project.
 
 <a id="provider-ownership-and-adaptations"></a>
 

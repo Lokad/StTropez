@@ -290,7 +290,7 @@ previous storage token so a peer’s newer draft survives. Notify open tabs afte
 Show a recovered draft beside the loaded file. On confirmation, check identity, revision, server version
 and permission again. Restore in one Undo step against the saved baseline. Before closing, check unsaved
 edits, pending input, composition and unfinished requests. Store rejected input separately.
-[Playground recovery](examples.md#typescript-demo) · [Input recovery](editor.md#edit-intent-and-input-recovery)
+[Input recovery](editor.md#edit-intent-and-input-recovery)
 
 ### Observables
 

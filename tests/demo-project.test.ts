@@ -45,7 +45,6 @@ class MemoryStore implements DraftStore {
     write = async (row: StoredDraft, expected: string | null) => {
         assert.equal(this.row?.token ?? null, expected); this.row = row; this.writes++;
     };
-    remove = async (expected: string) => { assert.equal(this.row?.token, expected); this.row = null; };
     watch = (_changed: () => void) => () => {};
     close = async () => { this.closed = true; this.closes++; };
 }
@@ -55,10 +54,10 @@ const unusedProvider = async () => { throw new Error("This project fixture never
 test("overlapping Saves use the captured files and the last acknowledged storage version", async t => {
     const outcomes = ["saved", "conflict", "equivalent", "removed", "failed", "failed reviewed write", "closed"] as const;
     for (const outcome of outcomes) await t.test(outcome, async () => {
-        const store = new MemoryStore(), drafts = new MemoryStore();
+        const store = new MemoryStore();
         store.row = { token: "base", value: { version: 1, files: demoSample("pricing").files } };
         const project = await DemoProject.open("pricing", () => true, unusedProvider, {
-            createStore: name => name === "sttropez-demo-projects-v1" ? store : drafts,
+            createStore: () => store,
         });
         const started = latch<void>(), release = latch<void>();
         const submissions: StoredDraft[] = [];
@@ -137,12 +136,12 @@ test("overlapping Saves use the captured files and the last acknowledged storage
 });
 
 test("equivalent peer saves preserve the draft and distinct unopened files require review", async () => {
-    const store = new MemoryStore(), drafts = new MemoryStore();
+    const store = new MemoryStore();
     let notify = () => {};
     store.watch = changed => { notify = changed; return () => {}; };
     let seen = latch<void>();
     const project = await DemoProject.open("navigation", () => true, unusedProvider, {
-        createStore: name => name === "sttropez-demo-projects-v1" ? store : drafts,
+        createStore: () => store,
         peerChanged: () => seen.resolve(),
     });
     try {
@@ -197,7 +196,7 @@ test("equivalent peer saves preserve the draft and distinct unopened files requi
 });
 
 test("a save supersedes an in-flight peer read and disposal retires its replacement", async () => {
-    const store = new MemoryStore(), recovery = new MemoryStore();
+    const store = new MemoryStore();
     let notify: (() => void) | undefined;
     store.watch = changed => {
         notify = changed;
@@ -205,7 +204,7 @@ test("a save supersedes an in-flight peer read and disposal retires its replacem
     };
     const seen: string[] = [];
     const project = await DemoProject.open("pricing", () => true, unusedProvider, {
-        createStore: name => name === "sttropez-demo-projects-v1" ? store : recovery,
+        createStore: () => store,
         peerChanged: project => seen.push(project.message),
     });
     try {
@@ -232,12 +231,12 @@ test("a save supersedes an in-flight peer read and disposal retires its replacem
 });
 
 test("a missing saved copy can be recreated without overwriting a replacement", { timeout: 5000 }, async () => {
-    const store = new MemoryStore(), recovery = new MemoryStore();
+    const store = new MemoryStore();
     let notify = () => {};
     store.watch = changed => { notify = changed; return () => {}; };
     const noticed = latch<void>();
     const project = await DemoProject.open("pricing", () => true, unusedProvider, {
-        createStore: name => name === "sttropez-demo-projects-v1" ? store : recovery,
+        createStore: () => store,
         peerChanged: () => noticed.resolve()
     });
     try {
@@ -246,7 +245,7 @@ test("a missing saved copy can be recreated without overwriting a replacement", 
         const first = store.row!;
         const file = project.files[0]!;
         project.workspace.replaceText(file.resource.documentId, "// keep my edit", { expectedRevision: "latest", origin: "human", history: "record" });
-        await store.remove(first.token);
+        store.row = null;
 
         const read = store.read;
         store.read = async () => { throw new Error("Cannot read storage"); };
@@ -262,7 +261,7 @@ test("a missing saved copy can be recreated without overwriting a replacement", 
         const recreated = (await store.read())!;
         assert.equal((recreated.value as { files: Record<string, string> }).files[file.name], "// keep my edit");
 
-        await store.remove(recreated.token);
+        store.row = null;
         notify();
         await noticed.promise;
         assert.match(project.message, /saved copy was removed/i);
@@ -271,7 +270,7 @@ test("a missing saved copy can be recreated without overwriting a replacement", 
         await save();
         assert.equal(store.row, peer);
         assert.ok(project.reviewConflict());
-        await store.remove(peer.token);
+        store.row = null;
         await project.takeReviewedCopy(() => {}, () => true);
         assert.equal(project.canSaveReviewed(), false);
         assert.equal(project.hasConflict(), false);
@@ -287,9 +286,9 @@ test("a missing saved copy can be recreated without overwriting a replacement", 
 });
 
 test("taking a reviewed copy preserves edits and replacement views during the storage read", async () => {
-    const store = new MemoryStore(), recovery = new MemoryStore();
+    const store = new MemoryStore();
     const project = await DemoProject.open("pricing", () => true, unusedProvider,
-        { createStore: name => name === "sttropez-demo-projects-v1" ? store : recovery });
+        { createStore: () => store });
     try {
         const files = project.files, workspace = project.workspace, second = files[1]!.resource.documentId;
         const peer = { token: "peer", value: { version: 1, files: Object.fromEntries(files.map(file => [file.name, "// peer " + file.name])) } };
@@ -317,14 +316,14 @@ test("taking a reviewed copy preserves edits and replacement views during the st
 
 test("demo startup falls back only for unreadable storage and preserves the stored copy", async t => {
     for (const failure of ["read", "decode", "missing token"] as const) await t.test(failure, async () => {
-        const store = new MemoryStore(), recovery = new MemoryStore();
+        const store = new MemoryStore();
         const original = failure === "missing token"
             ? { token: "invalid", value: { version: 1, files: demoSample("pricing").files } }
             : { token: "saved", value: { version: 99 } };
         store.row = original;
         if (failure === "read") store.read = async () => { throw new Error("Storage is unavailable"); };
         const project = await DemoProject.open("pricing", () => true, unusedProvider,
-            { createStore: name => name === "sttropez-demo-projects-v1" ? store : recovery });
+            { createStore: () => store });
         try {
             assert.match(project.message, failure === "read" ? /Storage is unavailable/ : /stored copy has been left untouched/);
             const doc = project.workspace.document(project.files[0]!.resource.documentId);
@@ -333,21 +332,21 @@ test("demo startup falls back only for unreadable storage and preserves the stor
             await project.save(() => {});
             assert.equal(store.row, original); assert.equal(store.writes, 0); assert.equal(project.dirty(), true);
         } finally { project.dispose(); await project.language.dispose(); }
-        assert.equal(store.closed, true); assert.equal(recovery.closed, true);
+        assert.equal(store.closed, true);
     });
 });
 
 test("demo construction rolls back acquired owners without retrying or replacing the original error", async t => {
-    for (const point of ["recovery-store", "file-view", "recovery-watch", "language", "cleanup"] as const) await t.test(point, async t => {
-        const store = new MemoryStore(), recovery = new MemoryStore();
+    for (const point of ["file-view", "language", "cleanup"] as const) await t.test(point, async t => {
+        const store = new MemoryStore();
         const original = new Error("Project construction failed"), cleanup = new Error("Store close failed");
-        let workspace: Workspace | undefined, views = 0, subscriptions = 0, recoveryAttempts = 0, watches = 0;
+        let workspace: Workspace | undefined, views = 0, subscriptions = 0, watches = 0;
         const createView = Workspace.prototype.createDocumentView;
         t.mock.method(Workspace.prototype, "createDocumentView", function (this: Workspace, ...args: Parameters<typeof createView>) {
             if (!workspace) {
                 const subscribe = this.subscribe;
                 t.mock.method(this, "subscribe", (...args: Parameters<typeof subscribe>) => {
-                    if ((point === "language" || point === "cleanup") && ++subscriptions === 2) throw original;
+                    if ((point === "language" || point === "cleanup") && ++subscriptions === 1) throw original;
                     return subscribe(...args);
                 });
             }
@@ -355,18 +354,16 @@ test("demo construction rolls back acquired owners without retrying or replacing
             if (point === "file-view" && ++views === 2) throw original;
             return createView.apply(this, args);
         });
-        recovery.watch = () => {
-            if (point === "recovery-watch") throw original;
-            watches++; return () => { watches--; };
+        store.watch = () => {
+            watches++;
+            return () => { watches--; };
         };
-        if (point === "cleanup") recovery.close = async () => { recovery.closed = true; recovery.closes++; throw cleanup; };
-        await assert.rejects(DemoProject.open("pricing", () => true, unusedProvider, { createStore: name => {
-            if (name === "sttropez-demo-projects-v1") return store;
-            recoveryAttempts++; if (point === "recovery-store") throw original;
-            return recovery;
-        } }), error => point === "cleanup" ? error instanceof AggregateError && error.errors[0] === original && error.errors.includes(cleanup) : error === original);
-        assert.equal(recoveryAttempts, 1); assert.equal(store.closes, 1);
-        assert.equal(recovery.closes, point === "recovery-store" ? 0 : 1); assert.equal(watches, 0);
+        if (point === "cleanup") store.close = async () => { store.closes++; throw cleanup; };
+        await assert.rejects(DemoProject.open("pricing", () => true, unusedProvider, { createStore: () => store }),
+            error => point === "cleanup" ? error instanceof AggregateError && error.errors[0] === original
+                && error.errors.includes(cleanup) : error === original);
+        assert.equal(store.closes, 1);
+        assert.equal(watches, 0);
         if (workspace) {
             const { documents, views, leases, subscriptions } = workspace.metrics();
             assert.deepEqual({ documents, views, leases, subscriptions },
@@ -377,10 +374,10 @@ test("demo construction rolls back acquired owners without retrying or replacing
 
 test("demo save releases the group when permission changes before capture or submission", async t => {
     for (const failure of ["capture", "submission"] as const) await t.test(failure, async () => {
-        const store = new MemoryStore(), recovery = new MemoryStore();
+        const store = new MemoryStore();
         const project = await DemoProject.open("pricing", () => true,
             async () => { throw new Error("This save fixture never starts a language provider."); },
-            { createStore: name => name === "sttropez-demo-projects-v1" ? store : recovery });
+            { createStore: () => store });
         try {
             const [first, second] = project.files;
             assert.ok(first && second);
@@ -405,7 +402,7 @@ test("demo save releases the group when permission changes before capture or sub
             const saved = store.row!.value as { files: Record<string, string> };
             assert.equal(saved.files[first.name], "// keep\n" + doc.text());
         } finally { project.dispose(); await project.language.dispose(); }
-        assert.equal(store.closed, true); assert.equal(recovery.closed, true);
+        assert.equal(store.closed, true);
         assert.equal(project.workspace.getSnapshot().resources.length, 0);
     });
 });

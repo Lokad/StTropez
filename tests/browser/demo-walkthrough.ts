@@ -184,7 +184,7 @@ export async function runDemoUnopenedNavigation(page: Page, url = "/") {
     await declaration.press("Alt+ArrowLeft"); await expect(main).toBeFocused();
     await page.locator("#save").click(); await expect(page.locator("#status")).toContainText("Saved in this browser");
     await page.reload(); await page.locator("#sample").selectOption("navigation");
-    await expect(page.locator("#files button")).toHaveText(["main.ts"]); await expect(page.locator("#recovery-offer")).toBeHidden();
+    await expect(page.locator("#files button")).toHaveText(["main.ts"]);
     await expect(page.locator("#language-status")).toHaveText("Language ready", { timeout: 30000 });
     await select(page, main, "export interface LabelOptions"); await main.press("ArrowRight"); await main.press("ArrowLeft"); await main.press("F2");
     const rename = page.getByRole("dialog", { name: "Rename symbol", exact: true });
@@ -203,7 +203,7 @@ export async function runDemoUnopenedNavigation(page: Page, url = "/") {
     await page.locator('#files [data-file="main.ts"]').click(); await expect(page.locator("#editor")).toContainText("export interface LabelOptions");
     await main.press("Control+y"); await page.locator("#save").click(); await expect(page.locator("#status")).toContainText("Saved in this browser");
     await page.reload(); await page.locator("#sample").selectOption("navigation");
-    await expect(page.locator("#files button")).toHaveText(["main.ts"]); await expect(page.locator("#recovery-offer")).toBeHidden();
+    await expect(page.locator("#files button")).toHaveText(["main.ts"]);
     await expect(page.locator("#language-status")).toHaveText("Language ready", { timeout: 30000 });
     await expect(page.locator("#editor")).toContainText("export interface DisplayOptions");
     await select(page, main, "const label = formatLabel"); await main.press("ArrowRight"); await main.press("ArrowLeft"); await main.press("F12");
@@ -629,7 +629,6 @@ export async function runDemoEditingRules(page: Page, url = "/") {
     await expect(generated).toBeFocused(); await expect(page.locator("#cursor")).toHaveText("Ln 2, Col 1");
     // Save in the same task as the edit. Reload must recover the uncommented revision.
     await replace("// // pending\n".repeat(4096));
-    await expect(page.locator("#recovery-status")).toHaveText("Recovery draft captured in this browser.");
     await source.press("Control+a");
     await source.evaluate(input => {
         input.dispatchEvent(new KeyboardEvent("keydown", { key: "/", ctrlKey: true, bubbles: true, cancelable: true }));
@@ -640,8 +639,6 @@ export async function runDemoEditingRules(page: Page, url = "/") {
     await expect(page.locator("#status")).toContainText("Saved in this browser");
     await expect(page.locator("#files")).not.toContainText("●");
     await page.reload(); await expect.poll(async () => (await source.inputValue()).startsWith("// pending")).toBe(true);
-    await expect(page.locator("#recovery-status")).not.toHaveText("Checking recovery…");
-    await expect(page.locator("#recovery-offer")).toBeHidden();
 }
 
 /** The labeled template provider shares the public completion/input/history paths. */
@@ -893,23 +890,9 @@ export async function runDemoWalkthrough(page: Page, url = "/") {
     await working.press("Control+s"); await expect(page.locator("#status")).toHaveText("Saved in this browser.");
     await expect(page.locator("#files")).not.toContainText("●"); await expect(page.locator(".st-comparison-controls output")).toHaveText("No changes");
     await page.locator('[data-panel="javascript"]').click();
-    await main.press("Control+Home"); await main.pressSequentially("// Recover this cart\n");
-    await expect(page.locator("#status")).toHaveText("Unsaved changes.");
-    await page.locator('[data-file="pricing.ts"]').click(); await pricing.press("Control+Home"); await pricing.pressSequentially("// Recover this helper\n");
-    await expect(page.locator("#recovery-status")).toHaveText("Recovery draft captured in this browser.", { timeout: 30000 });
     await page.reload();
-    // Module load does not await the example's asynchronous saved-project initialization.
     await expect(main).toBeVisible({ timeout: 30000 });
-    await expect(page.locator("#recovery-offer")).toBeVisible();
-    await expect(page.locator("#editor")).not.toContainText("// Recover this cart");
-    await page.getByRole("button", { name: "Restore draft", exact: true }).click(); await expect(page.locator("#editor")).toContainText("// Recover this cart");
-    await page.locator('[data-file="pricing.ts"]').click(); await expect(page.locator("#editor")).toContainText("// Recover this helper");
-    await pricing.press("Control+z"); await expect(page.locator("#files")).not.toContainText("●");
-    await expect(page.locator("#editor")).not.toContainText("// Recover this helper");
-    await pricing.press("Control+y"); await pricing.press("Control+s"); await expect(page.locator("#status")).toContainText("Saved in this browser");
-    await expect(page.locator("#recovery-status")).toHaveText("No local recovery draft.");
-    await page.reload(); await expect(page.locator("#editor")).toContainText("// Recover this cart");
-    await expect(page.locator("#editor")).toContainText("basketTotal(cart, 0.2)"); await expect(page.locator("#recovery-offer")).toBeHidden();
+    await expect(page.locator("#editor")).toContainText("basketTotal(cart, 0.2)");
     await expect(page.locator("#language-status")).toHaveText("Language ready", { timeout: 30000 });
     await expect(page.locator("#analysis-status")).toContainText("syntax & emit", { timeout: 30000 });
 
@@ -921,7 +904,7 @@ export async function runDemoWalkthrough(page: Page, url = "/") {
     await expect(page.locator("#editor .st-viewport-row").last()).toHaveText("cart.length");
 
     return Object.freeze({ provider: true, syntaxAndEmission: true, hover: true, signature: true, definition: true, crossFileRenameAndUndo: true,
-        quickFix: true, comparisonRevertUndo: true, projectSave: true, explicitRecoveryAndUndo: true, reload: true });
+        quickFix: true, comparisonRevertUndo: true, projectSave: true, reload: true });
 }
 
 /** Concurrent saves use the same real provider/editor/review composition as the walkthrough. */
@@ -954,12 +937,10 @@ export async function runDemoConflict(page: Page, url = "/") {
         expect(await peerMain.evaluate(node => (node as HTMLTextAreaElement).selectionStart)).toBe(cleanSelection);
         await peerMain.press("Control+Home");
         await peer.keyboard.insertText("// Peer local work\n");
-        await expect(peer.locator("#recovery-status")).toContainText("captured");
         await peerMain.press("Control+s");
         await expect(peer.locator("#save-conflict")).toBeVisible();
         await peerMain.press("Control+z");
         await expect(peer.locator("#files")).not.toContainText("●");
-        await expect(peer.locator("#recovery-status")).toHaveText("No local recovery draft.");
         await expect(peer.locator("#save-conflict")).toBeVisible();
         await peerMain.press("Control+y");
         await peer.locator('[data-file="pricing.ts"]').click(); await peer.getByRole("textbox", { name: "pricing.ts", exact: true }).press("Control+Home");
@@ -983,14 +964,7 @@ export async function runDemoConflict(page: Page, url = "/") {
         await review.click(); await expect(save).toBeEnabled();
         await main.press("Control+End");
         await page.keyboard.insertText("\n// Still working locally");
-        // Hold the choice while the recovery notice settles and the narrow footer wraps.
-        const saveBox = (await save.boundingBox())!;
-        await peer.mouse.move(saveBox.x + saveBox.width / 2, saveBox.y + saveBox.height / 2);
-        await peer.mouse.down();
-        // Both pages are dirty. The footer can acknowledge this page's checkpoint or offer the other page's draft.
-        const recovery = peer.locator("#recovery-status");
-        await expect(recovery).toHaveText(/^(Recovery draft captured in this browser\.|A recovery draft is available\.)$/);
-        await peer.mouse.up();
+        await save.click();
         await expect(peer.locator("#status")).toContainText("Saved in this browser"); await expect(peer.locator("#files")).not.toContainText("●");
         const original = await main.inputValue();
         await expect(page.locator("#status")).toContainText("Another page saved this sample");
