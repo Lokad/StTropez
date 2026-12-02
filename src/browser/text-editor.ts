@@ -54,9 +54,9 @@ import type { CharacterWarningConfiguration, CharacterWarningOptions } from "../
 import { mountCharacterWarnings } from "./character-warnings.ts";
 import type { CharacterWarningHighlights } from "./character-warnings.ts";
 import { builtinKeyPriority, createCommandRegistry, isModifierKey, type EditorCommand, type EditorCommands, type EditorKeymap } from "./command-registry.ts";
-import { defaultEditorShortcuts, editCommand, editorCommandLabels, editorKeyCommand, movementDirections } from "./editor-commands.ts";
+import { defaultEditorShortcuts, editCommand, editorCommandLabels, movementDirections } from "./editor-commands.ts";
 import { classifyEditingKey, isDeletionCommand, nativeDeletion } from "./editing-keys.ts";
-import type { DeletionCommand, KeyBinding, ViewCommand } from "./editing-keys.ts";
+import type { DeletionCommand, ViewCommand } from "./editing-keys.ts";
 import { createEdgeAutoscroll, edgeVelocity } from "./edge-autoscroll.ts";
 function typingRun(text: string): "word" | "space" | "mixed" {
     if (!text || /[\r\n\t]/.test(text)) return "mixed";
@@ -904,6 +904,9 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     }
     function languageCommand(command: EditingCommand | Readonly<{ character: string }>): boolean {
         if (disposed || composing || input.disabled || input.readOnly || !hasCommentSyntax(command)) return false;
+        hostInsertion?.cancel();
+        view.folding.revealSelection(currentFolding());
+        preferred = undefined;
         syncSelection();
         const capture = commandCapture(true), overtyped: number[] = [];
         const folds = typeof command === "string" && command !== "newline" && command !== "block-comment"
@@ -939,6 +942,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     }
     function runCommand(command: TextEditorCommand): boolean {
         if (disposed || composing || input.disabled || !live()) return false;
+        hostInsertion?.cancel();
         const direction = movementDirections.get(command);
         if (direction) {
             const extend = command.startsWith("select-");
@@ -1156,37 +1160,32 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     listen(input, "blur", () => { publishState(); syncSelection(); group = undefined; registry.reset(); scheduleCaret();
         // Clear the Escape prefix after the browser completes focus traversal.
         if (escapeSelection) queueMicrotask(() => { if (!disposed) escapeState(false); }); });
-    function keydown(event: KeyboardEvent, captured?: KeyBinding): void {
+    function keydown(event: KeyboardEvent): void {
         const repeatedEscape = event.key === "Escape" && event.repeat;
         if (escapeSelection && event.key !== "Tab" && event.key !== "Shift" && !repeatedEscape) escapeState(false);
         if (event.defaultPrevented || composing || event.isComposing || event.keyCode === 229) return;
         if (isModifierKey(event.key)) return;
-        if (escapeSelection && event.key === "Tab" && !captured) return;
+        if (escapeSelection && event.key === "Tab") return;
         if (hostInsertion && event.key === "Escape") { hostInsertion.cancel(); event.preventDefault(); return; }
-        if (!captured && registry.handleEditor(event, id => {
-            const binding = editorKeyCommand(id);
-            if (!binding) return registry.commands.run(id);
-            keydown(event, binding);
-            return event.defaultPrevented;
+        if (registry.handleEditor(event, id => {
+            const history = id === "undo" || id === "redo";
+            if (input.readOnly && event.key !== "Tab" && (history || editCommand(id) || isDeletionCommand(id))) {
+                refuseEdit(event);
+                return true;
+            }
+            return registry.commands.run(id) || history;
         })) return;
-        const binding = captured ?? classifyEditingKey(event, apple, pairKey);
+        const binding = classifyEditingKey(event, apple, pairKey);
         if (binding === "prevent-native") { event.preventDefault(); return; }
-        const action = typeof binding === "object" ? binding : undefined;
-        const command = action?.command;
-        // Editing and navigation supersede a host insertion. Ordinary typing reaches beforeInput.
-        if (action) hostInsertion?.cancel();
         if (input.readOnly && event.key !== "Tab") {
             // A read-only textarea suppresses beforeinput for ordinary printable keys.
             const printable = ((!event.ctrlKey && !event.metaKey && !event.altKey) || event.getModifierState("AltGraph"))
                 && [...event.key].length === 1;
-            if (printable || action?.edit) { refuseEdit(event); return; }
+            if (printable) { refuseEdit(event); return; }
         }
-        if (command?.kind === "command" && command.command === "go-to-line" && !options.requestLine) return;
-        if (command?.kind === "command") { if (runCommand(command.command)) event.preventDefault(); return; }
         view.folding.revealSelection(currentFolding());
-        if (command || binding === "escape") group = undefined;
-        if (command?.kind === "history") { event.preventDefault(); history(command.direction); return; }
         if (binding === "escape") {
+            group = undefined;
             preferred = undefined;
             const state = currentView();
             if (state.selectionSet.ranges.length > 1) { event.preventDefault(); selectRange(state.selection); refresh(); }
@@ -1195,7 +1194,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         }
         escapeState(false); syncSelection();
         preferred = undefined;
-        if (command?.kind === "language" && languageCommand(command.command)) event.preventDefault();
+        if (binding === "pair" && languageCommand({ character: event.key })) event.preventDefault();
     }
     listen(input, "keydown", event => {
         const started = win.performance.now(); keydownEvents++;

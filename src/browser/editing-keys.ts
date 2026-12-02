@@ -1,5 +1,3 @@
-import type { EditingCommand } from "../core/language-edits.ts";
-
 export type KeyStroke = Readonly<Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">>;
 type Boundary = "line-start" | "line-end" | "document-start" | "document-end";
 export type CaretDirection = "left" | "right" | "up" | "down" | "page-up" | "page-down";
@@ -22,17 +20,8 @@ export function isDeletionCommand(id: string): id is DeletionCommand {
 export function nativeDeletion(type: string): DeletionCommand | undefined {
     return deletionByInput.get(type);
 }
-type KeyCommand = Readonly<{ kind: "history"; direction: "undo" | "redo" }>
-    | Readonly<{ kind: "command"; command: ViewCommand | DeletionCommand }>
-    | Readonly<{ kind: "language"; command: EditingCommand | Readonly<{ character: string }> }>;
-export type KeyBinding = Readonly<{ command: KeyCommand; edit: boolean }>;
-type EditingKey = KeyBinding | "escape" | "prevent-native" | undefined;
+type EditingKey = "pair" | "escape" | "prevent-native" | undefined;
 const arrowAndPageKeys = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "PageUp", "PageDown"]);
-const bind = (command: KeyCommand, edit = false): KeyBinding => ({ command, edit });
-
-export const historyKey = (direction: "undo" | "redo"): KeyBinding => bind({ kind: "history", direction }, true);
-export const commandKey = (command: ViewCommand | DeletionCommand): KeyBinding => bind({ kind: "command", command }, isDeletionCommand(command));
-
 export function classifyEditingKey(event: KeyStroke, apple: boolean, paired: (key: string) => boolean): EditingKey {
     const command = (event.ctrlKey || event.metaKey) && !event.altKey;
     if (event.key === "Escape") return "escape";
@@ -42,7 +31,7 @@ export function classifyEditingKey(event: KeyStroke, apple: boolean, paired: (ke
     if (!command && !event.altKey) {
         if (event.key === "Delete" && event.shiftKey) return; // Let the browser dispatch Cut.
         if (arrowAndPageKeys.has(event.key) || ["Enter", "Backspace", "Delete"].includes(event.key)) return "prevent-native";
-        if (paired(event.key)) return bind({ kind: "language", command: { character: event.key } }, true);
+        if (paired(event.key)) return "pair";
     }
     if (command && (arrowAndPageKeys.has(event.key) || event.key === "Home" || event.key === "End")) return "prevent-native";
     return;

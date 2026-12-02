@@ -1,5 +1,5 @@
 import type { EditingCommand } from "../core/language-edits.ts";
-import { commandKey, historyKey, type CaretDirection, type KeyBinding, type ViewCommand, type DeletionCommand } from "./editing-keys.ts";
+import type { CaretDirection } from "./editing-keys.ts";
 import type { TextEditorCommand } from "./text-editor.ts";
 
 type Shortcut = readonly [keys: string, command: TextEditorCommand];
@@ -107,8 +107,3 @@ export const defaultEditorShortcuts = Object.freeze({
     apple: Object.freeze(appleShortcuts),
 });
 export function editCommand(id: string): id is EditingCommand { return Object.hasOwn(edits, id); }
-export function editorKeyCommand(id: string): KeyBinding | undefined {
-    if (id === "undo" || id === "redo") return historyKey(id);
-    if (editCommand(id)) return { command: { kind: "language", command: id }, edit: true };
-    if (labels.has(id as TextEditorCommand)) return commandKey(id as ViewCommand | DeletionCommand);
-}
