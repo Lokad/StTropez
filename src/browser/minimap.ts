@@ -113,7 +113,6 @@ export function mountMinimap(root: HTMLElement, scroll: (top: number) => void, d
     let view: Overview | undefined, previous: readonly unknown[] | undefined, thumbnail: ReturnType<typeof paintThumbnail>;
     let maximum = 0, travel = 0, markerTop = 0, markerHeight = 0, paneHeight = 0, scrollTop = 0;
     let drag: { id: number; pointer: number; scrollFraction: number } | undefined;
-    let previewLabel: (line: number | null) => string;
     let previewRow = -1, pointerY: number | undefined;
     const hidePreview = () => {
         pointerY = undefined; previewRow = -1;
@@ -132,7 +131,7 @@ export function mountMinimap(root: HTMLElement, scroll: (top: number) => void, d
         previewRow = row;
         const line = excerpt(view, row);
         const title = owner.createElement("strong");
-        title.textContent = previewLabel(line ? line.line + 1 : null);
+        title.textContent = line ? "Line " + (line.line + 1).toLocaleString() : "Alignment gap";
         const lines: HTMLElement[] = [title];
         for (let i = Math.max(0, row - 1); i <= Math.min(view.index.visibleLineCount - 1, row + 1); i++) {
             const code = owner.createElement("span"); code.textContent = (i === row ? line : excerpt(view, i))?.text || " ";
@@ -174,12 +173,7 @@ export function mountMinimap(root: HTMLElement, scroll: (top: number) => void, d
     return {
         colorsChanged: (color: string) => thumbnail?.colorsChanged(color) ?? false,
         paint(document: DocumentSnapshot, index: Overview["index"], width: number, height: number, top: number, extent: number,
-            lineHeight: number, padding: number, color: string, tabSize: number, pixelRatio: number, epoch: number,
-            label: (line: number | null) => string) {
-            if (label !== previewLabel) {
-                previewLabel = label;
-                previewRow = -1;
-            }
+            lineHeight: number, padding: number, color: string, tabSize: number, pixelRatio: number, epoch: number) {
             const mapHeight = Math.min(height, Math.max(1, Math.ceil(extent * rowPitch / lineHeight)));
             const key = [document.buffer, index, width, mapHeight, extent, lineHeight, color, tabSize, pixelRatio, epoch, document.revision];
             if (!previous || key.some((value, i) => value !== previous![i])) {

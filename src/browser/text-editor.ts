@@ -5,7 +5,6 @@ import { attachFolding, type FoldDiscovery, type FoldingController } from "./fol
 import { discoverIndentationFolds, type IndentationFoldingOptions } from "../core/fold-discovery.ts";
 import type { NavigationDestination } from "./navigation-controller.ts";
 import { viewUnavailable, completed, done, refused, stale, type Outcome } from "../core/outcome.ts";
-import { resolveControlStrings, type ControlStrings, type ResolvedControlStrings } from "./control-strings.ts";
 import { listenUntil, onAbort } from "./listen.ts";
 import { throwError, throwDisposed, clamp, invalidType, invalidRange, isNonNegativeInteger, isPositiveInteger } from "../core/bounds.ts";
 import { mountInputCaret } from "./input-caret.ts";
@@ -139,8 +138,6 @@ export interface EditorRevealOptions {
 }
 /** Choose initial settings, read-only mode and Go to Line prompt at mount. */
 export interface TextEditorOptions<State extends TokenizerState = TokenizerState> {
-    /** Supply translated control labels and formatters. */
-    readonly strings?: ControlStrings;
     /** Label for this mount in the browser’s accessibility tree. */
     readonly ariaLabel?: string;
     /** Prevent edits from this pane while keeping navigation and copying available. */
@@ -161,8 +158,6 @@ type PasteOwner = { handler: EditorPasteHandler; pending?: CapturedInsertion };
 export interface TextEditor extends Observable<TextEditorSnapshot> {
     /** Root element owned by this mount. */
     readonly element: HTMLDivElement;
-    /** Supply translated control labels and formatters. */
-    readonly strings: ResolvedControlStrings;
     /** Workspace that owns this editor’s document. */
     readonly workspace: Workspace;
     /** Aborts when the captured operation or its owner expires. */
@@ -240,7 +235,6 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         if (value !== "local" && value !== "preserve") invalidType("paste line-ending policy");
         return value;
     };
-    const strings = resolveControlStrings(options.strings);
     let language: ResolvedEditorLanguage = resolveLanguageConfiguration(initial?.language);
     let tokenizer: (() => void) | undefined;
     let folding: FoldingController | undefined;
@@ -358,7 +352,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         () => !disposed && !composing && !input.disabled && live() && (!comparison || comparison.epoch() !== undefined), () => {
             const version = revision, selection = currentSelections(), epoch = comparison?.epoch();
             return () => version === revision && selection === currentSelections() && epoch === comparison?.epoch();
-        }, () => editor, comparison?.commands, (id, fallback) => strings.commandLabel?.(id, fallback) ?? strings.text(fallback));
+        }, () => editor, comparison?.commands);
     listen(win, "keyup", registry.releaseKey, { capture: true });
     listen(win, "blur", () => registry.releaseKey());
     for (const [id, label] of editorCommandLabels) {
@@ -1560,7 +1554,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         return cachedSettings = Object.freeze({ ...presentation, language, pasteLineEndings, bracketMatching: bracketOptions,
             characterWarnings: warningOptions?.configuration ?? false });
     };
-    const editor: TextEditor = Object.freeze<TextEditor>({ element: root, strings, workspace, signal: listeners.signal, view, viewport, decorations: viewport.decorations, focus, activity, bracketMatching: brackets.handle, characterWarnings: warnings.handle,
+    const editor: TextEditor = Object.freeze<TextEditor>({ element: root, workspace, signal: listeners.signal, view, viewport, decorations: viewport.decorations, focus, activity, bracketMatching: brackets.handle, characterWarnings: warnings.handle,
         ...editorState.observable,
         get folding() { return folding; },
         captureInsertion: (kind = "paste") => {

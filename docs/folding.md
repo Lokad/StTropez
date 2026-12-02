@@ -23,23 +23,7 @@ export const outline: LanguageConfiguration = {
 Omit the group for all folds. Bind controls to the controller’s `getSnapshot()` and `subscribe()`.
 Call `refresh()` when external discovery data changes.
 
-Customize gutter buttons and summaries with `settings.foldLabels`.
-
-```ts
-import type { FoldLabels } from "sttropez/browser";
-
-export const frenchFolds: FoldLabels = {
-    action: fold => fold.group === "imports" ? (fold.collapsed ? "Ouvrir les imports" : "Replier les imports") : undefined,
-    summary: (fold, changed) => {
-        const count = fold.lineTo - fold.lineFrom - 1;
-        return `… ${count} ${count === 1 ? "ligne masquée" : "lignes masquées"}${changed ? " · avec modifications" : ""}`;
-    },
-};
-```
-
-`[lineFrom, lineTo)` is zero-based. Hidden gutter numbers run from `lineFrom + 2` through `lineTo`. Return
-text or `undefined` for the default. `foldLabels: {}` resets both. Comparison settings apply to both panes
-unless overridden on one editor.
+`[lineFrom, lineTo)` is zero-based. Hidden gutter numbers run from `lineFrom + 2` through `lineTo`.
 
 Capture document, view and fold version before asynchronous discovery. Publish a complete outline with
 stable IDs. Omit `collapsed` to retain user choices.

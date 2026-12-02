@@ -1,5 +1,9 @@
 import type { NavigationDestination } from "./navigation-controller.ts";
 
+export function formatLocation(file: string, line: number, column: number): string {
+    return `${file} · ${line}:${column}`;
+}
+
 /** Read at most 112 UTF-16 units from the captured target line, keeping the start of the match visible. */
 export function locationExcerpt(location: NavigationDestination) {
     const buffer = location.document.buffer;

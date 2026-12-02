@@ -147,7 +147,6 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`CompletionControllerOptions`](../src/browser/completion-controller.ts) | interface |  |
 | [`CompletionSnapshot`](../src/browser/completion-controller.ts) | interface |  |
 | [`CompletionSnippet`](../src/browser/completion-controller.ts) | interface |  |
-| [`ControlStrings`](../src/browser/control-strings.ts) | interface |  |
 | [`createNavigationHistory`](../src/browser/navigation-history.ts) | function | Keep successful jumps and map the saved positions through document changes. |
 | [`DecorationLayer`](../src/browser/decoration-layers.ts) | interface |  |
 | [`DecorationLayerOptions`](../src/browser/decoration-layers.ts) | interface |  |
@@ -194,7 +193,6 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`FoldDiscoveryResult`](../src/browser/folding-controller.ts) | type |  |
 | [`FoldingController`](../src/browser/folding-controller.ts) | interface |  |
 | [`FoldingStatus`](../src/browser/folding-controller.ts) | interface |  |
-| [`FoldLabels`](../src/browser/viewport.ts) | interface |  |
 | [`HoverController`](../src/browser/hover-controller.ts) | interface |  |
 | [`HoverControllerOptions`](../src/browser/hover-controller.ts) | interface |  |
 | [`HoverDiagnostics`](../src/browser/hover-controller.ts) | type | Hosts with project-wide analysis can supply the diagnostics they actually paint. |
@@ -244,7 +242,6 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`RenamePreview`](../src/browser/rename-controller.ts) | interface |  |
 | [`RenameSnapshot`](../src/browser/rename-controller.ts) | interface |  |
 | [`RenderedRowBounds`](../src/browser/viewport.ts) | interface |  |
-| [`ResolvedControlStrings`](../src/browser/control-strings.ts) | interface |  |
 | [`ResolvedEditorLanguage`](../src/browser/text-editor.ts) | interface |  |
 | [`ResolvedEditorSettings`](../src/browser/text-editor.ts) | interface |  |
 | [`RevealAlignment`](../src/browser/viewport.ts) | type |  |

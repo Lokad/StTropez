@@ -25,7 +25,7 @@ Find starts with a single-line selection or the word at the caret. A multiline s
 Paste multiline text or use Ctrl/Cmd+Enter to insert a line break. In Replace, Tab moves from the query to
 the replacement. Ctrl/Cmd+F returns to the query and keeps both fields open.
 
-Customize `strings.findStatus`, `strings.text` and `targetLabel`. For a floating bar, use `placement: "overlay"` and set `position: relative` on a common ancestor of the bar and panes. The bar reserves room above the text so the current match stays visible. Supply the compiled `entries.regexWorker` from the matching package to enable regex.
+Use `targetLabel` to name the document being searched. For a floating bar, use `placement: "overlay"` and set `position: relative` on a common ancestor of the bar and panes. The bar reserves room above the text so the current match stays visible. Supply the compiled `entries.regexWorker` from the matching package to enable regex.
 
 ## Contract
 

@@ -1,5 +1,6 @@
+import { resultPosition } from "./find-status.ts";
 import { asError } from "../protocol/wire.ts";
-import { locationExcerpt } from "./location-excerpt.ts";
+import { formatLocation, locationExcerpt } from "./location-excerpt.ts";
 import { showControlNotice } from "./control-notice.ts";
 import { mountAnchoredOverlay } from "./anchored-overlay.ts";
 import { builtinKeyPriority } from "./command-registry.ts";
@@ -14,11 +15,10 @@ import type { TextEditor } from "./text-editor.ts";
 
 export function mountLocationChooser(editor: TextEditor, navigation: NavigationController, options: NavigationControllerOptions,
     refusal: (kind: NavigationKind) => ReturnType<typeof refused<"unsupported" | "disconnected">> | undefined) {
-    const { strings } = editor;
-    const notice = (error: unknown) => showControlNotice(editor, strings.text(asError(error).message));
+    const notice = (error: unknown) => showControlNotice(editor, asError(error).message);
     const doc = editor.element.ownerDocument;
     const panel = editorElement(doc, "section", "navigation");
-    panel.setAttribute("aria-label", strings.text("Symbol locations"));
+    panel.setAttribute("aria-label", "Symbol locations");
     const status = editorElement(doc, "div", "navigation-count");
     panel.append(status);
     const rows = choiceRows(panel, 50, "navigation-choices");
@@ -51,7 +51,7 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
                     if (pane.reveal(point, { select: true, focus: true, align: "center-if-outside" }).status === "done") return true;
                 }
                 const reporter = editor.signal.aborted && pane?.workspace === editor.workspace ? pane : editor;
-                showControlNotice(reporter, strings.text("The destination pane is unavailable."));
+                showControlNotice(reporter, "The destination pane is unavailable.");
                 return false;
             };
             let pending = false;
@@ -69,7 +69,7 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
     }
     function render(search: Search) {
         const result = search.result!;
-        status.textContent = strings.resultPosition(search.index + 1, result.count);
+        status.textContent = resultPosition(search.index + 1, result.count);
         rows.set(result.count, search.index, (index, button) => {
             const target = result.locationAt(index)!;
             const excerpt = locationExcerpt(target);
@@ -77,7 +77,7 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
             const title = editor.workspace.document(documentId).title;
             const file = title && title !== uri ? title :
                 uri.split(/[?#]/, 1)[0]!.split(/[/:]/).filter(Boolean).at(-1) ?? uri;
-            button.textContent = strings.location(file, excerpt.line, excerpt.column);
+            button.textContent = formatLocation(file, excerpt.line, excerpt.column);
             button.dataset.location = String(index);
             const code = doc.createElement("code"), mark = doc.createElement("mark");
             mark.textContent = excerpt.match;
@@ -107,7 +107,7 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
         if (pointed === undefined) editor.viewport.revealOffset(offset, {
             affinity: selection.headAffinity ?? "after", vertical: "center-if-outside", horizontal: "nearest",
         });
-        status.textContent = strings.text(kind === "definition" ? "Finding definition…" : "Finding references…");
+        status.textContent = kind === "definition" ? "Finding definition…" : "Finding references…";
         overlay.show({ revision, offset });
         const outcome = await navigation.request({ kind, offset, includeDeclaration });
         if (active === search) {

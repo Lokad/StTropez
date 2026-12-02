@@ -1,7 +1,6 @@
 import { throwError } from "../core/bounds.ts";
 import { viewUnavailable, completed, stale, type Outcome } from "../core/outcome.ts";
 import type { TokenizerState } from "./line-tokenizer.ts";
-import { resolveControlStrings, type ControlStrings } from "./control-strings.ts";
 import { onAbort } from "./listen.ts";
 import { editorElement, requireEmptyMount } from "./editor-element.ts";
 import { Store } from "../core/observable.ts";
@@ -32,8 +31,6 @@ export interface TextComparisonOptions<State extends TokenizerState = TokenizerS
     readonly ariaLabel?: string;
     /** Show the built-in comparison controls. */
     readonly controls?: boolean;
-    /** Supply translated control labels and formatters. */
-    readonly strings?: ControlStrings;
     /** Synchronize scrolling of the working and baseline panes. */
     readonly scrollLinked?: boolean;
     /** Align unchanged lines by padding the shorter side of each change. */
@@ -135,7 +132,6 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
     const view = typeof source === "string" ? undefined : source;
     const documentId = typeof source === "string" ? source : source.documentId;
     requireEmptyMount(host);
-    const strings = resolveControlStrings(options.strings);
     const owner = host.ownerDocument, win = owner.defaultView;
     if (!win) throwError("Comparison requires an attached browser document.");
     let display: TextResourceHandle | undefined;
@@ -195,7 +191,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
         const range = firstHunkInLines(side, line.line)?.[side];
         return range && range.from < range.to ? `st-comparison-line-${side}` : undefined;
     };
-    const paneOptions = { strings, ...(options.settings ? { settings: options.settings } : {}), ...(options.requestLine ? { requestLine: options.requestLine } : {}) };
+    const paneOptions = { ...(options.settings ? { settings: options.settings } : {}), ...(options.requestLine ? { requestLine: options.requestLine } : {}) };
     const sharedCommands = new Map<string, EditorCommand>();
     let mounted = false;
     const presentation = (side: "baseline" | "working") => ({
@@ -211,7 +207,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
     let workingMount: ReturnType<typeof mountEditor>;
     try {
         workingMount = mountEditor(workingPane.content, workspace, controller.view, {
-            ...paneOptions, ariaLabel: strings.text("Comparison working source"),
+            ...paneOptions, ariaLabel: "Comparison working source",
         }, presentation("working"));
     }
     catch (error) { root.remove(); host.removeAttribute("data-st-mounted"); controller.dispose(); throw error; }
@@ -293,7 +289,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
                 visibility: "internal",
             });
             const mounted = mountEditor(referencePane.content, workspace, referenceId ?? display!.documentId, {
-                ariaLabel: strings.text("Comparison baseline source"), readOnly: true, ...paneOptions,
+                ariaLabel: "Comparison baseline source", readOnly: true, ...paneOptions,
             }, presentation("baseline"));
             commandScopes[1] = mounted.commandScope;
             const editor = mounted.editor;
@@ -426,7 +422,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
         for (const [id, label, key, direction] of [
             ["comparison.next-change", "Next change", "F7", 1],
             ["comparison.previous-change", "Previous change", "Shift+F7", -1],
-        ] as const) commands.register({ id, label, owner: "editor", category: strings.text("Comparison"),
+        ] as const) commands.register({ id, label, owner: "editor", category: "Comparison",
             enabled: () => stateStore.get().canNavigate, run: (_, pane) => navigateFrom(pane, direction) }, { keys: [key], priority: builtinKeyPriority.editor, repeat: true });
         const review: TextComparison = Object.freeze({ element: root, controller, commands, panes: editors, activePane, ...stateStore.observable, revertSelectedHunk, hunkAt, setScrollLinked, setRowsAligned,
             captureView() {
@@ -461,7 +457,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
                     scrollLinked: linked, pendingScroll: pending, rowsAligned: rows.enabled, alignment: rows, disposed });
             }, dispose });
         if (options.controls !== false) {
-            stopControls = mountComparisonControls(review, referencePane.section, workingPane.section, strings);
+            stopControls = mountComparisonControls(review, referencePane.section, workingPane.section);
         }
         schedule();
         return review;

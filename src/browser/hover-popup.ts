@@ -32,7 +32,7 @@ export function mountHoverPopup(editor: TextEditor, hover: HoverController, opti
     popup.setAttribute("role", "tooltip");
     const content = mountDocumentation(popup, options);
     const hint = doc.createElement("small");
-    hint.textContent = editor.strings.text("Esc to close");
+    hint.textContent = "Esc to close";
     const actions = doc.createElement("footer");
     popup.append(actions, hint);
     const events = new AbortController();

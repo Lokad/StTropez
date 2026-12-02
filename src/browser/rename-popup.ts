@@ -59,18 +59,18 @@ export function mountRenamePopup(editor: TextEditor, owner: LspDocumentOwner, re
     const doc = element.ownerDocument;
     const win = doc.defaultView!;
     const listen = listenUntil(signal);
-    const { panel, text, node, button, status, pages, list, showEdits } =
+    const { panel, node, button, status, pages, list, showEdits } =
         reviewPanel(editor, signal, "st-rename", "Rename symbol");
     panel.setAttribute("role", "dialog");
     const label = node("label");
     const name = node("input");
     panel.onfocus = () => name.focus({ preventScroll: true });
     name.maxLength = nameLimit;
-    label.append(text("New name"), name);
-    status.setAttribute("aria-label", text("Rename status"));
+    label.append("New name", name);
+    status.setAttribute("aria-label", "Rename status");
     const controls = node("div");
     list.tabIndex = 0;
-    list.setAttribute("aria-label", text("Rename edits"));
+    list.setAttribute("aria-label", "Rename edits");
     panel.append(label, status, controls, pages, list);
     panel.hidden = true;
     let source: Source | undefined;
@@ -122,8 +122,8 @@ export function mountRenamePopup(editor: TextEditor, owner: LspDocumentOwner, re
             apply = button(controls, "Apply rename", () => accept(result), apply);
             editCount = showEdits(result);
         }
-        status.textContent = result?.canApply ? editor.strings.reviewChanges(editCount)
-            : text(checking ? "Checking rename target…" : state.message || hint);
+        status.textContent = result?.canApply ? `Review ${editCount} ${editCount === 1 ? "change" : "changes"}.`
+            : checking ? "Checking rename target…" : state.message || hint;
         apply.disabled = !result?.canApply;
     }
     function submit(mode: "preview" | "apply") {
@@ -159,11 +159,11 @@ export function mountRenamePopup(editor: TextEditor, owner: LspDocumentOwner, re
                 if (source !== target || !target.isCurrent()) return;
                 if (options.onNotice) {
                     close(true);
-                    options.onNotice(text(message));
+                    options.onNotice(message);
                 } else {
                     checking = false;
                     name.readOnly = true;
-                    status.textContent = text(message);
+                    status.textContent = message;
                     preview.disabled = true;
                 }
             };

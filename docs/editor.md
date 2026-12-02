@@ -215,7 +215,7 @@ export function undoMenuItem(editor: TextEditor) {
 ```
 
 `commands.register(command, { keys, priority })` returns a function that removes the command and its shortcuts.
-Translate with `strings.commandLabel(id, fallback)`. For a host chord, choose a free sequence such as `editor.keymap.bind("Mod+k Mod+y", id)`.
+For a host chord, choose a free sequence such as `editor.keymap.bind("Mod+k Mod+y", id)`.
 `keymap.unbind(keys)` clears those keys. Join modifiers with `+` and separate chord strokes with a space.
 Use a character, a named editing or function key, or `Code:` followed by a physical key code.
 

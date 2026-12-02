@@ -16,7 +16,7 @@ const hex = (color: LspColor) => "#" + channels
 /** Review formats against the swatch that opened the picker, even when the caret is elsewhere. */
 export function mountColorPicker(editor: TextEditor, colors: DocumentColorController, capture: () => Capture | undefined,
     signal: AbortSignal) {
-    const { panel, status: message, list, pages, showEdits, node, button, text } =
+    const { panel, status: message, list, pages, showEdits, node, button } =
         reviewPanel(editor, signal, "st-color-picker", "Color picker");
     panel.setAttribute("role", "dialog");
     const fields = node("div");
@@ -31,7 +31,7 @@ export function mountColorPicker(editor: TextEditor, colors: DocumentColorContro
     const format = node("select");
     for (const [label, field] of [["Color", rgb], ["Opacity (%)", alpha], ["Format", format]] as const) {
         const wrap = node("label");
-        wrap.append(text(label), field);
+        wrap.append(label, field);
         fields.append(wrap);
     }
     const footer = node("footer");
@@ -90,10 +90,10 @@ export function mountColorPicker(editor: TextEditor, colors: DocumentColorContro
         }, apply);
         apply.disabled = !selection?.canApply;
         showEdits(selection);
-        message.textContent = text(status === "failed" ? detail
+        message.textContent = status === "failed" ? detail
             : status === "discovering" || status === "previewing" ? "Getting color formats…"
             : status === "presentations" && !format.length ? "No formats for this color."
-            : selection && !selection.canApply ? "This file is read-only." : "");
+            : selection && !selection.canApply ? "This file is read-only." : "";
         if (status === "expired" || status === "idle" || status === "applied") {
             closeLater(source);
         }
@@ -155,7 +155,7 @@ export function mountColorPicker(editor: TextEditor, colors: DocumentColorContro
         win.clearTimeout(timer);
         colors.dismissPreview();
         if (alpha.validity.valid) timer = win.setTimeout(update, 120);
-        else message.textContent = text("Enter an opacity between 0 and 100.");
+        else message.textContent = "Enter an opacity between 0 and 100.";
     });
     listen(fields, "change", event => {
         if (event.target === format) review();

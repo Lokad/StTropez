@@ -1,7 +1,6 @@
 import { Workspace } from "sttropez";
 import { attachEditorLanguage, BrowserLspWorkspace, mountFindBar, mountTextComparison,
     mountTextEditor, openWebSocketTransport } from "sttropez/browser";
-import type { ControlStrings } from "sttropez/browser";
 import "sttropez/editor.css";
 
 const workspace = new Workspace();
@@ -13,12 +12,7 @@ const file = workspace.createTextResource({
     uri: "file:///colors.ts",
     languageId: "typescript",
 });
-const strings: ControlStrings = location.search === "?locale=fr" ? {
-    text: label => label === "New name" ? "Nouveau nom" : label,
-    reviewChanges: count => String(count) + (count === 1 ? " modification" : " modifications"),
-    findStatus: state => String(state.count) + " résultats",
-} : {};
-export const editor = mountTextEditor(document.querySelector("main")!, workspace, file.documentId, { strings });
+export const editor = mountTextEditor(document.querySelector("main")!, workspace, file.documentId);
 editor.configure<boolean>({ language: { tokenizer: {
     initialState: () => false,
     tokenize(line, insideComment) {
@@ -27,7 +21,7 @@ editor.configure<boolean>({ language: { tokenizer: {
             ? [{ from: line.from, to: line.to, className: "fixture-comment" }] : [] };
     },
 } } });
-const find = mountFindBar(document.querySelector("#find")!, { strings });
+const find = mountFindBar(document.querySelector("#find")!);
 find.attach(editor);
 const provider = new BrowserLspWorkspace(workspace, {
     connect: signal => openWebSocketTransport(new URL("/lsp-fixture", location.href.replace(/^http/, "ws")).href, { signal }),

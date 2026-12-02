@@ -17,14 +17,14 @@ export function mountSignaturePopup(editor: TextEditor, source: Observable<Signa
     label.append(before, parameter, after);
     popup.append(label);
     popup.setAttribute("role", "tooltip");
-    popup.setAttribute("aria-label", editor.strings.text("Signature help"));
-    parameter.setAttribute("aria-label", editor.strings.text("Active signature parameter"));
+    popup.setAttribute("aria-label", "Signature help");
+    parameter.setAttribute("aria-label", "Active signature parameter");
     popup.onpointerdown = event => event.preventDefault();
     const documentation = mountDocumentation(popup, options);
     const detail = mountDocumentation(popup, options);
     const controls = owner.createElement("div");
     popup.append(controls);
-    const missing = [{ kind: "plaintext", value: editor.strings.text("No declared parameter for this argument in this overload.") }] as const;
+    const missing = [{ kind: "plaintext", value: "No declared parameter for this argument in this overload." }] as const;
     const overlay = mountAnchoredOverlay(editor, popup, { prefer: "above" });
     const stop = source.subscribe(() => {
         const state = source.getSnapshot();

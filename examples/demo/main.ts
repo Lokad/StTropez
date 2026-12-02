@@ -98,12 +98,8 @@ find.subscribe((afterDelivery) => {
         replacementLabel = findLabel(activePane);
         replaceResult.hidden = true;
     } else if (replacingPane && state?.reason) {
-        const { replacedCount, reason, message } = state;
-        const notice =
-            reason === "replaced"
-                ? "Replaced " + replacedCount + (replacedCount === 1 ? " match." : " matches.")
-                : message;
-        replaceResult.textContent = replacementLabel + " · " + notice;
+        const { reason, message } = state;
+        replaceResult.textContent = replacementLabel + " · " + message;
         replaceResult.hidden = false;
         const requested = pendingPanel;
         const target = replacingPane;

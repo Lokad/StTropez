@@ -7,7 +7,7 @@ export type { ViewRestoreOptions, ViewRestoreResult, ViewState } from "./view-st
 export { editRefusedEvent, inputConflictEvent } from "./input-events.ts";
 export type { EditRefusedDetail, InputConflictDetail } from "./input-events.ts";
 export type { DecorationLayer, DecorationLayerOptions, DecorationLayers, DecorationProvider } from "./decoration-layers.ts";
-export type { FoldLabels, InlineDecoration, LineClass, LineDecorator, PresentedLine, RenderedRowBounds, RevealAlignment, RevealOptions, TextViewport, ViewportSettings, ViewportActivity, ViewportMetrics, ViewportSnapshot } from "./viewport.ts";
+export type { InlineDecoration, LineClass, LineDecorator, PresentedLine, RenderedRowBounds, RevealAlignment, RevealOptions, TextViewport, ViewportSettings, ViewportActivity, ViewportMetrics, ViewportSnapshot } from "./viewport.ts";
 export { mountTextEditor } from "./text-editor.ts";
 export type { OverlayPosition } from "./anchored-overlay.ts";
 export type { BracketHighlights, BracketHighlightSnapshot } from "./bracket-highlights.ts";
@@ -35,7 +35,6 @@ export { attachEditorLanguage, type EditorLanguageOptions, type EditorLanguageAt
 export type { DocumentationOptions } from "./documentation.ts";
 export type { DocumentationContent, DocumentationPart } from "../core/documentation.ts";
 export type { LspHighlightSnapshot, OccurrencesController } from "./lsp-highlights.ts";
-export type { ControlStrings, ResolvedControlStrings } from "./control-strings.ts";
 export type { CompletionController, CompletionControllerOptions, CompletionSnapshot, CompletionSnippet, CompletionChoice } from "./completion-controller.ts";
 export type { EditorEditIntent, EditorPasteHandler, EditorRevealOptions, EditorRevealTarget, LocatedRange, LanguageConfiguration, EditorSettings, ResolvedEditorSettings, LinePrompt, TextEditor, TextEditorSnapshot, TextEditorMetrics, TextEditorActivity, TextEditorEdit, TextEditorEditTransform, TextEditorOptions } from "./text-editor.ts";
 export type { CapturedInsertion } from "./captured-insertion.ts";

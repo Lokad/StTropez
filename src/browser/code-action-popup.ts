@@ -20,12 +20,12 @@ const pageSize = 16;
 
 export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner, actions: CodeActionController,
     signal: AbortSignal, options: CodeActionPopupOptions, canList: () => boolean) {
-    const { panel, status, list: edits, pages: editPages, showEdits, paging, node, button, text } =
+    const { panel, status, list: edits, pages: editPages, showEdits, paging, node, button } =
         reviewPanel(editor, signal, "st-code-actions", "Quick fixes");
     const body = node("div"), footer = node("footer");
     const choices = node("div"), count = node("small"), pages = node("div");
-    status.setAttribute("aria-label", text("Quick-fix status"));
-    edits.setAttribute("aria-label", text("Quick-fix edits"));
+    status.setAttribute("aria-label", "Quick-fix status");
+    edits.setAttribute("aria-label", "Quick-fix edits");
     body.append(status, choices, count, pages, edits, editPages);
     panel.append(body, footer);
     let apply = button(footer, "Apply fix", () => {});
@@ -73,7 +73,7 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
             control.onclick = () => void pick(choice);
             choices.append(control);
         }
-        count.textContent = items.length <= pageSize ? "" : editor.strings.resultPage(start + 1, start + visible.length, items.length);
+        count.textContent = items.length <= pageSize ? "" : `${start + 1}–${start + visible.length} of ${items.length}`;
         paging(pages, "fixes", start, items.length, pageSize, next => {
             page(items, next);
             markChoice();
@@ -96,11 +96,11 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
             const focused = panel.matches(":focus-within");
             overlay.hide();
             if (focused) editor.focus();
-            if (finished) showControlNotice(editor, text(message));
+            if (finished) showControlNotice(editor, message);
             return;
         }
         if (phase === "ready") command = !!preview?.command;
-        status.textContent = text(message);
+        status.textContent = message;
         if (list !== items) {
             list = items;
             page(list, 0);
@@ -169,7 +169,7 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
     onAbort(signal, editor.view.subscribe(() => { if (open && command) anchor(); }));
     function bind(id: string, label: string, key: string, run: (arg: unknown) => boolean | void, opening = false) {
         const enabled = () => opening ? canList() : !panel.hidden && (editor.getSnapshot().focused || panel.matches(":focus-within"));
-        onAbort(signal, editor.commands.register({ id, label, category: text("Code actions"), owner: "editor", enabled, run },
+        onAbort(signal, editor.commands.register({ id, label, category: "Code actions", owner: "editor", enabled, run },
             { keys: [key], priority: opening ? builtinKeyPriority.open : builtinKeyPriority.quickFix, shared: key !== "Enter", repeat: key !== "Enter" }));
     }
     bind("code-actions.show", "Show quick fixes", "Mod+.", show, true);

@@ -102,7 +102,7 @@ test("minimap projects comparison gaps and follows linked and independent scroll
         const host = document.createElement("section");
         host.style.width = "900px"; document.body.append(host); lines.splice(40, 0, ...Array<string>(80).fill("baseline section"));
         const comparison = mountTextComparison(host, workspace, { working: resource.documentId, baseline: { text: TextBuffer.from(lines.join("\n")), version: "one" } }, { rowsAligned: true, settings: {
-            minimap: true, minimapLabel: line => line === null ? "Espace" : "Ligne " + line,
+            minimap: true,
         } });
         window.presentationFixture = { workspace, host, resource: resource.documentId, editor: comparison.panes.working, comparison };
     });
@@ -119,13 +119,9 @@ test("minimap projects comparison gaps and follows linked and independent scroll
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3);
     };
     await hoverBand(saved);
-    await expect(preview).toHaveText(/^Ligne \d+$/);
+    await expect(preview).toHaveText(/^Line \d+$/);
     await hoverBand(working);
-    await expect(preview).toHaveText("Espace");
-    await page.evaluate(() => window.presentationFixture.editor.configure({
-        minimapLabel: line => line === null ? "Comparison gap" : String(line),
-    }));
-    await expect(preview).toHaveText("Comparison gap");
+    await expect(preview).toHaveText("Alignment gap");
     await page.evaluate(() => {
         const pane = window.presentationFixture.editor.viewport;
         pane.scrollTo({ top: 70 * pane.getSnapshot().lineHeight }); pane.flush();

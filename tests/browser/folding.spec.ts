@@ -636,12 +636,7 @@ presentationTest("fold labels describe the hidden imports and their changes in e
         const id = workspace.createTextResource({ title: "source", key: { scope: "review", resource: "source", variant: "working" }, text: "first\nnew\nshared\nlast" }).documentId;
         const host = document.body.appendChild(document.createElement("section"));
         host.style.height = "400px";
-        const review = mountTextComparison(host, workspace, { working: id, baseline: { version: "1", text: TextBuffer.from("first\nold\nshared\nlast") } }, {
-            settings: { foldLabels: {
-                action: region => region.group === "imports" ? `${region.collapsed ? "Ouvrir" : "Fermer"} les imports` : undefined,
-                summary: (region, changed) => `Lignes ${region.lineFrom + 2} à ${region.lineTo}${changed ? " · modifiées" : ""}`,
-            } },
-        });
+        const review = mountTextComparison(host, workspace, { working: id, baseline: { version: "1", text: TextBuffer.from("first\nold\nshared\nlast") } });
         for (const { view } of Object.values(review.panes)) {
             const fold = view.folding;
             fold.setRanges(fold.getSnapshot(), [{ id: "imports", group: "imports", from: 0, to: 17, collapsed: true }]);
@@ -652,13 +647,12 @@ presentationTest("fold labels describe the hidden imports and their changes in e
     const reference = panes.first();
     const working = panes.last();
     await expect(reference.getByRole("textbox")).toHaveAttribute("readonly", "");
-    await expect(reference.locator(".st-fold-summary")).toHaveAttribute("data-label", "Lignes 2 à 3 · modifiées");
-    await expect(working.locator(".st-fold-summary")).toHaveAttribute("data-label", "Lignes 2 à 3 · modifiées");
-    const open = reference.getByRole("button", { name: "Ouvrir les imports" });
-    await expect(open).toHaveAttribute("title", "Ouvrir les imports");
+    await expect(reference.locator(".st-fold-summary")).toHaveAttribute("data-label", "… 2 lines hidden · contains changes");
+    await expect(working.locator(".st-fold-summary")).toHaveAttribute("data-label", "… 2 lines hidden · contains changes");
+    const open = reference.getByRole("button", { name: "Expand imports" });
+    await expect(open).toHaveAttribute("title", "Expand imports");
     await open.press("Space");
-    await expect(reference.getByRole("button", { name: "Fermer les imports" })).toHaveAttribute("aria-expanded", "true");
-    await review.evaluate(review => review.panes.working.configure({ foldLabels: {} }));
+    await expect(reference.getByRole("button", { name: "Collapse imports" })).toHaveAttribute("aria-expanded", "true");
     await expect(working.getByRole("button", { name: "Expand imports" })).toHaveAttribute("aria-expanded", "false");
     await expect(working.locator(".st-fold-summary")).toHaveAttribute("data-label", "… 2 lines hidden · contains changes");
     await review.evaluate(review => review.dispose());

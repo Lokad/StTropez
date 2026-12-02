@@ -1,3 +1,4 @@
+import { findStatus } from "./find-status.ts";
 import { throwDisposed } from "../core/bounds.ts";
 import type { TextComparison } from "./comparison.ts";
 import { identifierAt } from "../core/identifier.ts";
@@ -9,7 +10,6 @@ import type { TextEditor } from "./text-editor.ts";
 import { createFindController, type FindController, type FindMetrics, type FindSnapshot } from "./find.ts";
 import { createRegexFindBackend } from "./regex-find.ts";
 import { bindFindCommands } from "./find-controls.ts";
-import { resolveControlStrings, type ControlStrings } from "./control-strings.ts";
 
 export interface FindBarOptions {
     /** Choose an in-flow bar or an overlay above the editor. */
@@ -18,8 +18,6 @@ export interface FindBarOptions {
     readonly createWorker?: () => Worker;
     /** Supply display text identifying the current search target. */
     readonly targetLabel?: (editor: TextEditor) => string;
-    /** Supply translated control labels and formatters. */
-    readonly strings?: ControlStrings;
 }
 export interface FindBar extends Observable<FindSnapshot | null> {
     /** Root element owned by this mount. */
@@ -53,8 +51,6 @@ function selectedFindQuery(source: TextEditor, regex: boolean): string | undefin
 /** Mount outside the editor subtree. One bar can follow several independently mounted panes. */
 export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): FindBar {
     const doc = host.ownerDocument;
-    const strings = resolveControlStrings(options.strings);
-    const { text } = strings;
     function node<K extends keyof HTMLElementTagNameMap>(tag: K, part: string, parent: HTMLElement) {
         const child = editorElement(doc, tag, part);
         parent.append(child);
@@ -63,12 +59,12 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
     const bar = node("section", "find-bar", host);
     bar.dataset.placement = options.placement ?? "docked";
     bar.hidden = true;
-    bar.setAttribute("aria-label", text("Find and replace"));
+    bar.setAttribute("aria-label", "Find and replace");
     function field(parent: HTMLElement, part: string, label: string, placeholder: string) {
         const input = node("textarea", part, parent);
-        input.setAttribute("aria-label", text(label));
-        input.title = text("Ctrl/Cmd+Enter inserts a line break");
-        input.placeholder = text(placeholder);
+        input.setAttribute("aria-label", label);
+        input.title = "Ctrl/Cmd+Enter inserts a line break";
+        input.placeholder = placeholder;
         input.wrap = "off";
         input.spellcheck = false;
         input.rows = 1;
@@ -78,8 +74,8 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
     function button(parent: HTMLElement, part: string, caption: string, action: () => void, label = caption) {
         const control = node("button", part, parent);
         control.type = "button";
-        control.textContent = text(caption);
-        control.title = text(label);
+        control.textContent = caption;
+        control.title = label;
         control.ariaLabel = control.title;
         control.onclick = action;
         return control;
@@ -98,7 +94,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
     const all = button(row, "replace-all", "Replace all", () => target?.commands.run("find.replace-all", "button"));
     const flags = node("span", "find-options", bar);
     flags.setAttribute("role", "group");
-    flags.setAttribute("aria-label", text("Search options"));
+    flags.setAttribute("aria-label", "Search options");
     function toggle(part: string, caption: string, label: string) {
         const el = button(flags, part, caption, () => {
             el.setAttribute("aria-pressed", String(!pressed(el)));
@@ -118,7 +114,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
     }
     const previous = button(bar, "find-previous", "↑", () => target?.commands.run("find.previous"), "Previous match");
     const next = button(bar, "find-next", "↓", () => target?.commands.run("find.next"), "Next match");
-    button(bar, "find-close", "Close", close).title = text("Close find (Escape)");
+    button(bar, "find-close", "Close", close).title = "Close find (Escape)";
     const name = node("span", "find-target", bar);
     const status = node("output", "find-status", bar);
     function value() {
@@ -187,8 +183,8 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         const state = find?.getSnapshot();
         const readOnly = !!target?.getSnapshot().readOnlyReason;
         const label = target && (options.targetLabel?.(target) ?? target.document().title);
-        name.textContent = readOnly ? label + " · " + text("read-only") : "";
-        const message = state ? strings.findStatus(state) : "";
+        name.textContent = readOnly ? label + " · " + "read-only" : "";
+        const message = state ? findStatus(state) : "";
         status.textContent = message;
         const ready = state?.status === "ready";
         const searching = state?.status === "searching";
@@ -199,11 +195,11 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
         previous.disabled = next.disabled = !(searching || ready && matches);
         replace.disabled = readOnly || !matches || !(ready || searching && state.retained);
         all.disabled = readOnly || !matches || !ready;
-        const reason = readOnly ? strings.readOnlyFile(label ?? "")
-            : searching ? text("Waiting for search results.") : state?.status === "replacing"
-            ? text("Replacement in progress.") : message || text("Enter text to find.");
-        replace.title = replace.disabled ? reason : text("Replace the current match");
-        all.title = all.disabled ? reason : text("Replace all matches");
+        const reason = readOnly ? (label ?? "") + " is read-only."
+            : searching ? "Waiting for search results." : state?.status === "replacing"
+            ? "Replacement in progress." : message || "Enter text to find.";
+        replace.title = replace.disabled ? reason : "Replace the current match";
+        all.title = all.disabled ? reason : "Replace all matches";
         scope.publish(store, state ?? null);
         const capture = cached;
         if (capture && state?.revision !== capture.revision) {

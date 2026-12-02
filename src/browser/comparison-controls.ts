@@ -1,6 +1,5 @@
 import { listenUntil } from "./listen.ts";
 import type { TextComparison, TextComparisonSnapshot } from "./comparison.ts";
-import type { resolveControlStrings } from "./control-strings.ts";
 import { textExcerpt } from "../core/utf16.ts";
 
 export function sameControlState(a: TextComparisonSnapshot, b: TextComparisonSnapshot): boolean {
@@ -13,7 +12,7 @@ export function sameControlState(a: TextComparisonSnapshot, b: TextComparisonSna
 /** Optional presentation. Pane ownership and command validation stay with the comparison. */
 export function mountComparisonControls(
     comparison: Pick<TextComparison, "element" | "activePane" | "getSnapshot" | "subscribe" | "revertSelectedHunk" | "setScrollLinked" | "setRowsAligned">,
-    referencePane: HTMLElement, workingPane: HTMLElement, strings: ReturnType<typeof resolveControlStrings>
+    referencePane: HTMLElement, workingPane: HTMLElement
 ): () => void {
     const owner = comparison.element.ownerDocument;
     const element = <K extends keyof HTMLElementTagNameMap>(tag: K) => owner.createElement(tag);
@@ -30,14 +29,14 @@ export function mountComparisonControls(
     };
     const previous = navigationButton("comparison.previous-change");
     const next = navigationButton("comparison.next-change");
-    const revert = button(strings.text("Use baseline"));
+    const revert = button("Use baseline");
     listen(controls, "pointerdown", event => {
         if (event.pointerType === "mouse" && event.button === 0
             && (event.target === previous || event.target === next || event.target === revert)) event.preventDefault();
     }, { capture: true });
     function navigationButton(id: string): HTMLButtonElement {
         const control = button(comparison.activePane().commands.get(id)!.label);
-        const hint = () => { control.title = comparison.activePane().keymap.getShortcuts(id).join(strings.text(" or ")); };
+        const hint = () => { control.title = comparison.activePane().keymap.getShortcuts(id).join(" or "); };
         listen(control, "pointerenter", hint);
         listen(control, "focus", hint);
         listen(control, "click", event => {
@@ -55,16 +54,16 @@ export function mountComparisonControls(
         controls.append(wrapper);
         return input;
     };
-    const link = checkbox(strings.text("Link review scrolling"));
-    const align = checkbox(strings.text("Align review rows"));
+    const link = checkbox("Link review scrolling");
+    const align = checkbox("Align review rows");
     const status = element("output");
     controls.append(status);
     const message = element("span");
     status.append(message);
-    status.dataset.pendingLabel = strings.text("Updating…");
+    status.dataset.pendingLabel = "Updating…";
     const preview = element("div");
     preview.className = "st-comparison-preview";
-    preview.setAttribute("aria-label", strings.text("Change preview"));
+    preview.setAttribute("aria-label", "Change preview");
     const panes = (["baseline", "working"] as const).map(side => {
         const heading = element("h3");
         const section = side === "baseline" ? referencePane : workingPane;
@@ -74,7 +73,7 @@ export function mountComparisonControls(
         return { side, heading, excerpt };
     });
     const previewHint = element("span");
-    previewHint.textContent = strings.text("Select a changed line to preview it.");
+    previewHint.textContent = "Select a changed line to preview it.";
     preview.append(previewHint);
     comparison.element.prepend(controls);
     comparison.element.append(preview);
@@ -93,12 +92,11 @@ export function mountComparisonControls(
         const position = selected === null ? undefined : `${(selected + 1).toLocaleString()} of ${total}`;
         link.checked = scrollLinked; align.checked = layout.enabled; link.disabled = align.disabled = disposed || !state.baseline || !state.working;
         previous.disabled = next.disabled = !canNavigate; revert.disabled = !canRevert;
-        revert.title = strings.restoreHint?.(current)
-            ?? (position ? `Restore change ${position} from the baseline` : "Place the caret in a change");
+        revert.title = position ? `Restore change ${position} from the baseline` : "Place the caret in a change";
         for (const { heading, side } of panes) {
-            setText(heading, strings.heading?.(side, current) ?? (side === "baseline"
+            setText(heading, side === "baseline"
                 ? state.baseline ? `Baseline · ${state.baseline.version}` : "Baseline unavailable"
-                : state.working ? `Working · revision ${state.working.revision}` : "Working unavailable"));
+                : state.working ? `Working · revision ${state.working.revision}` : "Working unavailable");
         }
         // A new reference or a break in the edit history cannot reuse the previous preview.
         // Buttons above already reflect the live command guards, including during a short edit.
@@ -106,10 +104,10 @@ export function mountComparisonControls(
             && state.working?.change != null && (state.generation === old.comparison.generation
                 || state.working.change.previousRevision === old.comparison.working?.revision);
         controls.toggleAttribute("data-updating", retainResult);
-        align.title = layout.pending ? strings.text("Preparing aligned rows") : "";
+        align.title = layout.pending ? "Preparing aligned rows" : "";
         if (retainResult) {
             status.setAttribute("aria-busy", "true");
-            preview.title = strings.text("Last completed comparison");
+            preview.title = "Last completed comparison";
             return;
         }
         status.removeAttribute("aria-busy"); preview.removeAttribute("title");
@@ -118,7 +116,7 @@ export function mountComparisonControls(
         const detail = described?.lineEndingOnly ? " · line endings only" : described?.whitespaceOnly ? " · whitespace only" : "";
         const summary = position ? `Change ${position}` : count ? `${total} ${count === 1 ? "change" : "changes"}` : "No changes";
         const result = state.status === "ready" ? summary + detail : state.failure ?? `Comparison ${state.status}`;
-        setText(message, strings.statusText?.(current) ?? result + (layout.status === "failed" ? " · row alignment unavailable" : ""));
+        setText(message, result + (layout.status === "failed" ? " · row alignment unavailable" : ""));
         preview.hidden = state.status !== "ready" || count === 0;
         previewHint.hidden = !!hunk;
         if (old?.selectedHunk !== selected) { preview.scrollTop = 0; preview.scrollLeft = 0; }
@@ -133,10 +131,10 @@ export function mountComparisonControls(
             const first = range.lineFrom + 1;
             const lines = first === range.lineTo ? `line ${first}` : `lines ${first}–${range.lineTo}`;
             const text = visible(textExcerpt(source, 160, "…", range.from, range.to));
-            const fallback = range.from === range.to
+            const label = range.from === range.to
                 ? side === "baseline" ? "Baseline: no text removed" : "Working: no text added"
                 : `${side === "baseline" ? "Baseline" : "Working"} ${lines}: ${text}`;
-            setText(excerpt, strings.excerpt?.(side, range, text) ?? fallback);
+            setText(excerpt, label);
         }
     }
     let press: TextComparisonSnapshot | null | undefined;

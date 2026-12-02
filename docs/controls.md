@@ -51,20 +51,6 @@ Return false from `beforeOpen()` to decline a quick fix, rename, hover or signat
 on `codeActions.control`, `rename.control`, `hover.control` or `signature`. Use `rename.control.onNotice(message)`
 to display an empty rename result in a host status area.
 
-## Labels and messages
-
-Pass the same `strings` object to `mountTextEditor`, `mountTextComparison` and an external `mountFindBar`.
-Both review panes inherit it. Each entry is optional and defaults to English.
-
-| Formatter | What the host supplies |
-| --- | --- |
-| `text(label)` | A translation of the fixed English caption, including button titles and field labels such as Find, Replace and Close. Return the supplied caption for an unknown label. |
-| `commandLabel(id, fallback)` | A command-menu label, read when the menu asks for it. |
-| `findStatus`, `resultPosition`, `resultPage` | Search progress, the selected result, and the visible page range. |
-| `completionStatus`, `omittedCompletions` | Completion counts and filtering hints, and a description of omitted choices. |
-| `reviewChanges`, `readOnlyFile`, `location`, `truncated` | Pluralized change counts, file notices, one-based positions and truncated excerpts. |
-| `heading`, `excerpt`, `statusText`, `restoreHint` | Review pane headings, hunk excerpts, status and the restore tooltip. |
-
 ## Theme
 
 The root and state selectors in the table are styling hooks for hosts. Use commands or observable state to

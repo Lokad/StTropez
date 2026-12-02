@@ -1,7 +1,7 @@
 import { observeEditorResource } from "./captured-view.ts";
 import { listenUntil } from "./listen.ts";
 import { editorElement, requireEmptyMount } from "./editor-element.ts";
-import { throwError, throwDisposed, clamp, invalidType, invalidRange, isIndex, isNonNegativeInteger, isOffset, isPositiveInteger } from "../core/bounds.ts";
+import { throwError, throwDisposed, clamp, invalidRange, isIndex, isNonNegativeInteger, isOffset, isPositiveInteger } from "../core/bounds.ts";
 import { clientBox, cssZoom, minimapWidth, watchViewportStyle } from "./dom-coordinates.ts";
 import { isFocused } from "./dom-focus.ts";
 import { Store, type Observable } from "../core/observable.ts";
@@ -21,7 +21,7 @@ import type { CaretRectangle } from "./text-geometry.ts";
 import type { Affinity } from "../core/positions.ts";
 import { viewportRows } from "./viewport-rows.ts";
 import { createFoldRegions, FoldIndex } from "../core/folding.ts";
-import type { FoldingSnapshot, FoldRegion, FoldVersion } from "../core/folding.ts";
+import type { FoldingSnapshot, FoldVersion } from "../core/folding.ts";
 import { sameSelectionSet } from "../core/selections.ts";
 import { partitionPoint } from "../core/bound-search.ts";
 import { applyDecorationProperties, decorationParts } from "./decoration-parts.ts";
@@ -259,10 +259,6 @@ export interface RevealOptions {
     /** Choose the caret side at an ambiguous text boundary. */
     readonly affinity?: Affinity;
 }
-export interface FoldLabels {
-    readonly action?: (region: FoldRegion) => string | undefined;
-    readonly summary?: (region: FoldRegion, containsChanges: boolean) => string | undefined;
-}
 /** Presentation choices shared by source and comparison panes. */
 export interface ViewportSettings {
     readonly columnRulers: readonly number[];
@@ -271,8 +267,6 @@ export interface ViewportSettings {
     readonly fontLigatures: boolean;
     readonly scrollBeyondLastLine: boolean;
     readonly minimap: boolean;
-    readonly minimapLabel: (line: number | null) => string;
-    readonly foldLabels: FoldLabels;
 }
 type TextViewportOptions = Readonly<{ ariaLabel?: string; view: DocumentView; settings?: Partial<ViewportSettings> }>;
 export type ComparisonPresentation = Readonly<{
@@ -281,21 +275,15 @@ export type ComparisonPresentation = Readonly<{
 }>;
 
 const defaultSettings: ViewportSettings = Object.freeze<ViewportSettings>({ columnRulers: resolveColumnRulers(), highlightCurrentLine: false,
-    fontLigatures: false, scrollBeyondLastLine: false, minimap: false, gutter: true,
-    minimapLabel: line => line === null ? "Alignment gap" : "Line " + line.toLocaleString(), foldLabels: Object.freeze({}) });
+    fontLigatures: false, scrollBeyondLastLine: false, minimap: false, gutter: true });
 const settingKeys = Object.keys(defaultSettings) as (keyof ViewportSettings)[];
 function viewportSettings(previous: ViewportSettings, changes?: Partial<ViewportSettings>): ViewportSettings {
     if (!changes) return previous;
     const next = { ...previous };
     for (const key of settingKeys) {
-        if (key === "columnRulers" || key === "foldLabels") continue;
+        if (key === "columnRulers") continue;
         const value = changes[key];
         if (value === undefined) continue;
-        if (key === "minimapLabel") {
-            if (typeof value !== "function") invalidType("minimap label");
-            next.minimapLabel = value;
-            continue;
-        }
         if (typeof value !== "boolean") throw new TypeError(`${key} must be a boolean.`);
         next[key] = value;
     }
@@ -303,16 +291,6 @@ function viewportSettings(previous: ViewportSettings, changes?: Partial<Viewport
         const columns = resolveColumnRulers(changes.columnRulers);
         if (columns.length !== previous.columnRulers.length || columns.some((value, i) => value !== previous.columnRulers[i])) {
             next.columnRulers = columns;
-        }
-    }
-    const labels = changes.foldLabels;
-    if (labels !== undefined && labels !== previous.foldLabels) {
-        if (!labels || typeof labels !== "object" || Array.isArray(labels)
-            || [labels.action, labels.summary].some(value => value !== undefined && typeof value !== "function")) {
-            invalidType("fold labels");
-        }
-        if (labels.action !== previous.foldLabels.action || labels.summary !== previous.foldLabels.summary) {
-            next.foldLabels = Object.freeze({ ...labels });
         }
     }
     return settingKeys.every(key => next[key] === previous[key]) ? previous : Object.freeze(next);
@@ -643,8 +621,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         if (fold && fold.collapsed) {
             const count = fold.lineTo - fold.lineFrom - 1;
             const changed = comparison?.foldContainsChange(document.buffer, fold.lineFrom + 1, fold.lineTo) ?? false;
-            const label = settings.foldLabels.summary?.(fold, changed)
-                ?? `… ${count} ${count === 1 ? "line" : "lines"} hidden${changed ? " · contains changes" : ""}`;
+            const label = `… ${count} ${count === 1 ? "line" : "lines"} hidden${changed ? " · contains changes" : ""}`;
             parts.push({ text: "", className: "st-fold-summary", ornament: "fold", label });
         }
         return renderRowChildren(element, selections.length && parts.length > 1 ? selectedTokenRuns(parts) : parts) || changed;
@@ -812,7 +789,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         if (nextWidth !== spacerWidth) { spacerWidth = nextWidth; spacer.style.width = `${spacerWidth}px`; }
         top = position(y, top); left = position(x, left);
         minimap?.paint(document, index, mapWidth, height, top, y.extent, lineHeight, padding, style.color,
-            Math.max(1, parseFloat(style.tabSize) || 4), clamp(win.devicePixelRatio * zoom, 2, 3), paintEpoch + overviewEpoch, settings.minimapLabel);
+            Math.max(1, parseFloat(style.tabSize) || 4), clamp(win.devicePixelRatio * zoom, 2, 3), paintEpoch + overviewEpoch);
         // Presentation-only configuration can repaint guides without reading or rebuilding rows.
         rulers.paint(settings.columnRulers, columnWidth, left, width);
         const { selection: selected, selectionSet } = viewState();
@@ -943,7 +920,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             const action = region.collapsed ? "Expand" : "Collapse";
             const first = region.lineFrom + 2;
             const body = region.group === "imports" ? "imports" : first === region.lineTo ? `line ${first}` : `lines ${first}–${region.lineTo}`;
-            const label = settings.foldLabels.action?.(region) ?? `${action} ${body}`;
+            const label = `${action} ${body}`;
             button.setAttribute("aria-label", label); button.title = label; button.setAttribute("aria-expanded", String(!region.collapsed));
             // Replacing even identical text during a pointer press cancels WebKit's native click.
             const arrow = region.collapsed ? "▸" : "▾"; if (button.textContent !== arrow) button.textContent = arrow;
@@ -1177,7 +1154,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             }
             if (next.highlightCurrentLine !== previous.highlightCurrentLine) { commandGeometry = undefined; }
             if (next.fontLigatures !== previous.fontLigatures) root.style.fontVariantLigatures = next.fontLigatures ? "normal" : "none";
-            if (next.fontLigatures !== previous.fontLigatures || next.foldLabels !== previous.foldLabels) invalidate();
+            if (next.fontLigatures !== previous.fontLigatures) invalidate();
             else schedule();
             return true;
         },

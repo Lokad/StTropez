@@ -18,14 +18,13 @@ export type FindCommandOptions = Readonly<{
 export function bindFindCommands(editor: TextEditor, options: FindCommandOptions): () => void {
     editor.signal.throwIfAborted();
     const handles: (() => void)[] = [];
-    const { text } = editor.strings;
     const keys = builtinKeyPriority;
     function dispose() {
         editor.signal.removeEventListener("abort", dispose);
         for (const handle of handles.splice(0)) handle();
     }
     function bind(id: string, label: string, key: string, action: Action | undefined, priority: number, repeat = false) {
-        if (action) handles.push(editor.commands.register({ ...action, id: "find." + id, label, owner: "editor", category: text("Find") },
+        if (action) handles.push(editor.commands.register({ ...action, id: "find." + id, label, owner: "editor", category: "Find" },
             { keys: [key], shared: true, priority, repeat }));
     }
     try {

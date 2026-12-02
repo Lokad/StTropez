@@ -1,3 +1,4 @@
+import { formatLocation } from "./location-excerpt.ts";
 import type { DocumentId } from "../core/workspace.ts";
 import type { LspEditNotes } from "../protocol/lsp-workspace-edit.ts";
 import { onAbort } from "./listen.ts";
@@ -8,8 +9,7 @@ const pageSize = 64;
 
 /** Buttons belong to the page that created them. A held press cannot advance a replacement page. */
 export function reviewPanel(editor: TextEditor, signal: AbortSignal, className: string, title: string) {
-    const { text, location, truncated } = editor.strings;
-    const excerpt = (value: string, units: number) => units > value.length ? truncated(value, units) : value;
+    const excerpt = (value: string, units: number) => units > value.length ? `${value}… (${units} UTF-16 units)` : value;
     const doc = editor.element.ownerDocument;
     const node = <K extends keyof HTMLElementTagNameMap>(tag: K) => doc.createElement(tag);
     const panel = node("section");
@@ -18,14 +18,14 @@ export function reviewPanel(editor: TextEditor, signal: AbortSignal, className: 
     // Appending the panel can throw after insertion, before an overlay returns its disposer.
     onAbort(signal, () => panel.remove());
     panel.className = className;
-    panel.setAttribute("aria-label", text(title));
+    panel.setAttribute("aria-label", title);
     const status = node("p");
     const list = node("ol");
     const pages = node("div");
     function button(parent: HTMLElement, label: string, action: () => void, previous?: HTMLButtonElement) {
         const control = node("button");
         control.type = "button";
-        control.textContent = text(label);
+        control.textContent = label;
         control.onclick = action;
         if (previous) previous.replaceWith(control);
         else parent.append(control);
@@ -64,11 +64,11 @@ export function reviewPanel(editor: TextEditor, signal: AbortSignal, className: 
             before.textContent = excerpt(note.before, note.to - note.from);
             after.textContent = excerpt(note.insert, note.insertUnits);
             code.append(before, " → ", after);
-            row.append(location(note.title, line + 1, column + 1) + " ", code);
+            row.append(formatLocation(note.title, line + 1, column + 1) + " ", code);
             list.append(row);
         }
         list.scrollTop = 0;
         return total;
     }
-    return { panel, status, list, pages, showEdits, node, button, paging, text };
+    return { panel, status, list, pages, showEdits, node, button, paging };
 }

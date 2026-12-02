@@ -144,7 +144,7 @@ export function commandRegistration(entries: Map<string, EditorCommand>, scopes:
 
 /** Bindings, held shortcuts and pending chords belong to one mounted view. */
 export function createCommandRegistry(apple: boolean, available: () => boolean, chordCurrent: () => () => boolean,
-    pane: () => TextEditor, shared?: ReadonlyMap<string, EditorCommand>, label?: (id: string, fallback: string) => string | undefined) {
+    pane: () => TextEditor, shared?: ReadonlyMap<string, EditorCommand>) {
     const entries = new Map<string, EditorCommand>();
     const bindings = new Map<string, Strokes>();
     const held = new Set<string>();
@@ -158,7 +158,7 @@ export function createCommandRegistry(apple: boolean, available: () => boolean, 
     const enabled = (entry: EditorCommand, argument?: unknown) => available() && (entry.enabled?.(argument, pane()) ?? true);
     const describe = (entry: EditorCommand, argument?: unknown): EditorCommandInfo =>
         Object.freeze({ id: entry.id, owner: entry.owner ?? "host",
-            label: entry.owner === "editor" ? label?.(entry.id, entry.label) ?? entry.label : entry.label,
+            label: entry.label,
             category: entry.category ?? "General", enabled: enabled(entry, argument) });
     function remove(first: string, last: string, keep?: (binding: Binding) => boolean) {
         const group = bindings.get(first);

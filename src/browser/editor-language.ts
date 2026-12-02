@@ -127,16 +127,16 @@ const mounts: Mounts = {
                 const hasFix = state.diagnostics.length || inSelection
                     && features.codeActions?.getSnapshot().choices.some(choice => choice.disabled === null);
                 if (hasFix && features.codeActions && editor.commands.get("code-actions.show")?.enabled) {
-                    actions.push({ label: editor.strings.text("Code actions"), run() {
+                    actions.push({ label: "Code actions", run() {
                         if (!inSelection && editor.reveal({ from: point.offset, to: point.offset, revision: point.revision },
                             { select: true }).status !== "done") return;
                         editor.commands.run("code-actions.show");
                     } });
                 }
                 const mark = options.colors !== false && options.colors?.control !== false && features.colors?.colorAt(point.offset);
-                if (mark) actions.push({ label: editor.strings.text("Edit color"), run: () => { features.colors?.openPicker(mark); } });
+                if (mark) actions.push({ label: "Edit color", run: () => { features.colors?.openPicker(mark); } });
                 const link = linkAction(features, options.linkPolicy, point.offset, () => features.hover?.getSnapshot() === state);
-                if (link) actions.push({ label: editor.strings.text("Open link"), run: link.open });
+                if (link) actions.push({ label: "Open link", run: link.open });
                 return actions;
             });
     },

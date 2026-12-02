@@ -147,10 +147,10 @@ Invalid input preserves prior settings.
 | Setting | Default and effect |
 | --- | --- |
 | `columnRulers` | Empty. Up to 128 positive safe-integer monospace columns. |
-| `gutter`, `foldLabels` | Gutter on. Hiding it keeps folds. Override [fold labels](folding.md#use) with a translation. |
+| `gutter` | Gutter on. Hiding it keeps folds. |
 | `highlightCurrentLine` | Off. Marks selection heads in the gutter and the collapsed primary caret’s row. |
 | `fontLigatures`, `scrollBeyondLastLine` | Off. Enable contextual/common ligatures or let the last row scroll to the top. |
-| `minimap`, `minimapLabel` | Map off. Override the label for a one-based line or `null` comparison gap. |
+| `minimap` | Map off. The preview identifies a line or an alignment gap. |
 
 Click outside the minimap marker to center a line, drag it to scroll, or hover to preview. Focus, horizontal
 position and selection stay put. Long files sample line prefixes. Folds disappear and alignment gaps stay

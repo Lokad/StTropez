@@ -8,10 +8,6 @@ function matchCount(count: number): string {
     return `${count} ${count === 1 ? "match" : "matches"}`;
 }
 
-function findNotice(state: FindSnapshot): string {
-    return state.reason === "replaced" ? `Replaced ${matchCount(state.replacedCount)}.` : state.message;
-}
-
 export function findStatus(state: FindSnapshot): string {
     if (!state.query) return "";
     const interrupted = state.reason === "cancelled" && (state.status === "ready" || state.status === "searching");
@@ -21,6 +17,6 @@ export function findStatus(state: FindSnapshot): string {
         : state.count ? matchCount(state.count) : "";
     if (state.status === "searching") return count ? `Searching… ${count}` : "Searching…";
     const result = count || "No matches";
-    if (state.reason === "replaced") return `${findNotice(state)} ${result}`;
+    if (state.reason === "replaced") return `${state.message} ${result}`;
     return state.wrappedTo ? `${result} · Wrapped to ${state.wrappedTo}` : result;
 }

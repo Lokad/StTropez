@@ -12,26 +12,16 @@ Size the container, load the [stylesheet](getting-started.md#open-the-first-edit
 ```ts
 import type { ComparisonBaseline, DocumentId, Workspace } from "sttropez";
 import { mountTextComparison } from "sttropez/browser";
-import type { TextComparisonOptions } from "sttropez/browser";
 
 export function showChanges(
     host: HTMLElement, workspace: Workspace, documentId: DocumentId, baseline: ComparisonBaseline
 ) {
-    const options: TextComparisonOptions = {
-        ariaLabel: "Révision",
-        strings: {
-            text: label => label === "Use baseline" ? "Rétablir" : label,
-            statusText: ({ selectedHunk, comparison }) => selectedHunk === null
-                ? undefined : `Différence ${selectedHunk + 1} sur ${comparison.hunks.length}`,
-        },
-    };
-    return mountTextComparison(host, workspace, { working: documentId, baseline }, options); // Call dispose() when the review attachment ends.
+    return mountTextComparison(host, workspace, { working: documentId, baseline });
 }
 ```
 
 Pass the working `DocumentView` as `view` to retain selection and folds. The mount disposes views it
-creates. `settings` applies to both panes. Use `configure` on one. `strings` translates controls and
-previews. A formatter returning `undefined` selects English. Use `controls: false` for a
+creates. `settings` applies to both panes. Use `configure` on one. Use `controls: false` for a
 [custom toolbar](../tests/fixtures/comparison/controls.ts).
 
 ## Contract
