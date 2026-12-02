@@ -6,7 +6,7 @@ import { editorElement } from "./editor-element.ts";
 import { cssZoom } from "./dom-coordinates.ts";
 import { NotificationScope, Store, type Observable } from "../core/observable.ts";
 import type { TextEditor } from "./text-editor.ts";
-import { createFindController, type FindController, type FindDiagnostics, type FindSnapshot } from "./find.ts";
+import { createFindController, type FindController, type FindMetrics, type FindSnapshot } from "./find.ts";
 import { createRegexFindBackend } from "./regex-find.ts";
 import { bindFindCommands } from "./find-controls.ts";
 import { resolveControlStrings, type ControlStrings } from "./control-strings.ts";
@@ -25,7 +25,7 @@ export interface FindBar extends Observable<FindSnapshot | null> {
     /** Root element owned by this mount. */
     readonly element: HTMLElement;
     /** Read timing measurements for the active search target when available. */
-    readonly metrics: () => FindDiagnostics | null;
+    readonly metrics: () => FindMetrics | null;
     /** Register the editor or comparison as a search target until detached. */
     readonly attach: (target: TextEditor | TextComparison) => () => void;
     /** Make the supplied editor the active Find target. */

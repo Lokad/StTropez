@@ -73,7 +73,7 @@ export interface ViewportSnapshot {
 const emptyViewport: ViewportSnapshot = Object.freeze({ lineFrom: 0, lineTo: 0, scrollTop: 0, scrollLeft: 0,
     width: 0, height: 0, gutterWidth: 0, lineHeight: 0, naturalLineHeight: 0, columnWidth: 0, verticalExtent: 0, horizontalExtent: 0 });
 const geometryKeys = Object.keys(emptyViewport) as (keyof ViewportSnapshot)[];
-export interface ViewportDiagnostics extends ViewportActivity {
+export interface ViewportMetrics extends ViewportActivity {
     readonly selection: Selection | null;
     readonly renders: number;
     readonly firstLine: number;
@@ -148,7 +148,7 @@ export interface TextViewport extends Observable<ViewportSnapshot> {
     /** Scroll the requested document range into view. */
     readonly revealRange: (from: number, to: number, align?: RevealAlignment) => void;
     /** Read diagnostic counters on demand. */
-    readonly metrics: () => ViewportDiagnostics;
+    readonly metrics: () => ViewportMetrics;
 }
 interface EditorViewport extends TextViewport {
     /** Apply display changes and report whether the settings were accepted. */

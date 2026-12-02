@@ -243,9 +243,9 @@ export interface EditRequest extends TextTransactionOptions {
 }
 /** Range edits or replacement text for a captured revision of one document. */
 export type DocumentEditRequest = EditRequest | (Omit<EditRequest, "edits"> & Readonly<{ text: string | TextBuffer; edits?: never }>);
-export type EditReason = "missing-document" | "not-ready" | "read-only" | "input-pending" | "history-empty" | "history-blocked";
-export type EditOutcome<T> = Exclude<Outcome<T, EditReason>, { status: "failed" }>;
-type EditRefusal = Exclude<EditOutcome<never>, { status: "done" }>;
+export type EditRefusal = "missing-document" | "not-ready" | "read-only" | "input-pending" | "history-empty" | "history-blocked";
+export type EditOutcome<T> = Exclude<Outcome<T, EditRefusal>, { status: "failed" }>;
+type RejectedEdit = Exclude<EditOutcome<never>, { status: "done" }>;
 /** Success carries the current revision and whether the text changed. */
 export type TextWriteResult = EditOutcome<Readonly<{ changed: boolean; revision: number }>>;
 /** Success carries the resulting document revision. */
@@ -758,7 +758,7 @@ export class Workspace {
             if (previous.undoDepth !== next.undoDepth || previous.redoDepth !== next.redoDepth) record.history.set(next, changed);
         }
     }
-    #validateEdit(record: ResourceRecord, revision: number, origin: EditOrigin, pane?: DocumentView): EditRefusal | undefined {
+    #validateEdit(record: ResourceRecord, revision: number, origin: EditOrigin, pane?: DocumentView): RejectedEdit | undefined {
         if (record.input && record.input.view !== pane) return refused("input-pending");
         if (!record.metadata.get().capabilities.edit.includes(origin)) return readOnlyRefusal;
         if (record.document.get()!.revision !== revision) return stale;

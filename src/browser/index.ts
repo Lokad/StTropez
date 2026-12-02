@@ -7,7 +7,7 @@ export type { ViewRestoreOptions, ViewRestoreResult, ViewState } from "./view-st
 export { editRefusedEvent, inputConflictEvent } from "./input-events.ts";
 export type { EditRefusedDetail, InputConflictDetail } from "./input-events.ts";
 export type { DecorationLayer, DecorationLayerOptions, DecorationLayers, DecorationProvider } from "./decoration-layers.ts";
-export type { FoldLabels, InlineDecoration, LineClass, LineDecorator, PresentedLine, RenderedRowBounds, RevealAlignment, RevealOptions, TextViewport, ViewportSettings, ViewportActivity, ViewportDiagnostics, ViewportSnapshot } from "./viewport.ts";
+export type { FoldLabels, InlineDecoration, LineClass, LineDecorator, PresentedLine, RenderedRowBounds, RevealAlignment, RevealOptions, TextViewport, ViewportSettings, ViewportActivity, ViewportMetrics, ViewportSnapshot } from "./viewport.ts";
 export { mountTextEditor } from "./text-editor.ts";
 export type { OverlayPosition } from "./anchored-overlay.ts";
 export type { BracketHighlights, BracketHighlightSnapshot } from "./bracket-highlights.ts";
@@ -37,16 +37,16 @@ export type { DocumentationContent, DocumentationPart } from "../core/documentat
 export type { LspHighlightSnapshot, OccurrencesController } from "./lsp-highlights.ts";
 export type { ControlStrings, ResolvedControlStrings } from "./control-strings.ts";
 export type { CompletionController, CompletionControllerOptions, CompletionSnapshot, CompletionSnippet, CompletionChoice } from "./completion-controller.ts";
-export type { EditorEditIntent, EditorPasteHandler, EditorRevealOptions, EditorRevealTarget, LocatedRange, LanguageConfiguration, EditorSettings, ResolvedEditorSettings, LinePrompt, TextEditor, TextEditorSnapshot, TextEditorDiagnostics, TextEditorActivity, TextEditorEdit, TextEditorEditTransform, TextEditorOptions } from "./text-editor.ts";
+export type { EditorEditIntent, EditorPasteHandler, EditorRevealOptions, EditorRevealTarget, LocatedRange, LanguageConfiguration, EditorSettings, ResolvedEditorSettings, LinePrompt, TextEditor, TextEditorSnapshot, TextEditorMetrics, TextEditorActivity, TextEditorEdit, TextEditorEditTransform, TextEditorOptions } from "./text-editor.ts";
 export type { CapturedInsertion } from "./captured-insertion.ts";
 export { captureViewRequest, isEditorIdle } from "./captured-view.ts";
 export type { CapturedViewRequest, CapturedViewOptions } from "./captured-view.ts";
 
 export { mountFindBar, type FindBarOptions, type FindBar } from "./find-bar.ts";
-export type { FindSnapshot, FindDiagnostics, FindReason } from "./find.ts";
+export type { FindSnapshot, FindMetrics, FindReason } from "./find.ts";
 
 export { mountTextComparison } from "./comparison.ts";
-export type { ComparisonViewState, TextComparison, TextComparisonOptions, TextComparisonSnapshot, TextComparisonDiagnostics } from "./comparison.ts";
+export type { ComparisonViewState, TextComparison, TextComparisonOptions, TextComparisonSnapshot, TextComparisonMetrics } from "./comparison.ts";
 export type { ComparisonAlignmentSnapshot } from "./comparison-alignment.ts";
 export type { CodeActionRefusal } from "./code-action-controller.ts";
 export type { CaretRectangle } from "./text-geometry.ts";

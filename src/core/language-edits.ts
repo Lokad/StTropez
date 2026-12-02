@@ -22,7 +22,7 @@ type LineShift = "move-line-up" | "move-line-down" | "copy-line-up" | "copy-line
 type LineInsertion = "insert-line-above" | "insert-line-below";
 export type EditingCommand = LineShift | LineInsertion | "delete-lines" | "indent" | "indent-lines" | "outdent" | "line-comment" | "add-line-comment" | "remove-line-comment" | "block-comment" | "newline";
 export { resolveLanguageConfiguration } from "./language-configuration.ts";
-export type { EditingPair, LanguageEditContext, PairingContext, EnterIndent, LanguageConfiguration, ResolvedLanguageConfiguration } from "./language-configuration.ts";
+export type { EditingPair, LanguageEditContext, PairingContext, EnterIndent, EditingRules, ResolvedLanguageConfiguration } from "./language-configuration.ts";
 type TypedCharacter = Readonly<{ character: string; canOvertype?: (offset: number) => boolean }>;
 
 function whitespace(read: (from: number, to: number) => string, from: number, to: number): number {

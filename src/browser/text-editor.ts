@@ -43,7 +43,7 @@ import type { ComparisonPresentation, MountedViewport, RevealAlignment, RevealOp
 import { mountTextDragDrop } from "./text-drag-drop.ts";
 import { lineColumnScanner, planLanguageEdit, resolveLanguageConfiguration } from "../core/language-edits.ts";
 import { convertLineEndings, lineBoundary, lineContentEnd, lineEnding } from "../core/newlines.ts";
-import type { EditingCommand, LanguageConfiguration as EditingRules, EditingPair } from "../core/language-edits.ts";
+import type { EditingCommand, EditingRules, EditingPair } from "../core/language-edits.ts";
 import { captureInsertion } from "./captured-insertion.ts";
 import type { CapturedInsertion } from "./captured-insertion.ts";
 import { mountBracketHighlights } from "./bracket-highlights.ts";
@@ -79,7 +79,7 @@ export interface TextEditorActivity {
     readonly pendingDragScroll: boolean;
 }
 /** Input-handler measurements and activity captured when diagnostics are read. */
-export interface TextEditorDiagnostics extends TextEditorActivity {
+export interface TextEditorMetrics extends TextEditorActivity {
     readonly inputUnits: number;
     readonly inputEvents: number;
     readonly lastInputMs: number;
@@ -210,7 +210,7 @@ export interface TextEditor extends Observable<TextEditorSnapshot> {
     /** Immutable activity capture, reused while its fields are unchanged. Does not collect metrics. */
     readonly activity: () => TextEditorActivity;
     /** Read diagnostic counters on demand. */
-    readonly metrics: () => TextEditorDiagnostics;
+    readonly metrics: () => TextEditorMetrics;
     /** Unmount the editor and release its input, listeners and attachments. */
     readonly dispose: () => void;
 }

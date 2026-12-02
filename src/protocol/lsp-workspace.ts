@@ -17,7 +17,7 @@ import { decodeLspDiagnostics } from "./lsp-features.ts";
 import type { LspDiagnostics } from "./lsp-features.ts";
 import type { LspResolvedTarget, LspTargetResolver, LspTargetContext, LspTargetSource } from "./lsp-targets.ts";
 
-/** Preparation can synchronize the capture and send custom requests on its behalf. */
+/** Current connection, document binding and scope counts. */
 export interface LspWorkspaceMetrics {
     readonly disposed: boolean;
     readonly commandQuarantined: boolean;

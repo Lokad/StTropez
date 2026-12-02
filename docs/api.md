@@ -55,7 +55,7 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`EditKind`](../src/core/history.ts) | type |  |
 | [`EditOrigin`](../src/core/workspace.ts) | type |  |
 | [`EditOutcome`](../src/core/workspace.ts) | type |  |
-| [`EditReason`](../src/core/workspace.ts) | type |  |
+| [`EditRefusal`](../src/core/workspace.ts) | type |  |
 | [`EditRequest`](../src/core/workspace.ts) | interface |  |
 | [`EditResult`](../src/core/workspace.ts) | type | Success carries the resulting document revision. |
 | [`EnterIndent`](../src/core/language-configuration.ts) | interface |  |
@@ -185,7 +185,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`editRefusedEvent`](../src/browser/input-events.ts) | value | Bubbles from the editor root when read-only authority prevents an input gesture. |
 | [`FindBar`](../src/browser/find-bar.ts) | interface |  |
 | [`FindBarOptions`](../src/browser/find-bar.ts) | interface |  |
-| [`FindDiagnostics`](../src/browser/find.ts) | interface | Maximum search step and last replacement transaction durations, in milliseconds. |
+| [`FindMetrics`](../src/browser/find.ts) | interface | Maximum search step and last replacement transaction durations, in milliseconds. |
 | [`FindReason`](../src/browser/find.ts) | type | Stable cause of the last published notice, independent of its display message. |
 | [`FindSnapshot`](../src/browser/find.ts) | interface | Current query, revision, match count and replacement notice. |
 | [`FoldDiscovery`](../src/browser/folding-controller.ts) | type |  |
@@ -254,20 +254,20 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`SignatureControllerOptions`](../src/browser/signature-controller.ts) | interface |  |
 | [`SignatureSnapshot`](../src/browser/signature-controller.ts) | interface |  |
 | [`TextComparison`](../src/browser/comparison.ts) | interface | Two review panes with hunk navigation and guarded reversion against the captured baseline. |
-| [`TextComparisonDiagnostics`](../src/browser/comparison.ts) | interface | Diff step durations and the current scroll and row-alignment state. |
+| [`TextComparisonMetrics`](../src/browser/comparison.ts) | interface | Diff step durations and the current scroll and row-alignment state. |
 | [`TextComparisonOptions`](../src/browser/comparison.ts) | interface | Set pane settings, scroll linking and optional review controls. |
 | [`TextComparisonSnapshot`](../src/browser/comparison.ts) | interface |  |
 | [`TextEditor`](../src/browser/text-editor.ts) | interface | One mounted editor with its own input, viewport, commands and lifetime signal. |
 | [`TextEditorActivity`](../src/browser/text-editor.ts) | interface |  |
-| [`TextEditorDiagnostics`](../src/browser/text-editor.ts) | interface | Input-handler measurements and activity captured when diagnostics are read. |
 | [`TextEditorEdit`](../src/browser/text-editor.ts) | interface |  |
 | [`TextEditorEditTransform`](../src/browser/text-editor.ts) | type |  |
+| [`TextEditorMetrics`](../src/browser/text-editor.ts) | interface | Input-handler measurements and activity captured when diagnostics are read. |
 | [`TextEditorOptions`](../src/browser/text-editor.ts) | interface | Choose initial settings, read-only mode and Go to Line prompt at mount. |
 | [`TextEditorSnapshot`](../src/browser/text-editor.ts) | interface | The mount’s focus, composition and edit availability. |
 | [`TextViewport`](../src/browser/viewport.ts) | interface | The mounted document surface for scrolling, decoration layers and text geometry. |
 | [`TokenizerState`](../src/browser/line-tokenizer.ts) | type |  |
 | [`ViewportActivity`](../src/browser/viewport.ts) | interface |  |
-| [`ViewportDiagnostics`](../src/browser/viewport.ts) | interface |  |
+| [`ViewportMetrics`](../src/browser/viewport.ts) | interface |  |
 | [`ViewportSettings`](../src/browser/viewport.ts) | interface | Presentation choices shared by source and comparison panes. |
 | [`ViewportSnapshot`](../src/browser/viewport.ts) | interface |  |
 | [`ViewRestoreOptions`](../src/browser/view-state.ts) | interface |  |
@@ -333,7 +333,6 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 | [`LspResolvedTarget`](../src/protocol/lsp-targets.ts) | interface |  |
 | [`LspScopeAccess`](../src/protocol/lsp-workspace.ts) | interface |  |
 | [`LspSelectorDocument`](../src/protocol/lsp-selector.ts) | interface | Text-document selectors only; notebook and file-watcher registration are not advertised. |
-| [`LspSessionMetrics`](../src/protocol/lsp-session.ts) | interface |  |
 | [`LspSessionOptions`](../src/protocol/lsp-session.ts) | interface | Provide the connection factory, scheduler and configuration for a protocol session. |
 | [`LspSessionSnapshot`](../src/protocol/lsp-session.ts) | interface |  |
 | [`LspSignature`](../src/protocol/lsp-features.ts) | interface |  |
@@ -344,7 +343,6 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 | [`LspWorkspace`](../src/protocol/lsp-workspace.ts) | class | One explicitly owned provider connection and synchronization stream per workspace/configuration. |
 | [`LspWorkspaceEdit`](../src/protocol/lsp-features.ts) | interface |  |
 | [`LspWorkspaceEditNote`](../src/protocol/lsp-workspace-edit.ts) | interface |  |
-| [`LspWorkspaceMetrics`](../src/protocol/lsp-workspace.ts) | interface | Preparation can synchronize the capture and send custom requests on its behalf. |
 | [`LspWorkspaceOptions`](../src/protocol/lsp-workspace.ts) | interface | Configure the shared session, diagnostic delivery and host resolution of unopened targets. |
 | [`LspWorkspaceScope`](../src/protocol/lsp-workspace.ts) | interface | Own document bindings, requests and subscriptions that share a workspace connection. |
 | [`LspWorkspaceSnapshot`](../src/protocol/lsp-workspace.ts) | interface |  |
@@ -353,7 +351,6 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 | [`RpcCall`](../src/protocol/json-rpc.ts) | interface |  |
 | [`RpcError`](../src/protocol/wire.ts) | class |  |
 | [`RpcId`](../src/protocol/json-rpc.ts) | type |  |
-| [`RpcMetrics`](../src/protocol/json-rpc.ts) | interface |  |
 | [`RpcOptions`](../src/protocol/json-rpc.ts) | interface |  |
 | [`RpcRequestContext`](../src/protocol/json-rpc.ts) | interface |  |
 | [`RpcScheduler`](../src/protocol/json-rpc.ts) | type | Hosts supply scheduling; this module imports no platform, networking or storage APIs. |

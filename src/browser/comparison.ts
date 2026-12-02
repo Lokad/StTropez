@@ -54,7 +54,7 @@ export interface TextComparisonSnapshot {
     readonly disposed: boolean;
 }
 /** Diff step durations and the current scroll and row-alignment state. */
-export interface TextComparisonDiagnostics {
+export interface TextComparisonMetrics {
     readonly generation: number;
     readonly steps: number;
     readonly advances: number;
@@ -89,7 +89,7 @@ export interface TextComparison extends Observable<TextComparisonSnapshot> {
     /** Return the editor currently targeted by comparison commands. */
     readonly activePane: () => TextEditor;
     /** Read diff step durations and alignment diagnostics. */
-    readonly metrics: () => TextComparisonDiagnostics;
+    readonly metrics: () => TextComparisonMetrics;
     /** Capture selection, folds and scroll anchors for later restoration. */
     readonly captureView: () => ComparisonViewState | undefined;
     /** Restore the captured pane state against the current document. */

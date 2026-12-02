@@ -3,7 +3,7 @@ import { invalidRange, isOffset, isPositiveInteger } from "./bounds.ts";
 import { kernelCursor } from "./kernel-cursor.ts";
 import type { KernelCursor, KernelStatus } from "./kernel-cursor.ts";
 import { resolveLanguageConfiguration } from "./language-configuration.ts";
-import type { EditingPair, LanguageConfiguration, ResolvedLanguageConfiguration } from "./language-configuration.ts";
+import type { EditingPair, EditingRules, ResolvedLanguageConfiguration } from "./language-configuration.ts";
 import type { TextBuffer } from "./text-buffer.ts";
 
 export interface BracketMatchOptions {
@@ -35,7 +35,7 @@ export function bracketMatchLimits(options: BracketMatchOptions = {}): Required<
 /** Local, syntax-neutral matching of asymmetric configured pairs. */
 export class BracketMatcher {
     readonly configuration: ResolvedLanguageConfiguration;
-    constructor(configuration: LanguageConfiguration = {}) {
+    constructor(configuration: EditingRules = {}) {
         this.configuration = resolveLanguageConfiguration(configuration);
         bracketTokens(this.configuration);
         Object.freeze(this);

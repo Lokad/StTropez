@@ -1,4 +1,4 @@
-import type { EditReason } from "../core/workspace.ts";
+import type { EditRefusal } from "../core/workspace.ts";
 import { done, failed as failure, refused, stale, type Outcome } from "../core/outcome.ts";
 import type { TextEdit } from "../core/changes.ts";
 import { onAbort } from "./listen.ts";
@@ -22,7 +22,7 @@ import { indexedSelection, matchesRange, replacementRange, nextIndexedMatch } fr
 import { visibleFindMatch } from "./find-preview.ts";
 import { humanEditRefusal } from "./input-events.ts";
 const literalBudget = Object.freeze({ units: 4096, matches: 1024, calls: 32 });
-type ReplacementRefusal = EditReason | "composition-active";
+type ReplacementRefusal = EditRefusal | "composition-active";
 const replacementMessages: Partial<Record<ReplacementRefusal, string>> = {
     "read-only": "This document is read-only.",
     "not-ready": "The document is unavailable.",
@@ -33,7 +33,7 @@ export type FindFlags = Readonly<{ wholeWord?: boolean; matchCase?: boolean; reg
 /** Choose highlights, an optional regex backend at construction. */
 export type FindControllerOptions = Readonly<{ regularExpressionBackend?: FindBackend; highlightMatches?: boolean }>;
 /** Stable cause of the last published notice, independent of its display message. */
-export type FindReason = EditReason | "composition-active" | "backend-unavailable" | "invalid-pattern" | "search-failed"
+export type FindReason = EditRefusal | "composition-active" | "backend-unavailable" | "invalid-pattern" | "search-failed"
     | "replacement-failed" | "view-unavailable" | "cancelled" | "replaced";
 type FindNotice = Readonly<{ reason: FindReason | null; message: string; replacedCount: number }>;
 /** Current query, revision, match count and replacement notice. */
@@ -57,7 +57,7 @@ export interface FindSnapshot {
     readonly matchesVersion: number;
 }
 /** Maximum search step and last replacement transaction durations, in milliseconds. */
-export interface FindDiagnostics {
+export interface FindMetrics {
     readonly maxScanStepMs: number;
     readonly replaceTransactionMs: number;
 }
@@ -68,7 +68,7 @@ const replaced = done("replaced" as const);
 const queued = done("queued" as const);
 /** Find and replace within one captured editor view and observe progress as matches arrive. */
 export type FindController = Observable<FindSnapshot> & Readonly<{
-    metrics: () => FindDiagnostics;
+    metrics: () => FindMetrics;
     matchesIn: (from: number, to: number, capture?: FindSnapshot) => readonly SearchMatch[];
     setQuery: (query: string, options?: Readonly<{ preview?: boolean }>) => void;
     setFlags: (flags: FindFlags) => void;

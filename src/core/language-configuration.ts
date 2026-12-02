@@ -19,7 +19,7 @@ export interface EnterIndent {
     readonly split?: boolean;
 }
 /** Callbacks inspect this exact immutable buffer; language analysis and its cost belong to the host. */
-export interface LanguageConfiguration {
+export interface EditingRules {
     readonly tabSize?: number;
     readonly insertSpaces?: boolean;
     readonly lineComment?: string;
@@ -28,10 +28,10 @@ export interface LanguageConfiguration {
     readonly allowPair?: (context: PairingContext) => boolean;
     readonly enter?: "keep" | ((context: LanguageEditContext) => EnterIndent);
 }
-export type ResolvedLanguageConfiguration = LanguageConfiguration & Readonly<{ tabSize: number; insertSpaces: boolean; pairs: readonly EditingPair[] }>;
+export type ResolvedLanguageConfiguration = EditingRules & Readonly<{ tabSize: number; insertSpaces: boolean; pairs: readonly EditingPair[] }>;
 const defaultPairs: readonly EditingPair[] = [{ open: "(", close: ")" }, { open: "[", close: "]" }, { open: "{", close: "}" }];
 
-export function resolveLanguageConfiguration(value: LanguageConfiguration = {}): ResolvedLanguageConfiguration {
+export function resolveLanguageConfiguration(value: EditingRules = {}): ResolvedLanguageConfiguration {
     const tabSize = value.tabSize ?? 4;
     if (!isPositiveInteger(tabSize) || tabSize > 256) invalidRange("tab size");
     const pair = (value: EditingPair, single: boolean): EditingPair => {
