@@ -876,6 +876,16 @@ function observePane(target: TextEditor): void {
     target.element.addEventListener("focusin", () => setActivePane(target), { signal: target.signal });
 }
 function bindCommands(commands: EditorCommands): void {
+    commands.register(
+        {
+            id: "demo.save",
+            label: "Save locally",
+            run: () => {
+                void save();
+            }
+        },
+        { keys: ["Mod+s"] }
+    );
     // Option+arrows move by word on Apple keyboards. Both locations are available in the menu.
     for (const direction of ["back", "forward"] as const) {
         const previous = direction === "back";
@@ -1186,7 +1196,7 @@ window.addEventListener(
         if (event.target === document.body) activePane?.keymap.handle(event);
         if (!isSaveKey(event) || editor?.getSnapshot().input === "composing") return;
         event.preventDefault();
-        if (!event.repeat) void save();
+        if (!event.repeat) activePane?.commands.run("demo.save");
     },
     { signal: listeners.signal }
 );

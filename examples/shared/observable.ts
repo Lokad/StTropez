@@ -3,7 +3,6 @@ import type { Observable, ObservableListener } from "sttropez";
 /** Development host's stand-in for its own cell scheduler, never exported by the package. */
 export class HostCell<T> {
     private value: T;
-    private queue: Promise<void> = Promise.resolve();
     private readonly listeners = new Set<() => void>();
     readonly observable: Observable<T>;
     constructor(initial: T) {
@@ -37,12 +36,6 @@ export class HostCell<T> {
     }
     get(): T {
         return this.value;
-    }
-    enqueue(next: T): Promise<void> {
-        this.queue = this.queue.then(() => {
-            this.set(next);
-        });
-        return this.queue;
     }
     count(): number {
         return this.listeners.size;

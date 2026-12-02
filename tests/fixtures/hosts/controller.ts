@@ -168,7 +168,7 @@ export class HostController {
     runCapture(index: number) { return this.services.runCapture(index); }
     readonly demonstrateOrdering = (): void => {
         if (this.disposed || !this.sourceInputReady()) return;
-        const phases: string[] = [], write = this.settingsCell.enqueue({ mode: "inspect" });
+        const phases: string[] = [], write = Promise.resolve().then(() => this.settingsCell.set({ mode: "inspect" }));
         const document = this.workspace.document(this.source.documentId);
         const result = this.workspace.edit({ documentId: document.documentId, expectedRevision: document.revision, origin: "host",
             edits: [{ from: document.buffer.length, to: document.buffer.length, insert: "Q" }] });
