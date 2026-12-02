@@ -16,7 +16,7 @@ import { mapViewAnchor, selectionToRestore } from "./view-state.ts";
 import type { ViewRestoreOptions, ViewRestoreResult, ViewState } from "./view-state.ts";
 import { scrollAxis } from "./scroll.ts";
 import type { ScrollAxis } from "./scroll.ts";
-import { rowGeometry } from "./text-geometry.ts";
+import { rowGeometry, typographyKey } from "./text-geometry.ts";
 import type { CaretRectangle } from "./text-geometry.ts";
 import type { Affinity } from "../core/positions.ts";
 import { viewportRows } from "./viewport-rows.ts";
@@ -466,13 +466,21 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
     const position = (axis: ScrollAxis, value: number): number => Math.min(axis.maximum, Math.max(0, value));
     const gapAt = (index: RowIndex, row: number) => "gapAt" in index ? index.gapAt(row) : undefined;
     const visualRowAtY = (localY: number) => clamp(Math.floor((localY + top - padding) / lineHeight), 0, renderedIndex.visibleLineCount - 1);
+    const rowViewportTop = (row: number) => padding + row * lineHeight - top;
+    const localX = (clientX: number, box: ReturnType<typeof clientBox>) => (clientX - box.left) / box.zoom;
+    const leftRemainder = (buffer: TextBuffer, offset: number) =>
+        left - (offset - buffer.offsetAt(buffer.lineAt(offset))) * columnWidth;
+    function anchorAt(document: DocumentSnapshot, offset: number) {
+        const row = renderedIndex.rowAt(document.buffer.lineAt(offset));
+        return { revision: document.revision, offset, topRemainder: top - row * lineHeight };
+    }
     function verticalAnchor(): ViewState["verticalAnchor"] {
         if (!previous || previous.revision !== currentDocument()?.revision) return;
-        const at = Math.min(renderedIndex.visibleLineCount - 1, Math.max(0, Math.floor((top - padding) / lineHeight))), gap = gapAt(renderedIndex, at);
+        const at = visualRowAtY(0), gap = gapAt(renderedIndex, at);
         const offset = gap?.offset ?? previous.buffer.offsetAt(renderedIndex.lineAt(at));
         // Padding maps to a real boundary; keep its distance from that SOURCE row, which
         // may span several padding rows and therefore has a negative pixel remainder.
-        return { revision: previous.revision, offset, topRemainder: top - renderedIndex.rowAt(previous.buffer.lineAt(offset)) * lineHeight,
+        return { ...anchorAt(previous, offset),
             ...(renderedAlignmentId !== null ? { aligned: true } : {}) };
     }
     function visibleCaretAnchor(selection: Selection): ViewState["horizontalAnchor"] {
@@ -481,7 +489,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         if (!caret || !previous) return;
         const box = clientBox(root, !!minimap, gutterWidth);
         if (caret.left < box.left || caret.left >= box.right || caret.top >= box.bottom || caret.top + caret.height <= box.top) return;
-        return { revision: previous.revision, offset: selection.head, affinity, left: (caret.left - box.left) / box.zoom };
+        return { revision: previous.revision, offset: selection.head, affinity, left: localX(caret.left, box) };
     }
     function setComparisonRows(value: ViewportComparisonRows | undefined): boolean {
         if (disposed || !live()) return false;
@@ -492,7 +500,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         // At the top edge, newly inserted leading gaps must remain in view. At
         // other positions keep the same source row under the reader's eye.
         const at = top > 0 && !anchor ? verticalAnchor() : undefined;
-        if (at) anchor = { revision: at.revision, offset: at.offset, topRemainder: at.topRemainder, leftRemainder: left - (at.offset - document!.buffer.offsetAt(document!.buffer.lineAt(at.offset))) * columnWidth };
+        if (at) anchor = { revision: at.revision, offset: at.offset, topRemainder: at.topRemainder, leftRemainder: leftRemainder(document!.buffer, at.offset) };
         comparisonRows = value && Object.freeze({ ...value }); rowGeneration++; schedule(); return true;
     }
     const validateScroll = (position: Readonly<{ top?: number; left?: number }>) => {
@@ -528,10 +536,10 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         if (current && previous && current.revision !== previous.revision) {
             if (comparisonRows) rebindComparison(current, currentFolds());
             if (!anchor) {
-                const visibleRow = Math.min(renderedIndex.visibleLineCount - 1, Math.max(0, Math.floor((top - padding) / lineHeight))), line = renderedIndex.lineAt(visibleRow);
+                const visibleRow = visualRowAtY(0), line = renderedIndex.lineAt(visibleRow);
                 const start = previous.buffer.offsetAt(line), end = line + 1 < previous.buffer.lineCount ? previous.buffer.offsetAt(line + 1) - 1 : previous.buffer.length;
                 const offset = gapAt(renderedIndex, visibleRow)?.offset ?? Math.min(end, start + Math.floor(left / columnWidth));
-                anchor = { revision: previous.revision, offset, topRemainder: top - renderedIndex.rowAt(previous.buffer.lineAt(offset)) * lineHeight, leftRemainder: left - (offset - start) * columnWidth };
+                anchor = { ...anchorAt(previous, offset), leftRemainder: left - (offset - start) * columnWidth };
             }
             anchor = mapViewAnchor(anchor, current.revision, current.change);
             if (reveal && current.change?.previousRevision === reveal.revision) {
@@ -554,8 +562,8 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             schedule(); return;
         }
         if (previous && !anchor && previous.revision === currentDocument()?.revision) {
-            const visibleRow = Math.min(renderedIndex.visibleLineCount - 1, Math.max(0, Math.floor((top - padding) / lineHeight))), line = renderedIndex.lineAt(visibleRow);
-            anchor = { revision: previous.revision, offset: previous.buffer.offsetAt(line), topRemainder: top - renderedIndex.rowAt(line) * lineHeight, leftRemainder: left };
+            const visibleRow = visualRowAtY(0), line = renderedIndex.lineAt(visibleRow);
+            anchor = { ...anchorAt(previous, previous.buffer.offsetAt(line)), leftRemainder: left };
         }
         if (reveal && reveal.foldGeneration !== folds.generation) reveal = undefined;
         horizontalAnchor = undefined; fragmentPlacement = undefined; schedule();
@@ -575,7 +583,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         const start = coordinates(from), end = from === to ? start : coordinates(to, "before");
         if (!start || !end || start.top !== end.top) return;
         const box = clientBox(root, false, gutterWidth);
-        return rangeScroll(left + (start.left - box.left) / box.zoom, left + (end.left - box.left) / box.zoom, left, width);
+        return rangeScroll(left + localX(start.left, box), left + localX(end.left, box), left, width);
     };
     const row = (buffer: TextBuffer, line: number, scrollLeft = left, navigation = false): Row => {
         const read = (from: number, to: number) => {
@@ -632,7 +640,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         const buffer = workspace.document(documentId).buffer, start = buffer.offsetAt(item.line);
         const bounds = commandRow.getBoundingClientRect(), origin = padding + (item.from - start) * columnWidth;
         const mapped = (point: CaretRectangle): CaretRectangle => Object.freeze({ ...point, offset: point.offset + item.from,
-            left: rectangle.left + (origin - left) * rectangle.zoom + point.left - bounds.left, top: rectangle.top + (padding + renderedIndex.rowAt(item.line) * lineHeight - top) * rectangle.zoom + point.top - bounds.top });
+            left: rectangle.left + (origin - left) * rectangle.zoom + point.left - bounds.left, top: rectangle.top + (rowViewportTop(renderedIndex.rowAt(item.line))) * rectangle.zoom + point.top - bounds.top });
         return { complete: item.complete,
             point(offset, affinity) {
                 const at = rowCaretOffset(buffer, item.to, offset);
@@ -696,7 +704,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             console.warn("Load StTropez editor.css in the document or shadow root that contains the editor.");
         }
         naturalLineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.6; lineHeight = naturalLineHeight;
-        const font = fontKey(style);
+        const font = typographyKey(style);
         if (font !== measuredFont) {
             measuredWidth = 0;
             measuredFont = font;
@@ -861,7 +869,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         surface.style.setProperty("--st-minimap-width", `${mapWidth}px`);
         layer.style.setProperty("--st-text-area-width", `${width}px`);
         gutter.toggleAttribute("data-scrolled", left > 0);
-        const highlightedTop = highlightedLine === undefined ? undefined : padding + index.rowAt(highlightedLine) * lineHeight - top;
+        const highlightedTop = highlightedLine === undefined ? undefined : rowViewportTop(index.rowAt(highlightedLine));
         if (highlightedTop === undefined || highlightedTop + lineHeight <= 0 || highlightedTop >= height) clearCurrentLine();
         else {
             if (!currentLineBackground) { currentLineBackground = editorElement(owner, "div", "current-line-background");
@@ -874,7 +882,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             const placement = fragmentPlacement, shift = placement?.revision === document.revision && placement.line === item.line
                 && placement.from === item.from && placement.to === item.to && placement.left === left ? placement.shift : 0;
             element.style.setProperty("--st-fragment-left", `${item.left + shift}px`);
-            element.style.transform = `translate(var(--st-fragment-left), ${padding + index.rowAt(item.line) * lineHeight - top}px)`;
+            element.style.transform = `translate(var(--st-fragment-left), ${rowViewportTop(index.rowAt(item.line))}px)`;
             element.style.height = `${lineHeight}px`;
             element.style.lineHeight = comparisonRows ? `${lineHeight}px` : "";
             if (paintRow(element, item, document, selectionSet, highlightedLine, index)) geometries.delete(item.line);
@@ -886,7 +894,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         for (const [at, element] of paddingRows) if (!visiblePadding.has(at)) { element.remove(); paddingRows.delete(at); }
         for (const at of blanks) {
             let element = paddingRows.get(at); if (!element) { element = editorElement(owner, "div", "comparison-padding"); element.setAttribute("aria-hidden", "true"); paddingRows.set(at, element); layer.append(element); }
-            element.style.transform = `translate(0px, ${padding + at * lineHeight - top}px)`; element.style.height = `${lineHeight}px`; element.style.width = `${width}px`;
+            element.style.transform = `translate(0px, ${rowViewportTop(at)}px)`; element.style.height = `${lineHeight}px`; element.style.width = `${width}px`;
         }
         root.removeAttribute("aria-disabled"); root.dataset.revision = String(document.revision);
         renderedRevision = document.revision; renderedSelection = selected; renderedSelectionSet = selectionSet; previous = document; renderedIndex = index; renderedFoldGeneration = folds.generation; renderedAlignmentId = comparisonRows?.id ?? null; renders++;
@@ -895,7 +903,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         let headRow = -1;
         for (const item of settings.gutter ? next : []) {
             const visualRow = index.rowAt(item.line);
-            const rowTop = padding + visualRow * lineHeight - top;
+            const rowTop = rowViewportTop(visualRow);
             if (settings.highlightCurrentLine && nextHead < item.start) {
                 const ranges = selectionSet.ranges;
                 const at = partitionPoint(ranges.length, i => ranges[i]!.head < item.start);
@@ -942,7 +950,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         if (requestedRow?.dataset.complete === "false") {
             const caret = coordinates(requested!.offset, requested!.affinity), rectangle = clientBox(root, false, gutterWidth);
             if (caret) {
-                const actual = (caret.left - rectangle.left) / rectangle.zoom;
+                const actual = localX(caret.left, rectangle);
                 const desired = rangeLeft !== undefined ? actual + left - rangeLeft
                     : requested!.horizontal === "center" ? width / 2 : horizontalPosition(actual);
                 if (Math.abs(desired - actual) > 1) horizontalAnchor = { revision: document.revision, offset: requested!.offset, affinity: requested!.affinity, left: desired };
@@ -956,11 +964,11 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             else if (item && element && at.offset >= item.from && at.offset <= item.to) {
                 const caret = coordinates(at.offset, at.affinity), rectangle = clientBox(root, false, gutterWidth);
                 if (caret) {
-                    const desired = horizontalPosition(at.left), delta = desired - (caret.left - rectangle.left) / rectangle.zoom;
+                    const desired = horizontalPosition(at.left), delta = desired - localX(caret.left, rectangle);
                     if (Math.abs(delta) > 1) {
                         const prior = fragmentPlacement, shift = (prior?.revision === document.revision && prior.line === line && prior.from === item.from
                             && prior.to === item.to && prior.left === left ? prior.shift : 0) + delta;
-                        element.style.transform = `translate(${item.left + shift}px, ${padding + index.rowAt(line) * lineHeight - top}px)`;
+                        element.style.transform = `translate(${item.left + shift}px, ${rowViewportTop(index.rowAt(line))}px)`;
                         fragmentPlacement = { revision: document.revision, line, from: item.from, to: item.to, left, shift };
                     }
                 }
@@ -968,7 +976,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         } else if (requested?.revision === document.revision && requestedRow?.dataset.complete === "true") {
             const caret = coordinates(requested.offset, requested.affinity), rectangle = clientBox(root, false, gutterWidth);
             if (caret) {
-                const actual = (caret.left - rectangle.left) / rectangle.zoom + left;
+                const actual = localX(caret.left, rectangle) + left;
                 const desired = rangeLeft ?? (requested.horizontal === "nearest" ? expose(actual, 1, left, width) : Math.max(0, actual - width / 2));
                 const maximum = Math.max(0, documentWidth() - width);
                 if (Math.abs(Math.min(maximum, desired) - left) > 1) { left = Math.min(maximum, desired); schedule(); }
@@ -1067,16 +1075,11 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         releaseScrollbar();
         const factor = event.deltaMode === 1 ? lineHeight : event.deltaMode === 2 ? height : 1;
         const nextTop = position(y, top + (event.shiftKey ? 0 : event.deltaY) * factor), nextLeft = position(x, left + (event.shiftKey ? event.deltaY : event.deltaX) * factor);
-        if (nextTop !== top || nextLeft !== left) { event.preventDefault(); top = nextTop; left = nextLeft; anchor = undefined; horizontalAnchor = undefined; fragmentPlacement = undefined; schedule(); }
+        if (nextTop !== top || nextLeft !== left) { event.preventDefault(); setScroll({ top: nextTop, left: nextLeft }); }
     }, { passive: false });
-    function fontKey(style: CSSStyleDeclaration) {
-        return [style.fontFamily, style.fontSize, style.fontWeight, style.fontStyle, style.fontStretch, style.letterSpacing,
-            style.wordSpacing, style.tabSize, style.fontVariant, style.fontVariantLigatures, style.fontKerning, style.lineHeight,
-            style.fontFeatureSettings, style.fontVariationSettings, style.textAlign, style.textTransform, style.textIndent].join("|");
-    }
     const styles = watchViewportStyle(root, () => {
         const style = win.getComputedStyle(root);
-        if (fontKey(style) !== measuredFont) invalidate();
+        if (typographyKey(style) !== measuredFont) invalidate();
         else if (minimap?.colorsChanged(style.color)) {
             overviewEpoch++;
             schedule();
@@ -1174,7 +1177,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             const rectangle = clientBox(root, !!minimap, gutterWidth);
             if (minimap && clientX >= rectangle.right) return undefined;
             const at = visualRowAtY((clientY - rectangle.top) / rectangle.zoom), gap = gapAt(renderedIndex, at);
-            if (gap) return Object.freeze({ offset: gap.offset, affinity: "after", left: rectangle.left + (padding - left) * rectangle.zoom, top: rectangle.top + (padding + at * lineHeight - top) * rectangle.zoom, height: lineHeight * rectangle.zoom, revision: renderedRevision!, padding: true });
+            if (gap) return Object.freeze({ offset: gap.offset, affinity: "after", left: rectangle.left + (padding - left) * rectangle.zoom, top: rectangle.top + (rowViewportTop(at)) * rectangle.zoom, height: lineHeight * rectangle.zoom, revision: renderedRevision!, padding: true });
             let element: HTMLDivElement | undefined, distance = Infinity;
             for (const candidate of rows.values()) {
                 const rectangle = candidate.getBoundingClientRect(), next = Math.max(rectangle.top - clientY, clientY - rectangle.bottom, 0);
@@ -1225,7 +1228,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
                 reveal = undefined;
                 setScroll(scroll);
                 if (value) restoredHorizontal = horizontalAnchor = { ...value };
-                if (vertical) anchor = { ...vertical, leftRemainder: left - (vertical.offset - document.buffer.offsetAt(document.buffer.lineAt(vertical.offset))) * columnWidth };
+                if (vertical) anchor = { ...vertical, leftRemainder: leftRemainder(document.buffer, vertical.offset) };
             });
             return Object.freeze({ selection: selected.source, foldsRestored: regions !== undefined,
                 horizontalAnchorRestored: !!value, verticalAnchorRestored: !!vertical });
@@ -1331,7 +1334,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             let reaches = true;
             if (start.offset === end.offset && start.offset === lineContentEnd(workspace.document(documentId).buffer, line)) {
                 const bounds = clientBox(root, false, gutterWidth);
-                const endColumn = left + (start.left - bounds.left) / bounds.zoom;
+                const endColumn = left + localX(start.left, bounds);
                 reaches = Math.min(anchor, head) <= endColumn + columnWidth / 2;
             }
             return { anchor: start.offset, anchorAffinity: start.affinity, head: end.offset, headAffinity: end.affinity, reaches };
@@ -1463,10 +1466,10 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             const document = currentDocument();
             if (document?.revision !== renderedRevision || currentFolds().generation !== renderedFoldGeneration) return;
             const visible = coordinates(offset, affinity), rectangle = clientBox(root, false, gutterWidth);
-            if (visible) return (visible.left - rectangle.left) / rectangle.zoom + left;
+            if (visible) return localX(visible.left, rectangle) + left;
             const originalLine = document.buffer.lineAt(offset), hidden = renderedIndex.hiddenBy(originalLine), line = hidden?.lineFrom ?? originalLine;
             const projected = hidden ? row(document.buffer, line).to : offset, scroll = Math.max(0, padding + (projected - document.buffer.offsetAt(line)) * columnWidth - width / 2);
-            return withRow(line, scroll, projected, measured => { const point = measured.point(projected, affinity); return point && (point.left - rectangle.left) / rectangle.zoom + left; });
+            return withRow(line, scroll, projected, measured => { const point = measured.point(projected, affinity); return point && localX(point.left, rectangle) + left; });
         },
         caretAtColumn: (line, column) => withColumnRow(line, column, row => row.nearest(column)),
         columnSelections,

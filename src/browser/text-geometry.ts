@@ -2,6 +2,16 @@ import { graphemeBoundaries } from "../core/graphemes.ts";
 import { partitionPoint } from "../core/bound-search.ts";
 import type { Affinity } from "../core/positions.ts";
 
+const typography = [
+    "font", "fontFamily", "fontSize", "fontWeight", "fontStyle", "fontStretch", "fontVariant", "fontVariantLigatures",
+    "fontKerning", "fontFeatureSettings", "fontVariationSettings", "lineHeight", "letterSpacing", "wordSpacing",
+    "tabSize", "textAlign", "textTransform", "textIndent", "verticalAlign", "transform",
+] as const;
+
+export function typographyKey(style: CSSStyleDeclaration): string {
+    return typography.map(property => style[property]).join("|");
+}
+
 export interface CaretRectangle {
     readonly offset: number;
     readonly affinity: Affinity;
@@ -47,8 +57,7 @@ export function rowGeometry(element: HTMLElement, from: number, revision: number
         // Inline typography can change while the row's outer dimensions stay identical.
         const key = styled.map(node => {
             const value = node === element ? style : owner.defaultView!.getComputedStyle(node);
-            return [value.font, value.letterSpacing, value.wordSpacing, value.fontVariantLigatures, value.fontKerning,
-                value.fontFeatureSettings, value.fontVariationSettings, value.tabSize, value.textAlign, value.textTransform, value.verticalAlign].join("|");
+            return typographyKey(value);
         }).join("\n");
         if (bounds && key === styleKey && next.left === bounds.left && next.top === bounds.top && next.width === bounds.width && next.height === bounds.height) return;
         styleKey = key;

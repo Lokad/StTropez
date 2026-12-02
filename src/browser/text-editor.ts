@@ -1,3 +1,4 @@
+import { typographyKey } from "./text-geometry.ts";
 import type { DecorationLayers } from "./decoration-layers.ts";
 import { observeEditorResource } from "./captured-view.ts";
 import { attachLineTokenizer, type LineTokenizer, type TokenizerState } from "./line-tokenizer.ts";
@@ -813,9 +814,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     }
     function navigationStyle(): string {
         const style = win.getComputedStyle(root);
-        return [root.isConnected, style.width, style.height, style.fontFamily, style.fontSize, style.fontWeight, style.fontStyle, style.lineHeight,
-            style.letterSpacing, style.wordSpacing, style.tabSize,
-            style.fontVariantLigatures, style.fontKerning, style.fontFeatureSettings, style.fontVariationSettings, style.transform, cssZoom(root), owner.fonts.status].join("|");
+        return [root.isConnected, style.width, style.height, typographyKey(style), cssZoom(root), owner.fonts.status].join("|");
     }
     function navigationLayout(style = navigationStyle()): string {
         const state = viewport.getSnapshot();
