@@ -67,3 +67,9 @@ test("long combining and flag sequences keep their complete context", () => {
     assert.equal(boundaries.length, 25_002);
     assert.equal(boundaries.at(-2), flags.length - 2);
 });
+
+test("heated clipped grapheme windows cannot turn a raw high surrogate into an emoji continuation", () => {
+    for (let i = 0; i < 5000; i++) for (const source of ["👩‍💻", TextBuffer.from("👩‍💻")]) {
+        assert.deepEqual(graphemeBoundaries(source.slice(0, 4)), [0, 3, 4]);
+    }
+});

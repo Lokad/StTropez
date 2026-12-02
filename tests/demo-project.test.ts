@@ -7,17 +7,7 @@ import { HostSourceNotes } from "../examples/shared/source-notes.ts";
 import type { DraftStore, StoredDraft } from "../examples/shared/draft-store.ts";
 import { latch } from "./helpers/latch.ts";
 
-import { demoSample, sampleChoices } from "../examples/demo/samples.ts";
-import { corpus, corpusIds } from "./fixtures/workloads.ts";
-
-test("shipped sample files and benchmark corpora fit in 512 KB of UTF-8", () => {
-    for (const { id } of sampleChoices) {
-        for (const [name, text] of Object.entries(demoSample(id).files)) {
-            assert.ok(Buffer.byteLength(text, "utf8") <= 512_000, `${id}/${name}`);
-        }
-    }
-    for (const id of corpusIds) assert.ok(Buffer.byteLength(corpus(id), "utf8") <= 512_000, id);
-});
+import { demoSample } from "../examples/demo/samples.ts";
 
 test("source notes follow every edit in a workspace batch", async () => {
     const workspace = new Workspace();

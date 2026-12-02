@@ -59,7 +59,7 @@ shared workflows, React owns attachment and render isolation, and a shadow root 
 | Shortcuts, completion and navigation | [Keymap](../tests/editor-keymap.test.ts), [completion](../tests/completion-controller.test.ts), [navigation](../tests/navigation-controller.test.ts) | [Controls](../tests/browser/editor-controls.spec.ts), [pane attachments](../tests/browser/editor-language-attachment.spec.ts) |
 | Folding and minimap | [Fold projection](../tests/folding.test.ts), [discovery](../tests/fold-discovery.test.ts) | [Disclosure and Undo](../tests/browser/folding.spec.ts), [minimap gestures and review](../tests/browser/minimap.spec.ts) |
 | Pane lifetime and scroll | [Navigation history](../tests/navigation-history.test.ts) | [Remount and reveal](../tests/browser/editor-view-state.spec.ts), [viewport paint](../tests/browser/viewport-presentation.spec.ts) |
-| Save and conflicts | [Review and adoption](../tests/save-review.test.ts) | [Competing reference-host tabs](../tests/browser/reference.spec.ts) |
+| Save and conflicts | [Save review](../tests/save-review.test.ts), [adoption and transactions](../tests/workspace-writes.test.ts) | [Competing reference-host tabs](../tests/browser/reference.spec.ts) |
 | Comparison | [Baselines and reversion](../tests/comparison.test.ts) | [Review panes](../tests/browser/comparison.spec.ts) |
 | Rename and code actions | [Workspace edits](../tests/lsp-workspace.test.ts) | [Rename](../tests/browser/host-lsp-rename.spec.ts), [actions](../tests/browser/host-lsp-actions.spec.ts), [built-in controls](../tests/browser/editor-controls.spec.ts) |
 | Hover | [Inspection](../tests/hover-controller.test.ts) | [Hover actions](../tests/browser/editor-controls.spec.ts) |
