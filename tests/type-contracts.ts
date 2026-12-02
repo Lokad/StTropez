@@ -1,7 +1,6 @@
 import type { DiscoveredFold, DocumentSnapshot, DocumentView, TextResourceOptions, Workspace, ComparisonBaseline } from "../src/index.ts";
 import { attachEditorLanguage, mountTextComparison, type EditorLanguageOptions, type TextEditor, type TextViewport } from "../src/browser/index.ts";
-import type { JsonRpcConnection, JsonValue, LspWorkspace, LspDocument, LspWorkspaceScope } from "../src/protocol/index.ts";
-import type { LspSession } from "../src/protocol/lsp-session.ts";
+import type { JsonRpcConnection, JsonValue, LspWorkspace, LspWorkspaceScope } from "../src/protocol/index.ts";
 
 export function providerOptions(group: string | undefined, version: string | undefined) {
     const fold: DiscoveredFold = { from: 0, to: 8, group };
@@ -24,20 +23,12 @@ export function documentReadContract(document: DocumentSnapshot, view: DocumentV
 }
 
 /** Raw responses establish JSON validity, not a method-specific schema. */
-export function protocolResponseContract(rpc: JsonRpcConnection, session: LspSession, scope: LspWorkspaceScope, document: LspDocument): void {
-    const raw: Promise<JsonValue>[] = [rpc.request("custom/value").result, session.request("custom/value").result];
+export function protocolResponseContract(rpc: JsonRpcConnection, scope: LspWorkspaceScope): void {
+    const raw: Promise<JsonValue>[] = [rpc.request("custom/value").result];
     // @ts-expect-error A raw RPC response cannot acquire a caller-selected schema.
     rpc.request<{ title: string }>("custom/value");
-    for (const owner of [session, scope]) {
-        raw.push(owner.requestCommand("custom/command").result,
-            owner.requestDocument("textDocument/hover", document, () => ({})).result);
-        // @ts-expect-error Document requests cannot assert an unchecked result type.
-        owner.requestDocument<{ title: string }>("textDocument/hover", document, () => ({}));
-        // @ts-expect-error Command authorization does not validate its result schema.
-        owner.requestCommand<{ title: string }>("custom/command");
-        // @ts-expect-error Custom requests do not accept unchecked type arguments.
-        owner.request<{ title: string }>("custom/value");
-    }
+    // @ts-expect-error Custom requests do not accept unchecked type arguments.
+    scope.request<{ title: string }>("custom/value");
     const scoped: Promise<import("../src/index.ts").Outcome<JsonValue, "disconnected">> = scope.request("custom/value");
     // @ts-expect-error A custom reply must be decoded before reading a method-specific schema.
     const decoded: Promise<import("../src/index.ts").Outcome<{ title: string }, "disconnected">> = scoped;
@@ -47,7 +38,7 @@ export function protocolResponseContract(rpc: JsonRpcConnection, session: LspSes
 
 /** Scope lifetime cannot be confused with shared connection lifetime. */
 export function protocolScopeContract(scope: LspWorkspaceScope): void {
-    void scope.ensureConnected(); scope.cancel(); scope.dispose();
+    scope.dispose();
     // @ts-expect-error Shared connection lifecycle belongs to the provider owner.
     scope.connect();
     // @ts-expect-error Cancelling scoped work cannot disconnect the provider.

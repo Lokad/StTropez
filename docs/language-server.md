@@ -112,7 +112,7 @@ snapshot or a session’s `{ uri, languageId }`. `requestDocument` synchronizes 
 
 `scope.attachDocument(id)` retains one document. `setDocuments(snapshots)` retains a project, including
 files with closed panes. Owners share one binding and lease per document. The last release closes it.
-`scope.cancel()` expires requests. `scope.dispose()` releases documents and handlers too.
+Pass an abort signal to cancel one custom request. Disposing the scope releases its documents and handlers.
 
 Set `onDiagnosticReport(id, report)` on the provider for a project problems list. It follows workspace
 documents with a language URI, including files without an editor. Each accepted report supplies `uri`, `freshness`, version and revision information, and `items`. Each item has a message, severity, wire range and placement. Use `from` and `to` only for placed items.
@@ -126,12 +126,9 @@ spanning range.
 
 | Call | Guarantee |
 | --- | --- |
-| `flush(handles)` | Captured changes reached the wire. Changed revision, binding or sync capability rejects the wait. Analysis may follow. |
-| `synchronized(handle)`, `captureProject()` | Sent snapshot, line index and version for one binding, or synchronized captures by URI. |
-| `requestDocument` | Flushes and checks binding, revision and relevant registrations. |
+| `scope.flush()` | Captured changes reached the wire. Changed revision, binding or sync capability rejects the wait. Analysis may follow. |
+| `scope.captureProject()` | Synchronized document snapshots, line indexes and versions keyed by URI. |
 | `scope.request(method, params?, { signal, timeoutMs }?)` | Synchronizes attached documents, or the workspace for an empty scope. A successful outcome carries the JSON reply. Cancellation or reconnect returns `stale`. An offline call returns `refused` with reason `disconnected`. The deadline includes synchronization and returns `failed` with RPC code −32098. |
-| `scope.captureBinding(binding, method?)` | Observes local text without retaining it. Closure, replacement, reconnect, relevant registration change or scope disposal expires the snapshot. |
-| `isBindingCurrent` | Checks identity across edits. Check or map the revision to reuse a range. |
 
 `LspLineIndex` preserves LF, CRLF and bare CR. `at` rejects a position inside CRLF. `offsetAt` clamps
 columns to line end and lines to EOF.
@@ -149,37 +146,10 @@ globs.
 `resolveTarget` authorizes and loads out-of-project URIs. Pass its `context.signal` to a custom request to cancel a load when its source expires.
 For a server command, an edit outside the captured project needs the resolver's approval even when that file is open.
 
-Use `scope.request` and `notify` for custom messages. `onRequest` and `onNotification` survive reconnect
-until removed or disposed. Lifecycle and sync methods are reserved. Authorize the request and resource.
-
-```ts
-import {
-    RpcError,
-    type JsonValue,
-    type LspRequestContext,
-    type LspWorkspaceScope
-} from "sttropez/protocol";
-
-type ReadResult = Readonly<{ value: JsonValue; isCurrent: () => boolean }>;
-
-export function registerResourceContext(
-    scope: LspWorkspaceScope,
-    read: (resource: string, context: LspRequestContext) => Promise<ReadResult>
-) {
-    return scope.onRequest("host/resourceContext", async (params, context) => {
-        if (params === null || typeof params !== "object" || Array.isArray(params)
-            || !("resource" in params)
-            || typeof params.resource !== "string" || params.resource.length > 4096) {
-            throw new RpcError(-32602, "Expected a bounded resource identifier.");
-        }
-        const result = await read(params.resource, context);
-        if (!context.isCurrent() || !result.isCurrent()) {
-            throw new RpcError(-32801, "Captured resource changed.");
-        }
-        return result.value;
-    });
-}
-```
+Use `scope.request` to send a custom request after document synchronization. Register incoming
+notifications with `scope.onNotification`. The subscription follows reconnects until it or its scope
+is disposed. The handler receives the server payload and connection epoch. Validate the payload
+before acting on it.
 
 ### Commands and edit decisions
 
@@ -211,9 +181,9 @@ export async function reconnectProject(provider: LspWorkspace, document: Documen
     const scope = provider.createScope();
     try {
         scope.attachDocument(document);
-        await scope.ensureConnected();
+        await provider.connect();
         await provider.shutdown();
-        await scope.ensureConnected();
+        await provider.connect();
     } finally {
         scope.dispose();
     }

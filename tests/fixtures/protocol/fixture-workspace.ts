@@ -1,7 +1,7 @@
 import { rawRequest } from "../../../src/protocol/lsp-scope-requests.ts";
-import { beginReadRequest, type LspReadRequest } from "../../../src/protocol/lsp-workspace.ts";
+import { featureScope, type FeatureScope, beginReadRequest, type LspReadRequest } from "../../../src/protocol/lsp-workspace.ts";
 import { BrowserLspWorkspace, type BrowserLspWorkspaceOptions } from "../../../src/browser/index.ts";
-import type { JsonValue, LspDocumentFeature, LspScopeAccess, LspWorkspaceScope } from "../../../src/protocol/index.ts";
+import type { JsonValue, LspDocumentFeature, LspScopeAccess } from "../../../src/protocol/index.ts";
 import type { Workspace } from "../../../src/index.ts";
 
 const commandKey = (command: string) => `workspace/executeCommand:${command}`;
@@ -47,10 +47,10 @@ export class FixtureLspWorkspace extends BrowserLspWorkspace {
         prepare(method, structuredClone(policy), replacePending);
     }
 
-    override createScope(): LspWorkspaceScope {
-        const scope = super.createScope();
+    override [featureScope](): FeatureScope {
+        const scope = super[featureScope]();
         return this.wrap(scope, (take, clear) => {
-            const wrapCommand = (send: LspWorkspaceScope["requestCommand"]): typeof send => (command, ...args) =>
+            const wrapCommand = (send: FeatureScope["requestCommand"]): typeof send => (command, ...args) =>
                 this.sendCommand(command, take(commandKey(command)), () => send(command, ...args));
             return {
                 [beginReadRequest]: (interrupted, documents) => this.wrap(scope[beginReadRequest](interrupted, documents)),

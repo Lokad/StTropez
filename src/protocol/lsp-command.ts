@@ -7,7 +7,7 @@ import { decodeLspApplyEdit, lspApplyEditUris } from "./lsp-features.ts";
 import { createLspTargets } from "./lsp-targets.ts";
 import type { LspApplyEdit, LspApplyEditResult } from "./lsp-features.ts";
 import type { LspCommandCall, LspDocument, LspRequestContext } from "./lsp-session.ts";
-import { beginReadRequest, type LspWorkspaceScope } from "./lsp-workspace.ts";
+import { beginReadRequest, type FeatureScope } from "./lsp-workspace.ts";
 import { commandArguments, type LspCommand } from "./lsp-command-value.ts";
 
 export type LspCommandScope = Readonly<{ snapshots: () => readonly DocumentSnapshot[]; isCurrent: () => boolean;
@@ -32,7 +32,7 @@ export type LspCommandRunner = Readonly<{
 }>;
 
 /** One confirmed command per session. The host owns decisions and every document mutation. */
-export function commandRunner(session: LspWorkspaceScope, notify: () => void = () => {},
+export function commandRunner(session: FeatureScope, notify: () => void = () => {},
     bind = session.setDocuments, prepare?: LspDocumentOwner["prepare"]): LspCommandRunner {
     type Active = { scope: LspCommandScope; documents: readonly LspDocument[]; route: LspCommandRoute; allowEdits: boolean; epoch: number; generation: number; call?: LspCommandCall<JsonValue>; decision?: LspApplyEditResult };
     const invalidations = new Set<() => void>(); let disposed = false, incoming = false, active: Active | undefined;

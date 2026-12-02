@@ -6,7 +6,7 @@ import type { DocumentId, DocumentSnapshot } from "../core/workspace.ts";
 import type { JsonValue } from "./wire.ts";
 import type { LspCall, LspConnectContext, LspDocument, LspDocumentCapture, LspDocumentFeature, LspFeature, LspDocumentSnapshot } from "./lsp-session.ts";
 import { rawRequest } from "./lsp-scope-requests.ts";
-import { beginReadRequest, bindProject, sameDocument, type LspPrepare, type LspScopeAccess, type LspReadRequest, type LspWorkspace, type LspWorkspaceSnapshot } from "./lsp-workspace.ts";
+import { featureScope, beginReadRequest, bindProject, sameDocument, type LspPrepare, type LspScopeAccess, type LspReadRequest, type LspWorkspace, type LspWorkspaceSnapshot } from "./lsp-workspace.ts";
 import { createLspTargets } from "./lsp-targets.ts";
 import type { LspTargetContext } from "./lsp-targets.ts";
 
@@ -44,7 +44,7 @@ export type LspDocumentOwner = ReturnType<typeof retainLspDocument> & {
 
 /** Features in a mounted view borrow the same binding. Overlapping projects retain other bindings independently. */
 export function retainLspDocument(provider: LspWorkspace, documentId: DocumentId) {
-    const scope = provider.createScope();
+    const scope = provider[featureScope]();
     let binding: LspDocument;
     try { binding = scope.attachDocument(documentId); } catch (error) { scope.dispose(); throw error; }
     const references = new Map([[binding, 1]]);
@@ -75,7 +75,7 @@ export function retainLspDocument(provider: LspWorkspace, documentId: DocumentId
 export function createLspClient<Method extends LspDocumentFeature>(owner: LspWorkspace | LspDocumentOwner, ...methods: [Method, ...Method[]]) {
     const shared = "createScope" in owner ? undefined : owner;
     const provider = "createScope" in owner ? owner : owner.provider;
-    const scope = shared?.scope ?? provider.createScope();
+    const scope = shared?.scope ?? provider[featureScope]();
     const notifications = new NotificationScope(() => {});
     const updates = new Store(0, notifications);
     let disposed = false, latest: Request | undefined, notificationQueued = false;

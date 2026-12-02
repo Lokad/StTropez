@@ -1,3 +1,4 @@
+import { featureScope } from "../../src/protocol/lsp-workspace.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -111,7 +112,7 @@ test("the handbook provider opens a document and serves hover and completion", a
     });
     const provider = new LspWorkspace(workspace, { schedule, connect: async () => peer.transport });
     try {
-        const scope = provider.createScope();
+        const scope = provider[featureScope]();
         const document = scope.attachDocument(file.documentId);
         await scope.ensureConnected();
         const reply = await scope.requestDocument("textDocument/hover", document, index => ({ position: index.at(0) })).result;

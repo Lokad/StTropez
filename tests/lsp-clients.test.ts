@@ -1,3 +1,4 @@
+import { featureScope } from "../src/protocol/lsp-workspace.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { actionClient } from "../src/protocol/lsp-actions.ts";
@@ -170,13 +171,13 @@ test("a held project reply cannot rebind a source whose URI changed", async t =>
     const pending = run(), rejected = assert.rejects(pending, error => stale(error) || cancelled(error)); await entered.promise;
     f.workspace.setDocumentLanguage(f.source.documentId, { uri: "generic:renamed", languageId: "generic" });
     const replacement = f.provider.createScope(); t.after(replacement.dispose);
-    const binding = replacement.attachDocument(f.source.documentId); await replacement.flush([binding]); reply.resolve([]); await rejected;
+    const binding = replacement.attachDocument(f.source.documentId); await replacement.flush(); reply.resolve([]); await rejected;
     assert.equal(result.isCurrent(), false); assert.equal(binding.getSnapshot().uri, "generic:renamed");
     assert.equal(f.provider.metrics().documents, 1, "Validation must not reattach the expired captured project.");
 });
 
 test("actions forward immutable diagnostic metadata only for matching current versions and placed overlapping ranges", async t => {
-    const f = clientFixture(t), control = f.provider.createScope(); t.after(control.dispose);
+    const f = clientFixture(t), control = f.provider[featureScope](); t.after(control.dispose);
     const binding = control.attachDocument(f.source.documentId); await control.ensureConnected();
     const client = actionClient(f.provider); t.after(client.dispose);
     const diagnostics = control.observeDiagnostics(binding);
@@ -226,7 +227,7 @@ test("hover supersession cancels obsolete wire work promptly and old cancellatio
 test("cancelling delayed connection settles the feature without disconnecting another scope", async t => {
     const opening = latch<void>(), f = clientFixture(t, () => opening.promise), client = hoverClient(f.provider);
     t.after(() => { opening.resolve(); client.dispose(); });
-    const control = f.provider.createScope(); control.attachDocument(f.source.documentId); t.after(control.dispose);
+    const control = f.provider[featureScope](); control.attachDocument(f.source.documentId); t.after(control.dispose);
     const call = client.run({ document: f.document(), offset: 6 }); let result: unknown;
     const observed = call.result.catch(error => { result = error; });
     call.cancel(); await settled(); assert.ok(cancelled(result)); assert.equal(f.provider.metrics().documentParticipants, 2);

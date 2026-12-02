@@ -1,6 +1,6 @@
 import { disconnected, done, failed, stale } from "../core/outcome.ts";
 import type { LspCall, LspDocument, LspRequestContext, LspSession } from "./lsp-session.ts";
-import type { LspReadRequest, LspScopeAccess, LspWorkspaceScope, LspWorkspaceSnapshot } from "./lsp-workspace.ts";
+import type { LspReadRequest, LspScopeAccess, FeatureScope, LspWorkspaceSnapshot } from "./lsp-workspace.ts";
 import { cancelledRequest, isStaleRequest, type JsonValue } from "./wire.ts";
 
 /** Minimal abort-event contract shared by browser and headless hosts. */
@@ -102,7 +102,7 @@ export function scopeRequestHandler(handler: Handler, scope: { generation: numbe
 }
 
 /** A feature or follow-up cancels only its own wire calls. Closing the scope interrupts every read. */
-export function readRequest(source: LspWorkspaceScope, interruptions: Set<() => void>, interrupted: () => void,
+export function readRequest(source: FeatureScope, interruptions: Set<() => void>, interrupted: () => void,
     documents: () => Iterable<LspDocument>): LspReadRequest {
     const calls = new Set<() => void>();
     let active = true;

@@ -36,8 +36,8 @@ async function fixture(t: TestContext, options?: Parameters<typeof clientFixture
         ...f, editor,
         flush: () => requireDone(scope.request("test/barrier")),
         synchronizedVersion: async () => {
-            await scope.flush([binding]);
-            return scope.synchronized(binding)!.version;
+            await scope.flush();
+            return scope.captureProject().get(binding.getSnapshot().uri)!.version;
         },
         select: () => view.setSelection({ expectedRevision: f.document().revision, selection: { anchor: 1, head: 1 } }),
         replace: () => {

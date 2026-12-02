@@ -1,3 +1,4 @@
+import { featureScope } from "../../../src/protocol/lsp-workspace.ts";
 import { throwStaleRequest } from "../../../src/protocol/wire.ts";
 import type { LspScopeAccess, LspWorkspace } from "../../../src/protocol/index.ts";
 import type { LspCommandScope } from "../../../src/protocol/lsp-command.ts";
@@ -13,7 +14,7 @@ export type LspProjectFactory = (changed: () => void) => LspProjectClient;
 export function createLspProjectClient(options: LspProjectOptions, onChange?: () => void) {
     let disposed = false, busy = false;
     const changed = () => { if (!disposed) onChange?.(); };
-    const session = options.provider.createScope();
+    const session = options.provider[featureScope]();
     const runner = commandRunner(session, changed);
     return Object.freeze({
         reviewCommand: options.reviewCommand,

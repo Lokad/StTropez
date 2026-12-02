@@ -1,3 +1,4 @@
+import { featureScope } from "../../src/protocol/lsp-workspace.ts";
 import { requireDone } from "../helpers/require-done.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -91,7 +92,7 @@ test("real demo provider uses public workspace capture/sync over WebSocket and r
         owner = new LspWorkspace(workspace, { connect: () => openWebSocketTransport(url.replace("http:", "ws:") + config.endpoint),
             rootUri: config.rootUri, features: ["textDocument/hover", "textDocument/definition", "workspace/executeCommand"],
             schedule: (ms, callback) => { const timer = setTimeout(callback, ms); return () => clearTimeout(timer); } });
-        const scope = owner.createScope(); scope.setDocuments(files.map(file => workspace.document(file.resource.documentId)));
+        const scope = owner[featureScope](); scope.setDocuments(files.map(file => workspace.document(file.resource.documentId)));
         await scope.ensureConnected();
         const source = files.find(file => file.name === "main.ts")!;
         const binding = scope.attachDocument(source.resource.documentId);

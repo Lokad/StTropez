@@ -26,10 +26,13 @@ export interface LspWorkspaceMetrics {
     readonly documentParticipants: number;
     readonly protocol: LspSessionMetrics;
 }
-export interface LspScopeAccess extends Pick<LspSession, "commandNames"> {
+export interface LspScopeAccess {
+    /** Commands offered by the connected server. */
+    readonly commandNames: () => readonly string[];
     /** Synchronize this scope before sending a cancellable custom request. */
     readonly request: (method: string, params?: JsonValue, options?: Readonly<{ signal?: CancelSignal; timeoutMs?: number }>) =>
         Promise<Outcome<JsonValue, "disconnected">>;
+    /** Send pending document changes before reading the server’s current version. */
     readonly flush: () => Promise<void>;
 }
 export type LspReadRequest = LspScopeAccess & Pick<LspSession, "requestDocument"> & Readonly<{ [rawRequest]: WireRequest; dispose: () => void }>;
@@ -38,7 +41,21 @@ export const bindProject = Symbol("bind captured documents");
 /** Optional host custom-message preparation, inside the feature's captured request lifetime. */
 export type LspPrepare = (scope: LspScopeAccess) => Promise<unknown>;
 /** Own document bindings, requests and subscriptions that share a workspace connection. */
-export interface LspWorkspaceScope extends Pick<LspSession, "flush" | "bindDocument" | "synchronized" | "requestDocument" | "canRequest" | "featureOptions" | "commandNames" | "requestCommand" | "notify" | "onRequest" | "onNotification" | "metrics">, Pick<LspScopeAccess, "request">, Observable<LspWorkspaceSnapshot> {
+export interface LspWorkspaceScope extends Observable<LspWorkspaceSnapshot>, Pick<LspScopeAccess, "request" | "flush"> {
+    /** Retain a workspace document in this scope and return its protocol binding. */
+    readonly attachDocument: (documentId: DocumentId) => LspDocument;
+    /** Replace the set of project documents retained by this scope. */
+    readonly setDocuments: (documents: readonly DocumentSnapshot[]) => ReadonlyMap<string, LspDocument>;
+    /** Capture synchronized project documents by URI. */
+    readonly captureProject: (method?: LspFeature, documents?: Iterable<LspDocument>) => ReadonlyMap<string, LspDocumentCapture>;
+    /** Receive custom notifications until this scope closes. */
+    readonly onNotification: (method: string, handler: (params: unknown, epoch: number) => void | Promise<void>) => () => void;
+    /** Release the documents and subscriptions held by this scope. */
+    readonly dispose: () => void;
+}
+export const featureScope = Symbol("language feature scope");
+export interface FeatureScope extends LspWorkspaceScope, Pick<LspSession, "bindDocument" | "synchronized" | "requestDocument" | "canRequest" | "featureOptions" | "commandNames" | "requestCommand" | "notify" | "onRequest" | "metrics"> {
+    readonly flush: (documents?: Iterable<LspDocument>) => Promise<void>;
     /** Start or join the owner's shared connection; cancellation expires only this scope's wait. */
     readonly ensureConnected: () => Promise<void>;
     /** Cancel this scope's intents, retaining its bindings, handlers and shared connection. */
@@ -51,14 +68,8 @@ export interface LspWorkspaceScope extends Pick<LspSession, "flush" | "bindDocum
     readonly [beginReadRequest]: (interrupted: () => void, documents: () => Iterable<LspDocument>) => LspReadRequest;
     /** @internal */
     readonly [bindProject]: (documents: readonly DocumentSnapshot[]) => ReadonlyMap<string, LspDocument>;
-    /** Retain a workspace document in this scope and return its protocol binding. */
-    readonly attachDocument: (documentId: DocumentId) => LspDocument;
-    /** Replace the set of project documents retained by this scope. */
-    readonly setDocuments: (documents: readonly DocumentSnapshot[]) => ReadonlyMap<string, LspDocument>;
     /** Read-only handle/snapshot validation, including Workspace edits not yet synchronized. */
     readonly isDocumentCurrent: (document: LspDocument, snapshot: LspDocumentSnapshot) => boolean;
-    /** Capture synchronized project documents by URI. */
-    readonly captureProject: (method?: LspFeature, documents?: Iterable<LspDocument>) => ReadonlyMap<string, LspDocumentCapture>;
     /** Binding/connection authority independent of this scope's request generation; no new retention. */
     readonly captureBinding: (document: LspDocument, method?: LspFeature) => LspBindingCapture | undefined;
     /** Observe diagnostic reports for the specified binding. */
@@ -476,6 +487,12 @@ export class LspWorkspace {
 
     /** Own a group of requests and document bindings independently of the connection. */
     createScope(): LspWorkspaceScope {
+        const { getSnapshot, subscribe, attachDocument, setDocuments, captureProject, flush, request, onNotification, dispose } = this[featureScope]();
+        return Object.freeze({ getSnapshot, subscribe, attachDocument, setDocuments, captureProject, flush, request, onNotification, dispose });
+    }
+
+    /** @internal */
+    [featureScope](): FeatureScope {
         this.#writable(); if (this.#scopes.size >= (this.#options.maxScopes ?? wireLimits.scopes)) invalidRange("provider scope limit");
         const scope: Scope = { active: true, generation: 0, close: () => {}, interruptions: new Set() }, documents = new Map<string, LspDocument>();
         const handles = new Map<LspDocument, DocumentEntry>(), pending = new Set<{ cancel: () => void }>(), stops = new Set<() => void>();
@@ -564,7 +581,7 @@ export class LspWorkspace {
             for (const entry of this.#documents.values()) this.#synchronize(entry);
             return track(this.#session.request(method, params, timeoutMs));
         };
-        const api: LspWorkspaceScope = Object.freeze<LspWorkspaceScope>({ ...state, reportError: error => this.#report(error),
+        const api: FeatureScope = Object.freeze<FeatureScope>({ ...state, reportError: error => this.#report(error),
             [beginReadRequest]: (interrupted, documents) => {
                 writable();
                 return readRequest(api, scope.interruptions, interrupted, documents);

@@ -1,3 +1,4 @@
+import { featureScope } from "../src/protocol/lsp-workspace.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { completionClient, type LspCompletionBatch } from "../src/protocol/lsp-completion.ts";
@@ -150,7 +151,7 @@ test("unsupported lazy snippets omit one choice and preserve current alternative
 
 test("registration and URI replacement expire retained choices, while cancellation leaves diagnostic participation", async t => {
     const f = clientFixture(t),
-        client = completionClient(f.provider), diagnostics = f.provider.createScope();
+        client = completionClient(f.provider), diagnostics = f.provider[featureScope]();
     t.after(() => { client.dispose(); diagnostics.dispose(); }); const binding = diagnostics.attachDocument(f.source.documentId);
     f.peer.onRequest("textDocument/completion", () => [choice()]); const batch = await client.run({ document: f.document(), offset: 2 }).result;
     assert.equal(f.workspace.metrics().leases, 1);
@@ -162,7 +163,7 @@ test("registration and URI replacement expire retained choices, while cancellati
     f.workspace.setDocumentLanguage(f.source.documentId, original);
     assert.equal(fresh.isBindingCurrent(), false);
     assert.equal(diagnostics.captureBinding(binding), undefined);
-    const replacing = f.provider.createScope(); t.after(replacing.dispose); replacing.attachDocument(f.source.documentId);
+    const replacing = f.provider[featureScope](); t.after(replacing.dispose); replacing.attachDocument(f.source.documentId);
     assert.equal(fresh.isCurrent(), false); assert.throws(() => client.resolve(fresh, fresh.items[0]!), stale);
     const next = await client.run({ document: f.document(), offset: 2 }).result; client.cancel(); assert.equal(next.isCurrent(), false);
     client.dispose(); assert.ok(f.provider.metrics().documents > 0); assert.equal(f.provider.getSnapshot().phase, "ready");

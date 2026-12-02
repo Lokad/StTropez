@@ -1,3 +1,4 @@
+import { featureScope } from "../src/protocol/lsp-workspace.ts";
 import { requireDone } from "./helpers/require-done.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -40,7 +41,7 @@ test("a pending hover and its result survive unrelated capability changes", asyn
 });
 
 test("binding captures read local revisions across request cancellation and expire with provider authority", async t => {
-    const f = fixture(t), scope = f.provider.createScope(), handle = scope.attachDocument(f.source.documentId);
+    const f = fixture(t), scope = f.provider[featureScope](), handle = scope.attachDocument(f.source.documentId);
     t.after(scope.dispose); await scope.ensureConnected(); await scope.flush([handle]);
     const exact = scope.synchronized(handle)!, binding = scope.captureBinding(handle)!, owner = f.provider.metrics();
     assert.equal(binding.getSnapshot(), f.workspace.document(f.source.documentId)); scope.cancel();
@@ -116,7 +117,7 @@ test("signature retriggers preserve the last resolved context through a cancelle
     held.resolve(help("late")); await settled(); await run(); assert.deepEqual(contexts.at(-1)!.activeSignatureHelp, help("latest"));
     await run(f.companion.documentId); assert.equal(contexts.at(-1)!.activeSignatureHelp, undefined);
     f.workspace.setDocumentLanguage(f.companion.documentId, { uri: "fixture:replacement", languageId: "fixture" });
-    const replacement = f.provider.createScope(); replacement.attachDocument(f.companion.documentId);
+    const replacement = f.provider[featureScope](); replacement.attachDocument(f.companion.documentId);
     await run(f.companion.documentId); assert.equal(contexts.at(-1)!.activeSignatureHelp, undefined); replacement.dispose();
     await run(f.companion.documentId, true, help("host choice")); assert.deepEqual(contexts.at(-1)!.activeSignatureHelp, help("host choice"));
     client.cancel(); await run(f.companion.documentId); assert.equal(contexts.at(-1)!.activeSignatureHelp, undefined);
@@ -278,7 +279,7 @@ function fixture(t: test.TestContext, extra: Partial<Pick<LspWorkspaceOptions,
 test("workspace batches and grouped history retain bounded wire edits; skipped revisions and reconnect stay exact", async t => {
     const f = fixture(t), id = f.source.documentId, initial = f.workspace.document(id), text = "row 😀\r\n".repeat(10_000);
     f.workspace.edit({ documentId: id, expectedRevision: initial.revision, edits: [{ from: 0, to: initial.buffer.length, insert: text }], origin: "human" });
-    const scope = f.provider.createScope(), binding = scope.attachDocument(id); await scope.ensureConnected();
+    const scope = f.provider[featureScope](), binding = scope.attachDocument(id); await scope.ensureConnected();
     const uri = binding.getSnapshot().uri, peer = f.peers[0]!;
     const verify = async (bounded: boolean) => {
         await requireDone(scope.request("test/barrier"));
@@ -321,7 +322,7 @@ test("a connected workspace reads individual edits only when the compact change 
         const id = f.source.documentId, initial = f.workspace.document(id);
         f.workspace.edit({ documentId: id, expectedRevision: initial.revision, origin: "human",
             edits: [{ from: 0, to: initial.buffer.length, insert: half }] });
-        const scope = f.provider.createScope(), binding = scope.attachDocument(id);
+        const scope = f.provider[featureScope](), binding = scope.attachDocument(id);
         await scope.ensureConnected();
         f.edit(id, half);
         await scope.flush();
@@ -349,7 +350,7 @@ test("feature scopes wait for their captured project without flushing unrelated 
     const f = fixture(t, { schedule: (ms, callback) => {
         if (blocked && ms === 0) { queued.add(callback); return () => { queued.delete(callback); }; }
         const timer = setTimeout(callback, ms); return () => clearTimeout(timer);
-    } }), client = hoverClient(f.provider), other = f.provider.createScope(); t.after(client.dispose);
+    } }), client = hoverClient(f.provider), other = f.provider[featureScope](); t.after(client.dispose);
     const run = () => client.run({ document: f.workspace.document(f.source.documentId), offset: 0 }).result;
     await run(); blocked = true; f.edit(f.companion.documentId, "large\n".repeat(10_000)); other.attachDocument(f.companion.documentId);
     let completed = false, flushed = false;
@@ -368,7 +369,7 @@ test("feature scopes wait for their captured project without flushing unrelated 
 });
 
 test("provider scopes share one initialize, binding and incremental stream while retaining independent participation", async t => {
-    const f = fixture(t), a = f.provider.createScope(), b = f.provider.createScope(), c = f.provider.createScope();
+    const f = fixture(t), a = f.provider[featureScope](), b = f.provider[featureScope](), c = f.provider[featureScope]();
     assert.equal(f.peers.length, 0); const left = a.attachDocument(f.source.documentId), right = b.attachDocument(f.source.documentId), other = c.attachDocument(f.companion.documentId);
     assert.equal(f.workspace.metrics().leases, 2); await Promise.all([a.ensureConnected(), b.ensureConnected(), c.ensureConnected()]); await requireDone(a.request("test/barrier"));
     assert.equal(f.peers.length, 1); const peer = f.peers[0]!, uri = left.getSnapshot().uri;
@@ -392,7 +393,7 @@ test("provider scopes share one initialize, binding and incremental stream while
 });
 
 test("closing one feature cancels only its pending request and leaves the other view/provider usable", async t => {
-    const f = fixture(t), hover = f.provider.createScope(), navigation = f.provider.createScope(), entered = latch<void>(), answer = latch<unknown>();
+    const f = fixture(t), hover = f.provider[featureScope](), navigation = f.provider[featureScope](), entered = latch<void>(), answer = latch<unknown>();
     const a = hover.attachDocument(f.source.documentId), b = navigation.attachDocument(f.source.documentId); await hover.ensureConnected();
     f.peers[0]!.rpc.onRequest("textDocument/hover", () => { entered.resolve(); return answer.promise; });
     const request = hover.requestDocument("textDocument/hover", a, index => ({ position: index.at(1) })), rejected = assert.rejects(request.result, error => error instanceof RpcError && error.code === -32800);
@@ -403,7 +404,7 @@ test("closing one feature cancels only its pending request and leaves the other 
 });
 
 test("scope cancellation retains handlers and participation while expiring only its requests", async t => {
-    const f = fixture(t), a = f.provider.createScope(), b = f.provider.createScope(), entered = latch<void>(), answer = latch<unknown>();
+    const f = fixture(t), a = f.provider[featureScope](), b = f.provider[featureScope](), entered = latch<void>(), answer = latch<unknown>();
     t.after(() => answer.resolve(null)); const doc = a.attachDocument(f.source.documentId); b.attachDocument(f.source.documentId);
     a.onRequest("host/retained", () => "still registered"); await a.ensureConnected();
     const exact = a.synchronized(doc)!, peer = f.peers[0]!, before = f.provider.metrics();
@@ -419,7 +420,7 @@ test("scope cancellation retains handlers and participation while expiring only 
 });
 
 test("owner shutdown flushes latest text, retains participation and silences cancellation after shutdown", async t => {
-    const f = fixture(t), a = f.provider.createScope(), b = f.provider.createScope(), doc = a.attachDocument(f.source.documentId);
+    const f = fixture(t), a = f.provider[featureScope](), b = f.provider[featureScope](), doc = a.attachDocument(f.source.documentId);
     b.attachDocument(f.source.documentId); await a.ensureConnected(); const exact = a.synchronized(doc)!, peer = f.peers[0]!;
     const stopping = latch<void>(), finish = latch<null>(), commandEntered = latch<void>(), commandAnswer = latch<unknown>();
     t.after(() => { finish.resolve(null); commandAnswer.resolve(null); });
@@ -443,7 +444,7 @@ test("owner shutdown flushes latest text, retains participation and silences can
 });
 
 test("owner shutdown failure and disposal cannot close a replacement connection", async t => {
-    const f = fixture(t), scope = f.provider.createScope(); scope.attachDocument(f.source.documentId); await scope.ensureConnected();
+    const f = fixture(t), scope = f.provider[featureScope](); scope.attachDocument(f.source.documentId); await scope.ensureConnected();
     f.peers[0]!.rpc.onRequest("shutdown", () => "invalid");
     await assert.rejects(f.provider.shutdown(), /Invalid LSP shutdown result/); assert.equal(f.provider.getSnapshot().phase, "disconnected");
     assert.equal(f.peers[0]!.sent.includes("exit"), false); assert.equal(f.workspace.metrics().leases, 1);
@@ -460,7 +461,7 @@ test("owner shutdown failure and disposal cannot close a replacement connection"
 });
 
 test("one reconnect reopens latest shared snapshots once and invalidates old captures without replay", async t => {
-    const f = fixture(t), a = f.provider.createScope(), b = f.provider.createScope();
+    const f = fixture(t), a = f.provider[featureScope](), b = f.provider[featureScope]();
     const doc = a.attachDocument(f.source.documentId), companion = b.attachDocument(f.companion.documentId);
     b.attachDocument(f.source.documentId);
     await a.ensureConnected();
@@ -485,7 +486,7 @@ test("one reconnect reopens latest shared snapshots once and invalidates old cap
 });
 
 test("command review is exclusive and cancellation quarantines uncorrelated edits without disconnecting readers", async t => {
-    const f = fixture(t), a = f.provider.createScope(), b = f.provider.createScope(), entered = latch<void>(), cancelled = latch<void>(), decision = latch<{ applied: boolean }>();
+    const f = fixture(t), a = f.provider[featureScope](), b = f.provider[featureScope](), entered = latch<void>(), cancelled = latch<void>(), decision = latch<{ applied: boolean }>();
     const doc = a.attachDocument(f.source.documentId); b.attachDocument(f.source.documentId); let context: LspRequestContext | undefined;
     await a.ensureConnected();
     const reservation = a.reserveCommand(async (_value, captured) => { context = captured; const stop = captured.onCancel(() => cancelled.resolve()); entered.resolve(); try { return await decision.promise; } finally { stop(); } });
@@ -519,7 +520,7 @@ test("command review is exclusive and cancellation quarantines uncorrelated edit
 });
 
 test("a rejected oversized update expires associations but preserves unrelated documents and local text", async t => {
-    const f = fixture(t, { maxDocumentUnits: 16 }), a = f.provider.createScope(), b = f.provider.createScope(), doc = a.attachDocument(f.source.documentId); b.attachDocument(f.companion.documentId); await a.ensureConnected();
+    const f = fixture(t, { maxDocumentUnits: 16 }), a = f.provider[featureScope](), b = f.provider[featureScope](), doc = a.attachDocument(f.source.documentId); b.attachDocument(f.companion.documentId); await a.ensureConnected();
     const captured = a.synchronized(doc)!; f.edit(f.source.documentId, "x".repeat(32)); assert.equal(captured.isCurrent(), false); await settled();
     assert.equal(a.synchronized(doc), undefined); assert.equal(f.provider.metrics().documents, 1); assert.equal(f.provider.getSnapshot().phase, "ready");
     assert.equal(f.workspace.document(f.source.documentId).buffer.length, "a😀\r\nsource".length + 32); assert.equal(f.errors.length, 1);
@@ -538,8 +539,9 @@ test("a rejected oversized update expires associations but preserves unrelated d
 test("custom requests see newly opened documents and edits made while synchronization is pending", async t => {
     const f = fixture(t, { onDiagnosticReport() {} });
     const scope = f.provider.createScope();
+    assert.equal("requestCommand" in scope, false);
     assert.deepEqual(await scope.request("test/read"), { status: "refused", reason: "disconnected" });
-    await scope.ensureConnected();
+    await f.provider.connect();
     const peer = f.peers[0]!, uri = "test:/fresh";
     let reads = 0;
     peer.rpc.onRequest("test/read", () => { reads++; return peer.documents.get(uri)?.getText() ?? null; });
@@ -563,7 +565,7 @@ test("custom requests see newly opened documents and edits made while synchroniz
 test("a mounted document takes priority over background diagnostics at either capacity limit", async t => {
     for (const limits of [{ maxDocuments: 1 }, { maxTotalUnits: 16 }]) {
         const f = fixture(t, { ...limits, onDiagnosticReport() {} });
-        const scope = f.provider.createScope();
+        const scope = f.provider[featureScope]();
         await scope.ensureConnected();
         const binding = scope.attachDocument(f.companion.documentId);
         f.edit(f.companion.documentId, "!");
@@ -578,7 +580,7 @@ test("a mounted document takes priority over background diagnostics at either ca
 test("shared diagnostic placement preserves unknown freshness and expires on reconnect and URI reuse", async t => {
     const reports: string[] = [];
     const f = fixture(t, { onDiagnosticReport: (id, report) => reports.push(id + ":" + report.items.length) });
-    const a = f.provider.createScope(), b = f.provider.createScope();
+    const a = f.provider[featureScope](), b = f.provider[featureScope]();
     const left = a.attachDocument(f.source.documentId), right = b.attachDocument(f.source.documentId);
     const first = a.observeDiagnostics(left), second = b.observeDiagnostics(right); await a.ensureConnected();
     const send = async (value: unknown) => { f.peers.at(-1)!.rpc.sendNotification("textDocument/publishDiagnostics", value); await requireDone(a.request("test/barrier")); };
@@ -637,7 +639,7 @@ test("shared diagnostic placement preserves unknown freshness and expires on rec
 });
 
 test("pending diagnostics map consecutive edits and undo without renewing provider authority", async t => {
-    const f = fixture(t), scope = f.provider.createScope(), binding = scope.attachDocument(f.source.documentId), state = scope.observeDiagnostics(binding);
+    const f = fixture(t), scope = f.provider[featureScope](), binding = scope.attachDocument(f.source.documentId), state = scope.observeDiagnostics(binding);
     await scope.ensureConnected(); const capture = scope.synchronized(binding)!;
     const send = async (diagnostics: unknown[], version = capture.version) => {
         f.peers.at(-1)!.rpc.sendNotification("textDocument/publishDiagnostics", { uri: capture.document.uri, version, diagnostics });
@@ -684,7 +686,7 @@ test("feature requests require explicit reconnect after transport loss", async t
 });
 
 test("command reservation blocks competing preparation before sync and preserves reads during recovery", async t => {
-    const f = fixture(t), a = f.provider.createScope(), b = f.provider.createScope(), doc = a.attachDocument(f.source.documentId); b.attachDocument(f.source.documentId); await a.ensureConnected();
+    const f = fixture(t), a = f.provider[featureScope](), b = f.provider[featureScope](), doc = a.attachDocument(f.source.documentId); b.attachDocument(f.source.documentId); await a.ensureConnected();
     const first = commandRunner(a), second = commandRunner(a), entered = latch<void>(), answer = latch<string>(); let prepared = 0;
     t.after(() => { first.dispose(); second.dispose(); });
     const scope = (insert: string) => ({ snapshots: () => [f.workspace.document(f.source.documentId)], isCurrent: () => true,
@@ -704,7 +706,7 @@ test("command reservation blocks competing preparation before sync and preserves
 });
 
 test("disposing a custom-request scope expires its context and settles a hanging handler without disconnecting peers", { timeout: 3000 }, async t => {
-    const f = fixture(t), a = f.provider.createScope(), b = f.provider.createScope(), entered = latch<void>(), notice = latch<void>(), answer = latch<string>();
+    const f = fixture(t), a = f.provider[featureScope](), b = f.provider[featureScope](), entered = latch<void>(), notice = latch<void>(), answer = latch<string>();
     const document = b.attachDocument(f.source.documentId); let context: LspRequestContext | undefined;
     a.onRequest("host/custom", async (_value, captured) => { context = captured; captured.onCancel(() => notice.resolve()); entered.resolve(); return answer.promise; });
     await b.ensureConnected(); const request = f.peers[0]!.rpc.sendRequest("host/custom", {});
