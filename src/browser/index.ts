@@ -46,7 +46,7 @@ export { mountFindBar, type FindBarOptions, type FindBar } from "./find-bar.ts";
 export type { FindSnapshot, FindDiagnostics, FindReason } from "./find.ts";
 
 export { mountTextComparison } from "./comparison.ts";
-export type { ComparisonViewState, TextComparison, TextComparisonHunk, TextComparisonOptions, TextComparisonSnapshot, TextComparisonDiagnostics } from "./comparison.ts";
+export type { ComparisonViewState, TextComparison, TextComparisonOptions, TextComparisonSnapshot, TextComparisonDiagnostics } from "./comparison.ts";
 export type { ComparisonAlignmentSnapshot } from "./comparison-alignment.ts";
 export type { CodeActionRefusal } from "./code-action-controller.ts";
 export type { CaretRectangle } from "./text-geometry.ts";

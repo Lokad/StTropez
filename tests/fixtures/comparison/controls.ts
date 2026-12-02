@@ -19,7 +19,7 @@ export function mountReviewControls(host: HTMLElement, comparison: TextCompariso
     }
     const navigate = (direction: -1 | 1) => (event: MouseEvent) => {
         const pane = comparison.activePane();
-        if (comparison.navigateHunk(direction) && event.detail > 0) pane.focus();
+        if (pane.commands.run(direction === 1 ? "comparison.next-change" : "comparison.previous-change") && event.detail > 0) pane.focus();
     };
     previous.addEventListener("click", navigate(-1), { signal: listeners.signal });
     next.addEventListener("click", navigate(1), { signal: listeners.signal });

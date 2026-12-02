@@ -31,7 +31,7 @@ test("independent comparison modules share workspace identity and release retain
             hiddenThroughout &&= state.resources.length === 1 && state.resources[0]!.documentId === source.documentId
                 && state.documents.length === 1 && state.documents[0]!.documentId === source.documentId;
         });
-        const one = first.mountTextComparison(host, workspace, { working: view, baseline }, { workBudget: 256 });
+        const one = first.mountTextComparison(host, workspace, { working: view, baseline });
         const secondHost = document.createElement("section");
         document.body.append(secondHost);
         for (const [occupied, reason] of [[host, "host"], [secondHost, "view"]] as const) {
@@ -70,7 +70,7 @@ test("independent comparison modules share workspace identity and release retain
         await wait(() => one.getSnapshot().canNavigate && find.getSnapshot().count === 2 && folds.getSnapshot().status === "ready" && folds.getSnapshot().revision === revision);
         await wait(() => !!editor.element.querySelector('.st-fold-summary[data-label*="contains changes"]'));
         const afterRefresh = { stable: one.panes.baseline === editor, oldText: initial.text(), text: workspace.document(editor.view.documentId).text(),
-            retiredRejected: !retired.select(), rulers: editor.settings().columnRulers, query: find.getSnapshot().query,
+            retiredRejected: !retired.revert(), rulers: editor.settings().columnRulers, query: find.getSnapshot().query,
             folded, collapsed: folds.getSnapshot().collapsed, defaultWorking, activeReference };
         const current = workspace.resource(one.panes.baseline.view.documentId), currentLease = workspace.acquire(current.documentId);
         one.dispose(); one.dispose(); two.dispose(); stopInventory();
@@ -206,7 +206,7 @@ type Presentation = {
     release: () => void; refresh: () => boolean; dispose: () => void;
 };
 
-test("browser comparison work yields with large requested budgets and cancels its next turn", async ({ page }) => {
+test("browser comparison work yields within its time and iteration limits and cancels its next turn", async ({ page }) => {
     const results = await page.evaluate(async () => {
         const path = "/comparison-ownership/";
         const { Workspace, TextBuffer } = await import(path + "core.js") as typeof import("../../src/index.ts");
@@ -227,20 +227,14 @@ test("browser comparison work yields with large requested budgets and cancels it
             now += budget / 1024 * clockRate; calls++; work += budget;
             return Object.freeze({ status: "running", work, readUnits: 0, lineEdits: 0, hunks: Object.freeze([]), failure: null });
         };
-        const results: { requested: number | null; clockRate: number; calls: number; elapsed: number; work: number; pending: number; cancelled: boolean }[] = [];
+        const results: { clockRate: number; calls: number; elapsed: number; work: number; pending: number; cancelled: boolean }[] = [];
         try {
-            for (const { requested, rate } of [{ requested: undefined, rate: 1 }, { requested: 256, rate: 1 },
-                { requested: Number.MAX_SAFE_INTEGER, rate: 1 }, { requested: undefined, rate: 0 }]) {
+            for (const rate of [1, 0]) {
                 clockRate = rate;
                 const workspace = new Workspace(), source = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "budget", variant: "working" }, text: "working" });
                 const host = document.createElement("section"); document.body.append(host);
-                const baseline = { buffer: TextBuffer.from("baseline"), version: "one" }, before = workspace.metrics();
-                // Clamping must not make invalid public input acceptable or leak a mount.
-                for (const invalid of [255, 256.5, Infinity, NaN]) {
-                    let rejected = false; try { mountTextComparison(host, workspace, { working: source.documentId, baseline }, { workBudget: invalid }); } catch (error) { rejected = error instanceof RangeError; }
-                    if (!rejected || host.childElementCount || workspace.metrics().leases !== before.leases) throw new Error("Invalid mount budget was accepted or leaked ownership.");
-                }
-                const mounted = mountTextComparison(host, workspace, { working: source.documentId, baseline }, requested === undefined ? {} : { workBudget: requested });
+                const baseline = { buffer: TextBuffer.from("baseline"), version: "one" };
+                const mounted = mountTextComparison(host, workspace, { working: source.documentId, baseline });
                 try {
                     now = calls = work = 0;
                     const queued = tasks.entries().next().value; if (!queued) throw new Error("Missing comparison work.");
@@ -250,7 +244,7 @@ test("browser comparison work yields with large requested budgets and cancels it
                     if (terminal.maxStepMs !== measured.maxStepMs || terminal.totalStepMs !== measured.totalStepMs || !mounted.getSnapshot().disposed)
                         throw new Error("Disposal lost comparison measurements or terminal presentation state.");
                     for (const run of tasks.values()) run();
-                    results.push({ requested: requested ?? null, clockRate, calls, elapsed: measured.maxStepMs, work, pending,
+                    results.push({ clockRate, calls, elapsed: measured.maxStepMs, work, pending,
                         cancelled: tasks.size === 0 && calls === prior && workspace.metrics().leases === 0 && workspace.metrics().subscriptions === 0 });
                 } finally { mounted.dispose(); workspace.release(source.documentId, { discard: true }); host.remove(); }
             }
@@ -261,10 +255,8 @@ test("browser comparison work yields with large requested budgets and cancels it
         return results;
     });
     expect(results).toEqual([
-        { requested: null, clockRate: 1, calls: 1, elapsed: 4, work: 4096, pending: 1, cancelled: true },
-        { requested: 256, clockRate: 1, calls: 16, elapsed: 4, work: 4096, pending: 1, cancelled: true },
-        { requested: Number.MAX_SAFE_INTEGER, clockRate: 1, calls: 1, elapsed: 4, work: 4096, pending: 1, cancelled: true },
-        { requested: null, clockRate: 0, calls: 32, elapsed: 0, work: 131072, pending: 1, cancelled: true },
+        { clockRate: 1, calls: 1, elapsed: 4, work: 4096, pending: 1, cancelled: true },
+        { clockRate: 0, calls: 32, elapsed: 0, work: 131072, pending: 1, cancelled: true },
     ]);
 });
 declare global { interface Window { comparisonPresentation: Presentation } }
@@ -345,7 +337,7 @@ test("review highlights survive every typing paint while exact comparison work i
         host.id = "held-comparison"; host.style.height = "540px"; document.body.append(host);
         const mounted = mountTextComparison(host, workspace, { working: source.documentId, baseline: { buffer: TextBuffer.from("new\n" + "unchanged\n".repeat(4000)), version: "one" } });
         await new Promise<void>(resolve => { const stop = mounted.controller.subscribe(() => { if (mounted.controller.getSnapshot().status === "ready") { stop(); resolve(); } }); });
-        const exact = mounted.hunkAt(0)!; exact.select();
+        const exact = mounted.hunkAt(0)!;
         mounted.panes.working.view.setSelection({ expectedRevision: 0, selection: { anchor: 1, head: 1 } }); mounted.panes.working.focus();
         const next = TextDiff.prototype.next;
         TextDiff.prototype.next = function() { return Object.freeze({ status: "running", work: 0, readUnits: 0, lineEdits: 0, hunks: Object.freeze([]), failure: null }); };

@@ -330,7 +330,7 @@ test("rapid edits accumulate safe bounds and undo to the completed capture reuse
         assert.equal(f.find.getSnapshot().count, expected.count); assert.deepEqual(f.find.matchesIn(0, f.document().buffer.length), all(expected));
         f.edit(10000, 10000, "k "); f.find.setQuery("cat"); assert.equal(f.find.getSnapshot().retained, false); assert.equal(f.find.getSnapshot().count, 0); f.drain();
         assert.equal(f.find.getSnapshot().count, scan(f.document().buffer, "cat", { wholeWord: true, matchCase: false }).index.count);
-        f.edit(10000, 10000, "cat "); f.find.cancel(); f.edit(10000, 10000, "cat "); f.drain(); assert.equal(f.find.getSnapshot().status, "cancelled"); assert.equal(f.find.getSnapshot().count, 0);
+        f.edit(10000, 10000, "cat "); f.find.setQuery(""); f.edit(10000, 10000, "cat "); f.drain(); assert.equal(f.find.getSnapshot().status, "idle"); assert.equal(f.find.getSnapshot().count, 0);
     } finally { f.dispose(); }
 });
 
@@ -351,7 +351,7 @@ test("range captures reject old queries, revisions and disposed views while retu
         assert.deepEqual(f.find.matchesIn(3184, 3192), [{ from: 3188, to: 3191 }]);
         assert.deepEqual(captured, [{ from: 3192, to: 3195 }]);
         assert.throws(() => f.find.matchesIn(0, 3200), RangeError);
-        f.find.cancel(); assert.deepEqual(f.find.matchesIn(0, 10), []);
+        f.find.setQuery(""); assert.deepEqual(f.find.matchesIn(0, 10), []);
         f.find.dispose(); assert.deepEqual(f.find.matchesIn(0, 3200, initial), []);
     } finally { f.dispose(); }
 });

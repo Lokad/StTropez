@@ -254,7 +254,6 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`SignatureSnapshot`](../src/browser/signature-controller.ts) | interface |  |
 | [`TextComparison`](../src/browser/comparison.ts) | interface | Two review panes with hunk navigation and guarded reversion against the captured baseline. |
 | [`TextComparisonDiagnostics`](../src/browser/comparison.ts) | interface | Diff step durations and the current scroll and row-alignment state. |
-| [`TextComparisonHunk`](../src/browser/comparison.ts) | interface |  |
 | [`TextComparisonOptions`](../src/browser/comparison.ts) | interface | Set pane settings, scroll linking and optional review controls. |
 | [`TextComparisonSnapshot`](../src/browser/comparison.ts) | interface |  |
 | [`TextEditor`](../src/browser/text-editor.ts) | interface | One mounted editor with its own input, viewport, commands and lifetime signal. |

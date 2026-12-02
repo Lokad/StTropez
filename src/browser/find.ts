@@ -33,7 +33,7 @@ const replacementMessages: Partial<Record<ReplacementRefusal, string>> = {
 /** Case, whole-word and regular-expression options for one query. */
 export type FindFlags = Readonly<{ wholeWord?: boolean; matchCase?: boolean; regularExpression?: boolean }>;
 /** Choose highlights, an optional regex backend and its query delay at construction. */
-export type FindControllerOptions = Readonly<{ regularExpressionBackend?: FindBackend; regularExpressionDelayMs?: number; highlightMatches?: boolean }>;
+export type FindControllerOptions = Readonly<{ regularExpressionBackend?: FindBackend; highlightMatches?: boolean }>;
 type FindEvents = Pick<EventTarget, "addEventListener" | "removeEventListener">;
 /** View operations consumed by find. A mounted TextEditor satisfies this contract directly. */
 export type FindHost = Readonly<{
@@ -65,7 +65,7 @@ export interface FindSnapshot {
     readonly matchCase: boolean;
     readonly regularExpression: boolean;
     readonly revision: number;
-    readonly status: "idle" | "searching" | "ready" | "replacing" | "failed" | "cancelled" | "expired" | "disposed";
+    readonly status: "idle" | "searching" | "ready" | "replacing" | "failed" | "expired" | "disposed";
     readonly count: number;
     readonly scanned: number;
     readonly length: number;
@@ -93,7 +93,7 @@ export type FindController = Observable<FindSnapshot> & Readonly<{
     setHighlightMatches: (visible: boolean) => void;
     acceptPreview: () => FindAction;
     next: (direction?: 1 | -1, options?: Readonly<{ whenReady?: boolean }>) => FindAction;
-    replaceCurrent: (replacement: string) => FindAction; replaceAll: (replacement: string, options?: Readonly<{ focusEditor?: boolean }>) => FindAction; cancel: () => void; dispose: () => void }>;
+    replaceCurrent: (replacement: string) => FindAction; replaceAll: (replacement: string, options?: Readonly<{ focusEditor?: boolean }>) => FindAction; dispose: () => void }>;
 // A progress update retains the entire previous notice.
 type FindPatch = Partial<Omit<FindSnapshot, keyof FindNotice>> &
     (FindNotice | { [K in keyof FindNotice]?: never });
@@ -111,8 +111,7 @@ export function createFindController(editor: TextEditor, options: FindController
 }
 
 export function findForView(workspace: Workspace, editor: FindHost, options: FindControllerOptions = {}, viewport?: TextViewport): FindController {
-    const backend = options.regularExpressionBackend, regexDelay = options.regularExpressionDelayMs ?? 80;
-    if (!Number.isFinite(regexDelay) || regexDelay < 0 || regexDelay > 1000) invalidRange("regular-expression query delay");
+    const backend = options.regularExpressionBackend;
     if (editor.activity().disposed || !workspace.ownsDocumentView(editor.view)) throw new Error("Find requires the captured document view.");
     const documentId = editor.view.documentId, resource = workspace.resource(documentId), lease = workspace.acquire(documentId), owner = editor.element.ownerDocument, win = owner.defaultView!;
     const viewSnapshot = () => editor.view.getSnapshot();
@@ -361,7 +360,7 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
         };
         if (!regularExpression) finishLiteral = () => step(false, true);
         // Coalesce pattern typing before a host worker starts; later steps still yield normally.
-        if (token === generation) later(step, regularExpression ? regexDelay : 0);
+        if (token === generation) later(step, regularExpression ? 80 : 0);
         // Settle nearby matches before the browser paints. The timer owns all further work.
         if (repair) queueMicrotask(() => { if (!advanced && token === generation) step(true); });
     }
@@ -654,11 +653,8 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
         () => focusOrigin?.removeEventListener("blur", originBlurred), editIntent, stopFolds, documentChanges.subscribe(() => {
         const current = documentChanges.getSnapshot();
         if (current && sameOwner(observed, current) && current.revision === observed.revision && current.buffer === observed.buffer) return;
-        if (store.get().status === "cancelled" && valid()) { observed = readDocument(); publish({ revision: observed.revision, length: observed.buffer.length }); }
-        else {
-            const state = store.get();
-            restart(state.query, state, true);
-        }
+        const state = store.get();
+        restart(state.query, state, true);
     })];
 
     const dispose = () => {
@@ -704,11 +700,6 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
             restart(state.query, { wholeWord, matchCase, regularExpression });
             if (refresh) capturePreview();
         },
-        acceptPreview, next, replaceCurrent, replaceAll, cancel: function cancel() {
-            const captured = generation;
-            if (disposed || scope.deferCancel(() => { if (generation === captured) cancel(); })) return;
-            stop();
-            reset({ status: "cancelled", ...notice("cancelled", "Search cancelled.") });
-        },
+        acceptPreview, next, replaceCurrent, replaceAll,
         dispose });
 }

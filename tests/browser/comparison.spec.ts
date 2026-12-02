@@ -435,7 +435,7 @@ test("replacing the baseline retains the mounted working editor", async ({ page 
 });
 
 test("a stale selected hunk cannot retarget after typing, and permissions gate revert", async ({ page }) => {
-    const captured = await page.evaluateHandle(() => { const f = window.comparisonFixture, hunk = f.review.hunkAt(0)!; hunk.select(); f.focus(); return hunk; });
+    const captured = await page.evaluateHandle(() => { const f = window.comparisonFixture, hunk = f.review.hunkAt(0)!; f.review.commands.run("comparison.next-change"); f.focus(); return hunk; });
     await page.keyboard.type("new"); await ready(page);
     expect(await captured.evaluate(hunk => hunk.revert())).toBe(false);
     await expect(page.getByRole("button", { name: "Use baseline", exact: true })).toBeEnabled();
@@ -463,7 +463,7 @@ test("custom host controls observe captured selection, alignment, authority and 
     const selected = await page.evaluateHandle(() => window.comparisonFixture.review.hunkAt(0)!);
     const capture = await page.evaluate(() => {
         const f = window.comparisonFixture, state = f.review.getSnapshot(); let rejected = false, calls = 0;
-        const stop = f.review.subscribe(() => { calls++; try { f.review.hunkAt(0)!.select(); } catch { rejected = true; } });
+        const stop = f.review.subscribe(() => { calls++; try { f.review.commands.run("comparison.next-change"); } catch { rejected = true; } });
         f.readOnly(true); const locked = !f.review.getSnapshot().canRevert; f.readOnly(false); stop();
         return { generation: state.comparison.generation, selected: state.selectedHunk, locked, rejected, calls,
             frozen: Object.isFrozen(state) && Object.isFrozen(state.alignment), retained: state.canRevert,
@@ -494,7 +494,7 @@ test("custom host controls observe captured selection, alignment, authority and 
         const f = window.comparisonFixture; f.replaceBaseline("refresh");
         return f.review.getSnapshot().selectedHunk === null;
     })).toBe(true); await ready(page);
-    expect(await beforeRefresh.evaluate(hunk => hunk.select())).toBe(false);
+    expect(await beforeRefresh.evaluate(hunk => hunk.revert())).toBe(false);
     await later.click();
     expect(await page.evaluate(() => {
         const f = window.comparisonFixture, hunk = f.review.hunkAt(f.review.getSnapshot().selectedHunk!)!;

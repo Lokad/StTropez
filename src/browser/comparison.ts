@@ -5,7 +5,6 @@ import { resolveControlStrings, type ControlStrings } from "./control-strings.ts
 import { onAbort } from "./listen.ts";
 import { editorElement, requireEmptyMount } from "./editor-element.ts";
 import { Store } from "../core/observable.ts";
-import { validateWorkBudget } from "../core/kernel-cursor.ts";
 import { partitionPoint } from "../core/bound-search.ts";
 import type { Observable } from "../core/observable.ts";
 import { compareText } from "../core/comparison.ts";
@@ -31,8 +30,6 @@ import { createCooperativeRunner } from "./cooperative-runner.ts";
 export interface TextComparisonOptions<State extends TokenizerState = TokenizerState> {
     /** Label for this mount in the browser’s accessibility tree. */
     readonly ariaLabel?: string;
-    /** Maximum comparison work units per cooperative step. */
-    readonly workBudget?: number;
     /** Show the built-in comparison controls. */
     readonly controls?: boolean;
     /** Supply translated control labels and formatters. */
@@ -69,10 +66,6 @@ export interface TextComparisonDiagnostics {
     readonly alignment: ComparisonAlignmentSnapshot;
     readonly disposed: boolean;
 }
-export interface TextComparisonHunk extends ComparisonHunk {
-    /** Select this captured change if both sides are still current. */
-    readonly select: () => boolean;
-}
 /** Both pane views and layout for one working resource. The reference view belongs to its captured baseline. */
 export interface ComparisonViewState {
     readonly resource: ResourceKey;
@@ -105,12 +98,10 @@ export interface TextComparison extends Observable<TextComparisonSnapshot> {
     readonly setScrollLinked: (linked: boolean) => void;
     /** Enable or disable padding that aligns matching rows. */
     readonly setRowsAligned: (aligned: boolean) => void;
-    /** Move the active pane to the previous or next change. */
-    readonly navigateHunk: (direction: -1 | 1) => boolean;
     /** Restore the selected working hunk from its current baseline. */
     readonly revertSelectedHunk: (shown?: TextComparisonSnapshot) => boolean;
     /** Read the current hunk at a zero-based index. */
-    readonly hunkAt: (index: number) => TextComparisonHunk | undefined;
+    readonly hunkAt: (index: number) => ComparisonHunk | undefined;
     /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
@@ -143,10 +134,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
     const { working: source, baseline } = sides;
     const view = typeof source === "string" ? undefined : source;
     const documentId = typeof source === "string" ? source : source.documentId;
-    const requestedBudget = options.workBudget ?? 4096;
-    validateWorkBudget(requestedBudget, "Comparison");
     requireEmptyMount(host);
-    const budget = Math.min(requestedBudget, 4096);
     const strings = resolveControlStrings(options.strings);
     const owner = host.ownerDocument, win = owner.defaultView;
     if (!win) throwError("Comparison requires an attached browser document.");
@@ -336,21 +324,21 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
         if (current.status === "running") {
             if (measuredGeneration !== current.generation) { measuredGeneration = current.generation; steps = advances = maxStepMs = totalStepMs = 0; }
             const start = win!.performance.now();
-            runner.slice(() => { const next = controller.advance(budget); advances++; return next; },
+            runner.slice(() => { const next = controller.advance(4096); advances++; return next; },
                 next => !disposed && next.status === "running" && next.generation === current.generation, 32);
             const elapsed = win!.performance.now() - start;
             steps++; totalStepMs += elapsed; maxStepMs = Math.max(maxStepMs, elapsed);
         }
         render(); if (comparisonState().status === "running") schedule();
     }
-    function revealHunk(generation: number, index: number, selectRange: boolean): boolean {
+    function revealHunk(index: number): boolean {
         stateScope.assertWritable();
         const current = comparisonState(), reference = referenceViewport();
-        if (disposed || composing() || current.status !== "ready" || current.generation !== generation || !Number.isSafeInteger(index)) return false;
+        if (disposed || composing() || current.status !== "ready" || !Number.isSafeInteger(index)) return false;
         const hunk = current.hunks[index]; if (!hunk || !current.working || !current.baseline || !reference || epoch !== current.baseline.epoch) return false;
         const target = (pane: TextViewport, range: DiffRange, buffer: TextBuffer, revision: number) => ({
             pane, range, revision,
-            start: selectRange || range.from === range.to ? range.from : buffer.offsetAt(range.lineFrom),
+            start: range.from === range.to ? range.from : buffer.offsetAt(range.lineFrom),
         });
         const targets = [
             target(reference, hunk.baseline, current.baseline.buffer, reference.view.getSnapshot().revision),
@@ -358,8 +346,8 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
         ];
         lastFocused ??= working;
         stateScope.batch(() => {
-            for (const { pane, range, revision, start } of targets) {
-                pane.view.setSelection({ expectedRevision: revision, selection: { anchor: start, head: selectRange ? range.to : start } });
+            for (const { pane, revision, start } of targets) {
+                pane.view.setSelection({ expectedRevision: revision, selection: { anchor: start, head: start } });
             }
             for (const { pane, range } of targets) {
                 const folds = pane.view.folding;
@@ -376,9 +364,8 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
         if (!current.canNavigate || direction !== 1 && direction !== -1) return false;
         const { next, selected } = caretPosition(current.comparison, pane), count = current.comparison.hunks.length;
         const index = direction === 1 ? next % count : ((selected ?? next) + count - 1) % count;
-        return revealHunk(current.comparison.generation, index, false);
+        return revealHunk(index);
     }
-    const navigateHunk = (direction: -1 | 1) => navigateFrom(activePane(), direction);
     function revertSelectedHunk(shown = stateStore.get()): boolean {
         stateScope.assertWritable();
         const current = stateStore.get();
@@ -390,11 +377,10 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
         working.focus();
         return hunk.revert();
     }
-    function hunkAt(index: number): TextComparisonHunk | undefined {
+    function hunkAt(index: number): ComparisonHunk | undefined {
         const hunk = controller.hunkAt(index);
         if (!hunk) return;
-        const generation = comparisonState().generation;
-        return Object.freeze({ ...hunk, select: () => revealHunk(generation, index, true), revert: () => {
+        return Object.freeze({ ...hunk, revert: () => {
             stateScope.assertWritable();
             const access = working.getSnapshot();
             return !disposed && !composing() && access.readOnlyReason === null && !access.disabled && hunk.revert();
@@ -440,7 +426,7 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
             ["comparison.previous-change", "Previous change", "Shift+F7", -1],
         ] as const) commands.register({ id, label, owner: "editor", category: strings.text("Comparison"),
             enabled: () => stateStore.get().canNavigate, run: (_, pane) => navigateFrom(pane, direction) }, { keys: [key], priority: builtinKeyPriority.editor, repeat: true });
-        const review: TextComparison = Object.freeze({ element: root, controller, commands, panes: editors, activePane, ...stateStore.observable, navigateHunk, revertSelectedHunk, hunkAt, setScrollLinked, setRowsAligned,
+        const review: TextComparison = Object.freeze({ element: root, controller, commands, panes: editors, activePane, ...stateStore.observable, revertSelectedHunk, hunkAt, setScrollLinked, setRowsAligned,
             captureView() {
                 const state = controller.getSnapshot();
                 if (!state.working || !state.baseline) return;

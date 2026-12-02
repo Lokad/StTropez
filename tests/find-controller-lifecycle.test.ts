@@ -26,7 +26,7 @@ test("controller and workspace notifications reject writes and defer cancellatio
     let attempted = false;
     const stops = [find.subscribe(() => {
         if (attempted) return; attempted = true;
-        attempt("workspace", write); attempt("comparison", () => comparison.advance()); attempt("find", () => find.cancel());
+        attempt("workspace", write); attempt("comparison", () => comparison.advance()); attempt("find", () => find.dispose());
         other.edit({ documentId: independent, expectedRevision: 0, origin: "human", edits: [{ from: 0, to: 1, insert: "b" }] });
     })];
     try {
@@ -34,13 +34,13 @@ test("controller and workspace notifications reject writes and defer cancellatio
         assert.equal(workspace.document(documentId).revision, 0); assert.equal(other.document(independent).text(), "b");
         const seen: number[] = [];
         stops.push(workspace.subscribe(() => { seen.push(workspace.document(documentId).revision);
-            attempt("after nested workspace", write); attempt("after nested find", () => find.cancel());
+            attempt("after nested workspace", write); attempt("after nested find", () => find.dispose());
         }));
         write(); assert.deepEqual(seen, [1]); assert.equal(find.getSnapshot().revision, 1);
         assert.deepEqual(rejected, ["workspace", "comparison", "after nested workspace"]);
         assert.equal(find.getSnapshot().status, "searching"); assert.equal(workspace.document(documentId).text(), "xcat");
         await Promise.resolve();
-        assert.equal(find.getSnapshot().status, "cancelled"); assert.equal(comparison.advance().status, "ready");
+        assert.equal(find.getSnapshot().status, "disposed"); assert.equal(comparison.advance().status, "ready");
         assert.deepEqual(errors, []);
         find.dispose();
         assert.equal(scope.subscriptionCount(), 0);

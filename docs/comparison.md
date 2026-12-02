@@ -63,11 +63,11 @@ Mount the comparison in a container with a definite height so both panes have a 
 
 ### Reverting a change or accepting a version
 
-F7/Shift+F7 or `navigateHunk(1)`/`navigateHunk(-1)` wrap from the active caret and reveal both ranges.
+F7 and Shift+F7 wrap from the active caret and reveal both ranges.
 Capture the snapshot on press. `revertSelectedHunk(shown)` on release focuses the working pane and refuses a
 changed selection or result.
 
-Bind a row to `hunkAt(index)`. `select()` unfolds both sides. `revert()` restores one hunk in one Undo and
+Bind a row to `hunkAt(index)`. `revert()` restores one hunk in one Undo and
 places the working caret at its start. Invalid indices and pending diffs yield no handle. Editing either
 side or closing expires it. Commands check composition, and revert requires write access.
 
