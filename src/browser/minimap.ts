@@ -1,3 +1,4 @@
+import { lineContentEnd } from "../core/newlines.ts";
 import { clamp } from "../core/bounds.ts";
 import { listenUntil } from "./listen.ts";
 import { editorElement } from "./editor-element.ts";
@@ -14,8 +15,8 @@ const rowPitch = 4, cellWidth = 1.35, inset = 4;
 function excerpt(view: Overview, row: number): PresentedLine | undefined {
     if ("gapAt" in view.index && view.index.gapAt(row)) return;
     const line = view.index.lineAt(row), { buffer } = view.document, from = buffer.offsetAt(line);
-    const end = line + 1 < buffer.lineCount ? buffer.offsetAt(line + 1) : buffer.length;
-    const text = buffer.slice(from, Math.min(end, from + 100)).replace(/[\r\n]+$/, "");
+    const end = lineContentEnd(buffer, line);
+    const text = buffer.slice(from, Math.min(end, from + 100)).replaceAll("\r", "␍");
     return { documentId: view.document.documentId, revision: view.document.revision, line, lineStart: from, from, to: from + text.length, text };
 }
 

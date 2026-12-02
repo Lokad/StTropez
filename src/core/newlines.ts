@@ -9,8 +9,8 @@ export function lineBoundary(buffer: LineReader & { readonly length: number }, l
     return line < buffer.lineCount ? buffer.offsetAt(line) : buffer.length;
 }
 
-function endingBefore(buffer: LineReader, end: number): "\n" | "\r\n" {
-    return end >= 2 && buffer.slice(end - 2, end) === "\r\n" ? "\r\n" : "\n";
+function endingBefore(buffer: LineReader, end: number, read?: LineReader["slice"]): "\n" | "\r\n" {
+    return end >= 2 && (read ? read(end - 2, end - 1) : buffer.slice(end - 2, end - 1)) === "\r" ? "\r\n" : "\n";
 }
 
 /** Use this LF row's ending, or the preceding ending at EOF. */
@@ -18,10 +18,10 @@ export function lineEnding(buffer: LineReader, line: number): "\n" | "\r\n" {
     return endingBefore(buffer, buffer.offsetAt(line + 1 < buffer.lineCount ? line + 1 : line));
 }
 
-export function lineContentEnd(buffer: LineReader & { readonly length: number }, line: number): number {
+export function lineContentEnd(buffer: LineReader & { readonly length: number }, line: number, read?: LineReader["slice"]): number {
     if (line + 1 === buffer.lineCount) return buffer.length;
     const next = buffer.offsetAt(line + 1);
-    return next - endingBefore(buffer, next).length;
+    return next - endingBefore(buffer, next, read).length;
 }
 
 /** Preserve the surviving LF when mapping between raw document offsets and native textarea offsets. */

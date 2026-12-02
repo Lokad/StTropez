@@ -339,7 +339,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     function cancelLineRequest(): void {
         const request = lineRequest; lineRequest = undefined; request?.abort.abort();
     }
-    let graphemeCache: Readonly<{ buffer: TextBuffer; from: number; to: number; boundaries: readonly number[] }> | undefined;
+    let graphemeCache: Readonly<{ buffer: TextBuffer; from: number; to: number; displayed: boolean; boundaries: readonly number[] }> | undefined;
     const lineCopyFormat = "application/x-sttropez-lines";
     const copiedLines = (data: DataTransfer | null) => data?.getData(lineCopyFormat) === "1";
     type InputCapture = Readonly<{ revision: number; selectionSet: SelectionSet; context: InputContext; target?: NativeInsertionTarget; wholeLines?: boolean }>;
@@ -639,14 +639,15 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         && !(capture.deleting && input.readOnly) && live()
         && source.getSnapshot()?.revision === capture.revision
         && currentSelections() === capture.selectionSet;
-    function graphemePoint(buffer: TextBuffer, offset: number, side: -1 | 1): GraphemePoint {
+    function graphemePoint(buffer: TextBuffer, offset: number, side: -1 | 1, displayed = false): GraphemePoint {
         const local = localAsciiGraphemePoint(buffer, offset);
         if (local) return local;
         let line = buffer.lineAt(offset);
-        if (side < 0 && line > 0 && offset === buffer.offsetAt(line)) line--;
-        const from = buffer.offsetAt(line), to = lineBoundary(buffer, line + 1);
-        if (graphemeCache?.buffer !== buffer || graphemeCache.from !== from || graphemeCache.to !== to) {
-            graphemeCache = { buffer, from, to, boundaries: graphemeBoundaries(buffer.slice(from, to), from) };
+        if (!displayed && side < 0 && line > 0 && offset === buffer.offsetAt(line)) line--;
+        const from = buffer.offsetAt(line), to = displayed ? lineContentEnd(buffer, line) : lineBoundary(buffer, line + 1);
+        if (graphemeCache?.buffer !== buffer || graphemeCache.from !== from || graphemeCache.to !== to || graphemeCache.displayed !== displayed) {
+            const text = buffer.slice(from, to);
+            graphemeCache = { buffer, from, to, displayed, boundaries: graphemeBoundaries(displayed ? text.replaceAll("\r", "␍") : text, from) };
         }
         return pointAtBoundaries(graphemeCache.boundaries, offset);
     }
@@ -857,7 +858,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
             const layout = navigationLayout(style);
             const direction = key === "ArrowLeft" ? -1 : 1;
             eachRange(capture, range => {
-                const point = navigation.horizontalPoint(capture.buffer, range, direction, extend);
+                const point = navigation.horizontalPoint(capture.buffer, range, direction, extend, graphemePoint);
                 if (point) return moved(range, point.offset, extend, point.affinity);
                 if (!extend && range.anchor !== range.head) {
                     return moved(range, direction < 0 ? Math.min(range.anchor, range.head) : Math.max(range.anchor, range.head), false);

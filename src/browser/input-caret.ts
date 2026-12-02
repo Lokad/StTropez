@@ -1,3 +1,4 @@
+import { lineBoundary } from "../core/newlines.ts";
 import { clamp } from "../core/bounds.ts";
 import { clientBox } from "./dom-coordinates.ts";
 import { isFocused, revealInPage } from "./dom-focus.ts";
@@ -72,7 +73,7 @@ export function mountInputCaret(root: HTMLDivElement, input: HTMLTextAreaElement
         const points = [];
         let ranged = selected.anchor !== selected.head;
         if (!composing && active && buffer && activity.selectionSet === selectionSet && state.lineTo > state.lineFrom) {
-            const from = buffer.offsetAt(state.lineFrom), to = state.lineTo < buffer.lineCount ? buffer.offsetAt(state.lineTo) : buffer.length;
+            const from = buffer.offsetAt(state.lineFrom), to = lineBoundary(buffer, state.lineTo);
             // Heads of normalized disjoint ranges are ordered. Measure only visible candidates,
             // using the same bounded native row geometry as the primary caret.
             const low = partitionPoint(selectionSet.ranges.length, index => selectionSet.ranges[index]!.head < from);

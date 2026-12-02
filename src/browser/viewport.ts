@@ -1,3 +1,5 @@
+import { cellRow, shortRowUnits } from "./cell-row.ts";
+import { splitsSurrogatePair } from "../core/utf16.ts";
 import { observeEditorResource } from "./captured-view.ts";
 import { listenUntil } from "./listen.ts";
 import { editorElement, requireEmptyMount } from "./editor-element.ts";
@@ -5,9 +7,8 @@ import { throwError, throwDisposed, clamp, invalidRange, isIndex, isNonNegativeI
 import { clientBox, cssZoom, minimapWidth, watchViewportStyle } from "./dom-coordinates.ts";
 import { isFocused } from "./dom-focus.ts";
 import { Store, type Observable } from "../core/observable.ts";
-import { lineContentEnd } from "../core/newlines.ts";
-import { localAsciiGraphemePoint } from "../core/grapheme-point.ts";
-import { graphemeBoundaries } from "../core/graphemes.ts";
+import { lineBoundary, lineContentEnd } from "../core/newlines.ts";
+import type { GraphemePoint } from "../core/grapheme-point.ts";
 import type { DocumentId, DocumentSnapshot, DocumentView, Workspace } from "../core/workspace.ts";
 import type { Selection } from "../core/history.ts";
 import type { SelectionSet } from "../core/selections.ts";
@@ -107,15 +108,13 @@ type ViewportNavigation = Readonly<{
     visualRowAt: (line: number) => number;
     columnDragLine: (localY: number, originLine: number) => number;
     navigationLine: (line: number, direction: -1 | 1, count: number, page: boolean) => number;
-    horizontalPoint: (buffer: TextBuffer, range: Selection, direction: -1 | 1, extend: boolean) =>
+    horizontalPoint: (buffer: TextBuffer, range: Selection, direction: -1 | 1, extend: boolean,
+        pointAt: (buffer: TextBuffer, offset: number, direction: -1 | 1, displayed: boolean) => GraphemePoint) =>
         Pick<CaretRectangle, "offset" | "affinity"> | undefined;
     columnAt: (offset: number, affinity?: Affinity) => number | undefined;
     caretAtColumn: (line: number, column: number) => Readonly<Pick<CaretRectangle, "offset" | "affinity" | "revision">> | undefined;
     columnSelections: (anchor: number, head: number) => (line: number) => (Selection & { reaches: boolean }) | undefined;
-    tabSize: () => number | undefined;
-    fixedPitch: () => boolean;
-    characterCells: (letter: string) => number;
-    styledRow: (line: number) => boolean;
+    cellRows: () => (line: number) => ReturnType<typeof cellRow>;
 }>;
 /** The mounted document surface for scrolling, decoration layers and text geometry. */
 export interface TextViewport extends Observable<ViewportSnapshot> {
@@ -590,15 +589,15 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             if (!navigation) readUnits += to - from;
             return buffer.slice(from, to);
         };
-        const start = buffer.offsetAt(line), end = line + 1 < buffer.lineCount ? buffer.offsetAt(line + 1) - 1 : buffer.length;
-        const displayEnd = line + 1 < buffer.lineCount && end > start && read(end - 1, end) === "\r" ? end - 1 : end;
+        const start = buffer.offsetAt(line), breakEnd = lineBoundary(buffer, line + 1);
+        const displayEnd = lineContentEnd(buffer, line, read);
         let from = Math.min(displayEnd, start + Math.max(0, Math.floor((scrollLeft - padding) / columnWidth) - overscanUnits));
         let to = Math.min(displayEnd, start + Math.max(0, Math.ceil((scrollLeft + width) / columnWidth) + overscanUnits));
-        if (displayEnd - start <= 512) { from = start; to = displayEnd; }
+        if (displayEnd - start <= shortRowUnits) { from = start; to = displayEnd; }
         // Do not split a surrogate pair at the edges of the bounded text window.
-        if (from > start && from < displayEnd) { const pair = read(from - 1, from + 1); if (/[\uD800-\uDBFF][\uDC00-\uDFFF]/.test(pair)) from--; }
-        if (to > from && to < displayEnd) { const pair = read(to - 1, to + 1); if (/[\uD800-\uDBFF][\uDC00-\uDFFF]/.test(pair)) to++; }
-        return { line, start, end: displayEnd, breakEnd: line + 1 < buffer.lineCount ? end + 1 : end,
+        if (from > start && from < displayEnd && splitsSurrogatePair(read(from - 1, from + 1), 1)) from--;
+        if (to > from && to < displayEnd && splitsSurrogatePair(read(to - 1, to + 1), 1)) to++;
+        return { line, start, end: displayEnd, breakEnd,
             from, to, text: read(from, to).replaceAll("\r", "␍"), left: padding + (from - start) * columnWidth - scrollLeft, complete: from === start && to === displayEnd, endsLine: to === displayEnd };
     };
     const paintRow = (element: HTMLDivElement, item: Row, document: DocumentSnapshot, selectionSet: SelectionSet, highlightedLine?: number, index?: RowIndex): boolean => {
@@ -1320,10 +1319,10 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         if (!renderedIndex.hiddenBy(line)) return withRow(line, columnScroll(column), undefined, work);
     }
     function isCompleteLine(buffer: TextBuffer, line: number, span = buffer.line(line)): boolean {
-        if (span.to - span.from <= 512 || rows.get(line)?.dataset.complete === "true") return true;
+        if (span.to - span.from <= shortRowUnits || rows.get(line)?.dataset.complete === "true") return true;
         // Rows just above the short-line limit can fit in a wide viewport.
-        const end = line + 1 === buffer.lineCount ? buffer.length : buffer.offsetAt(line + 1);
-        return end - span.from <= 514 && row(buffer, line, left, true).complete;
+        const end = lineBoundary(buffer, line + 1);
+        return end - span.from <= shortRowUnits + 2 && row(buffer, line, left, true).complete;
     }
     function measuredColumnSelection(line: number, anchor: number, head: number) {
         return withColumnRow(line, anchor, row => {
@@ -1340,10 +1339,21 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             return { anchor: start.offset, anchorAffinity: start.affinity, head: end.offset, headAffinity: end.affinity, reaches };
         });
     }
-    function columnSelections(anchor: number, head: number) {
+    function characterCells(letter: string) {
+        if (fixedPitch && letter <= "~") return 1;
+        let cells = letterWidths.get(letter);
+        if (cells === undefined) {
+            narrowProbe.textContent = letter.repeat(64);
+            cells = parseFloat(win.getComputedStyle(narrowProbe).width) / (64 * columnWidth);
+            narrowProbe.textContent = "i".repeat(64);
+            letterWidths.set(letter, cells);
+        }
+        return cells;
+    }
+    function cellRows() {
         const document = currentDocument();
-        const measured = (line: number) => measuredColumnSelection(line, anchor, head);
-        if (!fixedPitch || !document || document.revision !== renderedRevision) return measured;
+        const cache = new Map<number, ReturnType<typeof cellRow>>();
+        const tab = independentAdvances && Number.isSafeInteger(tabCells) && tabCells > 0 ? tabCells : 0;
         const widths = new Map<string, boolean>();
         // Bold or colored text can keep the same cell grid. Measure each class once per projection.
         function preservesCells(name: string) {
@@ -1381,49 +1391,42 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
                 commandMeasure.remove();
             }
         }
-        const position = (column: number, from: number, to: number) => {
-            const cell = (column - padding) / columnWidth;
-            const offset = clamp(from + Math.ceil(cell - .5), from, to);
-            const affinity: Affinity = offset > from && (offset === to || offset - from > cell) ? "before" : "after";
-            return { offset, affinity };
-        };
-        return (line: number) => {
+        function layout(line: number) {
+            if (!document || document.revision !== renderedRevision) return;
             const span = document.buffer.line(line);
-            if (span.to - span.from > 512) return measured(line);
+            if (span.to - span.from > shortRowUnits) return;
             const text = span.text;
-            if (/[^ -~]/.test(text)) return measured(line);
+            const uniform = fixedPitch && !/[^ -~]/.test(text);
+            if (!uniform && !tab) return;
             const presented = { documentId, revision: document.revision, line, lineStart: span.from,
                 from: span.from, to: span.to, text };
-            if (decorations.lineClasses(presented)) return measured(line);
+            if (decorations.lineClasses(presented)) return;
             let end = span.from;
             for (const mark of decorations.present(presented, false, true)) {
-                if (mark.before || mark.afterLine || mark.properties || mark.from < end || !preservesCells(mark.className)) {
-                    return measured(line);
-                }
+                if (!uniform || mark.before || mark.afterLine || mark.properties || mark.from < end
+                    || !preservesCells(mark.className)) return;
                 end = mark.to;
             }
-            const start = position(anchor, span.from, span.to);
-            const finish = position(head, span.from, span.to);
-            const reaches = Math.min(anchor, head) <= padding + (span.to - span.from + .5) * columnWidth;
-            return { anchor: start.offset, anchorAffinity: start.affinity,
-                head: finish.offset, headAffinity: finish.affinity, reaches };
+            return cellRow(span.from, text, uniform, tab, columnWidth, padding, characterCells);
+        }
+        return (line: number) => {
+            if (!cache.has(line)) cache.set(line, layout(line));
+            return cache.get(line);
+        };
+    }
+    function columnSelections(anchor: number, head: number) {
+        const cells = cellRows();
+        return (line: number) => {
+            const row = cells(line);
+            if (!row) return measuredColumnSelection(line, anchor, head);
+            const start = row.nearest(anchor), finish = row.nearest(head);
+            return { anchor: start.offset, anchorAffinity: start.affinity, head: finish.offset, headAffinity: finish.affinity,
+                reaches: Math.min(anchor, head) <= row.end + columnWidth / 2 };
         };
     }
     const navigation = Object.freeze<ViewportNavigation>({
-        tabSize: () => independentAdvances && Number.isSafeInteger(tabCells) && tabCells > 0 ? tabCells : undefined,
-        fixedPitch: () => fixedPitch,
-        styledRow: line => !!rows.get(line)?.firstElementChild,
-        characterCells(letter) {
-            let cells = letterWidths.get(letter);
-            if (cells === undefined) {
-                narrowProbe.textContent = letter.repeat(64);
-                cells = parseFloat(win.getComputedStyle(narrowProbe).width) / (64 * columnWidth);
-                narrowProbe.textContent = "i".repeat(64);
-                letterWidths.set(letter, cells);
-            }
-            return cells;
-        },
-        horizontalPoint(buffer, range, direction, extend) {
+        cellRows,
+        horizontalPoint(buffer, range, direction, extend, pointAt) {
             const collapse = !extend && range.anchor !== range.head;
             const leftward = direction < 0;
             const low = Math.min(range.anchor, range.head);
@@ -1444,22 +1447,10 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             if (collapse && !leftward && low < span.from && !isCompleteLine(buffer, buffer.lineAt(low))) return;
             // The interior CRLF position paints at the content end.
             if (offset > span.to) return { offset: span.to, affinity };
-            const local = localAsciiGraphemePoint(buffer, offset);
-            if (local) {
-                if (!collapse) offset = (leftward ? local.preceding : local.following)!;
-                return { offset, affinity };
-            }
-            const stops = graphemeBoundaries(span.text.replaceAll("\r", "␍"));
-            const column = offset - span.from;
-            const ceil = partitionPoint(stops.length, index => stops[index]! < column);
-            const exact = stops[ceil] === column;
-            if (collapse) {
-                const edge = !leftward && !exact ? ceil - 1 : ceil;
-                return { offset: span.from + stops[edge]!, affinity };
-            }
-            const next = leftward ? ceil - 1 : ceil + Number(exact);
-            const insideAffinity = leftward ? "before" : "after";
-            return { offset: span.from + stops[next]!, affinity: exact ? affinity : insideAffinity };
+            const point = pointAt(buffer, offset, direction, true);
+            if (collapse) return { offset: leftward ? point.ceil : point.floor, affinity };
+            const next = leftward ? point.preceding : point.following;
+            return { offset: next ?? offset, affinity: point.floor === offset ? affinity : leftward ? "before" : "after" };
         },
         columnAt: (offset: number, affinity: Affinity = "after") => {
             if (disposed || !live()) return;
