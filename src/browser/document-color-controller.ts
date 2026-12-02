@@ -3,7 +3,7 @@ import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
 import { onAbort } from "./listen.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { documentColorMethod, colorPresentationMethod } from "../protocol/lsp-methods.ts";
-import { languageReview } from "./language-review.ts";
+import { languageReview, releaseDocumentJob } from "./language-review.ts";
 import { changedDocument, type ChangedDocument } from "./language-command.ts";
 import type { Observable } from "../core/observable.ts";
 import { viewUnavailable, readOnlyRefusal, done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
@@ -88,7 +88,10 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
     const { workspace, view } = editor;
     const { scope, state, signal, active, available, capture, release, expire, mount } =
         languageReview<Job, DocumentColorSnapshot>(editor, "Document color", idle, options.onError,
-            status => publish(status), j => j.preview?.capture.cancel());
+            status => publish(status), j => {
+                j.preview?.capture.cancel();
+                releaseDocumentJob(j);
+            });
     let picker: ReturnType<typeof mountColorPicker> | undefined;
     let swatches: ReturnType<typeof mountSwatches> | undefined;
     const writable = () => writableDocument(editor, view.documentId);

@@ -3,16 +3,22 @@ import { captureViewRequest, isEditorIdle, requireLanguageView } from "./capture
 import type { CapturedViewRequest } from "./captured-view.ts";
 import type { TextEditor } from "./text-editor.ts";
 
-type Job = {
-    invalid: boolean;
+type DocumentJob = {
     source?: CapturedViewRequest;
     project: { dispose(): void };
     client: { dispose(): void };
 };
 
+export function releaseDocumentJob(job: DocumentJob): void {
+    job.source?.cancel();
+    job.project.dispose();
+    job.client.dispose();
+}
+
 /** One captured review per controller. Drop the old job before releasing its observable resources. */
-export function languageReview<J extends Job, S>(editor: TextEditor, name: string, idle: S,
-    onError: ((error: unknown) => void) | undefined, reset: (status: "idle" | "expired" | "disposed") => void, releaseExtra?: (job: J) => void) {
+export function languageReview<J extends { invalid: boolean }, S>(editor: TextEditor, name: string, idle: S,
+    onError: ((error: unknown) => void) | undefined, reset: (status: "idle" | "expired" | "disposed", job?: J) => void,
+    releaseJob: (job: J) => void) {
     requireLanguageView(editor);
     const { workspace } = editor;
     const scope = workspace.createNotificationScope(onError);
@@ -23,11 +29,8 @@ export function languageReview<J extends Job, S>(editor: TextEditor, name: strin
     function release() {
         const j = active.job;
         active.job = undefined;
-        if (!j) return;
-        releaseExtra?.(j);
-        j.source?.cancel();
-        j.project.dispose();
-        j.client.dispose();
+        if (j) releaseJob(j);
+        return j;
     }
     function expire(j: J) {
         if (j !== active.job || j.invalid) return;
@@ -35,8 +38,7 @@ export function languageReview<J extends Job, S>(editor: TextEditor, name: strin
         // Observers latch expiry immediately. Release workspace leases after delivery.
         queueMicrotask(() => {
             if (j === active.job) {
-                release();
-                reset("expired");
+                reset("expired", release());
             }
         });
     }
@@ -44,8 +46,7 @@ export function languageReview<J extends Job, S>(editor: TextEditor, name: strin
         const captured = active.job;
         if (scope.deferCancel(() => { if (active.job === captured) cancel(); })) return;
         if (!events.signal.aborted) {
-            release();
-            reset("idle");
+            reset("idle", release());
         }
     }
     function mount(stop: () => void) {
@@ -53,9 +54,9 @@ export function languageReview<J extends Job, S>(editor: TextEditor, name: strin
             if (events.signal.aborted || scope.deferCleanup(dispose)) return;
             state.close(name + " controller", () => {
                 events.abort();
+                const job = release();
                 stop();
-                release();
-                reset("disposed");
+                reset("disposed", job);
             });
         }
         editor.onEditIntent(() => { if (active.job) cancel(); }, events.signal);

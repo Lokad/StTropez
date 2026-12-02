@@ -4,7 +4,7 @@ import { renameMethod } from "../protocol/lsp-methods.ts";
 import { mountRenamePopup, type RenamePopupOptions } from "./rename-popup.ts";
 import { onAbort } from "./listen.ts";
 import { emptyList } from "../core/empty-list.ts";
-import { languageReview } from "./language-review.ts";
+import { languageReview, releaseDocumentJob } from "./language-review.ts";
 import { changedTextEdits, changesText } from "../core/changes.ts";
 import { viewUnavailable, done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
 import { changedDocument, type ChangedDocument } from "./language-command.ts";
@@ -58,7 +58,7 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
     const { workspace, view } = editor;
     const { scope, state: cell, signal, active, available, capture, release, expire, mount } =
         languageReview<Job, RenameSnapshot>(editor, "Rename", idle, options.onError,
-            status => publish({ status, ...(status === "expired" && { message: "The captured source or target changed." }) }));
+            status => publish({ status, ...(status === "expired" && { message: "The captured source or target changed." }) }), releaseDocumentJob);
     const publish = (patch: Partial<RenameSnapshot>) => scope.publish(cell, Object.freeze({ ...idle, ...patch }));
     function current(j: Job) {
         return active.job === j && !j.invalid && j.source.isCurrent() && (!j.edit || j.edit.isCurrent());

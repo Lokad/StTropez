@@ -2,7 +2,7 @@ import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
 import { onAbort } from "./listen.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { documentLinkMethod } from "../protocol/lsp-methods.ts";
-import { languageReview } from "./language-review.ts";
+import { languageReview, releaseDocumentJob } from "./language-review.ts";
 import type { Observable } from "../core/observable.ts";
 import { viewUnavailable, done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
 import type { LspDocumentLink } from "../protocol/lsp-features.ts";
@@ -65,7 +65,7 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
     const { workspace, view } = editor;
     const { scope, state, signal, active, available, capture, release, expire, mount } =
         languageReview<Job, DocumentLinkSnapshot>(editor, "Document link", idle, options.onError,
-            status => publish(status));
+            status => publish(status), releaseDocumentJob);
     function publish(status: DocumentLinkSnapshot["status"], links: readonly DocumentLinkChoice[] = emptyList, message = "") {
         scope.publish(state, Object.freeze({ status, links, message }));
     }

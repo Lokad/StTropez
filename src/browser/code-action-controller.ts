@@ -1,7 +1,7 @@
 import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
 import { codeActionMethod } from "../protocol/lsp-methods.ts";
 import { emptyList } from "../core/empty-list.ts";
-import { Store } from "../core/observable.ts";
+import { languageReview } from "./language-review.ts";
 import type { Observable } from "../core/observable.ts";
 import { viewUnavailable, readOnlyRefusal, done, failed, refused, stale, type Outcome } from "../core/outcome.ts";
 import type { DocumentId } from "../core/workspace.ts";
@@ -88,43 +88,41 @@ export interface CodeActionController extends Observable<CodeActionSnapshot> {
 /** Resolve and apply each choice against the editor that requested it. */
 export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, options: CodeActionControllerOptions & LanguageServices,
     reviewEdit?: CommandEditReviewer): CodeActionController {
-    const { workspace, view } = editor, win = editor.element.ownerDocument.defaultView!;
-    const scope = workspace.createNotificationScope(options.onError), cell = new Store(empty, scope);
-    const client = actionClient(owner, options), events = new AbortController();
-    let job: Job | undefined, disposed = false;
+    const { view } = editor, win = editor.element.ownerDocument.defaultView!;
+    const client = actionClient(owner, options);
+    const { scope, state: cell, signal, active, release, expire, mount } = languageReview<Job, CodeActionSnapshot>(
+        editor, "Code action", empty, options.onError,
+        (status, previous) => {
+            const count = previous?.changes?.size;
+            const message = status === "expired" ? afterEdits("The captured source or provider changed.", count)
+                : status === "idle" && count ? afterEdits("Action command cancelled.", count) : "";
+            result(status, message, previous);
+        },
+        previous => {
+            win.clearTimeout(previous.timer);
+            previous.resolving?.finish();
+            previous.capture.dispose();
+            client.cancel();
+        });
     const canList = () => !editor.getSnapshot().readOnly;
     const publish = (state: CodeActionSnapshot) => scope.publish(cell, Object.freeze(state));
     function current(j: Job): boolean {
-        return job === j && !j.invalid && j.capture.current()
+        return active.job === j && !j.invalid && j.capture.current()
             && (!j.batch || (j.changes ? j.batch.commandCurrent() : j.batch.isCurrent()));
     }
-    const release = () => {
-        const previous = job; job = undefined;
-        if (!previous) return;
-        win.clearTimeout(previous.timer);
-        previous.resolving?.finish();
-        previous.capture.dispose();
-        client.cancel();
-    };
-    function finish(status: CodeActionSnapshot["status"], message: string) {
-        const changes = job?.changes ? Object.freeze([...job.changes.values()]) : emptyList;
-        release();
+    function result(status: CodeActionSnapshot["status"], message: string, previous?: Job) {
+        const changes = previous?.changes ? Object.freeze([...previous.changes.values()]) : emptyList;
         publish({ ...empty, status, changes, message });
         return changes;
     }
-    const expire = (j: Job) => {
-        if (job !== j || j.invalid) return;
-        j.invalid = true;
-        // Lease release is a workspace write. Complete it after the notifying edit.
-        queueMicrotask(() => {
-            if (job === j) finish("expired", afterEdits("The captured source or provider changed.", j.changes?.size));
-        });
-    };
+    function finish(status: CodeActionSnapshot["status"], message: string) {
+        return result(status, message, release());
+    }
     const requestFailed = (j: Job | undefined, error: unknown): Outcome<never> => {
         if (j?.failure) return j.failure;
         if (j) {
             try {
-                if (job !== j || j.invalid || isStaleRequest(error) || !j.capture.current()) {
+                if (active.job !== j || j.invalid || isStaleRequest(error) || !j.capture.current()) {
                     expire(j);
                     return stale;
                 }
@@ -172,7 +170,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
                 } else message = typeof receipt.value === "string" ? receipt.value : "Command completed.";
             } else if (action.edit) transaction.write(action.edit);
         } catch (error) {
-            if (job !== j || j.invalid) return stale;
+            if (active.job !== j || j.invalid) return stale;
             message = asError(error).message;
             failure = isStaleRequest(error) ? stale : failed(error);
         }
@@ -186,11 +184,11 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
     function makePreview(index: number, title: string, command: string | null, reason: string | null): CodeActionPreview {
         const preview: CodeActionPreview = Object.freeze<CodeActionPreview>({ title, command, disabled: reason, canApply: reason === null,
             readEdits: (first, end) => {
-                const j = job;
+                const j = active.job;
                 if (cell.get().preview !== preview || !j || !current(j)) return;
                 return j.capture.project.readEdits(j.selection!.edit, first, end);
             },
-            apply: () => apply(job, index, preview).catch(failed) });
+            apply: () => apply(active.job, index, preview).catch(failed) });
         return preview;
     }
     async function present(j: Job, index: number, action: LspCodeAction, review: boolean): Promise<SelectionResult> {
@@ -207,7 +205,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
     function choose(source: AbortSignal, index: number, review: false): Promise<Outcome<Changes, CodeActionRefusal>>;
     async function choose(source: AbortSignal, index: number, review: boolean): Promise<SelectionResult> {
         scope.assertWritable();
-        const j = job, batch = j?.batch, action = batch?.actions[index];
+        const j = active.job, batch = j?.batch, action = batch?.actions[index];
         const status = cell.get().status;
         if (!j || j.capture.first.signal !== source || !batch || !action || !current(j)
             || (status !== "ready" && status !== "resolving")) return stale;
@@ -228,22 +226,16 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
             const choice = j.resolving = { index, finish };
             publish({ ...cell.get(), status: "resolving", choice: index, preview: null, message: "Resolving the selected action." });
             void batch.resolve(action).then(resolved => {
-                if (job !== j || j.resolving !== choice) return;
+                if (active.job !== j || j.resolving !== choice) return;
                 if (!current(j)) { expire(j); return; }
                 if (resolved.edit) j.capture.project.includeEdit(resolved.edit);
                 delete j.resolving;
                 choice.finish(resolved);
-            }).catch(error => { if (job === j && j.resolving === choice) requestFailed(j, error); });
+            }).catch(error => { if (active.job === j && j.resolving === choice) requestFailed(j, error); });
         });
     }
-    function cancel(): void {
-        const captured = job;
-        if (disposed || scope.deferCancel(() => { if (captured === job) cancel(); })) return;
-        const applied = job?.changes?.size;
-        finish("idle", applied ? afterEdits("Action command cancelled.", applied) : "");
-    }
     async function request(): Promise<Outcome<readonly CodeActionChoice[], LanguageRefusal | "read-only">> {
-        if (disposed) return stale;
+        if (signal.aborted) return stale;
         scope.assertWritable();
         if (!canList()) return readOnlyRefusal;
         const refusal = owner.refusal(codeActionMethod);
@@ -258,7 +250,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
             }
             const source = capture.first.signal;
             const j: Job = { capture, invalid: false };
-            job = pending = j;
+            active.job = pending = j;
             capture.collectDocuments();
             const { document, selectionSet } = capture.first;
             const range = selectionSet.ranges[selectionSet.primary]!;
@@ -286,22 +278,12 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
         }
     }
     const stopClient = client.subscribe(() => {
-        if (job?.batch && (job.resolving ? client.getSnapshot().phase !== "ready" : !current(job))) expire(job);
+        if (active.job?.batch && (active.job.resolving ? client.getSnapshot().phase !== "ready" : !current(active.job))) expire(active.job);
     });
-    editor.onEditIntent(() => { if (job) cancel(); }, events.signal);
-    function dispose(): void {
-        if (disposed || scope.deferCleanup(dispose)) return;
-        cell.close("Code action controller", () => {
-            disposed = true;
-            events.abort();
-            stopClient();
-            finish("disposed", "");
-            client.dispose();
-        });
-    }
-    const controller = Object.freeze({ request, cancel, dispose, ...cell.observable });
+    const { cancel, dispose, ...observable } = mount(() => { stopClient(); client.dispose(); });
+    const controller = Object.freeze({ ...observable, request, cancel, dispose });
     try {
-        if (options.control) mountCodeActionPopup(editor, owner, controller, events.signal, options.control === true ? {} : options.control,
+        if (options.control) mountCodeActionPopup(editor, owner, controller, signal, options.control === true ? {} : options.control,
             () => canList() && !owner.refusal(codeActionMethod));
         return controller;
     } catch (error) { dispose(); throw error; }
