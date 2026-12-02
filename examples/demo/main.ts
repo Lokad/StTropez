@@ -148,7 +148,7 @@ function refreshBrackets(captured: TextEditor | undefined) {
     // Plain-source notifications may run inside a Workspace publication; retain the owning view.
     if (captured)
         queueMicrotask(() => {
-            if (!captured.activity().disposed) captured.bracketMatching.refresh();
+            if (!captured.signal.aborted) captured.bracketMatching.refresh();
         });
 }
 const presentation = new DemoPresentation(() => {
@@ -1100,7 +1100,7 @@ on("language-retry", () => {
     folding?.refresh();
 });
 on("panel-collapse", () => {
-    if (editor?.getSnapshot().composing) return;
+    if (editor?.getSnapshot().input === "composing") return;
     pendingPanel = undefined;
     const collapsed = element("workspace").classList.toggle("collapsed");
     element("panel-collapse").textContent = collapsed ? "Show" : "Hide";
@@ -1125,7 +1125,7 @@ on("reset", () => {
 });
 async function save(reviewed = false): Promise<void> {
     const captured = project;
-    if (!captured || editor?.getSnapshot().composing) return;
+    if (!captured || editor?.getSnapshot().input === "composing") return;
     replaceResult.hidden = true;
     await captured.save(renderMetadata, reviewed);
     if (!disposed && project === captured) refreshReviewBaseline();
@@ -1264,7 +1264,7 @@ window.addEventListener(
     "keydown",
     (event) => {
         if (event.target === document.body) activePane?.keymap.handle(event);
-        if (!isSaveKey(event) || editor?.getSnapshot().composing) return;
+        if (!isSaveKey(event) || editor?.getSnapshot().input === "composing") return;
         event.preventDefault();
         if (!event.repeat) void save();
     },

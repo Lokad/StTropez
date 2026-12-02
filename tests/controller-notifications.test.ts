@@ -22,7 +22,7 @@ for (const kind of ["folding", "highlights"] as const) test(`${kind} commands re
     const layers = createDecorationLayers(f.document, () => {}, () => true);
     const lifetime = new AbortController();
     const editor = { decorations: layers.handle, commands: registry.commands, keymap: registry.keymap, signal: lifetime.signal, workspace: f.workspace, view, document: f.document, element: Object.assign(new EventTarget(), { ownerDocument: owner }), ...editorState(),
-        activity: () => ({ disposed: false, input: "idle" }), viewport: { revealRange: () => {} }, focus: () => {} } as unknown as TextEditor;
+        activity: () => ({ input: "idle" }), viewport: { revealRange: () => {} }, focus: () => {} } as unknown as TextEditor;
     const controller = kind === "folding" ? attachFolding(editor, () => [])
         : attachEditorLanguage(editor, f.provider, { ...disabledLanguageFeatures, occurrences: {} }).occurrences;
     const commands = [controller.refresh];

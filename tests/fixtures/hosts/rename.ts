@@ -1,3 +1,4 @@
+import { isEditorIdle } from "../../../src/browser/index.ts";
 import { disabledLanguageFeatures } from "../../helpers/language-options.ts";
 import { type PanelPaging } from "../../../examples/shared/panel-actions.ts";
 import { createReviewKey } from "./panel-actions.ts";
@@ -5,7 +6,6 @@ import { editPageSize, editPaging, readEditPage } from "./edit-review.ts";
 import { createPanelKeyBinding } from "./panel-keys.ts";
 import { attachPanelSession } from "./editor-attachment.ts";
 import { focusSourceCaret, onSourceFocus } from "./source-focus.ts";
-import { isMountedEditor } from "../../../examples/shared/language-host.ts";
 import { openChangedFile, type LanguageHost } from "./language-host.ts";
 import type { DocumentId } from "../../../src/index.ts";
 import { attachEditorLanguage } from "../../../src/browser/index.ts";
@@ -135,7 +135,7 @@ export class HostRenameTools {
         const owner = this.owner;
         if (!owner || !preview || owner.controller.getSnapshot().preview !== preview) return;
         const doc = owner.editor.element.ownerDocument, focused = doc.activeElement;
-        if (preview.apply().status === "done" && this.owner === owner && isMountedEditor(this.host.workspace, owner.editor)
+        if (preview.apply().status === "done" && this.owner === owner && (owner.editor.workspace === this.host.workspace && isEditorIdle(owner.editor))
             && doc.hasFocus() && (doc.activeElement === focused || doc.activeElement === doc.body)) focusSourceCaret(owner.editor);
     }
     private prepareIn(s: Session | undefined) {

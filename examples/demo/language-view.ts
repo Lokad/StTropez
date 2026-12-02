@@ -13,7 +13,6 @@ import type { DemoLanguage } from "./language.ts";
 import { canOpenDemoHelp } from "./diagnostics.ts";
 import { demoActionPolicy, mountDemoActions } from "./actions.ts";
 import { mountLanguageCommands } from "./language-commands.ts";
-import { isMountedEditor } from "../shared/language-host.ts";
 import { CleanupScope } from "../shared/cleanup-scope.ts";
 
 /** Contextual completion UI around the public editor controller. It never changes text itself. */
@@ -80,8 +79,8 @@ export function mountDemoLanguage(
             },
             reportError
         );
-        const valid = () => !disposed && isMountedEditor(workspace, editor);
-        const canOpenLink = (target: string) => valid() && canOpenDemoHelp(target);
+        const valid = () => !disposed && editor.element.isConnected && !editor.getSnapshot().disabled;
+        const canOpenLink = (target: string) => valid() && isEditorIdle(editor) && canOpenDemoHelp(target);
         const links = {
             canOpenLink,
             openLink(target: string) {

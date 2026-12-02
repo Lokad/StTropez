@@ -56,7 +56,7 @@ export function attachFolding(editor: TextEditor, discover: FoldDiscovery,
     const listeners = new AbortController(), runner = createCooperativeRunner(win);
     let disposed = false;
     let job: { document: DocumentSnapshot; abort: AbortController; pumping?: boolean; cursor?: FoldDiscoveryCursor } | undefined;
-    const available = () => !disposed && !editor.activity().disposed && workspace.ownsDocumentView(view);
+    const available = () => !disposed && !editor.signal.aborted && workspace.ownsDocumentView(view);
     const busy = () => editor.activity().input !== "idle";
     const publish = (status: FoldingStatus["status"], message = "") => {
         const folds = view.folding.getSnapshot(), summary = foldSummary(folds.index);

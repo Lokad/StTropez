@@ -474,7 +474,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
         autoFrame = clock.requestAnimationFrame(() => {
             autoFrame = undefined;
             const intent = inputIntent, state = editor.getSnapshot();
-            if (!intent || currentView() !== intent.target || !available() || !state.focused || state.readOnlyReason || state.composing) { cancelAuto(); return; }
+            if (!intent || currentView() !== intent.target || !available() || !state.focused || state.readOnlyReason || state.input === "composing") { cancelAuto(); return; }
             if (!idle()) {
                 if (++autoTurns < 120) scheduleAuto(); else cancelAuto();
                 return;
@@ -504,7 +504,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
         inputIntent = { target: after, text: tail, word: isWord, backspace: false }; scheduleAuto();
     }
     function beforeInput(event: InputEvent): void {
-        if (!event.cancelable || event.defaultPrevented || event.isComposing || editor.getSnapshot().composing
+        if (!event.cancelable || event.defaultPrevented || event.isComposing || editor.getSnapshot().input === "composing"
             || event.inputType !== "insertText" || event.data?.length !== 1) return;
         const captured = job, choice = captured?.visible[captured.choice];
         if (!captured?.batch || !choice?.commitCharacters.includes(event.data)) return;

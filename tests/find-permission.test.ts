@@ -9,7 +9,7 @@ for (const change of ["permission", "read-only"] as const) test(`literal replace
     const view = workspace.createDocumentView(source.documentId);
     let serial = 0; const tasks = new Map<number, () => void>();
     const owner = Object.assign(new EventTarget(), { defaultView: { performance, setTimeout: (work: () => void) => { tasks.set(++serial, work); return serial; }, clearTimeout: (id: number) => tasks.delete(id) } });
-    const editor = { view, element: { ownerDocument: owner }, ...editorState(), activity: () => ({ disposed: false, input: "idle" }),
+    const editor = { view, element: { ownerDocument: owner }, ...editorState(), activity: () => ({ input: "idle" }),
         viewport: { revealRange: () => {} }, focus: () => {} } satisfies FindTestPane;
     const find = findController(workspace, editor), drain = () => { while (tasks.size) { const [id, work] = tasks.entries().next().value!; tasks.delete(id); work(); } };
     try {

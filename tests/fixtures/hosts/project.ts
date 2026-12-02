@@ -1,6 +1,6 @@
+import { isEditorIdle } from "../../../src/browser/index.ts";
 import { fixtureRequests } from "../language/fixture-requests.ts";
 import { onSourceFocus } from "./source-focus.ts";
-import { isMountedEditor } from "../../../examples/shared/language-host.ts";
 import { openChangedFile, type ChangedFile, type LanguageHost } from "./language-host.ts";
 import type { DocumentId, DocumentSnapshot, ResourceLease } from "../../../src/index.ts";
 import { captureViewRequest } from "../../../src/browser/index.ts";
@@ -49,7 +49,7 @@ export class HostProjectTools {
         this.host = host; this.createClient = createClient; this.provider = provider;
     }
     private available(s: Session): boolean {
-        return !this.disposed && this.sessions.get(s.token) === s && isMountedEditor(this.host.workspace, s.editor);
+        return !this.disposed && this.sessions.get(s.token) === s && (s.editor.workspace === this.host.workspace && isEditorIdle(s.editor));
     }
     private authority(id: DocumentId): string { const m = this.host.workspace.resource(id).metadata.getSnapshot(); return JSON.stringify([m.state, m.capabilities.edit]); }
     private publish(patch: Partial<ProjectSnapshot> = {}): void {

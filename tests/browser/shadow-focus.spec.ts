@@ -76,8 +76,8 @@ test("public input recovery reaches retained listeners inside a closed root befo
             const { inputConflictEvent } = await import(entry) as typeof import("../../src/browser/index.ts");
             const f = window.shadowFocus, host = f.editor.element.parentElement!, listeners = new AbortController();
             const received: { detail: InputConflictDetail; frozen: boolean; bubbles: boolean; composed: boolean }[] = [];
-            const states: { focused: boolean; composing: boolean; disabled: boolean }[] = [];
-            f.editor.subscribe(() => { const { focused, composing, disabled } = f.editor.getSnapshot(); states.push({ focused, composing, disabled }); });
+            const states: { focused: boolean; input: string; disabled: boolean }[] = [];
+            f.editor.subscribe(() => { const { focused, input, disabled } = f.editor.getSnapshot(); states.push({ focused, input, disabled }); });
             f.editor.focus();
             let inside = 0, outside = 0;
             host.addEventListener(inputConflictEvent, () => inside++, { signal: listeners.signal });
@@ -95,9 +95,9 @@ test("public input recovery reaches retained listeners inside a closed root befo
             } finally { listeners.abort(); }
         });
         expect(result.states).toEqual([
-            { focused: true, composing: false, disabled: false },
-            { focused: true, composing: true, disabled: false },
-            { focused: false, composing: false, disabled: true },
+            { focused: true, input: "idle", disabled: false },
+            { focused: true, input: "composing", disabled: false },
+            { focused: false, input: "idle", disabled: true },
         ]);
         expect(result.name).toBe("sttropez-conflict"); expect(result.inside).toBe(1); expect(result.outside).toBe(0);
         expect(result.revision).toBe(0); expect(await text(page)).toBe("sample sample\ns");

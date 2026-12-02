@@ -1,7 +1,7 @@
 import type { HostPane } from "./layout.ts";
 import { registerCommandPalette } from "./command-palette.ts";
 import { focusSource, onSourceFocus } from "./source-focus.ts";
-import { editRefusedEvent, mountTextEditor, mountTextComparison } from "../../../src/browser/index.ts";
+import { isEditorIdle, editRefusedEvent, mountTextEditor, mountTextComparison } from "../../../src/browser/index.ts";
 import { inputConflictEvent } from "../../../src/browser/input-events.ts";
 import type { ComparisonViewState, TextEditor, TextComparison, ViewState } from "../../../src/browser/index.ts";
 import type { DocumentId, DocumentView, Selection, Observable } from "../../../src/index.ts";
@@ -210,8 +210,8 @@ export class ViewBindings {
         const mounted = this.mounted.get("secondary");
         if (!mounted) return;
         const { editor, target } = mounted;
-        const host = editor.element.closest<HTMLDivElement>(".editor-host"), activity = editor.activity();
-        if (!host?.isConnected || activity.disposed || activity.input !== "idle"
+        const host = editor.element.closest<HTMLDivElement>(".editor-host");
+        if (!host?.isConnected || !isEditorIdle(editor)
             || this.tablePaste.hasPendingInput(editor.view.documentId)) return;
         const { workspace } = editor;
         if (this.controller.panes.secondary.getSnapshot() !== target || !workspace.ownsDocumentView(editor.view) || !workspace.observeDocument(documentId).getSnapshot()) return;

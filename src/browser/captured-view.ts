@@ -31,8 +31,8 @@ export function isMountedEditor(editor: TextEditor, workspace = editor.workspace
 
 /** A mounted, enabled editor with no composition, insertion or replacement in progress. */
 export function isEditorIdle(editor: TextEditor): boolean {
-    const activity = editor.activity();
-    return isMountedEditor(editor) && !editor.getSnapshot().disabled && !activity.disposed && activity.input === "idle"
+    const state = editor.getSnapshot();
+    return isMountedEditor(editor) && !state.disabled && state.input === "idle"
         && !editor.workspace.viewInputPending(editor.view);
 }
 

@@ -2,7 +2,6 @@ import { isEditorIdle, type InlineDecoration, type PresentedLine, type TextEdito
 import type { LanguageConfiguration } from "../../src/browser/index.ts";
 import type { DemoFile, DemoProject } from "./project.ts";
 import { CleanupScope } from "../shared/cleanup-scope.ts";
-import { isMountedEditor } from "../shared/language-host.ts";
 import { HostTablePaste } from "../shared/table-paste.ts";
 import type { HostSourceNotes } from "../shared/source-notes.ts";
 import type { DemoSymbolTarget } from "./symbols.ts";
@@ -90,7 +89,7 @@ function mountNotes(
                         link.onclick = () => {
                             if (
                                 !link.isConnected ||
-                                !isMountedEditor(workspace, editor) ||
+                                !(editor.workspace === workspace && isEditorIdle(editor)) ||
                                 !workspace.ownsDocumentView(destination.view) ||
                                 workspace.observeDocument(document.documentId).getSnapshot()?.revision !==
                                     document.revision

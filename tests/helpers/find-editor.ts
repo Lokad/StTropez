@@ -5,7 +5,7 @@ import type { TextEditor, TextEditorActivity } from "../../src/browser/index.ts"
 export type FindTestPane = Pick<TextEditor, "focus" | "onEditIntent" | "getSnapshot"> & {
     view: DocumentView;
     element: { ownerDocument: EventTarget & { defaultView: object } };
-    activity: () => Pick<TextEditorActivity, "input" | "disposed">;
+    activity: () => Pick<TextEditorActivity, "input">;
     viewport: Pick<TextEditor["viewport"], "revealRange">;
 };
 

@@ -8,7 +8,7 @@ import type { TextEditor, TextEditorSnapshot } from "../../src/browser/index.ts"
 /** Editor state used by controller tests that run without a DOM. */
 export function editorState(initial: Partial<TextEditorSnapshot> = {}) {
     const scope = new NotificationScope(), composition = new EventTarget();
-    const state = new Store<TextEditorSnapshot>({ disabled: false, composing: false, focused: false, readOnlyReason: null, ...initial }, scope);
+    const state = new Store<TextEditorSnapshot>({ disabled: false, input: "idle", focused: false, readOnlyReason: null, ...initial }, scope);
     const onEditIntent: TextEditor["onEditIntent"] = (listener, signal) => {
         const start = () => listener("compositionstart");
         composition.addEventListener("compositionstart", start, signal ? { signal } : {});

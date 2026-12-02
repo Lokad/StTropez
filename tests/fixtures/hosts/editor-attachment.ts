@@ -1,21 +1,11 @@
-import { captureViewRequest, type TextEditor } from "../../../src/browser/index.ts";
+import { captureViewRequest, isEditorIdle, type TextEditor } from "../../../src/browser/index.ts";
 import { CleanupScope } from "../../../examples/shared/cleanup-scope.ts";
 
 /** A pending host command belongs to one mounted editor and expires when composition starts. */
 export function captureEditorCommand(editor: TextEditor, editOrigin?: "human") {
     const source = captureViewRequest(editor, {
         ...(editOrigin && { editOrigin }),
-        available: () => {
-            const activity = editor.activity(),
-                state = editor.getSnapshot();
-            return (
-                editor.element.isConnected &&
-                !state.disabled &&
-                !activity.disposed &&
-                activity.input === "idle" &&
-                (!editOrigin || state.readOnlyReason === null)
-            );
-        }
+        available: () => isEditorIdle(editor) && (!editOrigin || editor.getSnapshot().readOnlyReason === null)
     });
     if (source)
         editor.onEditIntent((kind) => {

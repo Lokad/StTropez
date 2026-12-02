@@ -35,7 +35,7 @@ export class HostDomainTools {
         provider?: DomainProvider) { this.workspace = workspace; this.canCapture = canCapture; this.provider = provider ?? this.fixture; }
     private available(session: Session): boolean {
         const { editor } = session;
-        return !this.disposed && this.sessions.get(session.token) === session && editor.element.isConnected && !editor.activity().disposed
+        return !this.disposed && this.sessions.get(session.token) === session && editor.element.isConnected && !editor.getSnapshot().disabled
             && this.workspace.ownsDocumentView(editor.view);
     }
     private authority(session: Session): string {

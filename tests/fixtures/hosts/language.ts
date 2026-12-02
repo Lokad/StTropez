@@ -129,7 +129,7 @@ export class HostLanguageTools {
         const root = this.toolsElement, target = event.target, realm = root?.ownerDocument.defaultView, session = this.active;
         if (event.defaultPrevented || event.isComposing || !root?.isConnected || !realm || !(target instanceof realm.HTMLElement) || !root.contains(target) || !session
             || (target.closest("button,input,select,textarea") ?? target).matches(":disabled") || !session.editor.element.isConnected
-            || session.editor.activity().disposed || session.editor.activity().input === "composing" || !this.workspace.ownsDocumentView(session.editor.view)) return;
+            || session.editor.getSnapshot().disabled || session.editor.getSnapshot().input !== "idle" || !this.workspace.ownsDocumentView(session.editor.view)) return;
         if (!this.ownsSession(session)) return;
         return session;
     }

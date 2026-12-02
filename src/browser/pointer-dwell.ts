@@ -37,7 +37,7 @@ export function observePointerDwell(editor: TextEditor, listener: (position: Poi
     listen(element, "pointermove", event => {
         const changed = moved(event);
         if (options.enabled?.() === false) { cancel(); return; }
-        if (event.buttons || event.pointerType === "touch" || event.ctrlKey || event.metaKey || editor.getSnapshot().composing) {
+        if (event.buttons || event.pointerType === "touch" || event.ctrlKey || event.metaKey || editor.getSnapshot().input === "composing") {
             cancel(); options.onMiss?.(); return;
         }
         // A repaint under a stationary pointer can dispatch another move at the same coordinates.
@@ -57,7 +57,7 @@ export function observePointerDwell(editor: TextEditor, listener: (position: Poi
             timer = undefined; pending = undefined;
             const settled = viewport.activity();
             if (settled.pending || settled.revision !== revision || settled.foldGeneration !== folds || settled.alignmentId !== alignment
-                || view.getSnapshot().revision !== revision || options.enabled?.() === false || editor.getSnapshot().composing) return;
+                || view.getSnapshot().revision !== revision || options.enabled?.() === false || editor.getSnapshot().input === "composing") return;
             const point = hit(target.x, target.y);
             if (!point || point.revision !== revision || (target.offset !== undefined || target.scrolled) && point.offset !== target.offset) return;
             last = Object.freeze({ documentId: view.documentId, revision, offset: point.offset, affinity: point.affinity });

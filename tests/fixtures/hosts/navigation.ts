@@ -1,6 +1,6 @@
+import { isEditorIdle } from "../../../src/browser/index.ts";
 import { disabledLanguageFeatures } from "../../helpers/language-options.ts";
 import type { FixturePolicy } from "../language/fixture-requests.ts";
-import { isMountedEditor } from "../../../examples/shared/language-host.ts";
 import { captureDestinationPanes, presentDocument, type NavigationHost } from "./language-host.ts";
 import { onSourceFocus } from "./source-focus.ts";
 import { attachPanelSession } from "./editor-attachment.ts";
@@ -44,7 +44,7 @@ export class HostNavigationTools {
     }
     private available(session: Session): session is Session & { controller: NavigationController } {
         return !!session.controller && !this.disposed && this.sessions.has(session)
-            && isMountedEditor(this.host.workspace, session.editor);
+            && (session.editor.workspace === this.host.workspace && isEditorIdle(session.editor));
     }
     private publish(patch: Partial<NavigationSnapshot> = {}) {
         this.cell.set({ ...this.cell.get(), available: !!this.active && this.available(this.active),

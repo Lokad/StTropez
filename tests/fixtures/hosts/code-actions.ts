@@ -1,3 +1,4 @@
+import { isEditorIdle } from "../../../src/browser/index.ts";
 import { disabledLanguageFeatures } from "../../helpers/language-options.ts";
 import { fixtureRequests } from "../language/fixture-requests.ts";
 import { type PanelPaging } from "../../../examples/shared/panel-actions.ts";
@@ -6,7 +7,6 @@ import { createActionPages, requestActionsForReview } from "./action-pages.ts";
 import { createPanelKeyBinding } from "./panel-keys.ts";
 import { attachPanelSession } from "./editor-attachment.ts";
 import { focusSourceCaret, onSourceFocus } from "./source-focus.ts";
-import { isMountedEditor } from "../../../examples/shared/language-host.ts";
 import { openChangedFile, type ChangedFile, type LanguageHost } from "./language-host.ts";
 import type { DocumentId } from "../../../src/index.ts";
 import { attachEditorLanguage } from "../../../src/browser/index.ts";
@@ -52,7 +52,7 @@ export class HostActionsTools {
         this.stopReviewOwner = reviewOwner?.state.subscribe(() => this.publish());
     }
     private available(s: Session): boolean {
-        return !this.disposed && this.sessions.has(s) && isMountedEditor(this.host.workspace, s.editor);
+        return !this.disposed && this.sessions.has(s) && (s.editor.workspace === this.host.workspace && isEditorIdle(s.editor));
     }
 
     private publish(patch: Partial<ActionsSnapshot> = {}): void {

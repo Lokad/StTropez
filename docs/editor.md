@@ -283,7 +283,7 @@ the primary caret and call `refresh()` when lexical rules change.
 `editor.document()` reads the current document. `editor.caret()` returns the primary caret’s zero-based
 line and column, UTF-16 offset and revision.
 
-Restoring a retained view keeps its live selection. Pass `{ selection: "captured" }` to return to a selection saved at the current revision. `activity().input` is `"composing"` during native composition and `"host-insertion"` while a host owns a captured insertion.
+Restoring a retained view keeps its live selection. Pass `{ selection: "captured" }` to return to a selection saved at the current revision. Subscribe to the editor and read `getSnapshot().input`. It is `"composing"` during native composition and `"host-insertion"` while a host owns a captured insertion. `disabled` becomes true when the input loses its view or the pane closes. Use `isEditorIdle(editor)` before switching panes.
 [View restoration](viewport.md#scrolling-and-saved-views) · [Interaction clocks](testing.md#measuring-an-interaction)
 
 | Operation | Bound |

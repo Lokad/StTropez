@@ -1,8 +1,8 @@
+import { isEditorIdle } from "../../../src/browser/index.ts";
 import type { DocumentId, DocumentView, Workspace } from "../../../src/index.ts";
 import type { TextEditor } from "../../../src/browser/index.ts";
 import { createNavigationHistory } from "../../../src/browser/index.ts";
 import { focusSource, focusSourceCaret } from "./source-focus.ts";
-import { isMountedEditor } from "../../../examples/shared/language-host.ts";
 import { HostCell } from "../../../examples/shared/observable.ts";
 
 export type { ChangedDocument as ChangedFile } from "../../../src/browser/index.ts";
@@ -44,7 +44,7 @@ export function createNavigationHost(
         const result = history.back(current, (view) => {
             if (!host.canCapture(view.documentId)) return "busy";
             for (const { editor } of panes)
-                if (editor.view === view && isMountedEditor(host.workspace, editor)) {
+                if (editor.view === view && (editor.workspace === host.workspace && isEditorIdle(editor))) {
                     origin = editor;
                     return editor;
                 }
@@ -89,7 +89,7 @@ export function captureDestinationPanes<S extends { editor: TextEditor }>(
     const panes = new Map([[origin.editor.view.documentId, origin]]);
     for (const pane of sessions) {
         const id = pane.editor.view.documentId;
-        if (documents.has(id) && !panes.has(id) && isMountedEditor(origin.editor.workspace, pane.editor))
+        if (documents.has(id) && !panes.has(id) && (pane.editor.workspace === origin.editor.workspace && isEditorIdle(pane.editor)))
             panes.set(id, pane);
     }
     return panes;
@@ -100,7 +100,7 @@ export function presentDocument(
     id: DocumentId,
     sessions: Iterable<{ editor: TextEditor }>
 ): TextEditor | undefined {
-    const live = (editor: TextEditor) => editor.view.documentId === id && isMountedEditor(host.workspace, editor);
+    const live = (editor: TextEditor) => editor.view.documentId === id && (editor.workspace === host.workspace && isEditorIdle(editor));
     for (const { editor } of sessions) if (live(editor)) return editor;
     const editor = host.present(id);
     return editor && live(editor) ? editor : undefined;

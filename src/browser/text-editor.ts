@@ -74,7 +74,6 @@ export interface TextEditorEdit {
 }
 export type TextEditorEditTransform = (edit: TextEditorEdit) => Readonly<{ edits: readonly TextEdit[]; selectionSet: SelectionSet; complete?: (applied: boolean) => void }> | undefined;
 export interface TextEditorActivity {
-    readonly disposed: boolean;
     readonly input: "idle" | "composing" | "host-insertion";
     readonly pendingDragScroll: boolean;
 }
@@ -91,8 +90,9 @@ export interface TextEditorDiagnostics extends TextEditorActivity {
 /** The mount’s focus, composition and edit availability. */
 export interface TextEditorSnapshot {
     readonly focused: boolean;
+    /** The input is unavailable after the pane closes or loses its view. */
     readonly disabled: boolean;
-    readonly composing: boolean;
+    readonly input: TextEditorActivity["input"];
     readonly readOnlyReason: "read-only" | null;
 }
 export type TextEditorCommand = EditingCommand | ViewCommand | DeletionCommand | "undo" | "redo";
@@ -307,13 +307,14 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     let revision = initialDocument.revision, context: InputContext = inputContext(contextBuffer, contextSelection);
     let disposed = false, composing = false, selecting = false, committing = false;
     const notifications = workspace.createNotificationScope();
-    const editorState = new Store<TextEditorSnapshot>(Object.freeze({ focused: false, disabled: false, composing: false, readOnlyReason: null }), notifications);
+    const editorState = new Store<TextEditorSnapshot>(Object.freeze({ focused: false, disabled: false, input: "idle", readOnlyReason: null }), notifications);
 
+    const inputState = (): TextEditorActivity["input"] => composing ? "composing" : hostInsertion ? "host-insertion" : "idle";
     function publishState(): void {
         const prior = editorState.get(), focused = !disposed && isFocused(input), disabled = disposed || input.disabled;
-        const reason = readOnlyReason ?? null;
-        if (prior.focused !== focused || prior.disabled !== disabled || prior.composing !== composing || prior.readOnlyReason !== reason)
-            notifications.publish(editorState, Object.freeze({ focused, disabled, composing, readOnlyReason: reason }));
+        const reason = readOnlyReason ?? null, state = inputState();
+        if (prior.focused !== focused || prior.disabled !== disabled || prior.input !== state || prior.readOnlyReason !== reason)
+            notifications.publish(editorState, Object.freeze({ focused, disabled, input: state, readOnlyReason: reason }));
     }
     let escapeSelection: SelectionSet | undefined;
     let editTransform: TextEditorEditTransform | undefined;
@@ -1538,13 +1539,13 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
 
     let activitySnapshot: TextEditorActivity | undefined;
     function activity(): TextEditorActivity {
-        const input = composing ? "composing" : hostInsertion ? "host-insertion" : "idle";
+        const input = inputState();
         const pendingDragScroll = dragScrolling.pending();
-        if (activitySnapshot?.disposed === disposed && activitySnapshot.input === input
+        if (activitySnapshot?.input === input
             && activitySnapshot.pendingDragScroll === pendingDragScroll) {
             return activitySnapshot;
         }
-        return activitySnapshot = Object.freeze({ disposed, input, pendingDragScroll });
+        return activitySnapshot = Object.freeze({ input, pendingDragScroll });
     }
     refresh();
     brackets = mountBracketHighlights(workspace, view, viewport, input, () => language,
@@ -1573,7 +1574,11 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
             if (captured) {
                 const inputOwner = workspace.beginInput(view);
                 if (!inputOwner) { captured.cancel(); return; }
-                onAbort(captured.signal, inputOwner.dispose);
+                onAbort(captured.signal, () => {
+                    inputOwner.dispose();
+                    if (!disposed) publishState();
+                });
+                publishState();
             }
             return captured;
         },

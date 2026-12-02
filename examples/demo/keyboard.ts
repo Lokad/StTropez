@@ -121,7 +121,7 @@ function mount(step: KeyboardStep) {
         "paste"
     ];
     function passed() {
-        if (!before || editor.getSnapshot().composing) return false;
+        if (!before || editor.getSnapshot().input === "composing") return false;
         if (folds && (folds.getSnapshot().status !== "ready" || before.folded === snapshot().folded)) return false;
         if (!events.some((event) => event.type === "keydown")) return false;
         if (step.plain !== "clipboard" && events.some((event) => event.type === "paste")) return false;

@@ -91,7 +91,7 @@ const hasResults = (state: FindSnapshot) => state.status === "ready" || state.st
 export function createFindController(editor: TextEditor, options: FindControllerOptions = {}): FindController {
     const { workspace, viewport } = editor;
     const backend = options.regularExpressionBackend;
-    if (editor.activity().disposed || !workspace.ownsDocumentView(editor.view)) throw new Error("Find requires the captured document view.");
+    if (editor.signal.aborted || !workspace.ownsDocumentView(editor.view)) throw new Error("Find requires the captured document view.");
     const documentId = editor.view.documentId, resource = workspace.resource(documentId), lease = workspace.acquire(documentId), owner = editor.element.ownerDocument, win = owner.defaultView!;
     const viewSnapshot = () => editor.view.getSnapshot();
     const currentSelection = () => viewSnapshot().selectionSet;
@@ -121,7 +121,7 @@ export function createFindController(editor: TextEditor, options: FindController
     let scanMaximum = 0, replaceTransactionMs = 0;
     const sameOwner = (a: DocumentSnapshot, b: DocumentSnapshot) => a.documentId === b.documentId && a.key === b.key;
     const valid = () => !disposed && lease.active() && workspace.ownsDocumentView(editor.view)
-        && documentChanges.getSnapshot() !== undefined && !editor.activity().disposed;
+        && documentChanges.getSnapshot() !== undefined && !editor.signal.aborted;
     let replacementInput: PendingInput | undefined;
     const publish = (patch: FindPatch) => {
         const previous = store.get(), next = Object.freeze({ ...previous, ...patch });

@@ -17,7 +17,7 @@ async function fixture(t: TestContext, text: string, diagnostics?: HoverDiagnost
     const mount = new AbortController();
     const editor = { workspace, view, document: f.document, signal: mount.signal,
         element: { ownerDocument: owner, isConnected: true }, ...editorState(),
-        activity: () => ({ input: "idle", disposed: false }), focus: () => { throw new Error("Hover moved focus."); } } as unknown as TextEditor;
+        activity: () => ({ input: "idle" }), focus: () => { throw new Error("Hover moved focus."); } } as unknown as TextEditor;
     const language = attachEditorLanguage(editor, provider, { ...disabledLanguageFeatures, hover: { control: false, ...(diagnostics && { diagnostics }) } });
     await provider.connect();
     await settled();

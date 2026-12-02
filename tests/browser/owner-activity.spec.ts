@@ -74,18 +74,21 @@ test("owner activity retains immutable captures without collecting metrics and f
                 lineHeight: viewport.getSnapshot().lineHeight, index: alignment.result.working }); state("alignment queued");
             await settle(); state("alignment painted");
             setComparisonRows(undefined); await settle(); state("alignment cleared");
+            const observedInput: string[] = [];
+            const stopInput = editor.subscribe(() => observedInput.push(editor.getSnapshot().input));
             const insertion = editor.captureInsertion()!; state("insertion captured"); insertion.cancel(); state("insertion cancelled");
             input.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })); state("composition queued");
             await settle(); state("composition painted");
             input.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true })); await settle(); state("composition ended");
             const held = editor.captureInsertion()!;
-            editor.dispose(); state("disposed");
-            return { comparisonSetterExposed: "setComparisonRows" in viewport, polling, states, selectionStale, foldStale, insertionAborted: held.signal.aborted,
-                oldCapturesUnchanged: !idleInput.disposed && !idleViewport.disposed && idleViewport.revision === 0 && idleViewport.alignmentId === null,
+            editor.dispose(); state("disposed"); stopInput();
+            return { observedInput, comparisonSetterExposed: "setComparisonRows" in viewport, polling, states, selectionStale, foldStale, insertionAborted: held.signal.aborted,
+                oldCapturesUnchanged: idleInput.input === "idle" && !idleViewport.disposed && idleViewport.revision === 0 && idleViewport.alignmentId === null,
                 disposedStable: editor.activity() === editor.activity() && viewport.activity() === viewport.activity() };
         } finally { editor.dispose(); workspace.release(source.documentId, { discard: true }); host.remove(); }
     });
     await testInfo.attach("owner-activity", { body: JSON.stringify(result), contentType: "application/json" });
+    expect(result.observedInput).toEqual(["host-insertion", "idle", "composing", "idle", "host-insertion", "idle"]);
     expect(result.polling).toEqual({ metricCaptures: 2000, metricValueReads: 1000, activityCaptures: 2, valueReads: 0, layoutReads: 0,
         inputStable: true, viewportStable: true, frozen: true });
     expect(result).toMatchObject({ comparisonSetterExposed: false, selectionStale: true, foldStale: true, insertionAborted: true, oldCapturesUnchanged: true, disposedStable: true });
@@ -103,5 +106,5 @@ test("owner activity retains immutable captures without collecting metrics and f
         painted: { pending: false }, input: { input: "composing" } });
     expect(result.states["composition ended"]).toMatchObject({ idle: true, input: { input: "idle" } });
     expect(result.states["disposed"]).toMatchObject({ idle: false });
-    expect(result.states["disposed"]).toMatchObject({ ready: false, input: { disposed: true, input: "idle" }, painted: { disposed: true, pending: false } });
+    expect(result.states["disposed"]).toMatchObject({ ready: false, input: { input: "idle" }, painted: { disposed: true, pending: false } });
 });
