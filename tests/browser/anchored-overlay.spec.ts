@@ -13,10 +13,9 @@ test("an above-caret popup keeps its near edge in place as it resizes, then swit
         button.textContent = "Result";
         element.append(button);
         element.style.cssText = "width:160px;height:30px";
-        document.body.append(element);
         const overlay = f.overlay(element, { prefer: "above" }), anchor = { revision: f.snapshot().document!.revision, offset: 1 };
         overlay.show(anchor, button);
-        return { element, resize(height: number) { element.style.height = height + "px"; }, dispose() { overlay.dispose(); element.remove(); } };
+        return { element, resize(height: number) { element.style.height = height + "px"; }, dispose: overlay.dispose };
     });
     try {
         await expect.poll(() => call.evaluate(({ element }) => !element.hidden && element.getBoundingClientRect().bottom <= window.editingFixture.coords(1)!.top)).toBe(true);

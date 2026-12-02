@@ -101,7 +101,8 @@ function visibleAnchor(editor: TextEditor, anchor: OverlayAnchor, buffer: TextBu
 /** Positions a host popup against a painted source position without scrolling or focusing the editor. */
 export function mountAnchoredOverlay(editor: TextEditor, element: HTMLElement, options: AnchoredOverlayOptions = {}): AnchoredOverlay {
     const { viewport, view, workspace } = editor, owner = editor.element.ownerDocument, win = owner.defaultView!;
-    if (element.ownerDocument !== owner || editor.signal.aborted) throw new Error("An overlay needs a live editor in the same document.");
+    if (element.parentNode || element.ownerDocument !== owner || editor.signal.aborted)
+        throw new Error("An overlay needs a detached element from the live editor’s document.");
     const { priority = 0, onHide } = options;
     const dismissOn = new Set(options.dismissOn);
     if (!Number.isFinite(priority)) invalidRange("overlay priority");
@@ -110,15 +111,9 @@ export function mountAnchoredOverlay(editor: TextEditor, element: HTMLElement, o
     activeOverlays.set(editor, peers);
     let previousSlot: Slot | undefined;
     const placement: Placement = { priority, rectangle: undefined, schedule: reconsider };
-    const style = element.style, original = { left: style.left, top: style.top, bottom: style.bottom, maxWidth: style.maxWidth, maxHeight: style.maxHeight };
-    const alreadyStyled = element.classList.contains("st-editor-overlay");
-    const detached = !element.parentNode;
-    const scoped = detached || editor.element.contains(element);
-    const priorPopover = element.popover;
-    if (scoped) {
-        element.popover = "manual";
-        if (detached) editor.element.append(element);
-    }
+    const style = element.style;
+    element.popover = "manual";
+    editor.element.append(element);
     element.classList.add("st-editor-overlay");
     element.hidden = true;
     let anchor: OverlayAnchor | undefined, events: AbortController | undefined, frame: number | undefined, disposed = false;
@@ -145,9 +140,10 @@ export function mountAnchoredOverlay(editor: TextEditor, element: HTMLElement, o
             top: Math.max(top, box.top), bottom: Math.min(bottom, box.bottom) });
         if (!point) return hide("clipped");
         element.hidden = false;
-        if (scoped && !element.matches(":popover-open")) element.showPopover();
+        if (!element.matches(":popover-open")) element.showPopover();
         // Measure at the host's preferred size before choosing a side. A prior short window may have constrained it.
-        style.maxWidth = original.maxWidth; style.maxHeight = original.maxHeight;
+        style.maxWidth = "";
+        style.maxHeight = "";
         const zoom = cssZoom(element), width = Math.max(0, right - left - 16);
         if (element.getBoundingClientRect().width > width) style.maxWidth = `${width / zoom}px`;
         const size = element.getBoundingClientRect();
@@ -195,7 +191,7 @@ export function mountAnchoredOverlay(editor: TextEditor, element: HTMLElement, o
             if (frame !== undefined) win.cancelAnimationFrame(frame);
             frame = undefined;
         }
-        if (scoped && element.matches(":popover-open")) element.hidePopover();
+        if (element.matches(":popover-open")) element.hidePopover();
         element.hidden = true;
         report();
         if (notify) onHide?.(reason, hadFocus);
@@ -213,7 +209,7 @@ export function mountAnchoredOverlay(editor: TextEditor, element: HTMLElement, o
             events = new AbortController();
             const signal = events.signal;
             const listen = listenUntil(signal);
-            if (scoped) stopPopupPropagation(element, listen);
+            stopPopupPropagation(element, listen);
             if (dismissOn.has("focus-leave")) {
                 const left = (event: FocusEvent) => {
                     // WebKit can run a microtask between focusout and focusin, with body temporarily active.
@@ -224,7 +220,6 @@ export function mountAnchoredOverlay(editor: TextEditor, element: HTMLElement, o
                     });
                 };
                 listen(editor.element, "focusout", left);
-                if (!scoped) listen(element, "focusout", left);
             }
             if (dismissOn.has("outside-pointerdown")) listen(owner, "pointerdown", event => {
                 const path = event.composedPath();
@@ -252,12 +247,7 @@ export function mountAnchoredOverlay(editor: TextEditor, element: HTMLElement, o
         try {
             hide("disposed");
         } finally {
-            if (scoped) {
-                if (detached) element.remove();
-                element.popover = priorPopover;
-            }
-            Object.assign(style, original);
-            if (!alreadyStyled) element.classList.remove("st-editor-overlay");
+            element.remove();
             editor.signal.removeEventListener("abort", dispose);
         }
     }
