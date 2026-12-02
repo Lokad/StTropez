@@ -271,6 +271,13 @@ function writeRevision(expected: number | "latest", current: number): number {
     if (!isNonNegativeInteger(expected)) invalidRange("expectedRevision");
     return expected;
 }
+function checkEditSource(source: unknown): void {
+    if (source !== undefined && typeof source !== "string") invalidType("edit source");
+}
+function liveView(record: ResourceRecord | undefined, view: DocumentView): ViewRecord | undefined {
+    const entry = record?.views.get(view.id);
+    return entry?.handle === view ? entry : undefined;
+}
 function replaceDocumentBuffer(before: TextBuffer, text: string | TextBuffer) {
     if (typeof text === "string") return before.apply(compactDocumentEdit(before, [{ from: 0, to: before.length, insert: text }]));
     if (!(text instanceof TextBuffer)) invalidType("document text");
@@ -480,7 +487,7 @@ export class Workspace {
     observeHistory(documentId: DocumentId): Observable<HistorySnapshot> { return this.#requireDocument(documentId).history.observable; }
     /** Check whether the view is live and belongs to this workspace. */
     ownsDocumentView(view: DocumentView): boolean {
-        return this.#records.get(view.documentId)?.views.get(view.id)?.handle === view;
+        return !!liveView(this.#records.get(view.documentId), view);
     }
     /** @internal Input captures belong to their issuing pane, including a comparison's working pane. */
     viewInputPending(view: DocumentView): boolean {
@@ -490,7 +497,7 @@ export class Workspace {
     beginInput(view: DocumentView): PendingInput | undefined {
         this.#scope.assertWritable();
         const record = this.#requireDocument(view.documentId);
-        if (record.views.get(view.id)?.handle !== view) throwDisposed("View");
+        if (!liveView(record, view)) throwDisposed("View");
         if (record.input) return;
         const input: PendingInput = {
             view,
@@ -505,14 +512,15 @@ export class Workspace {
         return input;
     }
     /** @internal Validate a retained view before acquiring a lease or mounting a pane. */
-    requireView(documentId: DocumentId, view: DocumentView): void {
+    requireView(documentId: DocumentId, view: DocumentView): ViewRecord {
         if (view.documentId !== documentId) throwError("Mount the view with its own document id.");
-        if (!this.ownsDocumentView(view)) throwError("View is disposed. Create a new view.");
+        const record = liveView(this.#records.get(documentId), view);
+        if (!record) throwError("View is disposed. Create a new view.");
+        return record;
     }
     /** @internal A retained view can have one mounted selection and scroll owner. */
     claimView(documentId: DocumentId, view: DocumentView): () => void {
-        this.requireView(documentId, view);
-        const record = this.#records.get(documentId)!.views.get(view.id)!;
+        const record = this.requireView(documentId, view);
         if (record.mounted) throwError("This view is already mounted. Dispose its editor or create another view.");
         record.mounted = true;
         return () => { record.mounted = false; };
@@ -626,15 +634,15 @@ export class Workspace {
         if (reset && group !== undefined) throwError("A history reset cannot join an undo group.");
         const prepared = [];
         for (const request of requests) {
-            if (request.source !== undefined && typeof request.source !== "string") invalidType("edit source");
+            checkEditSource(request.source);
             if (ids.has(request.documentId)) throwError("A document may appear only once in a transaction."); ids.add(request.documentId);
             if (request.origin !== first.origin || (request.kind ?? "replace") !== kind || request.group !== group
                 || (request.history ?? "record") !== history) throwError("A text transaction has one origin and history policy.");
             const record = this.#records.get(request.documentId);
             if (!record) return refused("missing-document");
             const refusal = this.#validateEdit(record, request.expectedRevision, request.origin, request[paneInput]); if (refusal) return refusal;
-            const view = request.view === undefined ? undefined : record.views.get(request.view.id);
-            if ((request.view && view?.handle !== request.view) || ((request.selection || request.selectionSet) && !view)) throwError("Selection target must be a live view of this document.");
+            const view = request.view === undefined ? undefined : liveView(record, request.view);
+            if ((request.view || request.selection || request.selectionSet) && !view) throwError("Selection target must be a live view of this document.");
             if (request.selection && request.selectionSet) throwError("Choose a single selection or a selection set.");
             if ("text" in request && "edits" in request) invalidType("edit request");
             const before = record.buffer!;
@@ -667,7 +675,7 @@ export class Workspace {
             }
         }
         const revisions = Object.freeze(prepared.map(change => Object.freeze({ documentId: change.request.documentId, revision: change.record.document.get()!.revision })));
-        this.#syncHistory(changed); if (changed.size) { if (actual.length) this.#publish(changed); else this.#scope.deliver([...changed]); }
+        this.#publishHistory(changed, actual.length > 0);
         return done(revisions);
     }
     /** Undo a history group at the supplied document revision. */
@@ -676,7 +684,7 @@ export class Workspace {
     redo(request: HistoryRequest): BatchEditResult { return this.#moveHistory(request, "redo"); }
     #moveHistory(request: HistoryRequest & PaneRequest, direction: "undo" | "redo"): BatchEditResult {
         this.#scope.assertWritable();
-        if (request.source !== undefined && typeof request.source !== "string") invalidType("edit source");
+        checkEditSource(request.source);
         const record = this.#records.get(request.documentId), origin = request.origin ?? "human";
         if (!record) return refused("missing-document");
         const refusal = this.#validateEdit(record, request.expectedRevision, origin, request[paneInput]); if (refusal) return refusal;
@@ -711,7 +719,7 @@ export class Workspace {
             this.#commitText(text, origin, direction, transactionId, changed, request.source);
             revisions.push(Object.freeze({ documentId: text.record.handle.documentId, revision: text.revision }));
         }
-        this.#syncHistory(changed); this.#publish(changed); return done(Object.freeze(revisions));
+        this.#publishHistory(changed); return done(Object.freeze(revisions));
     }
     /** Prepare every projection before history, resource or view mutation, including linked documents. */
     #prepareText(record: ResourceRecord, buffer: TextBuffer, mapping: PositionMapping,
@@ -750,11 +758,15 @@ export class Workspace {
         this.#projectDocument(record, revision, changed);
         for (const view of views) this.#commitView(view, changed);
     }
-    #syncHistory(changed: Set<Store<unknown>>): void {
+    #publishHistory(changed: Set<Store<unknown>>, inventory = true): void {
         for (const id of this.#history.takeChangedDocuments()) {
             const record = this.#records.get(id as DocumentId); if (!record) continue;
             const previous = record.history.get(), next = this.#history.snapshot(id);
             if (previous.undoDepth !== next.undoDepth || previous.redoDepth !== next.redoDepth) record.history.set(next, changed);
+        }
+        if (changed.size) {
+            if (inventory) this.#publish(changed);
+            else this.#scope.deliver([...changed]);
         }
     }
     #validateEdit(record: ResourceRecord, revision: number, origin: EditOrigin, pane?: DocumentView): RejectedEdit | undefined {
@@ -803,7 +815,8 @@ export class Workspace {
         options: Readonly<{ history: "record" | "reset"; source?: string }>): BatchEditResult {
         this.#scope.assertWritable();
         if (!versions.length) invalidRange("saved documents");
-        if ((options.source !== undefined && typeof options.source !== "string") || (options.history !== "record" && options.history !== "reset"))
+        checkEditSource(options.source);
+        if (options.history !== "record" && options.history !== "reset")
             invalidType("saved text options");
         const documents = new Set<DocumentId>(), history: HistoryChange[] = [];
         const prepared: (PreparedText | Pick<PreparedText, "record" | "buffer" | "metadata" | "revision">)[] = [];
@@ -841,7 +854,7 @@ export class Workspace {
             else this.#setMetadata(text.record, text.metadata, changed);
             return Object.freeze({ documentId: text.record.handle.documentId, revision: text.revision });
         });
-        this.#syncHistory(changed); if (changed.size) this.#publish(changed);
+        this.#publishHistory(changed);
         return done(Object.freeze(revisions));
     }
 
@@ -912,8 +925,7 @@ export class Workspace {
             if (text) this.#commitText(text, "host", "canonical", ++this.#nextTransaction, changed);
             this.#setMetadata(record, { ...record.metadata.get(), ...saved, dirty: !record.buffer!.equals(savedBuffer) }, changed);
             this.#history.seal(record.handle.documentId);
-            this.#syncHistory(changed);
-            this.#publish(changed); return receipt;
+            this.#publishHistory(changed); return receipt;
         };
         async function execute(operation: SaveWriter): Promise<SaveResult>;
         async function execute(operation: SaveSettlement): Promise<SaveResult | SaveFailure | Abandoned>;
@@ -998,8 +1010,7 @@ export class Workspace {
         this.#setMetadata(record, { ...metadata, state: "released", dirty: false, failure: null }, changed);
         record.saved.set(null, changed);
         record.document.set(undefined, changed);
-        record.history.set(Object.freeze({ undoDepth: 0, redoDepth: 0 }), changed); this.#syncHistory(changed);
-        this.#publish(changed);
+        record.history.set(Object.freeze({ undoDepth: 0, redoDepth: 0 }), changed); this.#publishHistory(changed);
         for (const store of [record.metadata, record.history, record.document, record.saved]) store.close("Resource", true);
     }
     #projectDocument(record: ResourceRecord, revision: number, changed: Set<Store<unknown>>): void {
