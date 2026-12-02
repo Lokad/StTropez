@@ -127,17 +127,9 @@ Elapsed time includes waits. Work units count algorithm steps. For aggregate bro
 report the change in layout and style counters over the batch. For provider time, name the
 request, transport and scheduling boundaries. Count events, transactions and UTF-16 units separately.
 
-Choose a model, editing, viewport or comparison [suite](../scripts/benchmark-suites.mjs).
-
-```sh
-npm run bench:all -- --list
-node scripts/run-benchmarks.mjs --suite=viewport --list
-npm run bench:comparison
-```
-
-Pass workload arguments to one suite. The group runner records its inputs and output in
-`artifacts/bench/campaigns` and stops on failure. Only success updates the latest report. Reuse it when
-inputs and configuration match.
+Run `npm run bench` for model and editing measurements. Run `npm run bench:comparison` for diff and review.
+Each suite writes its report under `artifacts/bench`. For command timings alone, use
+`node scripts/benchmark-editing.mjs --commands-only`.
 
 For bulk edits, include the longest uninterrupted step. Include the service delay if the user needs the result.
 
