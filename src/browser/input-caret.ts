@@ -133,7 +133,7 @@ export function mountInputCaret(root: HTMLDivElement, input: HTMLTextAreaElement
         // When a toolbar has focus, the source input still marks the selection head.
         revealInPage(caret.hidden ? input : caret);
     });
-    return Object.freeze({ schedule, pending: () => frame !== undefined,
+    return Object.freeze({ schedule,
         showComposingText(text: string) { caret.textContent = text; schedule(); },
         dispose: () => {
             if (disposed) return;

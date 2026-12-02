@@ -76,7 +76,6 @@ export type TextEditorEditTransform = (edit: TextEditorEdit) => Readonly<{ edits
 export interface TextEditorActivity {
     readonly disposed: boolean;
     readonly input: "idle" | "composing" | "host-insertion";
-    readonly pendingCaret: boolean;
     readonly pendingDragScroll: boolean;
 }
 /** Input-handler measurements and activity captured when diagnostics are read. */
@@ -84,7 +83,6 @@ export interface TextEditorDiagnostics extends TextEditorActivity {
     readonly inputUnits: number;
     readonly inputEvents: number;
     readonly lastInputMs: number;
-    readonly beforeInputEvents: number;
     readonly lastBeforeInputMs: number;
     readonly keydownEvents: number;
     readonly lastKeydownMs: number;
@@ -327,7 +325,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         root.toggleAttribute("data-st-tab-escape", value);
     };
     let conflicts = 0, serial = 0, inputEvents = 0, lastInputMs = 0;
-    let beforeInputEvents = 0, lastBeforeInputMs = 0;
+    let lastBeforeInputMs = 0;
     let keydownEvents = 0, lastKeydownMs = 0;
     let preferred: Readonly<{ selections: SelectionSet; revision: number; layout: string; columns: readonly (VisualColumns | undefined)[] }> | undefined;
     let group: Readonly<{ type: string; revision: number; selectionSet: SelectionSet; tail: ReturnType<typeof typingRun> | "spaces" | undefined; key: string }> | undefined;
@@ -1092,7 +1090,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         }
     }
     listen(input, "beforeinput", event => { const began = win.performance.now();
-        try { beforeInput(event); } finally { beforeInputEvents++; lastBeforeInputMs = win.performance.now() - began; }
+        try { beforeInput(event); } finally { lastBeforeInputMs = win.performance.now() - began; }
     });
     listen(input, "input", event => {
         const start = win.performance.now(), type = (event as InputEvent).inputType;
@@ -1171,7 +1169,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         if (escapeSelection && event.key === "Tab" && !captured) return;
         if (hostInsertion && event.key === "Escape") { hostInsertion.cancel(); event.preventDefault(); return; }
         if (!captured && registry.handleEditor(event, id => {
-            const binding = editorKeyCommand(id, event.key);
+            const binding = editorKeyCommand(id);
             if (!binding) return registry.commands.run(id);
             keydown(event, binding);
             return event.defaultPrevented;
@@ -1541,13 +1539,12 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     let activitySnapshot: TextEditorActivity | undefined;
     function activity(): TextEditorActivity {
         const input = composing ? "composing" : hostInsertion ? "host-insertion" : "idle";
-        const pendingCaret = caretLayer.pending();
         const pendingDragScroll = dragScrolling.pending();
         if (activitySnapshot?.disposed === disposed && activitySnapshot.input === input
-            && activitySnapshot.pendingCaret === pendingCaret && activitySnapshot.pendingDragScroll === pendingDragScroll) {
+            && activitySnapshot.pendingDragScroll === pendingDragScroll) {
             return activitySnapshot;
         }
-        return activitySnapshot = Object.freeze({ disposed, input, pendingCaret, pendingDragScroll });
+        return activitySnapshot = Object.freeze({ disposed, input, pendingDragScroll });
     }
     refresh();
     brackets = mountBracketHighlights(workspace, view, viewport, input, () => language,
@@ -1647,7 +1644,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         },
         captureView: () => { syncSelection(); return viewport.captureView(); },
         restoreView: (state, options) => { const result = viewport.restoreView(state, options); if (result) refresh(); return result; },
-        metrics: () => Object.freeze({ ...activity(), inputUnits: input.value.length, inputEvents, lastInputMs, beforeInputEvents, lastBeforeInputMs, keydownEvents, lastKeydownMs,
+        metrics: () => Object.freeze({ ...activity(), inputUnits: input.value.length, inputEvents, lastInputMs, lastBeforeInputMs, keydownEvents, lastKeydownMs,
             conflicts }),
         dispose: () => {
             if (disposed || notifications.deferCleanup(editor.dispose)) return;

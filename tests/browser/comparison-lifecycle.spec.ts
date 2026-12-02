@@ -80,7 +80,7 @@ test("viewport snapshots retain the completed render selection until a selection
     expect(observed.after.primary.viewport.selection).toEqual(observed.before.primary.viewport.selection);
     expect(observed.after.primary.viewport.pending).toBe(true);
     await page.waitForFunction(() => { const s = window.editingFixture.snapshot();
-        return !s.primary.pendingCaret && !s.primary.viewport.pending && s.primary.viewport.selection?.head === 6; });
+        return !s.primary.viewport.pending && s.primary.viewport.selection?.head === 6; });
     const ready = await page.evaluate(() => window.editingFixture.snapshot());
     expect(ready.primary.viewport.selection).toEqual(ready.primary.selection);
     await page.getByRole("textbox", { name: "Primary source", exact: true }).press("ArrowRight");

@@ -35,8 +35,8 @@ for (const shadow of [false, true]) test(`${shadow ? "shadow" : "document"} care
             const request = window.requestAnimationFrame; let callback: FrameRequestCallback | undefined;
             window.requestAnimationFrame = work => { callback = work; return 0; };
             try { layer.schedule(); } finally { window.requestAnimationFrame = request; }
-            if (!callback || !layer.pending()) throw new Error("Caret frame was not scheduled");
-            callback(performance.now()); if (layer.pending()) throw new Error("Caret frame did not finish");
+            if (!callback) throw new Error("Caret frame was not scheduled");
+            callback(performance.now());
         };
         const select = (heads: number[]) => { viewport.view.setSelections({ expectedRevision: 0, ranges: heads.map(head => ({ anchor: head, head })) }); viewport.flush(); };
         const nativePoint = (offset: number) => {
@@ -97,7 +97,7 @@ for (const shadow of [false, true]) test(`${shadow ? "shadow" : "document"} care
             input.focus({ preventScroll: true }); select([161 * 900]); run();
             const offscreen = { hidden: primary.hidden, height: parseFloat(input.style.height), expectedHeight: viewport.getSnapshot().lineHeight, reveals };
             layer.dispose(); layer.schedule();
-            return { work, composition, beforeResize, revealed, blurred, offscreen, disposed: !layer.pending() && !root.contains(primary) };
+            return { work, composition, beforeResize, revealed, blurred, offscreen, disposed: !root.contains(primary) };
         } finally { layer.dispose(); viewport.dispose(); workspace.release(source.documentId, { discard: true }); container.remove(); }
     }, { shadow, css: await readFile("src/browser/editor.css", "utf8") });
     await testInfo.attach("caret-placement", { body: JSON.stringify(result), contentType: "application/json" });

@@ -79,7 +79,7 @@ export function createNavigationHistory(workspace: Workspace): NavigationHistory
         let state = editor.captureView();
         if (pointedOffset !== undefined) {
             const set = createSelectionSet(workspace.document(view.documentId).buffer.length, [{ anchor: pointedOffset, head: pointedOffset }]);
-            if (state.anchor === state.head && pointedOffset !== state.head && (state.selectionSet?.ranges.length ?? 1) === 1)
+            if (state.anchor === state.head && pointedOffset !== state.head && state.selectionSet.ranges.length === 1)
                 state = Object.freeze({ ...state, ...set.ranges[0]!, selectionSet: set });
         }
         const revision = view.getSnapshot().revision;

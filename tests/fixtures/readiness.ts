@@ -12,7 +12,7 @@ export function viewportSettled(viewport: TextViewport): boolean {
 
 export function editorSettled(editor: TextEditor): boolean {
     const input = editor.activity();
-    return !input.disposed && input.input !== "host-insertion" && !input.pendingCaret
+    return !input.disposed && input.input !== "host-insertion"
         && !input.pendingDragScroll && viewportSettled(editor.viewport);
 }
 

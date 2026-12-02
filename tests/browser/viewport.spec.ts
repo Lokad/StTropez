@@ -109,11 +109,11 @@ test("multiple edits before a frame map the scroll anchor and shared undo restor
     expect((await page.evaluate(() => window.viewportFixture.snapshot())).primary.scrollTop).toBeCloseTo(before.primary.scrollTop, 3); await checkRows(page);
 });
 
-test("full selection sets paint bounded ranges and round-trip while legacy states restore one range", async ({ page }) => {
+test("full selection sets paint bounded ranges and round-trip", async ({ page }) => {
     const ranges = [{ anchor: 1, head: 4 }, { anchor: 10, head: 8, anchorAffinity: "before" as const, headAffinity: "after" as const }, { anchor: 120_000, head: 120_000 }];
     await page.evaluate(value => window.viewportFixture.select("primary", value, 1), ranges); await ready(page);
     const captured = await page.evaluate(() => window.viewportFixture.capture("primary"));
-    expect(captured.selectionSet?.primary).toBe(1); expect(captured.selectionSet?.ranges).toHaveLength(3);
+    expect(captured.selectionSet.primary).toBe(1); expect(captured.selectionSet.ranges).toHaveLength(3);
     expect(captured).toMatchObject({ anchor: 10, head: 8, anchorAffinity: "before", headAffinity: "after" });
     const first = page.locator('#primary .st-viewport-row[data-line="0"]');
     expect(await first.locator(".st-viewport-selected").allTextContents()).toEqual(await page.evaluate(() => [window.viewportFixture.range(1, 4), window.viewportFixture.range(8, 10)]));
@@ -153,10 +153,8 @@ test("full selection sets paint bounded ranges and round-trip while legacy state
         }));
     });
     expect(invalidScroll).toEqual(Array(6).fill(true));
-    await page.evaluate(state => { const { selectionSet: _, ...legacy } = state;
-        window.viewportFixture.restore("primary", { ...legacy, anchor: 12, head: 12 }); }, captured); await ready(page);
     const after = await page.evaluate(() => window.viewportFixture.snapshot());
-    expect(after.primary.selectionSet).toMatchObject({ primary: 0, ranges: [{ anchor: 12, head: 12 }] });
+    expect(after.primary.selectionSet).toEqual(captured.selectionSet);
     expect(after.secondary.selectionSet).toEqual(captured.selectionSet);
     expect(after.primary.rows).toBeLessThan(40); expect(after.primary.readUnits).toBeLessThan(8000);
 });

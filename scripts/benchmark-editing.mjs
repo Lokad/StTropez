@@ -72,12 +72,9 @@ async function commandBudgets(page) {
                 await page.waitForFunction(() => {
                     const editor = window.editingFixture.editors.primary;
                     const paint = editor.viewport.activity();
-                    return (
-                        !paint.pending &&
-                        !editor.activity().pendingCaret &&
-                        paint.selectionSet === editor.view.getSnapshot().selectionSet
-                    );
+                    return !paint.pending && paint.selectionSet === editor.view.getSnapshot().selectionSet;
                 });
+                await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))));
                 await page.evaluate((key) => {
                     const editor = window.editingFixture.editors.primary;
                     const before = editor.view.getSnapshot();

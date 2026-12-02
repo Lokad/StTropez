@@ -107,11 +107,8 @@ export const defaultEditorShortcuts = Object.freeze({
     apple: Object.freeze(appleShortcuts),
 });
 export function editCommand(id: string): id is EditingCommand { return Object.hasOwn(edits, id); }
-export function editorKeyCommand(id: string, key: string): KeyBinding | undefined {
+export function editorKeyCommand(id: string): KeyBinding | undefined {
     if (id === "undo" || id === "redo") return historyKey(id);
-    if (editCommand(id)) {
-        const tab = key === "Tab" && (id === "indent" || id === "outdent");
-        return { command: { kind: "language", command: id }, edit: true, text: id === "newline" ? "\n" : tab ? "\t" : "", fallback: id === "newline" };
-    }
+    if (editCommand(id)) return { command: { kind: "language", command: id }, edit: true };
     if (labels.has(id as TextEditorCommand)) return commandKey(id as ViewCommand | DeletionCommand);
 }

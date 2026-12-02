@@ -28,7 +28,7 @@ test("input refresh reuses bounded projections while repairing native state and 
         const doc = () => workspace.document(source.documentId), refresh = () => input.dispatchEvent(new KeyboardEvent("keyup", { key: "Tab", bubbles: true }));
         const settle = async () => { for (let i = 0; i < 60; i++) {
             await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-            if (!editor.activity().pendingCaret && !editor.viewport.activity().pending) return;
+            if (!editor.viewport.activity().pending) return;
         } throw new Error("Editor did not settle"); };
         const expected = () => inputContext(doc().buffer, editor.view.getSnapshot().selection);
         const exact = (projection = expected()) => input.value === projection.text

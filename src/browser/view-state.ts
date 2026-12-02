@@ -10,7 +10,7 @@ export interface ViewState extends Selection {
     readonly scrollTop: number;
     readonly scrollLeft: number;
     readonly verticalAnchor?: Readonly<{ revision: number; offset: number; topRemainder: number; aligned?: true }>;
-    readonly selectionSet?: SelectionSet;
+    readonly selectionSet: SelectionSet;
     readonly folding?: Readonly<{ documentId: DocumentId; viewId: ViewId; revision: number; generation: number; regions: readonly FoldRange[] }>;
     readonly horizontalAnchor?: Readonly<{ revision: number; offset: number; affinity: Affinity; left: number }>;
 }
@@ -41,7 +41,7 @@ export function selectionToRestore(document: DocumentSnapshot, view: DocumentVie
     if (mode !== "captured" && mode !== "current") invalidRange("view selection policy");
     if (mode === "current" || saved?.viewId === view.id && saved.revision !== document.revision)
         return { set: view.getSnapshot().selectionSet, source: "current" };
-    const capture = state.selectionSet ?? { ranges: [state], primary: 0 }, length = document.buffer.length;
+    const capture = state.selectionSet, length = document.buffer.length;
     if (saved && document.change?.previousRevision === saved.revision)
         return { set: document.change.mapSelections(capture), source: "mapped" };
     const set = createSelectionSet(saved?.revision === document.revision ? length : Number.MAX_SAFE_INTEGER, capture.ranges, capture.primary);
