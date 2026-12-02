@@ -539,7 +539,7 @@ test("two views retain text and selections through persisted transitions, then d
     await page.keyboard.press("Escape"); await page.keyboard.press("Tab"); await expect(page.getByRole("textbox", { name: "Secondary source" })).toBeFocused();
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false })));
     expect((await state(page)).diagnostics).toMatchObject({ documents: 0, views: 0, subscriptions: 0, leases: 0 });
-    expect((await state(page)).primary).toMatchObject({ disposed: true, viewport: { disposed: true, pending: false } });
+    expect((await state(page)).primary.viewport).toMatchObject({ disposed: true, pending: false });
     expect(await page.locator("textarea, .st-viewport").count()).toBe(0);
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false })));
 });

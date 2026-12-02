@@ -257,7 +257,7 @@ export class HostDocumentLinks {
             const editor = this.host.canCapture(doc.documentId) && presentDocument(this.host, doc.documentId, captured && this.sessions.has(captured) ? [captured] : []);
             if (!current()) return;
             if (!editor) { this.publish({ message: unavailablePaneMessage }); return; }
-            const placed = viewState ? editor.restoreView(viewState)
+            const placed = viewState ? editor.restoreView(viewState, { selection: "captured" })
                 : editor.reveal({ from: 0, revision: doc.revision }, { select: true });
             if (placed.status !== "done") return;
             focusSource(editor); return editor;

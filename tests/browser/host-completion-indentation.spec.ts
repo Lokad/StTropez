@@ -102,7 +102,10 @@ test.describe(`plain contextual completion`, () => {
         expect(await snippet(page)).toMatchObject({ stop: 1, choiceIndex: 1 });
         await field(page).press("Backspace"); await ready(page);
         expect(await text(page)).toBe(accepted.replaceAll("first", "second").replaceAll("line", "lin"));
-        await field(page).pressSequentially("e"); await field(page).press("Enter"); await field(page).pressSequentially("tail"); await ready(page);
+        await field(page).pressSequentially("e");
+        await expect(page.getByRole("option", { name: "Line snippet", exact: true })).toBeVisible();
+        await field(page).press("Escape");
+        await field(page).press("Enter"); await field(page).pressSequentially("tail"); await ready(page);
         const edited = await text(page); expect(edited.match(/tail/g)).toHaveLength(4); expect(edited).toContain("            line\r\n            tail");
         expect(edited).toContain("        line\r\n        tail"); expect(await snippet(page)).toMatchObject({ stop: 1 });
         await field(page).press("Tab"); await ready(page); expect(await snippet(page)).toMatchObject({ stop: 2, choiceIndex: -1 });

@@ -21,6 +21,7 @@ test(`plain retains independent comparison views through close, background edits
         const f = window.hostFixture, s = f.snapshot();
         f.editSource(s.source.revision, [{ from: 10000, to: 10001, insert: "CHANGED" }]);
     }); await waitForReview(page);
+    await page.getByRole("checkbox", { name: "Link review scrolling" }).uncheck();
     await click("Next change");
     await page.getByRole("textbox", { name: "Comparison baseline source", exact: true }).press("Shift+ArrowRight");
     const input = page.getByRole("textbox", { name: "Comparison working source", exact: true });
