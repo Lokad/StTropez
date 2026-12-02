@@ -16,7 +16,7 @@ import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
 import { asError, isStaleRequest } from "../protocol/wire.ts";
 import type { LspDiagnostic } from "../protocol/index.ts";
 import type { OverlayPosition } from "./anchored-overlay.ts";
-import { mountHoverPopup, type HoverPopupOptions } from "./hover-popup.ts";
+import { mountHoverPopup, type HoverActions, type HoverPopupOptions } from "./hover-popup.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 type Range = Readonly<{ from: number; to: number }>;
@@ -52,7 +52,7 @@ const idle: HoverSnapshot = Object.freeze({ status: "idle", message: "", revisio
 type Inspection = { revision: number; selection: SelectionSet; folds: FoldIndex; offset: number;
     stops: (() => void)[]; capture?: CapturedViewRequest; symbol?: LspHoverResult; failure?: ReturnType<typeof failed> };
 /** A mounted view owns the range, provider reply and diagnostic messages displayed together. */
-export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options: HoverControllerOptions & LanguageServices): HoverController {
+export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options: HoverControllerOptions & LanguageServices, actions?: HoverActions): HoverController {
     const { workspace, view } = editor;
     const notifications = workspace.createNotificationScope(options.onError), cell = new Store(idle, notifications);
     const client = hoverClient(owner);
@@ -135,7 +135,7 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
             status("failed", asError(error).message);
         } else {
             // An action-only card still belongs to this source selection.
-            if (!(typeof options.control === "object" && options.control.actions)) release();
+            if (!actions) release();
             status("empty", "No information at this position.", revision);
         }
     }
@@ -225,7 +225,7 @@ export function mountHover(editor: TextEditor, owner: LspDocumentOwner, options:
     if (!options.control) return controller;
     try {
         const popup = mountHoverPopup(editor, controller, options.control === true ? {} : options.control,
-            () => !owner.refusal(hoverMethod));
+            () => !owner.refusal(hoverMethod), actions);
         return Object.freeze({ ...controller, request: popup.request, cancel: popup.cancel, dispose: function disposePopup() {
             if (disposed || notifications.deferCleanup(disposePopup)) return;
             popup.dispose();

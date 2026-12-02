@@ -1,4 +1,3 @@
-import { invalidRange } from "../core/bounds.ts";
 import { listenUntil, onAbort } from "./listen.ts";
 import type { DocumentId } from "../core/workspace.ts";
 import type { Affinity } from "../core/positions.ts";
@@ -6,15 +5,13 @@ import { clientBox } from "./dom-coordinates.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 export type PointerDwellPosition = Readonly<{ documentId: DocumentId; revision: number; offset: number; affinity: Affinity }>;
-export type PointerDwellOptions = Readonly<{ delayMs?: number; enabled?: () => boolean; onMiss?: () => void }>;
+export type PointerDwellOptions = Readonly<{ enabled?: () => boolean; onMiss?: () => void }>;
 export type PointerDwell = Readonly<{ isPending: () => boolean; cancel: () => void; dispose: () => void }>;
 
 /** Observe a stationary pointer over this editor's painted text without changing selection or focus. */
 export function observePointerDwell(editor: TextEditor, listener: (position: PointerDwellPosition) => void,
     options: PointerDwellOptions = {}): PointerDwell {
     const { element, view, viewport } = editor, win = element.ownerDocument.defaultView!;
-    const delay = options.delayMs ?? 300;
-    if (!Number.isFinite(delay) || delay < 0 || delay > 2147483647) invalidRange("pointer dwell delay");
     if (editor.signal.aborted) throw new Error("Pointer dwell needs a live editor.");
     const events = new AbortController(), signal = events.signal;
     const listen = listenUntil(signal);
@@ -65,7 +62,7 @@ export function observePointerDwell(editor: TextEditor, listener: (position: Poi
             if (!point || point.revision !== revision || (target.offset !== undefined || target.scrolled) && point.offset !== target.offset) return;
             last = Object.freeze({ documentId: view.documentId, revision, offset: point.offset, affinity: point.affinity });
             listener(last);
-        }, delay);
+        }, 300);
     });
     for (const type of ["pointerdown", "pointerleave"] as const) listen(element, type, event => { moved(event); cancel(); });
     for (const type of ["pointercancel", "compositionstart", "beforeinput"]) listen(element, type, cancel);

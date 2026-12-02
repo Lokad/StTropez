@@ -7,7 +7,7 @@ test("a dwell stays on its source revision and fold projection", async ({ page }
     await ready(page);
     const probe = await page.evaluateHandle(() => {
         const f = window.editingFixture, visits: PointerDwellPosition[] = [];
-        const dwell = f.pointerDwell(point => visits.push(point), 80);
+        const dwell = f.pointerDwell(point => visits.push(point));
         const visit = (offset: number) => {
             const point = f.coords(offset)!;
             document.querySelector("#primary .st-viewport")!.dispatchEvent(new PointerEvent("pointermove", { bubbles: true,

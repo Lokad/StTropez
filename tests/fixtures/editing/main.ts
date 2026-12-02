@@ -60,7 +60,7 @@ const fixture = { ready: true, graphemeBoundaries, setText, edit, select, histor
     stopFoldDiscovery: () => editors.primary.configure({ language: { folds: undefined } }),
     refreshFolds: () => editors.primary.folding?.refresh(), foldStatus: () => editors.primary.folding?.getSnapshot(),
     setGroupCollapsed: (collapsed: boolean, group: string) => collapsed ? editors.primary.folding?.collapse(group) : editors.primary.folding?.expand(group),
-    pointerDwell: (listener: (point: PointerDwellPosition) => void, delayMs: number) => observePointerDwell(editors.primary, listener, { delayMs }),
+    pointerDwell: (listener: (point: PointerDwellPosition) => void) => observePointerDwell(editors.primary, listener),
     overlay: (element: HTMLElement, options?: AnchoredOverlayOptions) => mountAnchoredOverlay(editors.primary, element, options),
     configure: editors.primary.configure,
     commands: editors.primary.commands, keymap: editors.primary.keymap,

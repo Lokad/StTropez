@@ -31,7 +31,7 @@ lines, positions or reversed ranges fail validation.
 
 ### Diagnostics
 
-`diagnostics: {}` paints pushes. `item.select()` reveals, `pause()` suspends updates and `resume()` reads the latest diagnostics.
+`diagnostics: {}` paints pushes. `item.select()` reveals a diagnostic in this pane.
 Each `EditorDiagnostic` has UTF-16 offsets `from` and `to`, a message, severity, source and optional code and
 tags. Severity 1–4 selects `.st-diagnostic-error`, `.st-diagnostic-warning`, `.st-diagnostic-information`
 or `.st-diagnostic-hint`. A missing severity uses the error style. Tag 2 adds `.st-deprecated`.
@@ -124,9 +124,8 @@ export function currentParameter({ signature }: SignatureSnapshot) {
 
 ### Navigation and target loading
 
-Ctrl/Cmd+hover underlines a symbol. In `onDefinition`, `navigation.request({ kind: "definition", offset })` reuses its
-lookup. `request("references", offset, false)` excludes declarations. Use the [location chooser](controls.md) or read `locationAt(index)` up to `count`.
-`choice.open(present)` validates the target. `resultLifetime: "view"` expires results on selection or fold changes.
+Ctrl/Cmd+hover underlines a symbol. A modifier click reuses its definition lookup. `request({ kind: "references", offset, includeDeclaration: false })` excludes declarations. Use the [location chooser](controls.md) or read `locationAt(index)` up to `count`.
+`choice.open(present)` validates the target. The chooser closes when its source selection or folds change.
 
 F12 and Shift+F12 put the caret at a single result and offer a list for several.
 Local results stay in the issuing pane, including when two panes show the same file.

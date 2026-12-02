@@ -51,16 +51,12 @@ export interface NavigationPointerLink {
     readonly open: () => void;
 }
 export interface NavigationControllerOptions {
-    /** A view-bound chooser expires when its source caret or folded projection changes. */
-    readonly resultLifetime?: "document" | "view";
     /** Show the built-in control. */
     readonly control?: boolean;
     /** Return a pane to reveal in, or "presented" when the host handles the jump itself. */
     readonly openDocument?: (target: NavigationDestination) => NavigationPresentation | Promise<NavigationPresentation>;
     /** Capture the issuing position for Back before looking up the destination. */
     readonly history?: Pick<NavigationHistory, "capture">;
-    /** Handle a modifier click through the host's usual definition command. Call request synchronously to reuse its lookup. */
-    readonly onDefinition?: (offset: number) => void;
     /** A document link at this UTF-16 offset takes precedence over a symbol under the pointer. */
     readonly linkAt?: (offset: number) => NavigationPointerLink | undefined;
 }
@@ -228,7 +224,7 @@ export function mountNavigation(editor: TextEditor, owner: LspDocumentOwner, opt
                 expire(job);
                 return stale;
             }
-            if (!options.control && options.resultLifetime !== "view") { delete job.source; source.cancel(); }
+            if (!options.control) { delete job.source; source.cancel(); }
             job.reply = reply;
             const result = navigationResult(reply, () => {
                 notifications.assertWritable();
@@ -265,8 +261,7 @@ export function mountNavigation(editor: TextEditor, owner: LspDocumentOwner, opt
         if (!hover) return;
         activation = hover; hover = undefined; layer.clear();
         try {
-            if (options.onDefinition) options.onDefinition(hit.offset);
-            else void controller.request({ kind: "definition", offset: hit.offset }).catch(() => {});
+            void controller.request({ kind: "definition", offset: hit.offset }).catch(() => {});
         } finally { const unused = activation; activation = undefined; release(unused); }
     }, events.signal, options.linkAt);
     editor.onEditIntent(kind => { if (kind === "compositionstart") cancel(); else if (markedLink) leave(); }, events.signal);

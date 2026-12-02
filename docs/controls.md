@@ -41,8 +41,7 @@ popup dismisses both. Pointer hover waits until the editor has no active popup s
 one popup at a time. The Find bar has its own lifetime.
 
 A hover card offers Code actions on a diagnostic or a selection with known fixes. Edit color appears
-on swatches and Open link on links accepted by the attachment. `hover.control.actions(point, state)` can
-return host buttons with a `label` and a `run` callback. Stale buttons expire with the card.
+on swatches and Open link on links accepted by the attachment. Stale buttons expire with the card.
 
 The location chooser jumps in the issuing pane. For another file, return the destination editor or present the jump in the host. [Navigation and target loading](language-features.md#navigation-and-target-loading)
 One result opens directly. For several, the chooser shows file, line and excerpt. Use arrows or Page Up/Down,

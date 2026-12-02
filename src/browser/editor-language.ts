@@ -119,8 +119,8 @@ const mounts: Mounts = {
         const diagnostics = settings.diagnostics ?? features.diagnostics;
         const popup = settings.control === true ? {} : settings.control;
         if (!popup) return mountHover(editor, owner, { ...settings, ...(diagnostics && { diagnostics }) });
-        return mountHover(editor, owner, { ...settings, ...(diagnostics && { diagnostics }), control: {
-            ...popup, ...options.linkPolicy, actions(point, state) {
+        return mountHover(editor, owner, { ...settings, ...(diagnostics && { diagnostics }), control: { ...popup, ...options.linkPolicy } },
+            (point, state) => {
                 const actions: HoverPopupAction[] = [];
                 const { anchor, head } = editor.view.getSnapshot().selection;
                 const inSelection = point.offset >= Math.min(anchor, head) && point.offset <= Math.max(anchor, head);
@@ -137,9 +137,8 @@ const mounts: Mounts = {
                 if (mark) actions.push({ label: editor.strings.text("Edit color"), run: () => { features.colors?.openPicker(mark); } });
                 const link = linkAction(features, options.linkPolicy, point.offset, () => features.hover?.getSnapshot() === state);
                 if (link) actions.push({ label: editor.strings.text("Open link"), run: link.open });
-                return actions.concat(popup.actions?.(point, state) ?? []);
-            },
-        } });
+                return actions;
+            });
     },
     completion: mountCompletion,
     signature: (editor, owner, settings, _, host) => mountSignature(editor, owner, settings, host.linkPolicy),

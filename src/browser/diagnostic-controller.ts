@@ -40,10 +40,6 @@ export interface DiagnosticControllerOptions {
     readonly paint?: boolean;
 }
 export interface DiagnosticController extends Observable<DiagnosticSnapshot> {
-    /** Resume delivery of diagnostics to this pane. */
-    readonly resume: () => void;
-    /** Suspend diagnostics in this pane. */
-    readonly pause: () => void;
     /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
@@ -91,25 +87,13 @@ export function mountDiagnostic(editor: TextEditor, { scope, binding }: LspDocum
         notifications.publish(cell, Object.freeze({ diagnostics: Object.freeze(diagnostics), diagnosticRevision: result.snapshotRevision,
             diagnosticsPending: state.status === "pending", unversionedDiagnostics: Object.freeze(messages) }));
     };
-    const resume = () => {
-        notifications.assertWritable();
-        if (disposed || stop) return;
-        stop = source.subscribe(update); update();
-    };
-    const pause = () => {
-        const captured = stop;
-        if (notifications.deferCancel(() => { if (captured === stop) pause(); })) return;
-        stop?.(); stop = undefined; clear();
-    };
-
     const dispose = () => {
         if (disposed || notifications.deferCleanup(dispose)) return;
         disposed = true;
-        pause();
-
+        stop?.(); clear();
         layer?.dispose();
         cell.clearSnapshotListeners();
     };
-    try { resume(); } catch (error) { dispose(); throw error; }
-    return Object.freeze({ ...controllerObservable(cell, "Diagnostic", () => disposed, notifications), resume, pause, dispose });
+    try { stop = source.subscribe(update); update(); } catch (error) { dispose(); throw error; }
+    return Object.freeze({ ...controllerObservable(cell, "Diagnostic", () => disposed, notifications), dispose });
 }

@@ -88,8 +88,6 @@ export interface CompletionControllerOptions {
     readonly control?: boolean;
     /** Narrow explicit requests using each item's captured edit prefix, as automatic requests do. */
     readonly filterManualCompletions?: boolean;
-    /** Visible choice rows for PageUp/Down. Defaults to ten. Return zero for a hidden list. */
-    readonly getPageSize?: () => number;
 }
 export interface CompletionController extends Observable<CompletionSnapshot> {
     /** Request suggestions at the current caret. */
@@ -98,8 +96,6 @@ export interface CompletionController extends Observable<CompletionSnapshot> {
     readonly cancel: () => void;
     /** Release this handle and its owned resources. */
     readonly dispose: () => void;
-    /** Read completion input-handler and command durations in milliseconds. */
-    readonly metrics: () => Readonly<{ lastCompletionBeforeInputMs: number; lastCompletionCommandMs: number }>;
 }
 function connectionStatus(phase: LspWorkspaceSnapshot["phase"]): CompletionSnapshot["status"] {
     if (phase === "ready") return "idle";
@@ -120,8 +116,6 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
     const currentFolding = view.folding.getSnapshot;
     const connectionPhase = () => scope.getSnapshot().phase;
     const completion = completionClient(ownerConnection);
-    let lastCompletionBeforeInputMs = 0;
-    let lastCompletionCommandMs = 0;
     let job: Job | undefined, disposed = false, inputIntent: AutomaticInput | undefined, prefixEdit: PrefixEdit | undefined, autoFrame: number | undefined, autoTurns = 0, applying = false;
     type SnippetSession = { stops: readonly SnippetStop[]; active: number; revision: number; authority: ResourceMetadata;
         indentation: Job["indentation"]; maxUnits: number; primaryGroup: number };
@@ -584,9 +578,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
         if (snippet && editor.activity().input !== "composing") { snippet = undefined; publish("idle"); }
     });
     listen(input, "compositionstart", () => { cancelAuto(); closeList("busy"); });
-    listen(input, "beforeinput", event => { const started = clock.performance.now();
-        try { beforeInput(event); } finally { lastCompletionBeforeInputMs = clock.performance.now() - started; }
-    }, { capture: true });
+    listen(input, "beforeinput", beforeInput, { capture: true });
     listen(editor.element, typedTextEvent, acceptedText);
     listen(input, "compositionend", () => {
         if (snippet && !editor.getSnapshot().focused) { snippet = undefined; publish("idle"); }
@@ -604,8 +596,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
     function register(id: string, label: string, keys: string[], enabled: () => boolean, run: () => boolean | void, priority: number = builtinKeyPriority.completion) {
         registrations.push(editor.commands.register({ id, label, owner: "editor", category: "Completion", enabled, run() {
             notifications.assertWritable();
-            const started = clock.performance.now();
-            try { return run(); } finally { lastCompletionCommandMs = clock.performance.now() - started; }
+            return run();
         } }, { keys, priority, repeat: keys.some(key => key.includes("Arrow") || key.startsWith("Page")) }));
     }
     function moveCaret(direction: "left" | "right") {
@@ -631,7 +622,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
         if (!job?.visible.length) return false;
         if (!job.batch) return true;
         const count = job.visible.length;
-        const rows = page ? options.getPageSize?.() ?? list?.pageSize() ?? 10 : undefined;
+        const rows = page ? list?.pageSize() ?? 10 : undefined;
         if (page && !isPositiveInteger(rows)) return false;
         const next = moveChoice(job.choice, count, direction, rows);
         return next === job.choice || chooseCompletion(next, job.id);
@@ -687,6 +678,5 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
             })) return;
             cancel();
         },
-        metrics: () => Object.freeze({ lastCompletionBeforeInputMs, lastCompletionCommandMs }),
         dispose });
 }

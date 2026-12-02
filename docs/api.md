@@ -197,7 +197,6 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`HoverController`](../src/browser/hover-controller.ts) | interface |  |
 | [`HoverControllerOptions`](../src/browser/hover-controller.ts) | interface |  |
 | [`HoverDiagnostics`](../src/browser/hover-controller.ts) | type | Hosts with project-wide analysis can supply the diagnostics they actually paint. |
-| [`HoverPopupAction`](../src/browser/hover-popup.ts) | interface |  |
 | [`HoverPopupOptions`](../src/browser/hover-popup.ts) | interface |  |
 | [`HoverSnapshot`](../src/browser/hover-controller.ts) | interface |  |
 | [`InlineDecoration`](../src/browser/viewport.ts) | interface |  |

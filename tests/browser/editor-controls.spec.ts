@@ -367,11 +367,8 @@ test("hover actions use the inspected position and expire with the card", async 
     await expect(card).toContainText("Fixture");
     await expect(card.getByRole("button", { name: "Code actions" })).toHaveCount(0);
     await inspect(18);
-    const custom = card.getByRole("button", { name: "Inspect offset" });
-    await custom.click();
+    const old = await card.getByRole("button", { name: "Edit color" }).elementHandle();
     const root = page.locator(".st-editor");
-    await expect(root).toHaveAttribute("data-inspected-offset", "18");
-    const old = await custom.elementHandle();
     await page.evaluate(async () => {
         const path = "/controls/app.js";
         const { editor } = await import(path) as typeof import("../fixtures/controls/main.ts");
@@ -384,9 +381,8 @@ test("hover actions use the inspected position and expire with the card", async 
     await expect(page.getByRole("dialog", { name: "Color picker" })).toBeVisible();
     await page.keyboard.press("Escape");
     await inspect(6);
-    await custom.click();
     await old!.evaluate(button => (button as HTMLButtonElement).click());
-    await expect(root).toHaveAttribute("data-inspected-offset", "6");
+    await expect(page.getByRole("dialog", { name: "Color picker" })).toBeHidden();
     await old!.dispose();
     await card.getByRole("button", { name: "Open link" }).click();
     await expect(root).toHaveAttribute("data-opened-link", "file:///guide");

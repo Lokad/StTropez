@@ -16,14 +16,14 @@ export interface HoverPopupAction {
     readonly run: () => void;
 }
 export interface HoverPopupOptions {
-    /** Provide extra buttons for this hover result. */
-    readonly actions?: (point: OverlayPosition, state: HoverSnapshot) => readonly HoverPopupAction[];
     /** Allow the host to decline a pointer or keyboard hover. */
     readonly beforeInspect?: (trigger: "pointer" | "keyboard") => boolean;
 }
 
+export type HoverActions = (point: OverlayPosition, state: HoverSnapshot) => readonly HoverPopupAction[];
+
 export function mountHoverPopup(editor: TextEditor, hover: HoverController, options: HoverPopupOptions & DocumentationOptions,
-    canInspect: () => boolean) {
+    canInspect: () => boolean, getActions?: HoverActions) {
     const { element, view, commands } = editor;
     const doc = element.ownerDocument;
     const win = doc.defaultView!;
@@ -58,7 +58,7 @@ export function mountHoverPopup(editor: TextEditor, hover: HoverController, opti
             actions.replaceChildren();
             if (point && (state.status === "ready" || state.status === "empty")) {
                 const captured = view.getSnapshot();
-                for (const action of options.actions?.(point, state) ?? []) {
+                for (const action of getActions?.(point, state) ?? []) {
                     const button = doc.createElement("button");
                     button.type = "button";
                     button.textContent = action.label;

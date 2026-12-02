@@ -43,9 +43,7 @@ const language = attachEditorLanguage(editor, provider, {
         canOpenLink: uri => uri.startsWith("file:///"),
         openLink: uri => { editor.element.dataset.openedLink = uri; },
     },
-    hover: { control: {
-        actions: point => [{ label: "Inspect offset", run() { editor.element.dataset.inspectedOffset = String(point.offset); } }],
-    } },
+    hover: { control: true },
 });
 void provider.connect().catch(error => { editor.element.dataset.connectionError = String(error); });
 window.addEventListener("pagehide", event => {

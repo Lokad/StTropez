@@ -10,7 +10,7 @@ test("definition and reference choices expire with their request, authority and 
     const f = clientFixture(t);
     const mount = () => {
         const { editor, dispose } = controllerEditor(f.workspace, f.source.documentId);
-        const { navigation } = attachEditorLanguage(editor, f.provider, { ...disabledLanguageFeatures, navigation: { control: false, resultLifetime: "view" } });
+        const { navigation } = attachEditorLanguage(editor, f.provider, { ...disabledLanguageFeatures, navigation: { control: false } });
         return { editor, navigation, dispose };
     };
     const first = mount();

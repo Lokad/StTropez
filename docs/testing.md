@@ -139,7 +139,6 @@ gutter are visible. State which frames satisfy readiness. Physical display laten
 | Clock | Start and finish |
 | --- | --- |
 | Input handler | Entry to return of one listener, including synchronous model, subscribers and browser work. `lastKeydownMs`, `lastBeforeInputMs` and `lastInputMs` belong to different events. Check the event count for a fresh sample. |
-| Completion handler | `lastCompletionBeforeInputMs` times its input listener, `lastCompletionCommandMs` the registered command through synchronous publication. Replies and paint can arrive later. |
 | Event observation | Capture observer to bubble observer, including other listeners. |
 | Find | `FindDiagnostics.maxScanStepMs` is the longest synchronous scan/index step. Regex measures main-thread dispatch and indexing, excluding worker matching and transfer. `replaceTransactionMs` covers commit, notification and context refresh. |
 | Comparison | `TextComparison.metrics()` reports `maxStepMs` and `totalStepMs` for controller advances. Rendering and row alignment follow separately. |
