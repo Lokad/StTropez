@@ -585,9 +585,10 @@ test("shared diagnostic placement preserves unknown freshness and expires on rec
     const capture = a.synchronized(left)!, range = { start: { line: 1, character: 0 }, end: { line: 1, character: 6 } };
     const message = { uri: capture.document.uri, diagnostics: [{ range, message: "shared warning" }] };
     const companion = f.workspace.document(f.companion.documentId);
+    const leases = f.workspace.metrics().leases;
     await send({ uri: companion.language!.uri, diagnostics: [] });
     assert.deepEqual(reports, [f.companion.documentId + ":0"]);
-    assert.equal(f.workspace.ownership(companion.documentId).leases, 0);
+    assert.equal(f.workspace.metrics().leases, leases);
     await send({ ...message, version: capture.version }); const verified = first.getSnapshot();
     assert.equal(verified, second.getSnapshot()); assert.equal(verified.result!.freshness, "versioned"); assert.equal(verified.result!.snapshotRevision, f.workspace.document(f.source.documentId).revision);
     await send({ ...message, version: capture.version + 1 });

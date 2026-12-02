@@ -7,6 +7,9 @@ export class HostLoadedSource {
     private readonly workspace: Workspace;
     private readonly layout: HostLayout;
     private loaded: TextResourceHandle | undefined;
+    private get live(): TextResourceHandle | undefined {
+        return this.loaded?.getSnapshot() ? this.loaded : undefined;
+    }
     private pendingLoad: (() => void) | undefined;
     private discardLoaded: Readonly<{ resource: TextResourceHandle; revision: number }> | undefined;
     private collecting = false;
@@ -23,7 +26,7 @@ export class HostLoadedSource {
     }
     /** Clean temporary loads are evicted only after all presentations and operations detach. */
     collect(): void {
-        const loaded = this.loaded;
+        const loaded = this.live;
         if (!loaded || this.pending || this.collecting) return;
         const state = loaded.getSnapshot()!, discard = this.discardLoaded?.resource === loaded && this.discardLoaded.revision === state.revision;
         if (this.discardLoaded && !discard) {
@@ -34,19 +37,19 @@ export class HostLoadedSource {
         this.collecting = true;
         try {
             for (const cleanup of this.detachedCleanup) cleanup(loaded.documentId);
-            if (this.workspace.ownership(loaded.documentId).leases) return;
             const latest = loaded.getSnapshot()!;
             if (loaded.metadata.getSnapshot().dirty && (!discard || latest.revision !== state.revision)) {
                 this.discardLoaded = undefined;
                 this.layout.error("Loaded source changed during cleanup. Reopen it or discard again."); return;
             }
-            this.workspace.release(loaded.documentId, { discard: discard && latest.revision === state.revision }); this.loaded = undefined; this.discardLoaded = undefined;
+            this.workspace.release(loaded.documentId, { discard: discard && latest.revision === state.revision });
+            this.discardLoaded = undefined;
         } finally { this.collecting = false; }
     }
     readonly begin = (): void => {
         if (this.disposed) return;
         if (this.pending) throw new Error("A fixture load is already pending.");
-        if (this.loaded?.metadata.getSnapshot().dirty) {
+        if (this.live?.metadata.getSnapshot().dirty) {
             this.layout.error("Loaded source has unsaved changes. Reopen or explicitly discard it before starting another load."); return;
         }
         const target = this.layout.targetText(null);
@@ -56,18 +59,18 @@ export class HostLoadedSource {
                 this.collect();
                 return;
             }
-            this.loaded ??= createWorkingSource(this.workspace, "loaded-" + this.workspace.getSnapshot().revision,
+            this.loaded = this.live ?? createWorkingSource(this.workspace, "loaded-" + this.workspace.getSnapshot().revision,
                 "Loaded source", { text: "loaded resource", serverVersion: "loaded-v1" });
             this.layout.targetText(this.loaded.documentId);
             this.layout.surface("text");
         };
     };
     readonly reopen = (): void => {
-        const loaded = this.loaded; if (this.disposed || !loaded || this.pending) return;
+        const loaded = this.live; if (this.disposed || !loaded || this.pending) return;
         this.layout.targetText(loaded.documentId); this.layout.surface("text");
     };
     readonly discard = (): void => {
-        const loaded = this.loaded; if (this.disposed || !loaded || this.pending) return;
+        const loaded = this.live; if (this.disposed || !loaded || this.pending) return;
         this.discardLoaded = { resource: loaded, revision: loaded.getSnapshot()!.revision };
         if (this.layout.primaryContains(loaded.documentId)) this.layout.reopenPrimary();
         this.collect();

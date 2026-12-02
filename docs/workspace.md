@@ -180,7 +180,7 @@ or save state. Views and leases acquired with `workspace.acquire(id)` retain the
 
 Call `workspace.release(id)` after last use. The workspace releases the document when its final view or lease closes. A dirty edit cancels release when discard is forbidden.
 Pass `{ releaseLanguageUri: true }` to free the URI while existing views finish closing. Add `discard: true`
-only when the host has decided to discard unsaved work.
+only when the host has decided to discard unsaved work. If a lease delays release, later unsaved edits keep the document alive.
 
 <a id="delayed-work-and-presentation"></a>
 

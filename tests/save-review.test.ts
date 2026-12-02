@@ -20,8 +20,9 @@ test("a failed write in a multi-file save leaves only the unacknowledged file di
     assert.deepEqual(results.map(result => result.status), ["fulfilled", "rejected"]);
     assert.deepEqual(files.map(file => {
         const { serverVersion, dirty } = file.metadata.getSnapshot();
-        return [serverVersion, dirty, workspace.ownership(file.documentId).leases];
-    }), [["v1", false, 0], ["v0", true, 0]]);
+        return [serverVersion, dirty];
+    }), [["v1", false], ["v0", true]]);
+    assert.equal(workspace.metrics().leases, 0);
 });
 
 function fixture() {
@@ -231,7 +232,7 @@ test("reviewed retry preserves the old baseline until a receipt, then keeps late
     workspace.undo({ documentId: source.documentId, expectedRevision: source.getSnapshot()!.revision });
     assert.equal(workspace.document(source.documentId).text(), "merged  "); assert.equal(source.metadata.getSnapshot().dirty, true);
     edit("merged"); assert.equal(source.metadata.getSnapshot().dirty, false); assert.equal(source.metadata.getSnapshot().serverVersion, "v2");
-    assert.equal(workspace.ownership(source.documentId).leases, 0);
+    assert.equal(workspace.metrics().leases, 0);
 });
 
 test("another remote change rejects a reviewed retry without adopting either remote version", async () => {
@@ -240,7 +241,7 @@ test("another remote change rejects a reviewed retry without adopting either rem
     const result = await commands.save(workspace.captureSave(source.documentId, reviewed), { save: async submission => { assert.equal(submission.expectedServerVersion, "v1"); return { kind: "conflict", serverVersion: "v2" }; } });
     assert.deepEqual(result, { kind: "conflict", serverVersion: "v2" }); assert.equal(source.metadata.getSnapshot().serverVersion, "v0");
     assert.equal(workspace.document(source.documentId).text(), "local");
-    edit("base"); assert.equal(source.metadata.getSnapshot().dirty, false); assert.equal(workspace.ownership(source.documentId).leases, 0);
+    edit("base"); assert.equal(source.metadata.getSnapshot().dirty, false); assert.equal(workspace.metrics().leases, 0);
 });
 
 test("save capture validates the whole group before taking ownership", async () => {
@@ -251,7 +252,7 @@ test("save capture validates the whole group before taking ownership", async () 
     assert.throws(() => workspace.captureSave(source.documentId, { revision: -1, serverVersion: "v1" }), /reviewed save/);
     assert.deepEqual(workspace.captureSaves([source.documentId, foreign.source.documentId]), { status: "refused", reason: "not-ready" });
     assert.throws(() => workspace.captureSaves([source.documentId, source.documentId]), /once/);
-    assert.equal(workspace.ownership(source.documentId).leases, 0);
+    assert.equal(workspace.metrics().leases, 0);
     const review = { revision, serverVersion: "v1" };
     const pending = requireCapture(workspace.captureSave(source.documentId, review));
     assert.deepEqual(workspace.captureSave(source.documentId, review), { status: "stale" });
@@ -260,5 +261,5 @@ test("save capture validates the whole group before taking ownership", async () 
         assert.equal(submission.expectedServerVersion, "v1");
         return { kind: "conflict", serverVersion: "v2" };
     });
-    assert.equal(workspace.ownership(source.documentId).leases, 0);
+    assert.equal(workspace.metrics().leases, 0);
 });

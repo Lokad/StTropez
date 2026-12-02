@@ -136,7 +136,7 @@ test("overlapping Saves use the captured files and the last acknowledged storage
                 assert.equal(main.resource.metadata.getSnapshot().dirty, false);
                 assert.equal(helper.resource.metadata.getSnapshot().dirty, true);
                 assert.equal(project.workspace.document(helper.resource.documentId).text(), "later");
-                assert.equal(project.workspace.ownership(helper.resource.documentId).saves, 0);
+                assert.equal(helper.resource.metadata.getSnapshot().saveStatus, "idle");
             }
         } finally {
             release.resolve();
@@ -397,7 +397,7 @@ test("demo save releases the group when permission changes before capture or sub
             const workspace = project.workspace, permissions = second.resource.metadata.getSnapshot().capabilities;
             const doc = workspace.document(first.resource.documentId);
             workspace.edit({ documentId: doc.documentId, expectedRevision: doc.revision, origin: "human", edits: [{ from: 0, to: 0, insert: "// keep\n" }] });
-            const owners = project.files.map(file => workspace.ownership(file.resource.documentId));
+            const owners = workspace.metrics().leases;
             if (failure === "capture") workspace.setCapabilities(second.resource.documentId, { ...permissions, save: false });
             let renders = 0;
             const saving = project.save(() => { renders++; });
@@ -407,11 +407,11 @@ test("demo save releases the group when permission changes before capture or sub
             assert.match(project.message, /Could not save/);
             assert.equal(workspace.document(first.resource.documentId).text(), "// keep\n" + doc.text());
             workspace.setCapabilities(second.resource.documentId, permissions);
-            assert.deepEqual(project.files.map(file => workspace.ownership(file.resource.documentId)), owners);
+            assert.deepEqual(workspace.metrics().leases, owners);
             await project.save(() => { renders++; });
             assert.equal(store.writes, 1); assert.equal(project.saving, false); assert.equal(project.dirty(), false);
             assert.ok(project.files.every(file => file.resource.metadata.getSnapshot().saveStatus === "idle"));
-            assert.deepEqual(project.files.map(file => workspace.ownership(file.resource.documentId)), owners);
+            assert.deepEqual(workspace.metrics().leases, owners);
             const saved = store.row!.value as { files: Record<string, string> };
             assert.equal(saved.files[first.name], "// keep\n" + doc.text());
         } finally { project.dispose(); await project.language.dispose(); }

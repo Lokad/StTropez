@@ -166,6 +166,21 @@ test("deferred resource release follows final ownership and preserves later unsa
     assert.equal(workspace.metrics().documents, 0); assert.equal(workspace.metrics().leases, 0);
 });
 
+test("a deferred discard only covers the revision the host reviewed", async () => {
+    for (const origin of ["human", "host"] as const) {
+        const { workspace, source, edit } = fixture();
+        edit("reviewed");
+        const lease = workspace.acquire(source.documentId);
+        workspace.release(source.documentId, { discard: true });
+        edit("later correction", origin);
+        lease.dispose();
+        await Promise.resolve();
+        assert.equal(source.getSnapshot()?.text(), "later correction");
+        workspace.release(source.documentId, { discard: true });
+        assert.equal(source.getSnapshot(), undefined);
+    }
+});
+
 test("capabilities reject all edit origins", () => {
     const { workspace, source, edit } = fixture();
     workspace.setCapabilities(source.documentId, { edit: [], save: false });
@@ -198,7 +213,7 @@ test("later writes and manual acknowledgements wait for earlier captures, even w
     assert.equal(source.metadata.getSnapshot().serverVersion, "v3");
     assert.equal(source.metadata.getSnapshot().dirty, true);
     assert.equal(workspace.document(source.documentId).text(), "second");
-    assert.equal(workspace.ownership(source.documentId).leases, 0);
+    assert.equal(workspace.metrics().leases, 0);
 });
 
 test("two queued saves capture exact contents; canonical replies preserve later typing", async () => {
@@ -209,7 +224,7 @@ test("two queued saves capture exact contents; canonical replies preserve later 
     edit("first"); const first = commands.save(workspace.captureSave(source.documentId), port);
     edit("second"); const second = commands.save(workspace.captureSave(source.documentId), port);
     edit("human correction");
-    assert.equal(workspace.ownership(source.documentId).saves, 2);
+    assert.equal(workspace.metrics().leases, 2);
     await Promise.resolve(); assert.equal(calls.length, 1); assert.equal(calls[0]!.text, "first");
     responses[0]!.resolve({ kind: "saved", serverVersion: "v1", canonical: "FIRST" });
     const receipt = await first;
@@ -222,7 +237,7 @@ test("two queued saves capture exact contents; canonical replies preserve later 
     assert.equal(workspace.document(source.documentId).text(), "human correction");
     assert.equal(source.metadata.getSnapshot().dirty, true); assert.equal(source.metadata.getSnapshot().serverVersion, "v2");
     edit("second"); assert.equal(source.metadata.getSnapshot().dirty, false);
-    assert.equal(workspace.ownership(source.documentId).leases, 0);
+    assert.equal(workspace.metrics().leases, 0);
 });
 
 test("a lost receipt preserves the queued draft and a second runner cannot release the active ticket", async () => {
@@ -252,7 +267,7 @@ test("a lost receipt preserves the queued draft and a second runner cannot relea
     });
     assert.deepEqual(result, { kind: "conflict", serverVersion: "v2" });
     assert.equal(workspace.document(source.documentId).text(), "second");
-    assert.equal(workspace.ownership(source.documentId).leases, 0);
+    assert.equal(workspace.metrics().leases, 0);
 });
 
 test("a batch starts every ticket before writing and matches replies to their captured submissions", async () => {
@@ -303,8 +318,7 @@ test("a batch starts every ticket before writing and matches replies to their ca
     });
     assert.equal(writes, 1);
     assert.deepEqual(empty, []);
-    assert.equal(workspace.ownership(source.documentId).leases, 0);
-    assert.equal(workspace.ownership(peer.documentId).leases, 0);
+    assert.equal(workspace.metrics().leases, 0);
     assert.equal(workspace.document(source.documentId).text(), "later");
     assert.equal(workspace.undo({ documentId: source.documentId, expectedRevision: before.revision }).status, "done");
     assert.equal(workspace.document(source.documentId).text(), "submitted");
@@ -327,7 +341,7 @@ test("canonical saves apply only without later edits or a revoked edit capabilit
     const conflict = await commands.save(workspace.captureSave(source.documentId), { save: async () => ({ kind: "conflict", serverVersion: "remote" }) });
     assert.equal(conflict.kind, "conflict"); assert.equal(source.metadata.getSnapshot().saveStatus, "conflict"); assert.equal(source.metadata.getSnapshot().serverVersion, "v1");
     const failed = await commands.save(workspace.captureSave(source.documentId), { save: async () => { throw new Error("Synthetic transport failure"); } });
-    assert.equal(failed.kind, "failed"); assert.equal(errors.length, 1); assert.equal(workspace.ownership(source.documentId).leases, 0);
+    assert.equal(failed.kind, "failed"); assert.equal(errors.length, 1); assert.equal(workspace.metrics().leases, 0);
     const response = deferred<SaveResponse>();
     const pending = commands.save(workspace.captureSave(source.documentId), { save: () => response.promise }); await Promise.resolve();
     workspace.setCapabilities(source.documentId, { edit: [], save: true });
@@ -344,7 +358,7 @@ test("save permission is rechecked before queued submission, and host error reco
     workspace.setCapabilities(source.documentId, { edit: ["human", "host"], save: false });
     assert.equal((await pending).kind, "failed"); assert.equal(calls, 0); assert.equal(errors, 1);
     assert.equal(workspace.document(source.documentId).text(), "host recovery");
-    assert.equal(source.metadata.getSnapshot().serverVersion, "v0"); assert.equal(workspace.ownership(source.documentId).leases, 0);
+    assert.equal(source.metadata.getSnapshot().serverVersion, "v0"); assert.equal(workspace.metrics().leases, 0);
     workspace.setCapabilities(source.documentId, { edit: ["human", "host"], save: true });
     const retry = await commands.save(workspace.captureSave(source.documentId), { save: async () => ({ kind: "saved", serverVersion: "v1" }) });
     assert.equal(retry.kind, "saved"); assert.equal(source.metadata.getSnapshot().dirty, false);

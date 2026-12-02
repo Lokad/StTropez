@@ -305,7 +305,7 @@ type ResourceRecord = {
     document: Store<DocumentSnapshot | undefined>;
     buffer: TextBuffer | null; saved: Store<ComparisonBaseline | null>; change: DocumentChange | null; history: Store<HistorySnapshot>;
     views: Map<ViewId, ViewRecord>; input?: PendingInput;
-    leases: Set<symbol>; discardOnRelease?: boolean; releaseQueued?: boolean;
+    leases: Set<symbol>; releaseAt?: number | "clean"; releaseQueued?: boolean;
     saveReservations: number; saveTail?: Promise<void>;
 };
 const defaultCapabilities: Capabilities = { edit: ["human", "agent", "host"], save: true };
@@ -797,11 +797,6 @@ export class Workspace {
         };
         return Object.freeze({ documentId, active: () => record.leases.has(lease), dispose: release });
     }
-    /** @internal Current view, lease and save counts. */
-    ownership(documentId: DocumentId): Readonly<{ leases: number; saves: number }> {
-        const record = this.#requireDocument(documentId);
-        return Object.freeze({ leases: record.leases.size + record.views.size, saves: record.saveReservations });
-    }
     /** Install an authoritative text version and its saved baseline in one publication. */
     adoptSaved(documentId: DocumentId, version: Readonly<{ text: string | TextBuffer; serverVersion: string | null; history: "record" | "reset"; expectedRevision: number | "latest"; source?: string }>): EditResult {
         return singleRevision(this.adoptSavedDocuments([{ ...version, documentId }], version));
@@ -981,17 +976,17 @@ export class Workspace {
         })) return;
         if (record.metadata.get().dirty && !discard) throwError("Explicit discard is required to release unsaved work.");
         if (!record.views.size && !record.leases.size) { this.#release(record); return; }
-        record.discardOnRelease = discard;
+        record.releaseAt = discard ? record.document.get()!.revision : "clean";
         if (releaseLanguageUri) this.setDocumentLanguage(documentId, null);
     }
     #scheduleRelease(record: ResourceRecord): void {
-        if (record.discardOnRelease === undefined || record.releaseQueued) return;
+        if (record.releaseAt === undefined || record.releaseQueued) return;
         record.releaseQueued = true;
         // A host can acquire another lease before the command finishes.
         this.#scope.afterCommand(() => {
             record.releaseQueued = false;
-            if (record.discardOnRelease === undefined) return;
-            if (record.metadata.get().dirty && !record.discardOnRelease) delete record.discardOnRelease;
+            if (record.releaseAt === undefined) return;
+            if (record.metadata.get().dirty && record.releaseAt !== record.document.get()!.revision) delete record.releaseAt;
             else if (!record.views.size && !record.leases.size) this.#release(record);
         });
     }
@@ -999,7 +994,7 @@ export class Workspace {
         const id = record.handle.documentId, metadata = record.metadata.get();
         record.buffer = null; record.change = null;
         this.#history.forget(record.handle.documentId);
-        this.#records.delete(id); this.#resourceKeys.delete(resourceKeyIdentity(metadata.key)); delete record.discardOnRelease;
+        this.#records.delete(id); this.#resourceKeys.delete(resourceKeyIdentity(metadata.key)); delete record.releaseAt;
         const changed = new Set<Store<unknown>>();
         this.#setMetadata(record, { ...metadata, state: "released", dirty: false, failure: null }, changed);
         record.saved.set(null, changed);
