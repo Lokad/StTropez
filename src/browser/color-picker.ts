@@ -71,7 +71,7 @@ export function mountColorPicker(editor: TextEditor, colors: DocumentColorContro
     }
     onAbort(signal, () => close());
     function review() {
-        colors.getSnapshot().presentations[format.selectedIndex]?.select({ review: true });
+        colors.getSnapshot().presentations[format.selectedIndex]?.review();
     }
     function render() {
         if (!source) return;

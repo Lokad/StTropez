@@ -97,7 +97,7 @@ test.describe(`plain LSP code actions`, () => {
         await expect(input(page, "Action module")).toHaveAttribute("data-retained", "action-module");
         replies.hold(); await choices(page).nth(2).click(); await expect.poll(replies.waiting).toBe(true);
         await page.evaluate(() => {
-            void window.hostFixture.snapshot().bindings.actions.state.choices[2]!.select()
+            void window.hostFixture.snapshot().bindings.actions.state.choices[2]!.apply()
                 .then(outcome => Reflect.set(window, "retiredDirectFix", outcome.status));
         });
         await choices(page).first().click(); await expect(choices(page).first()).toHaveAttribute("aria-pressed", "true");
@@ -173,7 +173,7 @@ test.describe(`plain LSP code actions`, () => {
         await working.press("Control+.");
         await waitForActions(page);
         expect((await snapshot(page)).bindings.actions.capture!.view).toBe("comparison");
-        const result = await page.evaluate(() => window.hostFixture.snapshot().bindings.actions.state.choices[1]!.select());
+        const result = await page.evaluate(() => window.hostFixture.snapshot().bindings.actions.state.choices[1]!.apply());
         const companion = before.bindings.navigation.companion!;
         const primary = before.bindings.views.find(view => view.id === "primary")!.documentId;
         expect(result.status === "done" && result.value.map(change => change.documentId).sort())
@@ -233,7 +233,7 @@ test.describe(`plain LSP code actions`, () => {
         await choices(page).nth(1).click();
         await expect(status).toContainText("read-only or locked");
         expect(await page.evaluate(() => window.hostFixture.snapshot().bindings.actions.state.confirm?.())).toEqual({ status: "refused", reason: "read-only" });
-        expect(await page.evaluate(() => window.hostFixture.snapshot().bindings.actions.state.choices[1]!.select()))
+        expect(await page.evaluate(() => window.hostFixture.snapshot().bindings.actions.state.choices[1]!.apply()))
             .toEqual({ status: "refused", reason: "read-only" });
         await waitForActions(page);
         await exact(page, raw);

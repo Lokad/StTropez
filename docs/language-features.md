@@ -165,7 +165,7 @@ Disposed views are skipped. Pass `undefined` for `current` if no editor is open 
 
 `rename: { control: true }` opens at the symbol with F2. Enter applies. Ctrl/Cmd+Enter previews. Set
 `control.review` to preview on Enter. Enable custom Apply while `preview.canApply`. Use `documents` to capture participating files up front. The provider can also resolve an eligible open resource or ask the host to authorize another target.
-`rename.request(name)` applies directly.
+`rename.apply(name)` applies directly.
 
 ```ts
 import type { RenameController, RenamePreview } from "sttropez/browser";
@@ -173,7 +173,7 @@ import type { RenameController, RenamePreview } from "sttropez/browser";
 export async function reviewRename(
     rename: RenameController, name: string, approve: (preview: RenamePreview) => Promise<boolean>
 ) {
-    const result = await rename.request(name, { review: true });
+    const result = await rename.review(name);
     if (result.status !== "done") return result;
     const preview = result.value;
     if (await approve(preview)) return preview.apply();
@@ -205,11 +205,11 @@ export async function chooseFix(
     const list = await actions.request();
     if (list.status !== "done") return list;
     const choice = await choose(list.value);
-    return choice?.select();
+    return choice?.apply();
 }
 ```
 
-`choice.select()` approves an action. For review, `select({ review: true })`, page
+`choice.apply()` approves an action. For review, `review()`, page
 `preview.readEdits(first, end)` and bind Apply to `preview.apply()`. New choices supersede pending
 resolution. Clicking a choice applies it. Return false from `control.quickApply` to require review.
 Commands follow host policy.
@@ -248,8 +248,8 @@ lists survive caret movement. Edits, a new request, revoked authority or disposa
 `colorAt(offset)` or a `colors.request()` choice to `openPicker`.
 
 Custom pickers call `choice.presentations(rgba)` with channels in `[0, 1]`. On a new value,
-`dismissPreview()` releases the old approval. `format.select()` applies immediately. For review,
-`select({ review: true })`, display `review.notes` and bind Apply to `review.apply()`. `review.edits`
+`dismissPreview()` releases the old approval. `format.apply()` applies immediately. For review,
+`review()`, display `review.notes` and bind Apply to `review.apply()`. `review.edits`
 contains full replacements. Read-only panes permit inspection. Source, selection, fold, permission or format
 changes expire approval.
 

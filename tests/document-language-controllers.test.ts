@@ -79,7 +79,7 @@ for (const [cause, interrupt] of Object.entries(sourceChanges)) {
         assert.equal(list.value, actions.getSnapshot().choices);
         const choice = list.value[0];
         assert.ok(choice?.needsResolve);
-        const selected = choice.select();
+        const selected = choice.apply();
         await held.received;
         assert.equal(f.provider.metrics().scopes, scopes);
         interrupt(f);
@@ -102,7 +102,7 @@ for (const [cause, interrupt] of Object.entries(sourceChanges)) {
         const rename = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, rename: { control: false } }).rename;
         const edit = { changes: { "generic:source": [{ range, newText: "replacement" }] } };
         const held = holdReply(f, "textDocument/rename", edit);
-        const pending = rename.request("replacement", { review });
+        const pending = (review ? rename.review("replacement") : rename.apply("replacement"));
         await held.received;
         interrupt(f);
         assert.deepEqual(await pending, { status: "stale" });
@@ -129,9 +129,9 @@ test("a direct selection supersedes a pending review and applies the single reso
     const choices = await codeActions.request();
     assert.equal(choices.status, "done");
     const choice = choices.value[0]!;
-    const review = choice.select({ review: true });
+    const review = choice.review();
     await held.received;
-    const direct = choice.select();
+    const direct = choice.apply();
     assert.deepEqual(await review, { status: "stale" });
     assert.equal(f.document().buffer.text(), "alpha beta");
     held.send();
@@ -174,28 +174,28 @@ test("code action discovery settles before a cancelled or superseded provider re
 test("a rename request returns its preview, refusal or provider error", async t => {
     const f = await fixture(t);
     const rename = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, rename: { control: false } }).rename;
-    assert.deepEqual(await rename.request(""), { status: "refused", reason: "empty-name" });
+    assert.deepEqual(await rename.apply(""), { status: "refused", reason: "empty-name" });
     assert.equal(f.sent("textDocument/rename").length, 0);
     const before = f.document();
     f.peer.onRequest("textDocument/rename", () => {
         throw new Error("Rename provider failed");
     });
-    const failure = await rename.request("next");
+    const failure = await rename.apply("next");
     assert.equal(failure.status, "failed");
     assert.ok(failure.error instanceof Error);
     assert.match(failure.error.message, /Rename provider failed/);
     assert.equal(rename.getSnapshot().status, "failed");
     f.peer.onRequest("textDocument/rename", () => { throw new ResponseError(-32801, "Content changed"); });
-    assert.deepEqual(await rename.request("next"), { status: "stale" });
+    assert.deepEqual(await rename.apply("next"), { status: "stale" });
     f.peer.onRequest("textDocument/rename", () => null);
-    const empty = await rename.request("next", { review: true });
+    const empty = await rename.review("next");
     assert.equal(empty.status, "done");
     assert.deepEqual(empty.value.apply(), { status: "refused", reason: "no-change" });
     const held = holdReply(f, "textDocument/rename", null);
-    const previous = rename.request("earlier");
+    const previous = rename.apply("earlier");
     await held.received;
     f.peer.onRequest("textDocument/rename", () => ({ changes: { "generic:source": [{ range, newText: "next" }] } }));
-    const latest = rename.request("next", { review: true });
+    const latest = rename.review("next");
     assert.deepEqual(await previous, { status: "stale" });
     held.send();
     const done = await latest;
@@ -213,13 +213,13 @@ test("a rename preview expires when its attachment closes or the provider discon
     f.peer.onRequest("textDocument/rename", () => ({ changes: { "generic:source": [{ range, newText: "next" }] } }));
     const attach = () => attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, rename: { control: false } });
     const original = attach();
-    const first = await original.rename.request("next", { review: true });
+    const first = await original.rename.review("next");
     assert.equal(first.status, "done");
     assert.equal(first.value.canApply, true);
     original.dispose();
 
     const replacement = attach();
-    const second = await replacement.rename.request("next", { review: true });
+    const second = await replacement.rename.review("next");
     assert.equal(second.status, "done");
     assert.deepEqual(first.value.apply(), { status: "stale" });
     assert.equal(first.value.readEdits(0, 1), undefined);
@@ -243,15 +243,15 @@ test("direct rename applies its whole project in one undo step or refuses it", a
         changes: { "generic:source": [replacement], "generic:other": [replacement] }
     }));
     f.workspace.setCapabilities(f.other.documentId, { edit: ["host"], save: true });
-    assert.deepEqual(await rename.request("next"), { status: "refused", reason: "read-only" });
+    assert.deepEqual(await rename.apply("next"), { status: "refused", reason: "read-only" });
     assert.deepEqual([f.document().buffer, other().buffer], before.map(doc => doc.buffer));
     f.workspace.setCapabilities(f.other.documentId, { edit: ["host", "human"], save: true });
-    const result = await rename.request("next");
+    const result = await rename.apply("next");
     assert.equal(result.status, "done");
     assert.deepEqual(result.value, before.map(({ documentId, title }) => ({ documentId, title })));
     assert.equal(result.value, rename.getSnapshot().changes);
     assert.deepEqual([f.document(), other()].map(doc => doc.buffer.slice(0, 4)), ["next", "next"]);
-    assert.deepEqual(await rename.request("next"), { status: "refused", reason: "no-change" });
+    assert.deepEqual(await rename.apply("next"), { status: "refused", reason: "no-change" });
     assert.equal(previews, 0);
     assert.ok(f.workspace.undo({ documentId: other().documentId, expectedRevision: other().revision }).status === "done");
     assert.deepEqual([f.document(), other()].map(doc => doc.buffer.text()), before.map(doc => doc.buffer.text()));
@@ -273,7 +273,8 @@ for (const method of ["textDocument/codeAction", "textDocument/rename", "textDoc
             : method === "textDocument/rename" ? attachEditorLanguage(f.editor, f.provider, { ...options, rename: { control: false } }).rename
             : attachEditorLanguage(f.editor, f.provider, { ...options, colors: { control: false, paint: false } }).colors;
         const run = async () => {
-            if (!("dismissPreview" in controller)) return controller.request("next");
+            if ("review" in controller) return controller.apply("next");
+            if (!("dismissPreview" in controller)) return controller.request();
             if (method === "textDocument/documentColor") return controller.request();
             const color = { red: 1, green: 0, blue: 0, alpha: 1 };
             f.peer.onRequest("textDocument/documentColor", () => [{ range, color }]);
@@ -308,7 +309,7 @@ test("requests expire an obsolete project capture before contacting the provider
     });
     f.workspace.edit({ documentId: other.documentId, expectedRevision: other.revision,
         edits: [{ from: 0, to: 0, insert: "new " }], origin: "human" });
-    assert.deepEqual(await rename.request("next"), { status: "stale" });
+    assert.deepEqual(await rename.apply("next"), { status: "stale" });
     assert.equal(rename.getSnapshot().status, "expired");
     assert.equal(f.sent("textDocument/rename").length, 0);
     assert.deepEqual(await links.request(), { status: "stale" });
@@ -338,7 +339,7 @@ for (const [cause, interrupt] of Object.entries(colorChanges)) {
         assert.ok(reference);
         const choices = await reference.presentations(red);
         assert.equal(choices.status, "done");
-        const oldReview = choices.value[0]!.select({ review: true });
+        const oldReview = choices.value[0]!.review();
         assert.equal(oldReview.status, "done");
         assert.equal(oldReview.value, colors.getSnapshot().review);
         assert.ok(oldReview.value.canApply);
@@ -356,7 +357,7 @@ for (const [cause, interrupt] of Object.entries(colorChanges)) {
         await f.flush();
         assert.equal(colors.getSnapshot().review, null);
         assert.deepEqual(oldReview.value.apply(), { status: "stale" });
-        assert.deepEqual(choices.value[0]!.select(), { status: "stale" });
+        assert.deepEqual(choices.value[0]!.apply(), { status: "stale" });
         assert.equal(f.document(), source);
         assert.equal(f.workspace.document(other.documentId), other);
     });
@@ -390,15 +391,15 @@ test("color choices belong to the presentation request that returned them", { ti
     const current = await item.presentations(red);
     assert.equal(current.status, "done");
     assert.equal(colors.getSnapshot().review, null);
-    const review = current.value[0]!.select({ review: true });
+    const review = current.value[0]!.review();
     assert.equal(review.status, "done");
     held.send();
     await f.flush();
-    assert.deepEqual(first.value[0]!.select(), { status: "stale" });
+    assert.deepEqual(first.value[0]!.apply(), { status: "stale" });
     assert.deepEqual(await item.presentations({ ...red, alpha: 2 }), { status: "refused", reason: "invalid-color" });
     assert.equal(review.value, colors.getSnapshot().review);
     const before = f.document();
-    assert.deepEqual(current.value[1]!.select(), { status: "done", value: [{ documentId: before.documentId, title: before.title }] });
+    assert.deepEqual(current.value[1]!.apply(), { status: "done", value: [{ documentId: before.documentId, title: before.title }] });
     assert.deepEqual(review.value.apply(), { status: "stale" });
     assert.equal(f.document().buffer.slice(0, 3), "red");
     assert.ok(f.workspace.undo({ documentId: before.documentId, expectedRevision: f.document().revision }).status === "done");

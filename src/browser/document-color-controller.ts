@@ -28,12 +28,10 @@ export interface DocumentColorChoice extends LspDocumentColor {
 export interface ColorPresentationChoice {
     /** Display text for this choice. */
     readonly label: string;
-    /** Apply this presentation or request a review of its edits. */
-    readonly select: {
-        (options: Readonly<{ review: true }>): Outcome<ColorPresentationReview, "read-only">;
-        (options?: Readonly<{ review?: false }>): Outcome<readonly ChangedDocument[], "read-only">;
-        (options: Readonly<{ review?: boolean }>): Outcome<ColorPresentationReview | readonly ChangedDocument[], "read-only">;
-    };
+    /** Inspect this presentation and the edits it would make. */
+    readonly review: () => Outcome<ColorPresentationReview, "read-only">;
+    /** Apply the presentation to the captured document. */
+    readonly apply: () => Outcome<readonly ChangedDocument[], "read-only">;
 }
 export interface ColorPresentationReview {
     /** Color occurrence captured from the working document. */
@@ -85,18 +83,6 @@ type Job = { client: LspColorClient; project: ReturnType<typeof retainDocuments>
     reply?: Awaited<ReturnType<LspColorClient["run"]>["result"]>; registration?: number; preview?: Preview };
 const idle: DocumentColorSnapshot = Object.freeze({ status: "idle", colors: emptyList, presentations: emptyList, review: null, message: "", changed: false });
 
-function colorChoice(label: string, index: number,
-    choose: (choice: ColorPresentationChoice, index: number, review: boolean) => Outcome<ColorPresentationReview | readonly ChangedDocument[], "read-only">): ColorPresentationChoice {
-    function select(options: Readonly<{ review: true }>): Outcome<ColorPresentationReview, "read-only">;
-    function select(options?: Readonly<{ review?: false }>): Outcome<readonly ChangedDocument[], "read-only">;
-    function select(options: Readonly<{ review?: boolean }>): Outcome<ColorPresentationReview | readonly ChangedDocument[], "read-only">;
-    function select(options?: Readonly<{ review?: boolean }>) {
-        return choose(choice, index, options?.review === true);
-    }
-    const choice = Object.freeze({ label, select });
-    return choice;
-}
-
 /** Review one provider color presentation and apply all its edits as one undo command. */
 export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner, options: DocumentColorControllerOptions & LanguageServices): DocumentColorController {
     const { provider } = owner;
@@ -146,8 +132,8 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
         publish("applied", { changed });
         return done(changed ? Object.freeze([changedDocument(updated)]) : emptyList);
     }
-    function choose(choice: ColorPresentationChoice, index: number, review: false, expected: ColorPresentationReview): Outcome<readonly ChangedDocument[], "read-only">;
-    function choose(choice: ColorPresentationChoice, index: number, review: boolean): Outcome<ColorPresentationReview | readonly ChangedDocument[], "read-only">;
+    function choose(choice: ColorPresentationChoice, index: number, review: false, expected?: ColorPresentationReview): Outcome<readonly ChangedDocument[], "read-only">;
+    function choose(choice: ColorPresentationChoice, index: number, review: true): Outcome<ColorPresentationReview, "read-only">;
     function choose(choice: ColorPresentationChoice, index: number, review: boolean,
         expected?: ColorPresentationReview): Outcome<ColorPresentationReview | readonly ChangedDocument[], "read-only"> {
         scope.assertWritable();
@@ -207,7 +193,14 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
                 dismissPreview();
                 return stale;
             }
-            const choices = Object.freeze(p.result.map((item, index) => colorChoice(item.label, index, choose)));
+            const choices = Object.freeze(p.result.map((item, index) => {
+                const choice: ColorPresentationChoice = Object.freeze({
+                    label: item.label,
+                    review: () => choose(choice, index, true),
+                    apply: () => choose(choice, index, false),
+                });
+                return choice;
+            }));
             publish("presentations", { colors, presentations: choices });
             return done(choices);
         } catch (error) {

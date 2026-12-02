@@ -192,7 +192,7 @@ export class HostDocumentColors {
         this.metrics.previews++;
         void reference.presentations(proposed).then(result => {
             if (result.status === "done" && this.owner === s && !s.controller.getSnapshot().review) {
-                result.value[0]?.select({ review: true });
+                result.value[0]?.review();
             }
         });
     };

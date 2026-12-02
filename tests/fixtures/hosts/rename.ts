@@ -144,7 +144,7 @@ export class HostRenameTools {
         if (!name || /[\u0000-\u001f\u007f]/.test(name)) { this.prompt(s); return; }
         if (this.owner !== s) this.cancel();
         this.owner = s;
-        void s.controller.request(name, { review: true });
+        void s.controller.review(name);
     }
     openChanged(document: DocumentId) {
         const s = this.cell.get();

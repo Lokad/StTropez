@@ -33,12 +33,10 @@ export interface CodeActionChoice {
     readonly disabled: string | null;
     /** Indicates that more action data must be fetched before applying it. */
     readonly needsResolve: boolean;
-    /** Resolve this captured action and either review or apply it. */
-    readonly select: {
-        (options: Readonly<{ review: true }>): Promise<Outcome<CodeActionPreview, CodeActionRefusal>>;
-        (options?: Readonly<{ review?: false }>): Promise<Outcome<readonly ChangedDocument[], CodeActionRefusal>>;
-        (options: Readonly<{ review?: boolean }>): Promise<Outcome<CodeActionPreview | readonly ChangedDocument[], CodeActionRefusal>>;
-    };
+    /** Resolve this action and inspect its edits before approving it. */
+    readonly review: () => Promise<Outcome<CodeActionPreview, CodeActionRefusal>>;
+    /** Resolve and apply this action. */
+    readonly apply: () => Promise<Outcome<readonly ChangedDocument[], CodeActionRefusal>>;
 }
 export interface CodeActionPreview {
     /** Label of the action being reviewed. */
@@ -76,16 +74,6 @@ type Job = {
     changes?: Map<DocumentId, ChangedDocument>;
     resolving?: { index: number; finish: (resolved?: LspCodeAction) => void };
 };
-function actionChoice(action: LspCodeAction, index: number, disabled: string | null, choose: (review: boolean) => Promise<SelectionResult>): CodeActionChoice {
-    function select(options: Readonly<{ review: true }>): Promise<Outcome<CodeActionPreview, CodeActionRefusal>>;
-    function select(options?: Readonly<{ review?: false }>): Promise<Outcome<Changes, CodeActionRefusal>>;
-    function select(options: Readonly<{ review?: boolean }>): Promise<SelectionResult>;
-    function select(options?: Readonly<{ review?: boolean }>) {
-        return choose(options?.review === true).catch(failed);
-    }
-    return Object.freeze({ index, title: action.title, kind: action.kind, preferred: action.preferred, disabled,
-        needsResolve: action.resolve !== null, select });
-}
 function afterEdits(reason: string, count?: number) {
     return count ? reason + " Earlier edits remain applied and undoable." : reason;
 }
@@ -217,6 +205,8 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
         if (!preview) return apply(j, index, null);
         return cell.get().preview === preview ? done(preview) : stale;
     }
+    function choose(source: AbortSignal, index: number, review: true): Promise<Outcome<CodeActionPreview, CodeActionRefusal>>;
+    function choose(source: AbortSignal, index: number, review: false): Promise<Outcome<Changes, CodeActionRefusal>>;
     async function choose(source: AbortSignal, index: number, review: boolean): Promise<SelectionResult> {
         scope.assertWritable();
         const j = job, batch = j?.batch, action = batch?.actions[index];
@@ -283,8 +273,12 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
                 return stale;
             }
             for (const action of batch.actions) if (action.edit) j.capture.project.includeEdit(action.edit);
-            const choices = Object.freeze(batch.actions.map((action, index) =>
-                actionChoice(action, index, disabled(batch, action), review => choose(source, index, review))));
+            const choices = Object.freeze(batch.actions.map((action, index) => Object.freeze({
+                index, title: action.title, kind: action.kind, preferred: action.preferred, disabled: disabled(batch, action),
+                needsResolve: action.resolve !== null,
+                review: () => choose(source, index, true).catch(failed),
+                apply: () => choose(source, index, false).catch(failed),
+            })));
             const available = choices.some(choice => choice.disabled === null);
             publish({ ...empty, status: "ready", choices,
                 message: available ? "Choose an action." : "No available actions for this range." });

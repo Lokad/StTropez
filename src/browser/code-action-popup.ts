@@ -54,7 +54,7 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
         overlay.show({ revision, offset: selection.head, affinity: selection.headAffinity ?? "after" });
     }
     async function pick(choice: CodeActionChoice) {
-        const result = await choice.select({ review: true });
+        const result = await choice.review();
         if (result.status === "done" && result.value.canApply && options.quickApply?.(choice, result.value) !== false) {
             await result.value.apply();
         }
@@ -120,7 +120,7 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
         const state = actions.getSnapshot();
         if (!open || items !== state.choices || state.choice !== null) return;
         const first = items.find(item => item.disabled === null);
-        if (first && !first.needsResolve) void first.select({ review: true });
+        if (first && !first.needsResolve) void first.review();
     }
     function show(items: unknown) {
         const state = actions.getSnapshot();
@@ -151,7 +151,7 @@ export function mountCodeActionPopup(editor: TextEditor, owner: LspDocumentOwner
             const choice = state.choices[(index + n * direction + length) % length]!;
             if (choice.disabled !== null) continue;
             editor.focus();
-            void choice.select({ review: true });
+            void choice.review();
             return true;
         }
         return false;

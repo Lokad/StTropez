@@ -41,12 +41,10 @@ export interface RenameControllerOptions {
     readonly control?: boolean | RenamePopupOptions;
 }
 export interface RenameController extends Observable<RenameSnapshot> {
-    /** Prepare or execute a rename from the captured caret position. */
-    request(name: string, options: Readonly<{ review: true }>): Promise<Outcome<RenamePreview, LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
-    /** Prepare or execute a rename from the captured caret position. */
-    request(name: string, options?: Readonly<{ review?: false }>): Promise<Outcome<readonly ChangedDocument[], LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
-    /** Prepare or execute a rename from the captured caret position. */
-    request(name: string, options: Readonly<{ review?: boolean }>): Promise<Outcome<RenamePreview | readonly ChangedDocument[], LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
+    /** Inspect the proposed edits for a new name. */
+    review(name: string): Promise<Outcome<RenamePreview, LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
+    /** Apply a new name across the captured project. */
+    apply(name: string): Promise<Outcome<readonly ChangedDocument[], LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
     /** Expire the current operation and release its pending work. */
     cancel(): void;
     /** Release this handle and its owned resources. */
@@ -176,13 +174,12 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
         }
     }
     let hidePopup: (() => void) | undefined;
-    function request(name: string, options: Readonly<{ review: true }>): Promise<Outcome<RenamePreview, LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
-    function request(name: string, options?: Readonly<{ review?: false }>): Promise<Outcome<readonly ChangedDocument[], LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
-    function request(name: string, options: Readonly<{ review?: boolean }>): Promise<Outcome<RenamePreview | readonly ChangedDocument[], LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
-    function request(name: string, options?: Readonly<{ review?: boolean }>) {
+    function request(name: string, review: true): Promise<Outcome<RenamePreview, LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
+    function request(name: string, review: false): Promise<Outcome<readonly ChangedDocument[], LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
+    function request(name: string, review: boolean) {
         scope.assertWritable();
         hidePopup?.();
-        return prepare(name, options?.review === true);
+        return prepare(name, review);
     }
     const stop = owner.provider.subscribe(() => { const j = active.job; if (j?.edit && !j.edit.isCurrent()) expire(j); });
     const controls = mount(stop);
@@ -192,7 +189,8 @@ export function mountRename(editor: TextEditor, owner: LspDocumentOwner, options
                 ...controls, submit: async (name, review) => (await prepare(name, review)).status === "done",
             }, capture, signal, options.control === true ? {} : options.control);
         }
-        return Object.freeze({ ...controls, request, cancel: function cancel() {
+        return Object.freeze({ ...controls, review: (name: string) => request(name, true), apply: (name: string) => request(name, false),
+            cancel: function cancel() {
             const captured = active.job;
             if (scope.deferCancel(() => { if (active.job === captured) cancel(); })) return;
             hidePopup?.();

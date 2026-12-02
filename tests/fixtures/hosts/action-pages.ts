@@ -9,7 +9,7 @@ export async function requestActionsForReview(controller: CodeActionController) 
     const result = await controller.request();
     const first = result.status === "done" ? result.value[0] : undefined;
     if (first && !first.needsResolve && first.disabled === null && controller.getSnapshot().choice === null) {
-        await first.select({ review: true });
+        await first.review();
     }
     return result;
 }
