@@ -12,7 +12,6 @@ export { mountTextEditor } from "./text-editor.ts";
 export type { OverlayPosition } from "./anchored-overlay.ts";
 export type { BracketHighlights, BracketHighlightSnapshot } from "./bracket-highlights.ts";
 export type { CharacterWarningHighlights, CharacterWarningCapture } from "./character-warnings.ts";
-export { attachFolding } from "./folding-controller.ts";
 export type { FoldDiscovery, FoldDiscoveryBatch, FoldDiscoveryResult, FoldDiscoveryCursor, FoldingStatus, FoldingController } from "./folding-controller.ts";
 export { openWebSocketTransport } from "./lsp-websocket.ts";
 export { BrowserLspWorkspace, type BrowserLspWorkspaceOptions } from "./lsp-workspace.ts";

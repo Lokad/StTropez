@@ -344,7 +344,7 @@ presentationTest("a mount collapses its initial language fold group once and kee
 });
 
 test("initial fold choices survive refresh and a host can fold a group while typing in another control", async ({ page }) => {
-    await page.goto("/editing/");
+    await page.goto("/editing/?collapse=sections");
     await page.evaluate(() => {
         const f = window.editingFixture;
         const text = "line\n".repeat(300) + "first\n  body\nsecond\n  caret\nother\n  tail";
@@ -360,7 +360,7 @@ test("initial fold choices survive refresh and a host can fold a group while typ
             ];
             first = false;
             return ranges;
-        }, "sections");
+        });
     });
     const choices = () => page.evaluate(() => window.editingFixture.folding().regions.map(r => r.collapsed));
     await expect.poll(choices).toEqual([true, false, false]);
@@ -424,18 +424,15 @@ test("disposing fold discovery releases its shortcuts and a conflicting remount 
     const result = await page.evaluate(() => {
         const f = window.editingFixture, id = "fold.collapse-all";
         const editor = f.editors.primary;
-        const before = editor.settings();
-        let duplicate = "";
-        try { editor.configure({ minimap: !before.minimap, language: { folds: {} } }); }
-        catch (error) { duplicate = String(error); }
-        const settingsRetained = editor.settings() === before;
         const block = f.commands.get(id, "blocks"), unknown = f.commands.get(id, "other");
         const invalid = f.commands.run(id, {}); f.stopFoldDiscovery();
         let hostCalls = 0;
         const host = f.commands.register({ id: "host.bracket", label: "Host bracket", run: () => { hostCalls++; } });
         f.keymap.bind("Ctrl+Shift+] F8", "host.bracket");
         let conflict = "";
-        try { f.discoverFolds(() => []); } catch (error) { conflict = String(error); }
+        const before = editor.settings();
+        try { editor.configure({ minimap: !before.minimap, language: { folds: {} } }); } catch (error) { conflict = String(error); }
+        const settingsRetained = editor.settings() === before;
         const partial = f.commands.list().filter(entry => entry.id.startsWith("fold."));
         const retired = f.commands.get(id) !== undefined;
         // The remaining host binding handles the French dead-key position.
@@ -444,10 +441,10 @@ test("disposing fold discovery releases its shortcuts and a conflicting remount 
         node.dispatchEvent(new KeyboardEvent("keydown", { key: "F8", code: "F8", bubbles: true, cancelable: true }));
         host();
         f.discoverFolds(() => [{ from: 0, to: 15, group: "blocks" }]);
-        return { block, unknown: unknown?.enabled, invalid, conflict, duplicate, settingsRetained, partial, retired, hostCalls };
+        return { block, unknown: unknown?.enabled, invalid, conflict, settingsRetained, partial, retired, hostCalls };
     });
     expect(result).toEqual({ block: { id: "fold.collapse-all", label: "Collapse group", owner: "editor", category: "Folding", enabled: true }, unknown: false, invalid: false,
-        conflict: expect.stringContaining("Key binding conflicts"), duplicate: expect.stringContaining("fold.collapse"),
+        conflict: expect.stringContaining("Key binding conflicts"),
         settingsRetained: true, partial: [], retired: false, hostCalls: 1 });
     await expect.poll(() => page.evaluate(() => window.editingFixture.foldStatus()?.status)).toBe("ready");
     await input(page).press("Control+Shift+[");

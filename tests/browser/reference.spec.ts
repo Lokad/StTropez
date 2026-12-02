@@ -2,6 +2,21 @@ import type { Page } from "@playwright/test";
 import { test, expect, warnsBeforeUnload } from "./fixtures.ts";
 import { paintedCharacter } from "../helpers/painted-character.ts";
 
+test("the reference host retains the rejected text when its pane closes during composition", async ({ page }) => {
+    for (const review of [false, true]) {
+        await page.goto("/reference/");
+        if (review) await page.locator("#changes").click();
+        const input = page.locator("#pane textarea:not([readonly])");
+        await input.focus();
+        await input.evaluate(node => {
+            node.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+            (node as HTMLTextAreaElement).value = "é";
+            window.dispatchEvent(new PageTransitionEvent("pagehide"));
+        });
+        await expect(page.locator("#saved")).toContainText("Rejected input: é");
+    }
+});
+
 test("the reference Find replaces the selected word, reports wrapping and returns focus for Undo", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 760 });
     await page.goto("/reference/");

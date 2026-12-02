@@ -1,4 +1,3 @@
-import { invalidRange } from "../core/bounds.ts";
 import { builtinKeyPriority } from "./command-registry.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { Store, type Observable } from "../core/observable.ts";
@@ -47,12 +46,10 @@ const discoveredViews = new WeakSet<DocumentView>();
 
 /** One discovery policy for one retained view. Providers own syntax; the editor owns fold projection. */
 export function attachFolding(editor: TextEditor, discover: FoldDiscovery,
-    options: Readonly<{ delayMs?: number; initiallyCollapseGroup?: string }> = {}): FoldingController {
+    initiallyCollapseGroup?: string): FoldingController {
     const { workspace, view } = editor, win = editor.element.ownerDocument.defaultView!;
     requireLanguageView(editor);
     if (editor.commands.get("fold.collapse")) throw new Error("Dispose the owner of fold.collapse before attaching folding.");
-    const delay = options.delayMs ?? 100;
-    if (!Number.isFinite(delay) || delay < 0) invalidRange("fold discovery delay");
     const notifications = workspace.createNotificationScope();
     const cell = new Store<FoldingStatus>(Object.freeze({ status: "pending", revision: editor.document().revision,
         regions: 0, collapsed: 0, groups: emptyList, message: "Discovering folds…" }), notifications);
@@ -87,7 +84,7 @@ export function attachFolding(editor: TextEditor, discover: FoldDiscovery,
         if (busy()) { later(() => accept(capture, ranges, authority), 16); return; }
         try {
             const before = view.folding.getSnapshot(), buffer = capture.document.buffer;
-            const group = discoveredViews.has(view) ? undefined : options.initiallyCollapseGroup;
+            const group = discoveredViews.has(view) ? undefined : initiallyCollapseGroup;
             const matched = reconcileFoldRanges(buffer, ranges, before.regions, group);
             const regions = createFoldRegions(buffer, matched, before.regions);
             const planned = regions === before.regions ? regions
@@ -122,7 +119,7 @@ export function attachFolding(editor: TextEditor, discover: FoldDiscovery,
             else { job!.cursor = result as FoldDiscoveryCursor; pump(job!); }
         }).catch(error => fail(capture, error));
     };
-    const refresh = () => { if (!available()) return; cancel(); publish("pending", "Discovering folds…"); later(start, delay); };
+    const refresh = () => { if (!available()) return; cancel(); publish("pending", "Discovering folds…"); later(start, 100); };
     const commandTargets = (command: FoldCommand, group?: string) => {
         const collapsed = command.startsWith("fold.expand");
         const atCaret = !command.endsWith("-all");

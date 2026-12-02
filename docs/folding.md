@@ -78,15 +78,14 @@ history.
 
 ### Discovery
 
-`discoverIndentationFolds` includes interior blanks and excludes trailing blanks. Tab size defaults to 4
+Indentation discovery includes interior blanks and excludes trailing blanks. Tab size defaults to 4
 (1–256), group to `"indentation"`. A `group(headerLine, buffer)` callback can name indentation folds
 by their zero-based header line. Markers keep their declared group. Both prefixes must be nonempty and single-line. They follow
 indentation and end at whitespace or line end. Unclosed markers yield no fold.
 
-`attachFolding` supplies a captured document and `AbortSignal` after `delayMs` (default 100,
-finite and nonnegative). Return ranges, `{ ranges, isCurrent }`, a cursor or a promise for any. The
+A discovery function in `settings.language.folds` receives a captured document and an `AbortSignal` after a 100 ms delay. Return ranges, `{ ranges, isCurrent }`, a cursor or a promise for any. The
 controller retains the outer range at a shared header and drops crossings. `initiallyCollapsed` affects new
-folds. The standalone controller accepts the same `initiallyCollapseGroup` option.
+folds.
 A block growing over a visible selection endpoint opens. Pending input settles before publication.
 Stale replies expire and failure leaves mapped folds visible.
 

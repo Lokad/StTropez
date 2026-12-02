@@ -44,12 +44,12 @@ test("independent comparison modules share workspace identity and release retain
         }
         const two = second.mountTextComparison(secondHost, workspace, { working: source.documentId, baseline }, { controls: false });
         const { createFindController } = await import(path + "find.js") as typeof import("../../src/browser/find.ts");
-        const { attachFolding } = await import(path + "tools.js") as typeof import("../../src/browser/index.ts");
         const editor = one.panes.baseline, old = workspace.resource(editor.view.documentId), oldLease = workspace.acquire(old.documentId);
         const distinct = old.documentId !== two.panes.baseline.view.documentId;
         const internal = old.metadata.getSnapshot().visibility === "internal";
         const initial = workspace.document(editor.view.documentId), find = createFindController(editor);
-        const folds = attachFolding(editor, document => [{ from: 0, to: document.buffer.offsetAt(2) - 1 }], { delayMs: 0 });
+        editor.configure({ language: { folds: document => [{ from: 0, to: document.buffer.offsetAt(2) - 1 }] } });
+        const folds = editor.folding!;
         const wait = async (ready: () => boolean) => {
             const until = performance.now() + 5000;
             while (!ready()) {

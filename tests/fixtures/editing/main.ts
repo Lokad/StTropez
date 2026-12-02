@@ -1,11 +1,11 @@
 import { graphemeBoundaries } from "../../../src/core/graphemes.ts";
-import { discoverIndentationFolds, Workspace } from "../../../src/index.ts";
+import { Workspace } from "../../../src/index.ts";
 import type { FoldRange, Selection, TextEdit } from "../../../src/index.ts";
-import { mountFindBar, mountTextEditor, attachFolding } from "../../../src/browser/index.ts";
+import { mountFindBar, mountTextEditor } from "../../../src/browser/index.ts";
 import { inputConflictEvent } from "../../../src/browser/input-events.ts";
 import { mountAnchoredOverlay } from "../../../src/browser/anchored-overlay.ts";
 import { observePointerDwell } from "../../../src/browser/pointer-dwell.ts";
-import type { TextEditorEditTransform, FoldDiscovery, FoldingController, InputConflictDetail } from "../../../src/browser/index.ts";
+import type { TextEditorEditTransform, FoldDiscovery, InputConflictDetail } from "../../../src/browser/index.ts";
 import type { TextEditorCommand } from "../../../src/browser/text-editor.ts";
 import type { AnchoredOverlayOptions } from "../../../src/browser/anchored-overlay.ts";
 import type { PointerDwellPosition } from "../../../src/browser/pointer-dwell.ts";
@@ -19,14 +19,13 @@ const workspace = new Workspace(), source = workspace.createTextResource({ title
 const pane = (id: string) => document.getElementById(id)!;
 const presentation = { primary: new EditingPresentation(), secondary: new EditingPresentation() };
 const params = new URLSearchParams(location.search);
-const editors = { primary: mountTextEditor(pane("primary"), workspace, source.documentId, { ariaLabel: "Primary source", readOnly: params.has("readonly"), settings: { pasteLineEndings: params.get("pasteLineEndings") === "preserve" ? "preserve" : "local" } }),
+const editors = { primary: mountTextEditor(pane("primary"), workspace, source.documentId, { ariaLabel: "Primary source", initiallyCollapseGroup: params.get("collapse") ?? "collapsed", readOnly: params.has("readonly"), settings: { pasteLineEndings: params.get("pasteLineEndings") === "preserve" ? "preserve" : "local" } }),
     secondary: mountTextEditor(pane("secondary"), workspace, source.documentId, { ariaLabel: "Secondary source" }) };
 editors.primary.decorations.addProvider({ order: 0, provide: presentation.primary.decorate });
 editors.secondary.decorations.addProvider({ order: 0, provide: presentation.secondary.decorate });
 const find = mountFindBar(pane("find"), { createWorker: () => new Worker("/regex-worker.js", { type: "module" }) });
 find.attach(editors.primary);
 const listeners = new AbortController(); let disposed = false;
-let foldingController: FoldingController | undefined;
 const conflicts: InputConflictDetail[] = [];
 pane("primary").addEventListener(inputConflictEvent, event => { conflicts.push((event as CustomEvent<InputConflictDetail>).detail); }, { signal: listeners.signal });
 function edit(edits: readonly TextEdit[]) { return workspace.edit({ documentId: source.documentId, expectedRevision: workspace.document(source.documentId).revision, edits, origin: "host", kind: "live" }); }
@@ -50,24 +49,17 @@ const fixture = { ready: true, graphemeBoundaries, setText, edit, select, histor
         const editor = editors.primary;
         setText(commandCorpus(tabs, reserveBytes, symbols));
         editors.secondary.dispose();
-        editor.configure({ minimap: true, language: { tabSize: 2, lineComment: "//" } });
-        foldingController = attachFolding(editor, doc => discoverIndentationFolds(doc.buffer, {
-            tabSize: 2, group: line => line < 14_400 && line % 360 === 1 ? "collapsed" : undefined,
-        }), { delayMs: 0, initiallyCollapseGroup: "collapsed" });
+        editor.configure({ minimap: true, language: { tabSize: 2, lineComment: "//",
+            folds: { group: line => line < 14_400 && line % 360 === 1 ? "collapsed" : undefined } } });
         editor.focus();
     },
     captureInsertion: () => editors.primary.captureInsertion(),
     onEditIntent: editors.primary.onEditIntent,
     registerEditTransform: (transform: TextEditorEditTransform) => editors.primary.registerEditTransform(transform),
-    discoverFolds: (discover: FoldDiscovery, initiallyCollapseGroup?: string) => {
-        foldingController?.dispose();
-        foldingController = attachFolding(editors.primary, discover, {
-            delayMs: 0, ...(initiallyCollapseGroup && { initiallyCollapseGroup }),
-        });
-    },
-    stopFoldDiscovery: () => { foldingController?.dispose(); foldingController = undefined; },
-    refreshFolds: () => foldingController?.refresh(), foldStatus: () => foldingController?.getSnapshot(),
-    setGroupCollapsed: (collapsed: boolean, group: string) => collapsed ? foldingController?.collapse(group) : foldingController?.expand(group),
+    discoverFolds: (folds: FoldDiscovery) => editors.primary.configure({ language: { folds } }),
+    stopFoldDiscovery: () => editors.primary.configure({ language: { folds: undefined } }),
+    refreshFolds: () => editors.primary.folding?.refresh(), foldStatus: () => editors.primary.folding?.getSnapshot(),
+    setGroupCollapsed: (collapsed: boolean, group: string) => collapsed ? editors.primary.folding?.collapse(group) : editors.primary.folding?.expand(group),
     pointerDwell: (listener: (point: PointerDwellPosition) => void, delayMs: number) => observePointerDwell(editors.primary, listener, { delayMs }),
     overlay: (element: HTMLElement, options?: AnchoredOverlayOptions) => mountAnchoredOverlay(editors.primary, element, options),
     configure: editors.primary.configure,
@@ -99,7 +91,7 @@ const fixture = { ready: true, graphemeBoundaries, setText, edit, select, histor
                 ...(item.cause instanceof Error ? { error: item.cause.message } : {}) })), diagnostics: workspace.metrics(), disposed };
     },
     dispose: () => {
-        if (disposed) return; disposed = true; foldingController?.dispose(); listeners.abort(); unsubscribe(); find.dispose();
+        if (disposed) return; disposed = true; listeners.abort(); unsubscribe(); find.dispose();
         Object.values(editors).forEach(editor => editor.dispose()); Object.values(presentation).forEach(value => value.clear());
         workspace.release(source.documentId, { discard: true });
     } };

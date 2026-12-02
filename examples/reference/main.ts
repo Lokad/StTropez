@@ -2,6 +2,7 @@ import { TextBuffer, Workspace, type SaveReview } from "sttropez";
 import type { ComparisonViewState, TextComparison } from "sttropez/browser";
 import {
     BrowserLspWorkspace,
+    inputConflictEvent,
     isEditorIdle,
     mountFindBar,
     mountTextComparison,
@@ -112,6 +113,13 @@ function mount(review: boolean) {
     };
 }
 
+function showRejectedInput(event: Event) {
+    const detail = (event as CustomEvent).detail;
+    if (detail?.documentId === file.documentId && typeof detail.attemptedText === "string") {
+        saved.value = "Rejected input: " + detail.attemptedText;
+    }
+}
+pane.addEventListener(inputConflictEvent, showRejectedInput);
 let current = mount(false);
 const connect = document.querySelector<HTMLButtonElement>("#connect")!;
 const connection = document.querySelector<HTMLOutputElement>("#connection")!;
@@ -320,6 +328,7 @@ window.addEventListener("pagehide", (event) => {
     stopConnection();
     stopDirty();
     current.dispose();
+    pane.removeEventListener(inputConflictEvent, showRejectedInput);
     find.dispose();
     provider.dispose();
     view.dispose();

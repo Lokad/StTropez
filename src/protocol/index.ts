@@ -3,7 +3,7 @@ export type { LspSessionMetrics, LspRequestHandler } from "./lsp-session.ts";
 export type { LspWorkspaceMetrics } from "./lsp-workspace.ts";
 export type { Outcome } from "../core/outcome.ts";
 export type { LspClientDiagnostics, LspFeatureClient, LspDocumentRequest } from "./lsp-client.ts";
-export { RpcError, ProtocolDecodeError, isStaleRequest } from "./wire.ts";
+export { RpcError, ProtocolDecodeError } from "./wire.ts";
 export type { JsonValue } from "./wire.ts";
 export { createRpcTransportPair } from "./json-rpc.ts";
 export type { RpcId, RpcTransport, RpcScheduler, RpcOptions, RpcCall, RpcRequestContext } from "./json-rpc.ts";

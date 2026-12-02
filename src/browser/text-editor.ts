@@ -246,12 +246,11 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     let tokenizer: (() => void) | undefined;
     let folding: FoldingController | undefined;
     function attachConfiguredFolds(): FoldingController {
-        const group = options.initiallyCollapseGroup;
         return attachFolding(editor, (doc, signal, tabSize) => {
             const folds = language.folds;
             return typeof folds === "function" ? folds(doc, signal, tabSize)
                 : discoverIndentationFolds(doc.buffer, { ...folds, tabSize });
-        }, group === undefined ? undefined : { initiallyCollapseGroup: group });
+        }, options.initiallyCollapseGroup);
     }
     function updatePresentation(previous?: ResolvedEditorLanguage): void {
         if (language.tokenizer !== previous?.tokenizer) {

@@ -37,7 +37,6 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`DiffProgress`](../src/core/diff.ts) | interface |  |
 | [`DiffRange`](../src/core/diff.ts) | interface |  |
 | [`DiscoveredFold`](../src/core/fold-discovery.ts) | interface |  |
-| [`discoverIndentationFolds`](../src/core/fold-discovery.ts) | function | Lazy off-side/marker discovery. |
 | [`DocumentationContent`](../src/core/documentation.ts) | type |  |
 | [`DocumentationPart`](../src/core/documentation.ts) | type | Provider/host content retains its format; literal text is never inferred to be Markdown. |
 | [`DocumentChange`](../src/core/workspace.ts) | interface | The edits and position mapping between two revisions of one document. |
@@ -116,7 +115,6 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | Export | Kind | Purpose |
 | --- | --- | --- |
 | [`attachEditorLanguage`](../src/browser/editor-language.ts) | function | Independently mounted panels on the same editor and provider share its source binding. |
-| [`attachFolding`](../src/browser/folding-controller.ts) | function | One discovery policy for one retained view. |
 | [`BracketHighlights`](../src/browser/bracket-highlights.ts) | interface |  |
 | [`BracketHighlightSnapshot`](../src/browser/bracket-highlights.ts) | interface |  |
 | [`BrowserLspWorkspace`](../src/browser/lsp-workspace.ts) | class | Shares the protocol workspace's bindings and scopes. |
@@ -291,7 +289,6 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 | [`createRpcTransportPair`](../src/protocol/json-rpc.ts) | function | In-memory client and server endpoints for scripting a provider with a host-controlled delivery queue. |
 | [`DocumentationContent`](../src/core/documentation.ts) | type |  |
 | [`DocumentationPart`](../src/core/documentation.ts) | type | Provider/host content retains its format; literal text is never inferred to be Markdown. |
-| [`isStaleRequest`](../src/protocol/wire.ts) | function |  |
 | [`JsonValue`](../src/protocol/wire.ts) | type |  |
 | [`LspApplyEdit`](../src/protocol/lsp-features.ts) | interface |  |
 | [`LspApplyEditResult`](../src/protocol/lsp-features.ts) | interface |  |

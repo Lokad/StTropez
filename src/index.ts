@@ -10,7 +10,6 @@ export type { BufferChange, BufferLine, BufferPosition, BufferRetention } from "
 
 export type { FoldIndex } from "./core/folding.ts";
 export type { FoldRange, FoldRegion, FoldVersion, FoldingSnapshot, DocumentFolding } from "./core/folding.ts";
-export { discoverIndentationFolds } from "./core/fold-discovery.ts";
 export type { DiscoveredFold, IndentationFoldingOptions, IndentationFoldingProgress, IndentationFoldingCursor } from "./core/fold-discovery.ts";
 export type { DiffHunk, DiffProgress, DiffRange } from "./core/diff.ts";
 export type { ComparisonBaseline, ComparisonController, ComparisonHunk, ComparisonSnapshot } from "./core/comparison.ts";
