@@ -1,3 +1,4 @@
+import { documentByteLimit } from "../../examples/shared/document-size.ts";
 /** Generic, deterministic UTF-16 corpora shared by browser and headless measurements. */
 export const workloadSeed = 0x51_7a_02;
 export const sourceLine = "const sample = 1234567;\n";
@@ -43,7 +44,7 @@ export function commandCorpus(tabs: boolean, reserveBytes: number, symbols = fal
         sections.push(section);
     }
     // Vary the comment lengths within one byte while keeping the same rows and nesting in both forms.
-    const padding = 512_000 - bytes - reserveBytes;
+    const padding = documentByteLimit - bytes - reserveBytes;
     const note = "include enabled quantities and adjustments in the running total. ";
     const lines: string[] = [];
     for (const [index, section] of sections.entries()) {

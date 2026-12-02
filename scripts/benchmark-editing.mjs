@@ -1,3 +1,4 @@
+import { documentByteLimit } from "../examples/shared/document-size.ts";
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { openHarness } from "./browser-harness.mjs";
@@ -134,13 +135,13 @@ async function commandBudgets(page) {
                 await page.keyboard.press(key);
                 samples.push(await page.evaluate(() => /** @type {CommandWindow} */ (globalThis).commandResult));
                 const units = await page.evaluate(() => window.editingFixture.snapshot().document?.length);
-                assert.ok(units !== undefined && units <= 512_000, "Command exceeded the workload limit.");
+                assert.ok(units !== undefined && units <= documentByteLimit, "Command exceeded the workload limit.");
             }
             const result = {
                 tabs,
                 symbols,
                 setup,
-                initialBytes: (tabs ? 490_382 : 512_000) - reserve,
+                initialBytes: (tabs ? 490_382 : documentByteLimit) - reserve,
                 key,
                 selection,
                 samples,

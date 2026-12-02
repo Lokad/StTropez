@@ -1,8 +1,7 @@
+import { documentByteLimit, fitsDocument } from "./document-size.ts";
 /** Host-owned table conversion; no document, storage or clipboard APIs. */
 export const tableLimits = Object.freeze({
-    textUnits: 1024 * 1024,
     htmlUnits: 256 * 1024,
-    outputUnits: 4 * 1024 * 1024,
     rows: 10000,
     columns: 1024,
     cells: 100000
@@ -20,7 +19,7 @@ export type TableProgress = Readonly<{
 
 /** One unit per consumed UTF-16 unit or delimiter token. Quotes at field start delimit TSV. */
 export function* tsvTokens(text: string): Generator<TableToken> {
-    if (text.length > tableLimits.textUnits) throw new RangeError("Table text exceeds 1 Mi UTF-16 units.");
+    if (!fitsDocument(text)) throw new RangeError("Table text exceeds the document size limit.");
     if (!text.length) return;
     let first = true,
         quoted = false,
@@ -88,8 +87,8 @@ export class TableTextFormatter {
         this.tokens = tokens;
     }
     private write(value: string): void {
-        if (this.units + value.length > tableLimits.outputUnits)
-            throw new RangeError("Converted table exceeds 4 Mi UTF-16 units.");
+        if (this.units + value.length > documentByteLimit)
+            throw new RangeError("Converted table exceeds the document size limit.");
         this.units += value.length;
         this.chunk += value;
         if (this.chunk.length >= 4096) {
@@ -124,8 +123,10 @@ export class TableTextFormatter {
                 this.total++;
                 if (next.done) {
                     if (this.open || this.column) throw new Error("Incomplete table token stream.");
+                    const text = this.parts.join("") + this.chunk;
+                    if (!fitsDocument(text)) throw new RangeError("Converted table exceeds the document size limit.");
                     this.finished = Object.freeze({
-                        text: this.parts.join("") + this.chunk,
+                        text,
                         rows: this.rows,
                         columns: this.columns,
                         cells: this.cells

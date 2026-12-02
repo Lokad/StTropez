@@ -1,3 +1,4 @@
+import { documentByteLimit, fitsDocument } from "../shared/document-size.ts";
 import { TextDocument } from "vscode-languageserver-protocol/browser.js";
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-protocol/browser.js";
 import { RpcError } from "sttropez/protocol";
@@ -7,7 +8,7 @@ export function changeDemoDocument(
     before: TextDocument,
     version: number,
     changes: readonly TextDocumentContentChangeEvent[],
-    maxLength = Infinity
+    maxLength = documentByteLimit
 ): TextDocument {
     let base = before,
         source = base.getText(),
@@ -24,6 +25,7 @@ export function changeDemoDocument(
             }
             pieces.length = 0;
         }
+        if (!fitsDocument(source, maxLength)) throw new RpcError(-32602, "Demo document exceeds its limit.");
         base = TextDocument.create(before.uri, before.languageId, version, source);
         tail = source.length;
     }

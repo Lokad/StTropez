@@ -92,7 +92,6 @@ export function createDemoLanguageSession(
     };
     const rpc = new JsonRpcConnection(transport, {
         schedule,
-        maxMessageUnits: 16 * 1024 * 1024,
         maxPending: 128,
         onError: fail,
         onClose: fail

@@ -1,3 +1,4 @@
+import { documentByteLimit, fitsDocument } from "./document-size.ts";
 import type { DocumentId } from "sttropez";
 import type { CapturedInsertion, TextEditor } from "sttropez/browser";
 import { HostCell } from "./observable.ts";
@@ -97,7 +98,7 @@ export class HostTablePaste {
             this.fail("Finish pending input in an editable source before table paste.");
             return;
         }
-        if (plain.length > tableLimits.textUnits || html.length > tableLimits.htmlUnits) {
+        if (plain.length > documentByteLimit || html.length > tableLimits.htmlUnits) {
             insertion.cancel();
             this.fail("Clipboard table exceeds the supported text/HTML size.");
             return;
@@ -163,8 +164,18 @@ export class HostTablePaste {
             }
             const inserted = result.text.length * job.insertion.selectionSet.ranges.length,
                 removed = job.insertion.selectionSet.ranges.reduce((n, r) => n + Math.abs(r.head - r.anchor), 0);
-            if (inserted > tableLimits.outputUnits || job.insertion.length - removed + inserted > 32 * 1024 * 1024)
-                throw new RangeError("Table paste exceeds the aggregate edit/document limit.");
+            const length = job.insertion.length - removed + inserted;
+            if (length > documentByteLimit) throw new RangeError("Table paste exceeds the aggregate document limit.");
+            if (length * 3 > documentByteLimit) {
+                const buffer = job.session.editor.workspace.document(job.insertion.documentId).buffer;
+                const edits = job.insertion.selectionSet.ranges.map(({ anchor, head }) => ({
+                    from: Math.min(anchor, head),
+                    to: Math.max(anchor, head),
+                    insert: result.text
+                }));
+                if (!fitsDocument(buffer.apply(edits).buffer.text()))
+                    throw new RangeError("Table paste exceeds the aggregate document limit.");
+            }
             // The insertion owns validation, subscription cleanup and the lease through commit.
             this.job = undefined;
             try {

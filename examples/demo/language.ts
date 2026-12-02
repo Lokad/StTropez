@@ -1,3 +1,4 @@
+import { documentByteLimit, fitsDocument } from "../shared/document-size.ts";
 import type { DocumentLanguage, Observable, Workspace } from "sttropez";
 import { BrowserLspWorkspace } from "sttropez/browser";
 import { ProtocolDecodeError, decodeLspDiagnostics, createLspFoldingClient, lspRangeOffsets } from "sttropez/protocol";
@@ -181,7 +182,7 @@ export class DemoLanguage {
                             !object(response) ||
                             response.uri !== uri ||
                             typeof response.text !== "string" ||
-                            response.text.length > 8_000_000
+                            !fitsDocument(response.text)
                         )
                             throw new Error("Invalid target contents.");
                         file = this.inventory.load(name, response.text);
@@ -195,9 +196,7 @@ export class DemoLanguage {
                     markdownDocumentation: true,
                     diagnostics: false,
                     applyEdit: true,
-                    maxDocumentUnits: 8_000_000,
-                    maxTotalUnits: 16_000_000,
-                    rpc: { maxMessageUnits: 16 * 1024 * 1024 },
+                    maxDocumentUnits: documentByteLimit,
                     resolveTarget
                 });
                 abort.signal.addEventListener("abort", () => owner?.dispose(), { once: true });

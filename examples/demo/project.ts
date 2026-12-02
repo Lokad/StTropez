@@ -1,3 +1,4 @@
+import { documentByteLimit, fitsDocument } from "../shared/document-size.ts";
 import { runSaveBatch, Workspace } from "sttropez";
 import { createNavigationHistory } from "sttropez/browser";
 import type {
@@ -46,7 +47,7 @@ function readProject(stored: StoredDraft, names: readonly string[]): StoredProje
         candidate.version !== 1 ||
         !candidate.files ||
         Object.keys(candidate.files).length !== names.length ||
-        names.some((name) => typeof candidate.files![name] !== "string" || candidate.files![name]!.length > 8_000_000)
+        names.some((name) => typeof candidate.files![name] !== "string" || !fitsDocument(candidate.files![name]!))
     ) {
         throw new Error("The saved project cannot be read. Its stored copy has been left untouched.");
     }
@@ -449,6 +450,8 @@ export class DemoProject {
         reviewed: boolean
     ): Promise<string | StoredDraft | null> {
         const names = Object.keys(files);
+        if (names.some((name) => !fitsDocument(files[name]!)))
+            throw new RangeError(`Each file must fit within ${documentByteLimit} UTF-8 bytes.`);
         const sameSubmission = (saved: StoredProject["files"]) => names.every((name) => files[name] === saved[name]);
         if (!reviewed && expected !== null && this.matchesFiles(files, "saved")) {
             const peer = await this.store.read();

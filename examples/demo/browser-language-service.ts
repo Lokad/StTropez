@@ -1,3 +1,4 @@
+import { fitsDocument } from "../shared/document-size.ts";
 import ts from "typescript-demo";
 import { typeScriptFoldingRanges } from "./typescript-folds.ts";
 import { typeScriptDocumentation } from "./typescript-documentation.ts";
@@ -69,7 +70,7 @@ export class BrowserLanguageService {
         for (const [name, text] of Object.entries(backing)) {
             const uri = `file:///sttropez/${name}`,
                 path = this.allowed.get(uri);
-            if (!path || typeof text !== "string" || text.length > 8_000_000)
+            if (!path || typeof text !== "string" || !fitsDocument(text))
                 throw new Error("Invalid unopened demo file.");
             this.backing.set(uri, { path, document: TextDocument.create(uri, "typescript", 0, text) });
         }
@@ -172,7 +173,7 @@ export class BrowserLanguageService {
                 uri = string(doc.uri),
                 path = this.allowed.get(uri),
                 text = string(doc.text);
-            if (!path || this.files.has(uri) || text.length > 8_000_000)
+            if (!path || this.files.has(uri) || !fitsDocument(text))
                 throw new RpcError(-32602, "Invalid demo document.");
             this.files.set(uri, { path, document: TextDocument.create(uri, "typescript", integer(doc.version), text) });
             this.version++;
@@ -190,7 +191,7 @@ export class BrowserLanguageService {
             });
             this.files.set(file.document.uri, {
                 path: file.path,
-                document: changeDemoDocument(file.document, version, changes, 8_000_000)
+                document: changeDemoDocument(file.document, version, changes)
             });
             this.version++;
         } else if (method === "textDocument/didClose") {

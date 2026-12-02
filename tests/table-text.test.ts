@@ -1,3 +1,4 @@
+import { documentByteLimit } from "../examples/shared/document-size.ts";
 import test from "node:test";
 import { nextSeed } from "./fixtures/workloads.ts";
 import assert from "node:assert/strict";
@@ -22,7 +23,7 @@ test("cooperative conversion makes bounded progress on a huge cell and disposes 
 });
 test("malformed/ragged tables and explicit dimensions fail without a publishable result", () => {
     for (const text of ['"unterminated', '"cell"x', 'a\tb\nc', 'a\tb\nc\td\te', 'x\n'.repeat(tableLimits.rows + 1), '\t'.repeat(tableLimits.columns)]) assert.throws(() => convert(text, 4096), RangeError);
-    assert.throws(() => convert('x'.repeat(tableLimits.textUnits + 1)), /exceeds/);
+    assert.throws(() => convert('é'.repeat(documentByteLimit / 2 + 1)), /exceeds/);
     assert.throws(() => new TableTextFormatter(tsvTokens('a')).advance(0), RangeError);
 });
 

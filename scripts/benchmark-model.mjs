@@ -1,3 +1,4 @@
+import { documentByteLimit } from "../examples/shared/document-size.ts";
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { performance } from "node:perf_hooks";
@@ -12,7 +13,7 @@ function measureCommentPlanning() {
         rows = 128_000,
         text = row.repeat(rows);
     const bytes = Buffer.byteLength(text);
-    assert.equal(bytes, 512_000);
+    assert.equal(bytes, documentByteLimit);
     const buffer = TextBuffer.from(text),
         middle = buffer.offsetAt(rows / 2);
     const config = resolveLanguageConfiguration({ lineComment: "//" }),

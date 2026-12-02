@@ -22,6 +22,7 @@ test("provider mirrors apply each change against the preceding text and preserve
     assert.equal(result.version, 2);
     assert.equal(doc.getText(), "ab\rcd\r\n😀 end");
     assert.equal(changeDemoDocument(doc, 2, changes.slice(0, 4)).getText(), "Ab\rcD\r\n😀 last");
+    assert.throws(() => changeDemoDocument(doc, 2, [{ text: "ééé" }], 4), /exceeds its limit/);
     assert.throws(() => changeDemoDocument(doc, 2, [{ text: "oversize" }, { text: "" }], 4), /exceeds its limit/);
 });
 
