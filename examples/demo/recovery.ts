@@ -1,5 +1,5 @@
-import type { DocumentSnapshot, Observable, ResourceMetadata, TextBuffer } from "../../src/index.ts";
-import type { Workspace } from "../../src/index.ts";
+import type { DocumentSnapshot, Observable, ResourceMetadata, TextBuffer } from "sttropez";
+import type { Workspace } from "sttropez";
 import { HostCell } from "../shared/observable.ts";
 import { createBrowserDraftStore } from "../shared/draft-store.ts";
 import type { DraftStore, StoredDraft } from "../shared/draft-store.ts";

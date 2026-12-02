@@ -1,4 +1,4 @@
-import type { LinePrompt } from "../../src/browser/index.ts";
+import type { LinePrompt } from "sttropez/browser";
 import { isPrimaryShortcut } from "./host-shortcuts.ts";
 import "./line-prompt.css";
 

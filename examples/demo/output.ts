@@ -1,5 +1,5 @@
-import { Workspace } from "../../src/index.ts";
-import { mountTextEditor, type EditorSettings } from "../../src/browser/index.ts";
+import { Workspace } from "sttropez";
+import { mountTextEditor, type EditorSettings } from "sttropez/browser";
 import { linePrompt } from "../shared/line-prompt.ts";
 
 /** Compiler output has its own selection, scroll position and read-only document. */

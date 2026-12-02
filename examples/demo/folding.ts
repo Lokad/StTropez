@@ -1,4 +1,4 @@
-import type { FoldDiscovery } from "../../src/browser/index.ts";
+import type { FoldDiscovery } from "sttropez/browser";
 import type { DemoProject, DemoFile } from "./project.ts";
 import type { DemoLanguage } from "./language.ts";
 

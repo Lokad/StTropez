@@ -36,6 +36,7 @@ jobs:
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: node scripts/editor-shortcuts.mjs
       - run: npm run test:package
+      - run: npm run check:examples
       - run: npm run test:browser
       - run: npm run test:input-browsers
       - run: node scripts/build-demo.mjs

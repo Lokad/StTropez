@@ -1,4 +1,4 @@
-import type { TextComparison, TextEditor } from "../../src/browser/index.ts";
+import type { TextComparison, TextEditor } from "sttropez/browser";
 
 /** Hide the saved pane without replacing either editor or giving the hidden pane control of scrolling. */
 export function reviewLayout(surface: HTMLElement, review: TextComparison) {

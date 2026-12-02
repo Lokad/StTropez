@@ -1,13 +1,8 @@
-import type { DocumentLanguage, Observable, Workspace } from "../../src/index.ts";
-import { BrowserLspWorkspace } from "../../src/browser/index.ts";
-import {
-    ProtocolDecodeError,
-    decodeLspDiagnostics,
-    createLspFoldingClient,
-    lspRangeOffsets
-} from "../../src/protocol/index.ts";
-import type { LspFoldingClient, LspWorkspace } from "../../src/protocol/index.ts";
-import type { LspWorkspaceScope, LspScopeAccess, LspTargetResolver } from "../../src/protocol/index.ts";
+import type { DocumentLanguage, Observable, Workspace } from "sttropez";
+import { BrowserLspWorkspace } from "sttropez/browser";
+import { ProtocolDecodeError, decodeLspDiagnostics, createLspFoldingClient, lspRangeOffsets } from "sttropez/protocol";
+import type { LspFoldingClient, LspWorkspace } from "sttropez/protocol";
+import type { LspWorkspaceScope, LspScopeAccess, LspTargetResolver } from "sttropez/protocol";
 import { HostCell } from "../shared/observable.ts";
 import type { DemoFile } from "./project.ts";
 import type { DemoProvider, DemoProviderFactory } from "./provider-contract.ts";

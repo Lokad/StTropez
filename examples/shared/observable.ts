@@ -1,4 +1,4 @@
-import type { Observable, ObservableListener } from "../../src/index.ts";
+import type { Observable, ObservableListener } from "sttropez";
 
 /** Development host's stand-in for its own cell scheduler, never exported by the package. */
 export class HostCell<T> {

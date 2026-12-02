@@ -1,5 +1,5 @@
 import { completionFeedback } from "../shared/language/completion-feedback.ts";
-import { attachEditorLanguage, isEditorIdle } from "../../src/browser/index.ts";
+import { attachEditorLanguage, isEditorIdle } from "sttropez/browser";
 import type {
     LspWorkspace,
     TextEditor,
@@ -7,7 +7,7 @@ import type {
     CompletionSnippet,
     NavigationController,
     NavigationDestination
-} from "../../src/browser/index.ts";
+} from "sttropez/browser";
 import type { DemoFile, DemoProject } from "./project.ts";
 import type { DemoLanguage } from "./language.ts";
 import { canOpenDemoHelp } from "./diagnostics.ts";

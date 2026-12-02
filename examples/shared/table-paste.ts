@@ -1,5 +1,5 @@
-import type { DocumentId } from "../../src/index.ts";
-import type { CapturedInsertion, TextEditor } from "../../src/browser/index.ts";
+import type { DocumentId } from "sttropez";
+import type { CapturedInsertion, TextEditor } from "sttropez/browser";
 import { HostCell } from "./observable.ts";
 import { TableTextFormatter, tableLimits, tsvTokens } from "./table-text.ts";
 import { htmlTableTokens } from "./table-html.ts";

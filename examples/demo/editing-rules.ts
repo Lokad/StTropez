@@ -1,5 +1,5 @@
-import type { LanguageConfiguration } from "../../src/browser/index.ts";
-import type { TextBuffer } from "../../src/index.ts";
+import type { LanguageConfiguration } from "sttropez/browser";
+import type { TextBuffer } from "sttropez";
 
 /** Conservative host rules. Compiler colors establish unchanged line starts; a bounded local
  * quote scan handles typing since analysis. Regexes, templates and uncertain prefixes stay literal. */

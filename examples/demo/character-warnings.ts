@@ -1,5 +1,5 @@
-import { characterWarningLabel } from "../../src/index.ts";
-import type { TextEditor } from "../../src/browser/index.ts";
+import { characterWarningLabel } from "sttropez";
+import type { TextEditor } from "sttropez/browser";
 
 /** Explicit inspection of a small source neighborhood, using only public editor/host APIs. */
 export function inspectCharacters(editor: TextEditor, host: HTMLElement): void {

@@ -1,4 +1,4 @@
-import type { TextEditor } from "../../src/browser/index.ts";
+import type { TextEditor } from "sttropez/browser";
 
 export function showMenuShortcut(button: HTMLButtonElement, keys: readonly string[]) {
     const hint = keys.join(" or ");

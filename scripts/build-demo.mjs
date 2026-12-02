@@ -20,7 +20,7 @@ const manifest = JSON.parse(await readFile(join(dist, "manifest.json"), "utf8"))
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 for (const asset of manifest.assets)
     assert.equal(hash(await readFile(join(dist, asset.path))), asset.sha256, `Build the library first: ${asset.path}`);
-const entries = new Map([...libraryModules, libraryCss].map((entry) => [entry.source, entry.output]));
+
 assert.equal(site, join(project, "artifacts", "pages"));
 assert.ok(within(project, site));
 await rm(site, { recursive: true, force: true });
@@ -33,21 +33,9 @@ const result = await build({
     minify: true,
     metafile: true,
     legalComments: "linked",
-    plugins: [
-        {
-            name: "compiled-public-library",
-            setup(builder) {
-                builder.onResolve({ filter: /^\./ }, (args) => {
-                    const path = resolve(args.resolveDir, args.path),
-                        local = relative(project, path).replaceAll("\\", "/");
-                    if (!local.startsWith("src/")) return;
-                    const entry = entries.get(local);
-                    assert.ok(entry, `The demo imported a private library source: ${local}`);
-                    return { path: join(dist, entry) };
-                });
-            }
-        }
-    ]
+    alias: Object.fromEntries(
+        [...libraryModules, libraryCss].map((entry) => [entry.specifier, join(dist, entry.output)])
+    )
 });
 const hostPackages = [
     "typescript-demo",

@@ -13,6 +13,7 @@ type LanguageSnapshot = Readonly<{ readOnlyReference: boolean; view: string | nu
 
 /** Host-owned tools follow an explicit mounted view; delayed commands never consult focus later. */
 export class HostLanguageTools {
+    private nextId = 0;
     private readonly workspace: Workspace;
     private readonly providerFactory: LspProviderFactory;
     private readonly sessions = new Map<string, Session>();
@@ -179,7 +180,7 @@ export class HostLanguageTools {
             const to = existing && first === last ? existing.to : last + 1 < document.buffer.lineCount ? document.buffer.offsetAt(last + 1) : document.buffer.length;
             let id = existing?.id;
             if (!id) {
-                do { id = `selection-fold-${this.workspace.allocateIdentity()}`; } while (ids.has(id));
+                do { id = `selection-fold-${++this.nextId}`; } while (ids.has(id));
             }
             const at = ranges.findIndex(r => r.id === id); if (at < 0) ranges.push({ id, from, to, collapsed: true }); else ranges[at] = { id, from, to, collapsed: true };
             count++; const head = document.buffer.offsetAt(document.buffer.lineAt(from)); return { anchor: head, head };

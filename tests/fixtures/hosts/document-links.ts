@@ -64,7 +64,7 @@ export class HostDocumentLinks {
     private readonly stopHistory: () => void;
     constructor(host: NavigationHost, options: LinkHostOptions) {
         this.host = host; this.options = options;
-        this.pageKey = createReviewKey(host.workspace);
+        this.pageKey = createReviewKey();
         this.stopHistory = host.history.subscribe(() => {
             const visit = this.visit;
             if (visit?.returnPoint && !visit.returnPoint.recorded()) { this.releaseVisit(); this.publish(); }

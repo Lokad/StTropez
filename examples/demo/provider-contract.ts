@@ -1,4 +1,4 @@
-import type { RpcTransport } from "../../src/protocol/index.ts";
+import type { RpcTransport } from "sttropez/protocol";
 
 /** Example host bootstrap; never part of the shipped editor package. */
 export type DemoProviderBootstrap = Readonly<{

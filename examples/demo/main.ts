@@ -6,7 +6,7 @@ import {
     mountFindBar,
     diagnosticDecoration,
     editRefusedEvent
-} from "../../src/browser/index.ts";
+} from "sttropez/browser";
 import type {
     EditorCommands,
     TextEditor,
@@ -16,7 +16,7 @@ import type {
     DecorationLayer,
     DecorationProvider,
     NavigationOrigin
-} from "../../src/browser/index.ts";
+} from "sttropez/browser";
 import { DemoProject } from "./project.ts";
 import { linePrompt } from "../shared/line-prompt.ts";
 import type { DemoProviderFactory } from "./provider-contract.ts";
@@ -138,6 +138,7 @@ function presentationSettings() {
 let referencePresentation: DemoPresentation | undefined;
 let syntaxLayer: DecorationProvider | undefined, diagnosticsLayer: DecorationLayer | undefined;
 let paintedDiagnostics: unknown;
+let problemRender = 0;
 let problemPage = 0,
     renderedProblemState: unknown;
 function refreshBrackets(captured: TextEditor | undefined) {
@@ -230,7 +231,7 @@ function renderProblems(): void {
         host.replaceChildren(list);
         return;
     }
-    const key = captured.workspace.allocateIdentity();
+    const key = ++problemRender;
     const current = () =>
         project === captured && captured.language.state.getSnapshot() === state && list.parentElement === host;
     mountProblemPages(

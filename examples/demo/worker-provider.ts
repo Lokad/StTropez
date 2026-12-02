@@ -1,4 +1,4 @@
-import type { RpcTransport } from "../../src/protocol/index.ts";
+import type { RpcTransport } from "sttropez/protocol";
 import type { DemoProvider } from "./provider-contract.ts";
 
 /** Browser-only example host; no compiler or worker policy is added to the editor library. */

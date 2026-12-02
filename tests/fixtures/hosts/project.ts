@@ -27,6 +27,7 @@ export type ProjectSnapshot = Readonly<{ available: boolean; connected: boolean;
     status: "idle" | "pending" | "ready" | "rejected" | "failed" | "cancelled"; message: string; view: string | null; changes: readonly ChangedFile[]; review: ProjectReview | null }>;
 /** Local protocol owner. Server edits use the workspace's existing atomic shared-history transaction. */
 export class HostProjectTools {
+    private nextId = 0;
     private readonly host: LanguageHost;
     private changes: ProjectSnapshot["changes"] = [];
     private readonly sessions = new Map<number, Session>();
@@ -144,7 +145,7 @@ export class HostProjectTools {
     readonly disconnect = (): void => { this.cancel(); this.drop(); this.disconnected = true; this.publish({ status: "idle", message: "Workspace provider disconnected; local editing remains available." }); };
     readonly reconnect = (): void => { this.cancel(); this.drop(); this.disconnected = false; this.host.reconnect?.(); this.publish({ status: "idle", message: "Register again with current working snapshots." }); };
     attach(id: string, editor: TextEditor): () => void {
-        const session = { token: this.host.workspace.allocateIdentity(), id, editor }, events = new AbortController(); this.sessions.set(session.token, session);
+        const session = { token: ++this.nextId, id, editor }, events = new AbortController(); this.sessions.set(session.token, session);
         onSourceFocus(editor, events.signal, () => { this.active = session; this.publish(); });
         editor.onEditIntent(() => { if (this.job?.documents.has(editor.view.documentId)) this.cancel(); }, events.signal);
         let detached = false;
@@ -158,7 +159,7 @@ export class HostProjectTools {
             const title = (id: string) => this.host.workspace.document(id as DocumentId).title;
             const read = (first: number, end: number) => readLspEditNotes(request.edit, title, first, end);
             const readPage = (index: number) => readEditPage(read, index);
-            const review: Review = { key: this.host.workspace.allocateIdentity(), request, canApply, readPage,
+            const review: Review = { key: ++this.nextId, request, canApply, readPage,
                 page: readPage(0), decide: approved => {
                     if (this.review !== review) return;
                     this.review = undefined;

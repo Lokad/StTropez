@@ -1,4 +1,4 @@
-import type { FoldingController, TextEditor } from "../../src/browser/index.ts";
+import type { FoldingController, TextEditor } from "sttropez/browser";
 import { showMenuShortcut } from "./code-menu.ts";
 
 /** A pane offers folding commands when it has a folding controller. */

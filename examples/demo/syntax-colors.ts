@@ -1,6 +1,6 @@
-import { anchoredRange, composePositionMaps } from "../../src/index.ts";
-import type { DocumentSnapshot, PositionMapping, TextBuffer, Affinity } from "../../src/index.ts";
-import type { InlineDecoration, PresentedLine } from "../../src/browser/index.ts";
+import { anchoredRange, composePositionMaps } from "sttropez";
+import type { DocumentSnapshot, PositionMapping, TextBuffer, Affinity } from "sttropez";
+import type { InlineDecoration, PresentedLine } from "sttropez/browser";
 
 // Compiler classifications stay in the worker; this host only presents its ordered triples.
 const classes: Readonly<Record<number, string>> = {

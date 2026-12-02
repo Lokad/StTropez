@@ -19,6 +19,7 @@ const noAnnotations: readonly DomainAnnotation[] = Object.freeze([]);
 
 /** Host service and presentation, independent of the runtime's domain/language policy. */
 export class HostDomainTools {
+    private nextId = 0;
     private readonly sessions = new Map<string, Session>();
     private data = new WeakMap<DocumentView, ViewData>();
     private active: Session | undefined;
@@ -65,7 +66,7 @@ export class HostDomainTools {
         if (this.active === session) this.publish();
     }
     attach(id: string, editor: TextEditor): () => void {
-        const token = `domain-session-${this.workspace.allocateIdentity()}`, revision = editor.document().revision;
+        const token = `domain-session-${++this.nextId}`, revision = editor.document().revision;
         const data = this.data.get(editor.view) ?? { revision, owned: new Map<string, OwnedFold>(), annotations: noAnnotations };
         const layer = editor.decorations.add({ order: 30 });
         this.data.set(editor.view, data); const session = { token, id, editor, layer, data }, listeners = new AbortController(); this.sessions.set(token, session);
@@ -120,7 +121,7 @@ export class HostDomainTools {
         const document = session.editor.document(), win = session.editor.element.ownerDocument.defaultView!;
         const analysis = kind === "analyze" ? { folds: session.editor.view.folding.getSnapshot(), authority: this.authority(session),
             lease: this.workspace.acquire(document.documentId) } : undefined;
-        const input: DomainInput = { id: this.workspace.allocateIdentity(), revision: document.revision, buffer: document.buffer, kind, module: "catalogue" };
+        const input: DomainInput = { id: ++this.nextId, revision: document.revision, buffer: document.buffer, kind, module: "catalogue" };
         const job: Job = { session, input, ...(analysis ? { analysis } : {}), abort: new AbortController(), timeout: 0, invalid: false };
         this.job = job; this.metrics.requested++;
         job.timeout = win.setTimeout(() => { if (this.job === job) { this.release(job); this.publish({ status: "failed", message: "Domain command timed out; source is unchanged." }); } }, 30000);
@@ -167,7 +168,7 @@ export class HostDomainTools {
                 for (const fold of result.folds) {
                     let id = session.data.owned.get(fold.id)?.id;
                     if (!id) {
-                        do { id = `host-domain-${this.workspace.allocateIdentity()}`; } while (ids.has(id));
+                        do { id = `host-domain-${++this.nextId}`; } while (ids.has(id));
                     }
                     next.set(fold.id, { id, from: fold.from, to: fold.to }); ranges.push({ ...fold, id });
                 }

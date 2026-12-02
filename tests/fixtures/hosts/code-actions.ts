@@ -47,7 +47,7 @@ export class HostActionsTools {
     readonly state = this.cell.observable;
 
     constructor(host: LanguageHost, options: ActionHostOptions, reviewOwner?: HostProjectTools) {
-        this.reviewKey = createReviewKey(host.workspace);
+        this.reviewKey = createReviewKey();
         this.host = host; this.options = options; this.reviewOwner = reviewOwner;
         this.stopReviewOwner = reviewOwner?.state.subscribe(() => this.publish());
     }

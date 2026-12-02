@@ -1,4 +1,4 @@
-import type { FoldRange } from "../../src/index.ts";
+import type { FoldRange } from "sttropez";
 
 export type SampleId =
     | "pricing"

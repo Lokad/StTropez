@@ -37,7 +37,7 @@ export class HostRenameTools {
     private readonly cell = new HostCell(initial);
     readonly state = this.cell.observable;
     constructor(host: LanguageHost, provider: LspWorkspace) {
-        this.reviewKey = createReviewKey(host.workspace);
+        this.reviewKey = createReviewKey();
         this.host = host;
         this.provider = provider;
     }

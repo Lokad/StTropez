@@ -1,5 +1,5 @@
-import { LspLineIndex } from "../../src/protocol/index.ts";
-import type { LspCommandPolicy } from "../../src/protocol/index.ts";
+import { LspLineIndex } from "sttropez/protocol";
+import type { LspCommandPolicy } from "sttropez/protocol";
 import type { DemoFile } from "./project.ts";
 import { projectActionMarker, projectCommand, projectReviewNote } from "./action-fixture.ts";
 

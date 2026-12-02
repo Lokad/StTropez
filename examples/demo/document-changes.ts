@@ -1,6 +1,6 @@
 import { TextDocument } from "vscode-languageserver-protocol/browser.js";
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-protocol/browser.js";
-import { RpcError } from "../../src/protocol/index.ts";
+import { RpcError } from "sttropez/protocol";
 
 /** Incremental LSP ranges address the result of all earlier changes in the notification. */
 export function changeDemoDocument(

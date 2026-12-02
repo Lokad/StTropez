@@ -1,10 +1,5 @@
-import type { Workspace } from "../../src/index.ts";
-import type {
-    CodeActionChoice,
-    CodeActionController,
-    EditorLanguageOptions,
-    TextEditor
-} from "../../src/browser/index.ts";
+import type { Workspace } from "sttropez";
+import type { CodeActionChoice, CodeActionController, EditorLanguageOptions, TextEditor } from "sttropez/browser";
 import { demoCommandPolicy } from "./action-commands.ts";
 import { projectReviewNote } from "./action-fixture.ts";
 import type { DemoFile } from "./project.ts";

@@ -1,4 +1,4 @@
-import type { CompletionSnapshot } from "../../../src/browser/index.ts";
+import type { CompletionSnapshot } from "sttropez/browser";
 
 const messages = {
     idle: "Language provider connected.",

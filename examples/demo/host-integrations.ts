@@ -1,5 +1,5 @@
-import { isEditorIdle, type InlineDecoration, type PresentedLine, type TextEditor } from "../../src/browser/index.ts";
-import type { LanguageConfiguration } from "../../src/browser/index.ts";
+import { isEditorIdle, type InlineDecoration, type PresentedLine, type TextEditor } from "sttropez/browser";
+import type { LanguageConfiguration } from "sttropez/browser";
 import type { DemoFile, DemoProject } from "./project.ts";
 import { CleanupScope } from "../shared/cleanup-scope.ts";
 import { HostTablePaste } from "../shared/table-paste.ts";

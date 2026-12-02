@@ -1,5 +1,5 @@
-import { runSaveBatch, Workspace } from "../../src/index.ts";
-import { createNavigationHistory } from "../../src/browser/index.ts";
+import { runSaveBatch, Workspace } from "sttropez";
+import { createNavigationHistory } from "sttropez/browser";
 import type {
     ComparisonBaseline,
     DocumentView,
@@ -7,7 +7,7 @@ import type {
     SaveSubmission,
     SaveTicket,
     TextResourceHandle
-} from "../../src/index.ts";
+} from "sttropez";
 import { createBrowserDraftStore } from "../shared/draft-store.ts";
 import type { DraftStore, StoredDraft } from "../shared/draft-store.ts";
 import { demoSample } from "./samples.ts";

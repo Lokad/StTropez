@@ -1,6 +1,6 @@
-import { anchoredRange } from "../../src/index.ts";
-import type { DocumentId, DocumentSnapshot } from "../../src/index.ts";
-import type { LspDiagnostic } from "../../src/protocol/index.ts";
+import { anchoredRange } from "sttropez";
+import type { DocumentId, DocumentSnapshot } from "sttropez";
+import type { LspDiagnostic } from "sttropez/protocol";
 
 type Location = Readonly<{ documentId: DocumentId; revision: number; from: number; to: number }>;
 export type DemoDiagnostic = LspDiagnostic &

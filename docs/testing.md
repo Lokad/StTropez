@@ -18,9 +18,9 @@ npm run test:browsers -- --project=chromium --project=firefox --project=webkit t
 | --- | --- |
 | `npm run format`, `npm run check:format` | Format or check TypeScript and JavaScript in the examples and contributor scripts |
 | `npm run typecheck`, `npm run check:docs` | Strict projects, compiled handbook examples, links, prose and public index |
-| `npm test` | Models, host policy and integration. Pass the owning test file to `node --test` for a focused run. |
+| `npm test` | Models, host policy and integration. Use `node --test` for a focused run. For tests importing example code, add `--import ./tests/helpers/source-imports.mjs` before `--test` to share the source classes. |
 | `npm run test:browser`, `test:browsers` | Full source suite in Chromium (CI) or all three engines |
-| `npm run check` | Formatting, types, docs, models, integration and the library build |
+| `npm run check` | Formatting, types, docs, models, integration, the library build and all examples against its shipped declarations |
 | `npm run inspect` | Screenshots of the demo and reference host in `artifacts/inspect/` |
 | `npm run build:demo`, `npm run test:demo` | Build and exercise the static deployment |
 | `npm run test:package` | Restore and run one consumer |

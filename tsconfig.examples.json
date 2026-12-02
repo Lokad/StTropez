@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "examples"
+  },
+  "include": ["examples/**/*.ts", "examples/**/*.tsx", "tests/fixtures/assets.d.ts"]
+}

@@ -1,5 +1,5 @@
 import ts from "typescript-demo";
-import type { DiscoveredFold } from "../../src/index.ts";
+import type { DiscoveredFold } from "sttropez";
 import { typeScriptFolds } from "./typescript-folds.ts";
 
 export type SyntaxOptions = Readonly<{ emit?: boolean; folds?: boolean }>;

@@ -53,7 +53,7 @@ export class HostDocumentColors {
     private readonly host: LanguageHost;
     private readonly options: ColorHostOptions;
     constructor(host: LanguageHost, options: ColorHostOptions) {
-        this.reviewKey = createReviewKey(host.workspace);
+        this.reviewKey = createReviewKey();
         this.host = host; this.options = options;
     }
     private publish(patch: Partial<DocumentColorsSnapshot> = {}) {

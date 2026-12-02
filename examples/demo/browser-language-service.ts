@@ -3,7 +3,7 @@ import { typeScriptFoldingRanges } from "./typescript-folds.ts";
 import { typeScriptDocumentation } from "./typescript-documentation.ts";
 import { changeDemoDocument } from "./document-changes.ts";
 import { TextDocument } from "vscode-languageserver-protocol/browser.js";
-import { RpcError } from "../../src/protocol/index.ts";
+import { RpcError } from "sttropez/protocol";
 import { demoTemplateCompletions, demoTemplateUri, resolveDemoTemplate } from "./completion-templates.ts";
 import { demoDiagnosticFixture } from "./diagnostics.ts";
 import { demoProjectActions } from "./action-fixture.ts";

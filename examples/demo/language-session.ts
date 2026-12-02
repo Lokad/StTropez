@@ -1,5 +1,5 @@
-import { JsonRpcConnection, RpcError } from "../../src/protocol/index.ts";
-import type { RpcRequestContext, RpcScheduler, RpcTransport } from "../../src/protocol/index.ts";
+import { JsonRpcConnection, RpcError } from "sttropez/protocol";
+import type { RpcRequestContext, RpcScheduler, RpcTransport } from "sttropez/protocol";
 import type { BrowserLanguageService } from "./browser-language-service.ts";
 
 /** Example-worker owner for the existing public JSON-RPC protocol and compiler service. */

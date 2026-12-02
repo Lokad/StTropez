@@ -1,5 +1,5 @@
-import type { DocumentSnapshot, BufferChangeSpan, DiscoveredFold } from "../../src/index.ts";
-import type { InlineDecoration, PresentedLine } from "../../src/browser/index.ts";
+import type { DocumentSnapshot, BufferChangeSpan, DiscoveredFold } from "sttropez";
+import type { InlineDecoration, PresentedLine } from "sttropez/browser";
 import { DemoSyntaxColors } from "./syntax-colors.ts";
 import { DemoEditingRules } from "./editing-rules.ts";
 import type { SyntaxOptions } from "./syntax.ts";

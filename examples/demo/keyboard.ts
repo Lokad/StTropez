@@ -1,5 +1,5 @@
-import { Workspace } from "../../src/index.ts";
-import { mountTextEditor } from "../../src/browser/index.ts";
+import { Workspace } from "sttropez";
+import { mountTextEditor } from "sttropez/browser";
 import { keyboardSteps, type KeyboardStep, type SampleState } from "./keyboard-steps.ts";
 import "./keyboard.css";
 

@@ -1,5 +1,5 @@
-import { anchoredRange } from "../../src/index.ts";
-import type { AnchoredRange, DocumentId, Workspace } from "../../src/index.ts";
+import { anchoredRange } from "sttropez";
+import type { AnchoredRange, DocumentId, Workspace } from "sttropez";
 import { HostCell } from "./observable.ts";
 
 export type SourceNote = Readonly<{ id: number; text: string; range: AnchoredRange }>;

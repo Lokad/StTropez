@@ -1,14 +1,14 @@
 import { renderPanelButton, type PanelAction } from "../../../examples/shared/panel-actions.ts";
-import type { Workspace } from "../../../src/index.ts";
 
 /** Keep the button for one preview across repaints. A replacement preview gets a fresh button. */
-export function createReviewKey(workspace: Workspace) {
+export function createReviewKey() {
     const keys = new WeakMap<object, number>();
+    let nextKey = 0;
     return (review: object | null | undefined): number | null => {
         if (!review) return null;
         let key = keys.get(review);
         if (key === undefined) {
-            key = workspace.allocateIdentity();
+            key = ++nextKey;
             keys.set(review, key);
         }
         return key;

@@ -1,9 +1,4 @@
-import {
-    captureViewRequest,
-    isEditorIdle,
-    type CapturedViewRequest,
-    type TextEditor
-} from "../../src/browser/index.ts";
+import { captureViewRequest, isEditorIdle, type CapturedViewRequest, type TextEditor } from "sttropez/browser";
 import type { CleanupScope } from "../shared/cleanup-scope.ts";
 
 const shortcuts = {
