@@ -847,7 +847,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         prepareMovement(); preferred = undefined;
         beginNavigation((capture, style) => {
             viewport.flush();
-            if (!validCommand(capture) || navigationStyle() !== style) return;
+            if (!validCommand(capture)) return;
             const layout = navigationLayout(style);
             const direction = key === "ArrowLeft" ? -1 : 1;
             eachRange(capture, range => {
@@ -869,7 +869,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
             viewport.flush();
             const buffer = capture.buffer, selected = capture.selection;
             if (!viewport.coordsAt(selected.head, selected.headAffinity)) { revealCaret(selected); viewport.flush(); }
-            if (!validCommand(capture) || navigationStyle() !== style) return;
+            if (!validCommand(capture)) return;
             const state = viewport.getSnapshot(), layout = navigationLayout(style);
             const prior = preferred?.selections === capture.selectionSet && preferred.revision === capture.revision && preferred.layout === layout ? preferred.columns : undefined;
             const movement = createVerticalMovement(navigation, state, buffer, capture.selectionSet,

@@ -704,7 +704,8 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         }
         naturalLineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.6; lineHeight = naturalLineHeight;
         const font = typographyKey(style);
-        if (font !== measuredFont) {
+        const fontChanged = font !== measuredFont;
+        if (fontChanged) {
             measuredWidth = 0;
             measuredFont = font;
             tabCells = Number(style.tabSize);
@@ -842,10 +843,17 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         firstLine = index.lineAt(firstRow); lastLine = index.lineAt(lastRow - 1) + 1;
         const next: Row[] = [], blanks: number[] = [];
         const visibleFrom = Math.floor((top - padding) / lineHeight), visibleTo = Math.ceil((top + height - padding) / lineHeight);
+        const prior = geometryState.get();
+        const reuseRows = previous?.buffer === document.buffer && prior.scrollLeft === left && prior.width === width
+            && prior.columnWidth === columnWidth;
+        let priorRow = 0;
         let lineFrom = 0, lineTo = 0;
         for (let visible = firstRow; visible < lastRow; visible++) {
             if (gapAt(index, visible)) { blanks.push(visible); continue; }
-            const line = index.lineAt(visible); next.push(row(document.buffer, line));
+            const line = index.lineAt(visible);
+            while (reuseRows && priorRow < visibleItems.length && visibleItems[priorRow]!.line < line) priorRow++;
+            const retained = reuseRows ? visibleItems[priorRow] : undefined;
+            next.push(retained?.line === line ? retained : row(document.buffer, line));
             if (height > 0 && visible >= visibleFrom && visible < visibleTo) {
                 if (!lineTo) lineFrom = line;
                 lineTo = line + 1;
@@ -875,6 +883,9 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
                 currentLineBackground.setAttribute("aria-hidden", "true"); surface.append(currentLineBackground); }
             currentLineBackground.style.top = `${highlightedTop}px`; currentLineBackground.style.height = `${lineHeight}px`;
         }
+        const changedWidths: HTMLElement[] = [];
+        const measureAll = fontChanged || previous?.revision !== document.revision || prior.width !== width
+            || prior.columnWidth !== columnWidth || prior.lineHeight !== lineHeight || prior.height !== height;
         textUnits = 0;
         for (const item of next) {
             const element = rowCache.forLine(item.line);
@@ -884,7 +895,11 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             element.style.transform = `translate(var(--st-fragment-left), ${rowViewportTop(index.rowAt(item.line))}px)`;
             element.style.height = `${lineHeight}px`;
             element.style.lineHeight = comparisonRows ? `${lineHeight}px` : "";
-            if (paintRow(element, item, document, selectionSet, highlightedLine, index)) geometries.delete(item.line);
+            const becameComplete = item.complete && element.dataset.complete !== "true";
+            if (paintRow(element, item, document, selectionSet, highlightedLine, index) || becameComplete) {
+                geometries.delete(item.line);
+                changedWidths.push(element);
+            }
             textUnits += item.text.length;
             rowCache.painted(element, item);
         }
@@ -920,6 +935,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             let button = foldButtons.get(region.id);
             if (!button) {
                 button = editorElement(owner, "button", "fold-button"); button.type = "button";
+                button.tabIndex = -1;
                 button.dataset.fold = region.id;
                 foldButtons.set(region.id, button); foldLayer.append(button);
             }
@@ -928,11 +944,15 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             const first = region.lineFrom + 2;
             const body = region.group === "imports" ? "imports" : first === region.lineTo ? `line ${first}` : `lines ${first}–${region.lineTo}`;
             const label = `${action} ${body}`;
-            button.setAttribute("aria-label", label); button.title = label; button.setAttribute("aria-expanded", String(!region.collapsed));
+            if (button.title !== label) {
+                button.title = label;
+                button.setAttribute("aria-label", label);
+                button.setAttribute("aria-expanded", String(!region.collapsed));
+            }
             // Replacing even identical text during a pointer press cancels WebKit's native click.
             const arrow = region.collapsed ? "▸" : "▾"; if (button.textContent !== arrow) button.textContent = arrow;
-            button.disabled = inputOwner?.composing ?? false;
-            button.tabIndex = -1;
+            const disabled = inputOwner?.composing ?? false;
+            if (button.disabled !== disabled) button.disabled = disabled;
             button.style.top = `${rowTop}px`; button.style.height = `${lineHeight}px`;
         }
         for (const [line, number] of lineNumbers) if (!settings.gutter || !rows.has(line)) { number.remove(); lineNumbers.delete(line); }
@@ -943,7 +963,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         }
         orderedButtons.forEach((button, index) => { if (foldLayer.children.item(index) !== button) foldLayer.insertBefore(button, foldLayer.children.item(index)); });
         gutter.hidden = !settings.gutter;
-        measureRowWidths(rows.values(), zoom);
+        measureRowWidths(measureAll ? rows.values() : changedWidths, zoom);
         const requestedRow = requested?.revision === document.revision ? rows.get(document.buffer.lineAt(requested.offset)) : undefined;
         const rangeLeft = requested && horizontalEnd !== undefined ? measuredRangeLeft(requested.offset, horizontalEnd) : undefined;
         if (requestedRow?.dataset.complete === "false") {
@@ -1177,6 +1197,11 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             if (minimap && clientX >= rectangle.right) return undefined;
             const at = visualRowAtY((clientY - rectangle.top) / rectangle.zoom), gap = gapAt(renderedIndex, at);
             if (gap) return Object.freeze({ offset: gap.offset, affinity: "after", left: rectangle.left + (padding - left) * rectangle.zoom, top: rectangle.top + (rowViewportTop(at)) * rectangle.zoom, height: lineHeight * rectangle.zoom, revision: renderedRevision!, padding: true });
+            const projected = rows.get(renderedIndex.lineAt(at));
+            if (projected) {
+                const bounds = projected.getBoundingClientRect();
+                if (clientY > bounds.top && clientY < bounds.bottom) return geometry(projected).nearest(clientX);
+            }
             let element: HTMLDivElement | undefined, distance = Infinity;
             for (const candidate of rows.values()) {
                 const rectangle = candidate.getBoundingClientRect(), next = Math.max(rectangle.top - clientY, clientY - rectangle.bottom, 0);
