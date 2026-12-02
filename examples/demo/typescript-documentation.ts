@@ -1,4 +1,4 @@
-import type ts from "typescript-demo";
+import type ts from "typescript-api";
 
 type Span = { from: number; to: number };
 

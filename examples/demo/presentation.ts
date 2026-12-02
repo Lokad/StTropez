@@ -21,6 +21,7 @@ export class DemoPresentation {
     private readonly colors = new DemoSyntaxColors();
     readonly editing = new DemoEditingRules();
     private disposed = false;
+    compilerVersion = "";
     javascript = "";
     status: "starting" | "pending" | "ready" | "failed" = "starting";
     private readonly changed: () => void;
@@ -52,6 +53,7 @@ export class DemoPresentation {
                 return;
             }
             this.colors.accept(this.capture!, message.spans);
+            this.compilerVersion = message.compilerVersion;
             this.javascript = message.javascript;
             this.editing.accept(this.capture!.buffer, message.spans);
             this.foldRanges = Object.freeze(message.folds.map((range) => Object.freeze({ ...range })));

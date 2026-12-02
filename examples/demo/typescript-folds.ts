@@ -1,4 +1,4 @@
-import ts from "typescript-demo";
+import ts from "typescript-api";
 
 function startsImportGroup(statements: readonly ts.Statement[], first: number, end: number): boolean {
     const third = statements[first + 2];

@@ -9,7 +9,7 @@ import { WebSocketServer } from "ws";
 import type { WebSocket } from "ws";
 
 const executable = fileURLToPath(new URL("lib/cli.mjs", import.meta.resolve("typescript-language-server/package.json")));
-const compiler = fileURLToPath(import.meta.resolve("typescript-demo/lib/tsserver.js"));
+const compiler = fileURLToPath(import.meta.resolve("typescript-api/lib/tsserver.js"));
 
 function bridge(socket: WebSocket, directory: string): Promise<void> {
     const child = spawn(process.execPath, [executable, "--stdio"], {

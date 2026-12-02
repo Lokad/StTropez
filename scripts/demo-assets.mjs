@@ -24,7 +24,7 @@ export function demoFontSource(name) {
 
 /** Same pinned standard-library catalogue for development and the static worker. */
 export async function demoLibraries() {
-    const root = "node_modules/typescript-demo/lib";
+    const root = "node_modules/typescript-api/lib";
     /** @type {Record<string, string>} */
     const libraries = {};
     for (const name of (await readdir(root)).filter((name) => /^lib[\w.-]*\.d\.ts$/.test(name)).sort()) {

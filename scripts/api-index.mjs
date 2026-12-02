@@ -1,11 +1,11 @@
 import { posix, relative, resolve, sep } from "node:path";
-import ts from "typescript-demo";
+import ts from "typescript-api";
 import { libraryModules } from "./library-entries.mjs";
 import { publicDeclarationIssues } from "./public-declarations.mjs";
 
 export const apiIndexPath = "docs/api.md";
 
-/** @param {import("typescript-demo").Symbol} symbol @param {import("typescript-demo").TypeChecker} checker */
+/** @param {import("typescript-api").Symbol} symbol @param {import("typescript-api").TypeChecker} checker */
 function exportKind(symbol, checker) {
     if (symbol.flags & ts.SymbolFlags.Class) return "class";
     if (symbol.flags & ts.SymbolFlags.Interface) return "interface";

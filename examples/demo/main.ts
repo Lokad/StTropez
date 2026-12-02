@@ -407,7 +407,7 @@ function paintMetadata(): void {
           : presentation.status === "failed"
             ? "Analysis unavailable"
             : presentation.status === "ready"
-              ? `TypeScript 5.9.3 · ${panel === "javascript" && !element("workspace").classList.contains("collapsed") ? "syntax & emit" : "syntax"}`
+              ? `TypeScript ${presentation.compilerVersion} · ${panel === "javascript" && !element("workspace").classList.contains("collapsed") ? "syntax & emit" : "syntax"}`
               : "TypeScript · analyzing…";
     element("analysis-retry").hidden = presentation.status !== "failed" && referencePresentation?.status !== "failed";
     button("save").disabled = !project.canSave();

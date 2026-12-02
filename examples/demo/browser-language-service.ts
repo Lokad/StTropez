@@ -1,5 +1,5 @@
 import { fitsDocument } from "../shared/document-size.ts";
-import ts from "typescript-demo";
+import ts from "typescript-api";
 import { typeScriptFoldingRanges } from "./typescript-folds.ts";
 import { typeScriptDocumentation } from "./typescript-documentation.ts";
 import { changeDemoDocument } from "./document-changes.ts";

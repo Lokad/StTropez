@@ -1,3 +1,4 @@
+import ts from "typescript-api";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -94,7 +95,7 @@ export async function runDemoSyntaxDemand(page: Page, url: string): Promise<Synt
     await page.locator("#panel-collapse").click();
     await source.press("Control+Home"); await page.keyboard.insertText("// hidden output\n");
     await completed(hiddenStart);
-    await expect(status).toHaveText("TypeScript 5.9.3 · syntax", { timeout: 30000 });
+    await expect(status).toHaveText(`TypeScript ${ts.version} · syntax`, { timeout: 30000 });
     await expect(page.locator("#editor .demo-token-comment").first()).toHaveText("// hidden output");
     const hidden = (await traffic()).slice(hiddenStart);
     expect(hidden.some(m => m.kind === "finish")).toBe(true);
@@ -114,7 +115,7 @@ export async function runDemoSyntaxDemand(page: Page, url: string): Promise<Synt
     await page.locator('[data-panel="problems"]').click();
     await source.press("Control+Home"); await page.keyboard.insertText("// problems visible\n");
     await completed(problemsStart);
-    await expect(status).toHaveText("TypeScript 5.9.3 · syntax", { timeout: 30000 });
+    await expect(status).toHaveText(`TypeScript ${ts.version} · syntax`, { timeout: 30000 });
     const problems = (await traffic()).slice(problemsStart);
     expect(problems.some(m => m.kind === "finish")).toBe(true);
     expect(problems.filter(m => m.kind === "finish").every(m => m.emit === false)).toBe(true);

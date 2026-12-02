@@ -1,11 +1,11 @@
-import ts from "typescript-demo";
+import ts from "typescript-api";
 
-/** @param {import("typescript-demo").Node} node */
+/** @param {import("typescript-api").Node} node */
 function visible(node) {
-    const name = /** @type {import("typescript-demo").NamedDeclaration} */ (node).name;
+    const name = /** @type {import("typescript-api").NamedDeclaration} */ (node).name;
     return (
         !(
-            ts.getCombinedModifierFlags(/** @type {import("typescript-demo").Declaration} */ (node)) &
+            ts.getCombinedModifierFlags(/** @type {import("typescript-api").Declaration} */ (node)) &
             (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)
         ) &&
         !(name && ts.isPrivateIdentifier(name)) &&
@@ -14,15 +14,15 @@ function visible(node) {
 }
 
 /** Verify the signatures hosts see through a package entry, without inspecting implementation bodies.
- * @param {import("typescript-demo").Program} program
- * @param {Iterable<import("typescript-demo").Symbol>} exports */
+ * @param {import("typescript-api").Program} program
+ * @param {Iterable<import("typescript-api").Symbol>} exports */
 export function publicDeclarationIssues(program, exports) {
     const checker = program.getTypeChecker();
-    /** @type {{node: import("typescript-demo").Node, owner: string, message: string}[]} */
+    /** @type {{node: import("typescript-api").Node, owner: string, message: string}[]} */
     const issues = [];
-    /** @type {Set<import("typescript-demo").Node>} */
+    /** @type {Set<import("typescript-api").Node>} */
     const checked = new Set();
-    /** @type {Set<import("typescript-demo").Node>} */
+    /** @type {Set<import("typescript-api").Node>} */
     const documented = new Set();
     const handles = new Set([
         "SaveTicket",
@@ -39,7 +39,7 @@ export function publicDeclarationIssues(program, exports) {
     ]);
     for (const symbol of exports) {
         const owner = symbol.name;
-        /** @param {import("typescript-demo").Node} node */
+        /** @param {import("typescript-api").Node} node */
         function signature(node) {
             if (checked.has(node) || !visible(node) || ts.isBlock(node)) return;
             checked.add(node);

@@ -1,9 +1,14 @@
-import ts from "typescript-demo";
+import ts from "typescript-api";
 import type { DiscoveredFold } from "sttropez";
 import { typeScriptFolds } from "./typescript-folds.ts";
 
 export type SyntaxOptions = Readonly<{ emit?: boolean; folds?: boolean }>;
-export type SyntaxAnalysis = Readonly<{ spans: Uint32Array; javascript: string; folds: readonly DiscoveredFold[] }>;
+export type SyntaxAnalysis = Readonly<{
+    compilerVersion: string;
+    spans: Uint32Array;
+    javascript: string;
+    folds: readonly DiscoveredFold[];
+}>;
 
 class SyntaxSnapshot implements ts.IScriptSnapshot {
     private readonly changes = new WeakMap<ts.IScriptSnapshot, ts.TextChangeRange>();
@@ -82,6 +87,7 @@ export class TypeScriptSyntax {
         const document = analysis.folds ? service.getProgram()!.getSourceFile(file)! : undefined;
         const folds = document ? typeScriptFolds(text, service.getOutliningSpans(file), document) : [];
         return {
+            compilerVersion: ts.version,
             spans,
             javascript:
                 analysis.emit === false

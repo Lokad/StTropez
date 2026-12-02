@@ -38,12 +38,12 @@ const result = await build({
     )
 });
 const hostPackages = [
-    "typescript-demo",
+    "typescript-api",
     "vscode-languageserver-protocol",
     "vscode-jsonrpc",
     "vscode-languageserver-types"
 ];
-const compilerMetadata = JSON.parse(await readFile("node_modules/typescript-demo/package.json", "utf8"));
+const compilerMetadata = JSON.parse(await readFile("node_modules/typescript-api/package.json", "utf8"));
 const disabled = new Set(
     Object.entries(compilerMetadata.browser)
         .filter(([, value]) => value === false)
@@ -71,8 +71,8 @@ await copyFile(join(dist, "UNICODE-LICENSE.txt"), join(site, "UNICODE-LICENSE.tx
 await copyFile(join(dist, "LICENSE.txt"), join(site, "LICENSE.txt"));
 await writeFile(join(site, "typescript-libs.json"), await demoLibraries());
 for (const [name, file] of /** @type {const} */ ([
-    ["typescript-demo", "LICENSE.txt"],
-    ["typescript-demo", "ThirdPartyNoticeText.txt"],
+    ["typescript-api", "LICENSE.txt"],
+    ["typescript-api", "ThirdPartyNoticeText.txt"],
     ["vscode-languageserver-protocol", "License.txt"],
     ["vscode-jsonrpc", "License.txt"],
     ["vscode-languageserver-types", "License.txt"]
@@ -92,8 +92,8 @@ const files = [
     "UNICODE-LICENSE.txt",
     "typescript-libs.json",
     ".nojekyll",
-    "typescript-demo-LICENSE.txt",
-    "typescript-demo-ThirdPartyNoticeText.txt",
+    "typescript-api-LICENSE.txt",
+    "typescript-api-ThirdPartyNoticeText.txt",
     "vscode-languageserver-protocol-License.txt",
     "vscode-jsonrpc-License.txt",
     "vscode-languageserver-types-License.txt"

@@ -122,8 +122,8 @@ test("the real TypeScript catalogue returns every field and bounds lazy keys by 
 });
 
 test("browser TypeScript provider preserves raw UTF-16/CRLF changes and confines versioned open files", async () => {
-    const libraries = Object.fromEntries(await Promise.all((await readdir("node_modules/typescript-demo/lib"))
-        .filter(name => /^lib[\w.-]*\.d\.ts$/.test(name)).map(async name => [name, await readFile(`node_modules/typescript-demo/lib/${name}`, "utf8")])));
+    const libraries = Object.fromEntries(await Promise.all((await readdir("node_modules/typescript-api/lib"))
+        .filter(name => /^lib[\w.-]*\.d\.ts$/.test(name)).map(async name => [name, await readFile(`node_modules/typescript-api/lib/${name}`, "utf8")])));
     const provider = new BrowserLanguageService(libraries, ["main.ts", "pricing.ts"]);
     const sample = demoSample("errors"), uri = "file:///sttropez/main.ts", text = "// café 👩‍💻\r\n" + sample.files["main.ts"]!;
     try {

@@ -1,7 +1,7 @@
-import ts from "typescript-demo";
+import ts from "typescript-api";
 
 // The pinned parser supplies syntax diagnostics that its public SourceFile type omits.
-/** @typedef {import("typescript-demo").SourceFile & {parseDiagnostics: readonly import("typescript-demo").DiagnosticWithLocation[]}} ParsedSourceFile */
+/** @typedef {import("typescript-api").SourceFile & {parseDiagnostics: readonly import("typescript-api").DiagnosticWithLocation[]}} ParsedSourceFile */
 
 /**
  * Development-only parsing shared by declaration finalization and host staging.
@@ -19,7 +19,7 @@ export function moduleSpecifiers(path, text) {
             { offset: first.start ?? 0 }
         );
     }
-    /** @param {import("typescript-demo").Node} node */
+    /** @param {import("typescript-api").Node} node */
     function visit(node) {
         const literal =
             ts.isImportDeclaration(node) || ts.isExportDeclaration(node)
