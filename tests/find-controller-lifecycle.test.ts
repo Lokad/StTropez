@@ -18,7 +18,7 @@ test("controller and workspace notifications reject writes and defer cancellatio
     const observe = t.mock.method(workspace, "createNotificationScope", () => scope);
     const find = findController(workspace, editor);
     observe.mock.restore();
-    const comparison = compareText(workspace, documentId, { buffer: TextBuffer.from("cat"), version: "one" });
+    const comparison = compareText(workspace, documentId, { text: TextBuffer.from("cat"), version: "one" });
     const other = new Workspace(), independent = other.createTextResource({ title: "Other", key: { scope: "find", resource: "other", variant: "working" }, text: "a" }).documentId;
     const write = () => workspace.edit({ documentId, expectedRevision: workspace.document(documentId).revision, origin: "human", edits: [{ from: 0, to: 0, insert: "x" }] });
     const rejected: string[] = [], attempt = (name: string, command: () => unknown) => { try { command(); } catch (error) { if (error instanceof Error && /Reentrant mutation/.test(error.message)) rejected.push(name); else errors.push(error); } };

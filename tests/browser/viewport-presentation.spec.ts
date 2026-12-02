@@ -78,7 +78,7 @@ test.describe("scrolling beyond the last line", () => {
             const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "aligned-trailing", variant: "text" }, text: "a\nb\nc" });
             const host = document.createElement("section");
             host.style.cssText = "height:500px;width:800px"; document.body.append(host);
-            const comparison = mountTextComparison(host, workspace, { working: resource.documentId, baseline: { buffer: TextBuffer.from("extra\na\nb\nc"), version: "one" } }, { rowsAligned: true });
+            const comparison = mountTextComparison(host, workspace, { working: resource.documentId, baseline: { text: TextBuffer.from("extra\na\nb\nc"), version: "one" } }, { rowsAligned: true });
             window.presentationFixture = { workspace, resource: resource.documentId, host, comparison, editor: comparison.panes.working };
         });
         await page.waitForFunction(() => { const c = window.presentationFixture.comparison!;
@@ -364,7 +364,7 @@ test("current-line presentation follows the primary caret through input, folding
         const { TextBuffer } = await import(path + "core.js") as typeof import("../../src/index.ts");
         const { mountTextComparison } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         f.editor.dispose(); f.host.style.height = "500px";
-        f.comparison = mountTextComparison(f.host, f.workspace, { working: f.editor.view.documentId, baseline: { buffer: TextBuffer.from("extra\nHEAD\nbody\nmore\nend\n"), version: "one" } }, { rowsAligned: true });
+        f.comparison = mountTextComparison(f.host, f.workspace, { working: f.editor.view.documentId, baseline: { text: TextBuffer.from("extra\nHEAD\nbody\nmore\nend\n"), version: "one" } }, { rowsAligned: true });
     });
     await page.waitForFunction(() => { const c = window.presentationFixture.comparison!;
         return c.controller.getSnapshot().status === "ready" && c.metrics().rowsAligned && !c.panes.working.viewport.activity().pending && !c.panes.baseline.viewport.activity().pending; });

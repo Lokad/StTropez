@@ -7,7 +7,7 @@ import { mapComparisonHunks } from "../src/core/comparison-presentation.ts";
 import type { ComparisonController } from "../src/index.ts";
 function fixture(suffix = "") {
     const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "working", variant: "source" }, text: "first\nworking\nlast\n" + suffix, serverVersion: "saved-1" });
-    const reference = Object.freeze({ buffer: TextBuffer.from("first\nbaseline\nlast\n" + suffix), version: "reference-1" });
+    const reference = Object.freeze({ text: TextBuffer.from("first\nbaseline\nlast\n" + suffix), version: "reference-1" });
     const comparison = compareText(workspace, resource.documentId, reference);
     const edit = (insert: string) => workspace.edit({ documentId: resource.documentId, expectedRevision: workspace.document(resource.documentId).revision,
         origin: "human", edits: [{ from: workspace.document(resource.documentId).buffer.length, to: workspace.document(resource.documentId).buffer.length, insert }] });
@@ -25,7 +25,7 @@ test("a comparison of two documents follows reference edits and rejects an older
     assert.throws(() => comparison.replaceBaseline("saved"), /followed reference/);
     workspace.edit({ documentId: reference, expectedRevision: 0, origin: "host", edits: [{ from: 2, to: 3, insert: "b" }] });
     const next = ready(comparison);
-    assert.equal(next.baseline?.buffer, workspace.document(reference).buffer);
+    assert.equal(next.baseline?.text, workspace.document(reference).buffer);
     assert.equal(next.baseline.epoch, 1);
     assert.equal(next.hunks.length, 0);
     assert.equal(hunk.revert(), false);
@@ -37,7 +37,7 @@ test("a comparison of two documents follows reference edits and rejects an older
 test("invalid comparison budgets preserve live work and the shared minimum can finish it", () => {
     const workspace = new Workspace(), prefix = "same\r\n".repeat(1000), reference = TextBuffer.from(prefix + "baseline\n");
     const resource = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "budget", variant: "working" }, text: prefix + "working\n" });
-    const comparison = compareText(workspace, resource.documentId, { buffer: reference, version: "one" });
+    const comparison = compareText(workspace, resource.documentId, { text: reference, version: "one" });
     let notifications = 0; const unsubscribe = comparison.subscribe(() => notifications++);
     const rejectInvalid = () => {
         const before = comparison.getSnapshot(), count = notifications;
@@ -63,13 +63,13 @@ test("comparison hunk reversion is revision-guarded, undoable and shared across 
     const state = ready(comparison); assert.equal(state.hunks.length, 1); const hunk = comparison.hunkAt(0)!;
     comparison.view.setSelection({ expectedRevision: 0, selection: { anchor: 2, head: 4 } });
     assert.equal(hunk.revert(), true);
-    assert.equal(workspace.document(resource.documentId).buffer.equals(reference.buffer), true);
+    assert.equal(workspace.document(resource.documentId).buffer.equals(reference.text), true);
     assert.equal(sibling.getSnapshot().revision, 1);
     assert.equal(hunk.revert(), false);
     assert.equal(workspace.undo({ documentId: resource.documentId, expectedRevision: 1 }).status, "done");
     assert.deepEqual(comparison.view.getSnapshot().selection, { anchor: 2, head: 4, anchorAffinity: "after", headAffinity: "before" });
     ready(comparison); const stale = comparison.hunkAt(0)!; edit("later"); assert.equal(stale.revert(), false);
-    assert.equal(reference.buffer.slice(0, reference.buffer.length), "first\nbaseline\nlast\n");
+    assert.equal(reference.text.slice(0, reference.text.length), "first\nbaseline\nlast\n");
     sibling.dispose(); comparison.dispose(); assert.equal(workspace.metrics().leases, 0);
 });
 
@@ -92,7 +92,7 @@ test("running comparisons map retained review hunks through consecutive edits wi
         const progress = f.comparison.advance(256); assert.equal(progress.status, "running"); assert.equal(progress.hunks, prior);
         assert.equal(JSON.stringify(original), originalJson);
         const final = ready(f.comparison); assert.notEqual(final.hunks, prior);
-        f.comparison.replaceBaseline({ buffer: TextBuffer.from("replacement\n"), version: "other" });
+        f.comparison.replaceBaseline({ text: "replacement\n", version: "other" });
         assert.deepEqual(f.comparison.getSnapshot().hunks, [], "old-baseline differences must never decorate a replacement reference");
     } finally { f.comparison.dispose(); assert.equal(f.workspace.metrics().subscriptions, 0); }
 });
@@ -134,7 +134,7 @@ test("unrelated edits leave the comparison snapshot intact and permissions gover
     class ObservedWorkspace extends Workspace { reads = 0; override document(...args: Parameters<Workspace["document"]>) { this.reads++; return super.document(...args); } }
     const workspace = new ObservedWorkspace(), source = workspace.createTextResource({ title: "Own", key: { scope: "review", resource: "own", variant: "source" }, text: "working" });
     const other = workspace.createTextResource({ title: "Other", key: { scope: "review", resource: "other", variant: "source" }, text: "other" }).documentId;
-    const controller = compareText(workspace, source.documentId, { buffer: TextBuffer.from("base"), version: "one" });
+    const controller = compareText(workspace, source.documentId, { text: "base", version: "one" });
     try {
         const captured = ready(controller), hunk = controller.hunkAt(0)!; workspace.reads = 0;
         workspace.edit({ documentId: other, expectedRevision: 0, origin: "host", edits: [{ from: 0, to: 0, insert: "x" }] });
@@ -147,13 +147,13 @@ test("installing a new baseline preserves later typing, saved identity, history 
     const { workspace, resource, comparison, edit } = fixture(); edit("before capture\n");
     const captured = workspace.document(resource.documentId).buffer, history = workspace.observeHistory(resource.documentId).getSnapshot();
     edit("after capture\n"); const working = workspace.document(resource.documentId), view = comparison.view;
-    assert.equal(comparison.replaceBaseline({ buffer: captured, version: "reviewed-2" }), true);
-    assert.equal(comparison.getSnapshot().baseline!.buffer, captured); assert.equal(comparison.getSnapshot().baseline!.version, "reviewed-2");
+    assert.equal(comparison.replaceBaseline({ text: captured, version: "reviewed-2" }), true);
+    assert.equal(comparison.getSnapshot().baseline!.text, captured); assert.equal(comparison.getSnapshot().baseline!.version, "reviewed-2");
     assert.equal(workspace.document(resource.documentId), working); assert.equal(comparison.view, view);
     assert.equal(resource.metadata.getSnapshot().serverVersion, "saved-1"); assert.equal(resource.metadata.getSnapshot().dirty, true);
     assert.equal(workspace.observeHistory(resource.documentId).getSnapshot().undoDepth, history.undoDepth + 1);
     edit("during refresh\n"); const later = workspace.document(resource.documentId);
-    assert.equal(comparison.replaceBaseline({ buffer: TextBuffer.from("new reference\r\n"), version: "reference-3" }), true);
+    assert.equal(comparison.replaceBaseline({ text: TextBuffer.from("new reference\r\n"), version: "reference-3" }), true);
     assert.equal(workspace.document(resource.documentId), later); assert.equal(ready(comparison).hunks.length > 0, true);
     comparison.dispose(); assert.equal(workspace.metrics().leases, 0);
 });
@@ -187,7 +187,7 @@ test("saving a captured revision changes the saved version independently of refe
     const buffer = workspace.document(resource.documentId).buffer, save = requireCapture(workspace.captureSave(resource.documentId)); edit("later\n");
     save.settle({ kind: "saved", serverVersion: "saved-2" });
     assert.equal(comparison.getSnapshot().baseline!.version, "reference-1");
-    assert.equal(comparison.replaceBaseline({ buffer, version: "reference-2" }), true);
+    assert.equal(comparison.replaceBaseline({ text: buffer, version: "reference-2" }), true);
     assert.equal(resource.metadata.getSnapshot().serverVersion, "saved-2"); assert.equal(resource.metadata.getSnapshot().dirty, true);
     const revision = workspace.document(resource.documentId).revision;
     assert.equal(workspace.undo({ documentId: resource.documentId, expectedRevision: revision }).status, "done");
@@ -213,7 +213,7 @@ test("a saved comparison follows each acknowledgement when only the canonical te
     for (const [index, ticket] of tickets.entries()) {
         const canonical = "canonical " + index;
         await ticket.settle({ kind: "saved", serverVersion: "saved-1", canonical, applyCanonical: false });
-        assert.equal(comparison.getSnapshot().baseline!.buffer.text(), canonical);
+        assert.equal(comparison.getSnapshot().baseline!.text.text(), canonical);
     }
     comparison.dispose();
 });

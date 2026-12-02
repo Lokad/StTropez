@@ -1,4 +1,4 @@
-import { TextBuffer, Workspace, type SaveReview } from "sttropez";
+import { Workspace, type SaveReview } from "sttropez";
 import type { ComparisonViewState, TextComparison } from "sttropez/browser";
 import {
     BrowserLspWorkspace,
@@ -34,7 +34,7 @@ const saved = document.querySelector<HTMLOutputElement>("#saved")!;
 const saveReviewed = document.querySelector<HTMLButtonElement>("#save-reviewed")!;
 const adopt = document.querySelector<HTMLButtonElement>("#adopt")!;
 const compareVersions = document.querySelector<HTMLInputElement>("#compare-versions")!;
-let competing: (SavedCopy & { buffer: TextBuffer }) | undefined;
+let competing: SavedCopy | undefined;
 let pending = 0;
 const loseReply = document.querySelector<HTMLInputElement>("#lose-reply")!;
 let closed = false;
@@ -178,7 +178,7 @@ function switchView(review: boolean) {
 const stopDirty = workspace.onDocumentChange(file.documentId, showSaveState);
 function presentPeer(copy: SavedCopy) {
     if (competing?.version !== copy.version) {
-        competing = { ...copy, buffer: TextBuffer.from(copy.text) };
+        competing = copy;
         current.comparison?.controller.replaceBaseline(competing);
     }
     current.showReviewSave();
@@ -258,7 +258,7 @@ function reviewed() {
         !competing ||
         state?.status !== "ready" ||
         !state.working ||
-        state.baseline?.buffer !== competing.buffer ||
+        state.baseline?.version !== competing.version ||
         !readyForHostAction()
     )
         return;
@@ -286,7 +286,7 @@ adopt.addEventListener("click", () => {
     const review = reviewed();
     if (!review) return;
     const result = workspace.adoptSaved(file.documentId, {
-        text: review.copy.buffer,
+        text: review.copy.text,
         serverVersion: review.copy.version,
         expectedRevision: review.revision,
         history: "record"

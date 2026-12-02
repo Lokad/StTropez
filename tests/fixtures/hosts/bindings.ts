@@ -121,12 +121,12 @@ export class ViewBindings {
     readonly useWorkingBaseline = (): void => {
         if (!this.review) return;
         const working = this.controller.workspace.document(this.review.controller.view.documentId);
-        this.controller.retainComparisonReference({ buffer: working.buffer, version: "working-" + ++this.referenceSerial });
+        this.controller.retainComparisonReference({ text: working.buffer, version: "working-" + ++this.referenceSerial });
     };
     readonly useSavedBaseline = (): void => {
         if (this.review) this.controller.retainComparisonReference(this.controller.savedComparisonReference());
     };
-    referenceRange(from: number, to: number): string | undefined { return this.review?.controller.getSnapshot().baseline?.buffer.slice(from, to); }
+    referenceRange(from: number, to: number): string | undefined { return this.review?.controller.getSnapshot().baseline?.text.slice(from, to); }
     onSourceRender(id: "primary" | "secondary" | "comparison", listener: () => void): () => void {
         const editor = id === "comparison" ? this.review?.panes.working : this.mounted.get(id)?.editor;
         if (!editor) throw new Error("Source viewport is not mounted.");
@@ -190,7 +190,7 @@ export class ViewBindings {
         const review = this.review, current = review?.controller.getSnapshot().baseline;
         if (!review || !current) return;
         const publication = this.controller.comparisonReference.getSnapshot(), next = publication.baseline;
-        if (current.buffer === next.buffer && current.version === next.version && this.referenceGeneration === publication.generation) return;
+        if (current.text === next.text && current.version === next.version && this.referenceGeneration === publication.generation) return;
         try {
             if (review.controller.replaceBaseline(next)) {
                 this.reviewState = undefined;
@@ -301,11 +301,11 @@ export class ViewBindings {
         const comparison = this.review?.controller.getSnapshot();
         return { lsp: this.lspOwner?.metrics() ?? null, mounts: this.mounts, destroys: this.destroys, activeViews: this.mounted.size, language: this.language.debug(), tablePaste: this.tablePaste.debug(), domain: this.domain.debug(), navigation: this.navigation.debug(), project: this.project.debug(), rename: this.rename.debug(), actions: this.actions.debug(), links: this.links.debug(), colors: this.colors.debug(), signature: this.signature.debug(),
         comparison: comparison ? { status: comparison.status, generation: comparison.generation, workingRevision: comparison.working?.revision,
-            referenceIsWorkingBuffer: comparison.baseline !== null && comparison.baseline.buffer === comparison.working?.buffer,
+            referenceIsWorkingBuffer: comparison.baseline !== null && comparison.baseline.text === comparison.working?.buffer,
             progress: comparison.progress && { work: comparison.progress.work, readUnits: comparison.progress.readUnits,
                 lineEdits: comparison.progress.lineEdits },
             viewId: this.review!.panes.working.view.id, foldGeneration: this.review!.panes.working.view.folding.getSnapshot().generation, selection: this.review!.panes.working.view.getSnapshot().selection, selectionSet: this.review!.panes.working.view.getSnapshot().selectionSet,
-            baseline: comparison.baseline && { version: comparison.baseline.version, epoch: comparison.baseline.epoch, length: comparison.baseline.buffer.length },
+            baseline: comparison.baseline && { version: comparison.baseline.version, epoch: comparison.baseline.epoch, length: comparison.baseline.text.length },
             hunks: comparison.hunks.length,
             work: this.review!.metrics(), input: this.review!.panes.working.metrics(), referenceInput: this.review!.panes.baseline.metrics(),
             workingViewport: this.review!.panes.working.viewport.metrics(), referenceViewport: this.review!.panes.baseline.viewport.metrics() } : null,

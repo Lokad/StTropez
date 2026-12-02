@@ -38,7 +38,7 @@ previews. A formatter returning `undefined` selects English. Use `controls: fals
 
 ### Identity and comparison state
 
-Mount by working document ID. Dispose the comparison when its host pane closes or switches documents. A `{ buffer, version }` baseline creates a private read-only document. A `DocumentId` baseline
+Mount by working document ID. Dispose the comparison when its host pane closes or switches documents. Pass `{ text, version }` with a string or a `TextBuffer` to create a private read-only document. A `DocumentId` baseline
 follows that workspace document and uses its decimal revision as version. Use `baseline: "saved"` to follow
 what the workspace last loaded, saved or adopted. A pending storage conflict keeps the last acknowledged baseline.
 Use `replaceBaseline(peerCopy)` to review competing text and `replaceBaseline("saved")` to resume following saves.

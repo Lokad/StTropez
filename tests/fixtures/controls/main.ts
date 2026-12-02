@@ -63,7 +63,7 @@ export function readDefaultShortcuts() {
     let comparison: ReturnType<typeof mountTextComparison> | undefined;
     try {
         comparison = mountTextComparison(container, workspace, { working: file.documentId, baseline: {
-            buffer: workspace.document(file.documentId).buffer, version: "saved",
+            text: workspace.document(file.documentId).buffer, version: "saved",
         } });
         const rows = new Map<string, { id: string; category: string; keys: readonly string[] }>();
         for (const pane of [editor, comparison.panes.working]) {

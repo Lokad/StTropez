@@ -852,7 +852,7 @@ async function openSample(id: SampleId, openProvider: DemoProviderFactory): Prom
 function refreshReviewBaseline(): void {
     if (!comparison || !project || !active) return;
     const baseline = project.reviewBaseline(active);
-    if (baseline === "saved" || comparison.controller.getSnapshot().baseline?.buffer !== baseline.buffer)
+    if (baseline === "saved" || comparison.controller.getSnapshot().baseline?.version !== baseline.version)
         comparison.controller.replaceBaseline(baseline);
 }
 function setPanel(next: DemoPanel): void {

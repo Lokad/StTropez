@@ -1,5 +1,5 @@
 import type { HostPane } from "./layout.ts";
-import { TextBuffer } from "../../../src/index.ts";
+import type { TextBuffer } from "../../../src/index.ts";
 import type { ComparisonBaseline, Observable, ObservableListener, SaveReview, SaveResponse, SaveSubmission, TextResourceHandle, Workspace } from "../../../src/index.ts";
 import { HostCell } from "../../../examples/shared/observable.ts";
 import { ReviewVariants } from "./variants.ts";
@@ -34,7 +34,7 @@ export class HostSourceReview {
     private disposed = false;
     constructor(workspace: Workspace, source: TextResourceHandle, ports: ReviewPorts) {
         this.workspace = workspace; this.source = source; this.ports = ports;
-        this.savedReference = Object.freeze({ buffer: workspace.document(source.documentId).buffer, version: "reference:saved-v0" });
+        this.savedReference = Object.freeze({ text: workspace.document(source.documentId).buffer, version: "reference:saved-v0" });
         this.referenceCell = new HostCell<Reference>({ generation: 0, baseline: this.savedReference }); this.comparisonReference = this.referenceCell.observable;
         this.saveConflictPresentation = Object.freeze({ getSnapshot: () => this.presentationSnapshot(), subscribe: (listener: ObservableListener) => {
             const stops: (() => void)[] = [];
@@ -44,7 +44,7 @@ export class HostSourceReview {
         } });
         this.variants = new ReviewVariants(workspace, source, {
             presentation: ports.presentation, reference: this.comparisonReference,
-            saved: () => this.savedReference, server: () => { const server = ports.server(); return { buffer: server.buffer, version: `reference:server-${server.version}` }; },
+            saved: () => this.savedReference, server: () => { const server = ports.server(); return { text: server.buffer, version: `reference:server-${server.version}` }; },
             present: ports.present, beginReferenceRequest: () => this.beginReferenceRequest(), publish: baseline => this.publish(baseline),
         });
     }
@@ -82,7 +82,7 @@ export class HostSourceReview {
             .then(result => {
                 if (!this.disposed && result.kind === "saved") {
                     this.variants.remember(this.savedReference);
-                    this.savedReference = Object.freeze({ buffer: TextBuffer.from(result.receipt.savedValue), version: `reference:saved-${result.receipt.serverVersion}` });
+                    this.savedReference = Object.freeze({ text: result.receipt.savedValue, version: `reference:saved-${result.receipt.serverVersion}` });
                     this.variants.refreshCatalog();
                     if (this.conflictCell.get()?.id === conflictId) {
                         this.conflictCell.set(null); this.conflictReference = undefined; this.conflictPresentation = undefined;
@@ -115,7 +115,7 @@ export class HostSourceReview {
                 if (this.conflictReads.length === 0) this.conflictCell.set({ ...conflict, review: "expired", message: "The captured source tab or review choice changed. Review the remote source again." });
                 return false;
             }
-            const baseline = Object.freeze({ buffer: read.buffer, version: `reference:conflict-${read.version}` });
+            const baseline = Object.freeze({ text: read.buffer, version: `reference:conflict-${read.version}` });
             this.conflictReference = baseline; this.conflictPresentation = read.presentation;
             this.publish(baseline); this.variants.referenceChanged();
             this.conflictCell.set({ ...conflict, review: "ready", reviewVersion: read.version, message: "Compare and edit the working source, then save the reviewed source." });
@@ -124,7 +124,7 @@ export class HostSourceReview {
     };
     private presentationSnapshot(): SaveConflictPresentation {
         const conflict = this.conflictCell.get(), reference = this.referenceCell.get().baseline, metadata = this.source.metadata.getSnapshot();
-        const canSaveReviewed = !this.disposed && conflict?.review === "ready" && conflict.reviewVersion !== null && this.conflictReference?.buffer === reference.buffer
+        const canSaveReviewed = !this.disposed && conflict?.review === "ready" && conflict.reviewVersion !== null && this.conflictReference?.text === reference.text
             && this.conflictReference.version === reference.version && this.conflictPresentation !== undefined
             && this.conflictPresentation === this.ports.presentation.getSnapshot() && metadata.state === "ready" && metadata.capabilities.save
             && metadata.saveStatus !== "saving";
@@ -145,7 +145,7 @@ export class HostSourceReview {
     debug() {
         const reference = this.referenceCell.get();
         return { saveConflict: this.conflictCell.get(), pendingConflictReads: this.conflictReads.length, variants: this.variants.state.getSnapshot(),
-            comparisonReference: { generation: reference.generation, version: reference.baseline.version, length: reference.baseline.buffer.length } };
+            comparisonReference: { generation: reference.generation, version: reference.baseline.version, length: reference.baseline.text.length } };
     }
     dispose(): void {
         if (this.disposed) return; this.disposed = true; this.variants.dispose();

@@ -42,7 +42,7 @@ export function createComparisonScroll(win: Window, panes: ComparisonPanes,
             const row = Math.max(0, (sourceGeometry.scrollTop - viewportPadding) / sourceGeometry.lineHeight); let targetRow = row;
             if (!a.aligned) {
                 const whole = Math.min(sourceFolds.index.visibleLineCount - 1, Math.floor(row)), line = sourceFolds.index.lineAt(whole) + row - whole;
-                const mapped = comparisonLine(capture.hunks, source === working ? "working" : "baseline", line, capture.baseline!.buffer, capture.working!.buffer);
+                const mapped = comparisonLine(capture.hunks, source === working ? "working" : "baseline", line, capture.baseline!.text, capture.working!.buffer);
                 const integer = Math.floor(mapped), hidden = targetFolds.index.hiddenBy(integer); targetRow = targetFolds.index.rowAt(integer) + (hidden ? 0 : mapped - integer);
             }
             const top = sourceGeometry.scrollTop < viewportPadding ? sourceGeometry.scrollTop : viewportPadding + targetRow * targetGeometry.lineHeight;

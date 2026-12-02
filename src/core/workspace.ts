@@ -302,7 +302,7 @@ type ResourceRecord = {
     handle: TextResourceHandle; language: DocumentLanguage | null;
     metadata: Store<ResourceMetadata>;
     document: Store<DocumentSnapshot | undefined>;
-    buffer: TextBuffer | null; saved: Store<ComparisonBaseline | null>; change: DocumentChange | null; history: Store<HistorySnapshot>;
+    buffer: TextBuffer | null; saved: Store<ComparisonBaseline<TextBuffer> | null>; change: DocumentChange | null; history: Store<HistorySnapshot>;
     views: Map<ViewId, ViewRecord>; input?: PendingInput;
     leases: Set<symbol>; releaseAt?: number | "clean"; releaseQueued?: boolean;
     saveReservations: number; saveTail?: Promise<void>;
@@ -322,8 +322,8 @@ function documentLanguage(value: Readonly<{ uri?: string; languageId?: string }>
 }
 /** Tuple encoding preserves exact string components, including delimiters and empty values. */
 function resourceKeyIdentity(key: ResourceKey): string { return JSON.stringify([key.scope, key.resource, key.variant]); }
-function savedBaseline(buffer: TextBuffer, version: string | null): ComparisonBaseline {
-    return Object.freeze({ buffer, version });
+function savedBaseline(buffer: TextBuffer, version: string | null): ComparisonBaseline<TextBuffer> {
+    return Object.freeze({ text: buffer, version });
 }
 function viewSnapshot(documentId: DocumentId, revision: number, selectionSet: SelectionSet): DocumentViewSnapshot {
     return Object.freeze({ documentId, revision, selection: selectionSet.ranges[selectionSet.primary]!, selectionSet });
@@ -404,7 +404,7 @@ export class Workspace {
         const meta = new Store(metadata, this.#scope);
         const handle = Object.freeze({ ...document.observable, documentId: id, metadata: meta.observable });
         const record: ResourceRecord = { handle, document, metadata: meta, language: documentLanguage(options.uri !== undefined || options.languageId !== undefined ? options : null),
-            buffer, saved: new Store<ComparisonBaseline | null>(savedBaseline(buffer, metadata.serverVersion), this.#scope), change: null, history: new Store<HistorySnapshot>(this.#history.snapshot(id), this.#scope),
+            buffer, saved: new Store<ComparisonBaseline<TextBuffer> | null>(savedBaseline(buffer, metadata.serverVersion), this.#scope), change: null, history: new Store<HistorySnapshot>(this.#history.snapshot(id), this.#scope),
             views: new Map(), leases: new Set(), saveReservations: 0 };
         this.#records.set(id, record);
         this.#resourceKeys.add(identity);
@@ -443,7 +443,7 @@ export class Workspace {
         return found;
     }
     /** Last loaded, adopted or acknowledged text, including a canonical save that preserved the working buffer. */
-    savedBaseline(documentId: DocumentId): ComparisonBaseline {
+    savedBaseline(documentId: DocumentId): ComparisonBaseline<TextBuffer> {
         return this.#requireDocument(documentId).saved.get()!;
     }
     /** @internal Observe saved acknowledgements independently of working edits and save status. */
@@ -719,7 +719,7 @@ export class Workspace {
         options: { selectionFor?: (view: ViewRecord) => SelectionSet | undefined; wholeText?: boolean | undefined;
             undo?: PositionMapping | undefined; parts?: HistoryChange["parts"]; adopted?: ResourceMetadata } = {}): PreparedText {
         const revision = record.document.get()!.revision + 1, before = record.buffer!;
-        const metadata = options.adopted ?? { ...record.metadata.get(), dirty: !buffer.equals(record.saved.get()!.buffer) };
+        const metadata = options.adopted ?? { ...record.metadata.get(), dirty: !buffer.equals(record.saved.get()!.text) };
         const views = [];
         const project = projectFolds(before, buffer, mapping, record.views.size > 1, options.undo, options.parts);
         const viewMapping = documentViewMapping(mapping, options.wholeText ? buffer : undefined, options.parts, !!options.undo);
@@ -835,7 +835,7 @@ export class Workspace {
         const changed = new Set<Store<unknown>>(); let transaction: number | undefined;
         const revisions = prepared.map(text => {
             const prior = text.record.saved.get()!;
-            if (prior.buffer !== text.buffer || prior.version !== text.metadata.serverVersion) {
+            if (prior.text !== text.buffer || prior.version !== text.metadata.serverVersion) {
                 text.record.saved.set(savedBaseline(text.buffer, text.metadata.serverVersion), changed);
             }
             if ("mapping" in text) this.#commitText(text, "host", "canonical", transaction ??= ++this.#nextTransaction, changed, options.source);

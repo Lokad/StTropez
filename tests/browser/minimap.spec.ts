@@ -101,7 +101,7 @@ test("minimap projects comparison gaps and follows linked and independent scroll
         const workspace = new Workspace(), resource = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "map-review", variant: "text" }, text: lines.join("\n") });
         const host = document.createElement("section");
         host.style.width = "900px"; document.body.append(host); lines.splice(40, 0, ...Array<string>(80).fill("baseline section"));
-        const comparison = mountTextComparison(host, workspace, { working: resource.documentId, baseline: { buffer: TextBuffer.from(lines.join("\n")), version: "one" } }, { rowsAligned: true, settings: {
+        const comparison = mountTextComparison(host, workspace, { working: resource.documentId, baseline: { text: TextBuffer.from(lines.join("\n")), version: "one" } }, { rowsAligned: true, settings: {
             minimap: true, minimapLabel: line => line === null ? "Espace" : "Ligne " + line,
         } });
         window.presentationFixture = { workspace, host, resource: resource.documentId, editor: comparison.panes.working, comparison };

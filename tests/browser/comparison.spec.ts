@@ -54,8 +54,8 @@ test("shared commands keep the initiating pane through focus changes and expire 
     await reference.press("Control+k");
     await page.evaluate(() => {
         const { controller } = window.comparisonFixture.review;
-        const buffer = controller.getSnapshot().baseline!.buffer;
-        controller.replaceBaseline({ buffer, version: "second" });
+        const buffer = controller.getSnapshot().baseline!.text;
+        controller.replaceBaseline({ text: buffer, version: "second" });
     });
     await reference.press("Control+j");
     await expect(field).toHaveValue("WR");
@@ -127,7 +127,7 @@ for (const custom of [false, true]) test(`${custom ? "host" : "built-in"} review
     await page.mouse.down();
     await page.evaluate(() => {
         const controller = window.comparisonFixture.review.controller, baseline = controller.getSnapshot().baseline!;
-        controller.replaceBaseline({ buffer: baseline.buffer, version: "refreshed" });
+        controller.replaceBaseline({ text: baseline.text, version: "refreshed" });
     }); await ready(page);
     await expect(status).toContainText(/change 2 of 3/i); await expect(restore).toBeEnabled();
     await page.mouse.up(); await ready(page);

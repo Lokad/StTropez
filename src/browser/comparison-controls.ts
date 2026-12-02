@@ -124,7 +124,7 @@ export function mountComparisonControls(
         if (old?.selectedHunk !== selected) { preview.scrollTop = 0; preview.scrollLeft = 0; }
         for (const { side, excerpt } of panes) {
             excerpt.hidden = !hunk;
-            const source = state[side];
+            const source = side === "working" ? state.working?.buffer : state.baseline?.text;
             if (!hunk || !source) {
                 setText(excerpt, "");
                 continue;
@@ -132,7 +132,7 @@ export function mountComparisonControls(
             const range = hunk[side];
             const first = range.lineFrom + 1;
             const lines = first === range.lineTo ? `line ${first}` : `lines ${first}–${range.lineTo}`;
-            const text = visible(textExcerpt(source.buffer, 160, "…", range.from, range.to));
+            const text = visible(textExcerpt(source, 160, "…", range.from, range.to));
             const fallback = range.from === range.to
                 ? side === "baseline" ? "Baseline: no text removed" : "Working: no text added"
                 : `${side === "baseline" ? "Baseline" : "Working"} ${lines}: ${text}`;

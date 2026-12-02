@@ -9,14 +9,14 @@ import { mapComparisonHunks } from "./comparison-presentation.ts";
 import type { Observable } from "./observable.ts";
 import type { DocumentId, DocumentSnapshot, DocumentView, Workspace } from "./workspace.ts";
 
-export interface ComparisonBaseline {
-    readonly buffer: TextBuffer;
+export interface ComparisonBaseline<Text extends string | TextBuffer = string | TextBuffer> {
+    readonly text: Text;
     readonly version: string | null;
 }
 export interface ComparisonSnapshot {
     readonly status: "running" | "ready" | "failed" | "expired" | "disposed";
     readonly generation: number;
-    readonly baseline: (ComparisonBaseline & Readonly<{ epoch: number }>) | null;
+    readonly baseline: (ComparisonBaseline<TextBuffer> & Readonly<{ epoch: number }>) | null;
     readonly working: DocumentSnapshot | null;
     /** Exact when ready; while running, mapped prior hunks are presentation only. */
     readonly hunks: readonly DiffHunk[];
@@ -40,19 +40,20 @@ export interface ComparisonController extends Observable<ComparisonSnapshot> {
     /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
-function baseline(value: ComparisonBaseline, epoch: number): ComparisonBaseline & Readonly<{ epoch: number }> {
-    return Object.freeze({ buffer: value.buffer, version: value.version, epoch });
+function baseline(value: ComparisonBaseline, epoch: number): ComparisonBaseline<TextBuffer> & Readonly<{ epoch: number }> {
+    const text = typeof value.text === "string" ? TextBuffer.from(value.text) : value.text;
+    return Object.freeze({ text, version: value.version, epoch });
 }
 
 /** The browser can project an external reference into a retained document in the same publication. */
 export function compareText(workspace: Workspace, documentId: DocumentId, initial: ComparisonBaseline | DocumentId | "saved",
     options: Readonly<{ view?: DocumentView; onListenerError?: (error: unknown) => void }> = {},
-    projectReference?: (next: ComparisonBaseline) => boolean): ComparisonController {
+    projectReference?: (next: ComparisonBaseline<TextBuffer>) => boolean): ComparisonController {
     const resource = workspace.resource(documentId);
     const document = workspace.document(documentId);
     let followSaved = initial === "saved";
     const referenceDocument = typeof initial === "string" && initial !== "saved" ? workspace.observeDocument(initial) : undefined;
-    const fromDocument = (value: DocumentSnapshot, epoch: number) => baseline({ buffer: value.buffer, version: String(value.revision) }, epoch);
+    const fromDocument = (value: DocumentSnapshot, epoch: number) => baseline({ text: value.buffer, version: String(value.revision) }, epoch);
     const initialBaseline = initial === "saved" ? baseline(workspace.savedBaseline(documentId), 0) : typeof initial === "string" ? fromDocument(workspace.document(initial), 0) : baseline(initial, 0);
     if (options.view) workspace.requireView(documentId, options.view);
     const retention = workspace.acquire(documentId);
@@ -62,7 +63,7 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
     const scope = workspace.createNotificationScope(options.onListenerError);
     const state = new Store<ComparisonSnapshot>(Object.freeze({ status: "running", generation: 0, baseline: initialBaseline,
         working: document, hunks: emptyList, progress: null, failure: null }), scope);
-    let job: TextDiff | undefined = new TextDiff(initialBaseline.buffer, document.buffer), disposed = false;
+    let job: TextDiff | undefined = new TextDiff(initialBaseline.text, document.buffer), disposed = false;
     const publish = (next: ComparisonSnapshot) => { scope.publish(state, Object.freeze(next)); };
     const live = () => !disposed && state.get().baseline !== null && workspace.ownsDocumentView(view)
         && (!referenceDocument || !!referenceDocument.getSnapshot());
@@ -71,11 +72,11 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
         job?.dispose(); job = undefined;
         publish({ status: "expired", generation: state.get().generation + 1, baseline: null, working: null, hunks: emptyList, progress: null, failure: null });
     }
-    function restart(reference: ComparisonBaseline & Readonly<{ epoch: number }>, working: DocumentSnapshot): void {
+    function restart(reference: ComparisonBaseline<TextBuffer> & Readonly<{ epoch: number }>, working: DocumentSnapshot): void {
         const previous = state.get(), change = working.change;
         const hunks = previous.baseline === reference && previous.working && change?.previousRevision === previous.working.revision
-            ? mapComparisonHunks(reference.buffer, previous.working.buffer, working.buffer, change.mapping, previous.hunks) : emptyList;
-        job?.dispose(); job = new TextDiff(reference.buffer, working.buffer);
+            ? mapComparisonHunks(reference.text, previous.working.buffer, working.buffer, change.mapping, previous.hunks) : emptyList;
+        job?.dispose(); job = new TextDiff(reference.text, working.buffer);
         publish({ status: "running", generation: previous.generation + 1, baseline: reference, working, hunks, progress: null, failure: null });
     }
     const update = () => {
@@ -84,7 +85,7 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
         else {
             const current = workspace.document(documentId), previous = state.get(), base = previous.baseline!, followed = referenceDocument?.getSnapshot();
             const saved = followSaved && workspace.savedBaseline(documentId);
-            if (saved && (base.buffer !== saved.buffer || base.version !== saved.version)) restart(baseline(saved, base.epoch + 1), current);
+            if (saved && (base.text !== saved.text || base.version !== saved.version)) restart(baseline(saved, base.epoch + 1), current);
             else if (followed && base.version !== String(followed.revision)) restart(fromDocument(followed, base.epoch + 1), current);
             else if (previous.working?.revision !== current.revision) restart(base, current);
         }
@@ -126,7 +127,7 @@ export function compareText(workspace: Workspace, documentId: DocumentId, initia
         return Object.freeze({ ...hunk, revert: () => {
             scope.assertWritable(); const current = state.get();
             if (!canAccept() || generation !== current.generation || current.status !== "ready" || !current.working || !current.baseline) return false;
-            const insert = current.baseline.buffer.slice(hunk.baseline.from, hunk.baseline.to);
+            const insert = current.baseline.text.slice(hunk.baseline.from, hunk.baseline.to);
             return workspace.edit({ documentId, expectedRevision: current.working.revision, origin: "human", view,
                 kind: "replace", edits: [{ from: hunk.working.from, to: hunk.working.to, insert }],
                 selection: { anchor: hunk.working.from, head: hunk.working.from } }).status === "done";

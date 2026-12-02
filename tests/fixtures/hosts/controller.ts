@@ -1,6 +1,6 @@
 import { createWorkingSource } from "./working-source.ts";
 import { HostCell } from "../../../examples/shared/observable.ts";
-import { TextBuffer, Workspace } from "../../../src/index.ts";
+import { Workspace } from "../../../src/index.ts";
 import type { ComparisonBaseline, DocumentId, TextEdit } from "../../../src/index.ts";
 import { HostSourceReview, type SaveConflict } from "./source-review.ts";
 import { HostLayout } from "./layout.ts";
@@ -121,18 +121,18 @@ export class HostController {
     readonly previewProposalText = (text: string): void => this.safe(() => {
         if (!this.sourceInputReady()) return;
         const doc = this.workspace.document(this.source.documentId);
-        const preview = { buffer: TextBuffer.from(text), version: `proposal-for-r${doc.revision}` };
-        this.proposal = { documentId: doc.documentId, revision: doc.revision, original: { buffer: doc.buffer, version: `source-r${doc.revision}` }, preview };
+        const preview = { text, version: `proposal-for-r${doc.revision}` };
+        this.proposal = { documentId: doc.documentId, revision: doc.revision, original: { text: doc.buffer, version: `source-r${doc.revision}` }, preview };
         this.sourceReview.showComparison(preview);
     });
     readonly applyProposal = (): void => this.safe(() => {
         const proposal = this.proposal;
         if (!proposal || !this.sourceInputReady()) return;
-        if (this.comparisonReference.getSnapshot().baseline.buffer !== proposal.preview.buffer) {
+        if (this.comparisonReference.getSnapshot().baseline.text !== proposal.preview.text) {
             this.proposal = undefined; this.presentation.error("The comparison changed. Preview the proposal again."); return;
         }
         const start = performance.now();
-        const result = this.workspace.replaceText(proposal.documentId, proposal.preview.buffer,
+        const result = this.workspace.replaceText(proposal.documentId, proposal.preview.text,
             { expectedRevision: proposal.revision, origin: "agent", history: "record", kind: "proposal" });
         this.proposalTransactionMs = performance.now() - start;
         this.proposal = undefined;

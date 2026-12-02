@@ -60,7 +60,7 @@ export class HostLanguageTools {
         this.detachedOwner = undefined;
         const reference = session.reference?.();
         const compatible = previous.reference && reference
-            ? previous.reference.buffer === reference.buffer && previous.reference.version === reference.version
+            ? previous.reference.text === reference.text && previous.reference.version === reference.version
             : !previous.reference && !session.reference && previous.view === session.editor.view;
         // Only the same resource can resume as the toolbar target without a new focus gesture.
         if (compatible && !this.active) this.activate(session, false);
@@ -107,7 +107,7 @@ export class HostLanguageTools {
         if (signal.aborted || !this.workspace.ownsDocumentView(view)) return false;
         if (!session.reference) return true;
         const reference = session.reference();
-        return reference !== null && this.workspace.document(view.documentId).buffer === reference.buffer;
+        return reference !== null && this.workspace.document(view.documentId).buffer === reference.text;
     }
     private bindCommands(session: Session, listeners: AbortController): void {
         const { editor } = session;

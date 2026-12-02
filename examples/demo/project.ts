@@ -1,4 +1,4 @@
-import { runSaveBatch, TextBuffer, Workspace } from "../../src/index.ts";
+import { runSaveBatch, Workspace } from "../../src/index.ts";
 import { createNavigationHistory } from "../../src/browser/index.ts";
 import type {
     ComparisonBaseline,
@@ -20,7 +20,7 @@ import { CleanupScope } from "../shared/cleanup-scope.ts";
 
 export type DemoFile = Readonly<{ name: string; resource: TextResourceHandle; view: DocumentView; readOnly?: boolean }>;
 type StoredProject = Readonly<{ version: 1; files: Readonly<Record<string, string>> }>;
-type Conflict = Readonly<{ token: string; baselines: ReadonlyMap<string, ComparisonBaseline> }>;
+type Conflict = Readonly<{ token: string; baselines: ReadonlyMap<string, ComparisonBaseline<string>> }>;
 type Review = Readonly<{ copy: Conflict; revisions: ReadonlyMap<DemoFile, number> }>;
 type PendingSave = Readonly<{ captured: ReadonlyMap<DemoFile, SaveTicket>; done: Promise<string | null> }>;
 type ProjectStorage = Readonly<{
@@ -269,7 +269,7 @@ export class DemoProject {
             throw error;
         }
     }
-    reviewBaseline(file: DemoFile): ComparisonBaseline | "saved" {
+    reviewBaseline(file: DemoFile): ComparisonBaseline<string> | "saved" {
         return this.review?.copy.baselines.get(file.name) ?? "saved";
     }
     dirty(): boolean {
@@ -313,7 +313,7 @@ export class DemoProject {
                 const buffer =
                     side === "working"
                         ? this.workspace.document(file.resource.documentId).buffer
-                        : this.workspace.savedBaseline(file.resource.documentId).buffer;
+                        : this.workspace.savedBaseline(file.resource.documentId).text;
                 return matchesText(buffer, files[file.name]!);
             })
         );
@@ -336,12 +336,7 @@ export class DemoProject {
             }
             this.conflict ??= {
                 token: stored.token,
-                baselines: new Map(
-                    Object.entries(files).map(([name, text]) => [
-                        name,
-                        { buffer: TextBuffer.from(text), version: stored.token }
-                    ])
-                )
+                baselines: new Map(Object.entries(files).map(([name, text]) => [name, { text, version: stored.token }]))
             };
             if (this.review?.copy === this.conflict) {
                 this.notice = {};
@@ -424,7 +419,7 @@ export class DemoProject {
             const versions = Array.from(review.revisions, ([file, expectedRevision]) => ({
                 documentId: file.resource.documentId,
                 expectedRevision,
-                text: conflict.baselines.get(file.name)!.buffer,
+                text: conflict.baselines.get(file.name)!.text,
                 serverVersion: conflict.token
             }));
             if (

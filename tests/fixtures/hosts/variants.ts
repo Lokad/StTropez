@@ -8,7 +8,7 @@ export type VariantReviewSnapshot = Readonly<{ generation: number; choices: read
 type ReferencePublication = Readonly<{ generation: number; baseline: ComparisonBaseline }>;
 type VariantPorts = Readonly<{ presentation: Observable<HostPane>; reference: Observable<ReferencePublication>; publish: (baseline: ComparisonBaseline) => void;
     present: () => void; beginReferenceRequest: () => () => boolean; saved: () => ComparisonBaseline; server: () => ComparisonBaseline }>;
-const captureBaseline = (value: ComparisonBaseline): ComparisonBaseline => Object.freeze({ buffer: value.buffer, version: value.version });
+const captureBaseline = (value: ComparisonBaseline): ComparisonBaseline => Object.freeze({ text: value.text, version: value.version });
 
 /** Local host variant retrieval. Reference selection never changes the execution/saving resource. */
 export class ReviewVariants {
@@ -43,7 +43,7 @@ export class ReviewVariants {
     }
     refreshCatalog(): void { if (!this.disposed) this.cell.set({ ...this.cell.get(), choices: this.choices() }); }
     remember(baseline: ComparisonBaseline): void {
-        if (this.disposed || [...this.history.values()].some(item => item.buffer === baseline.buffer && item.version === baseline.version)) return;
+        if (this.disposed || [...this.history.values()].some(item => item.text === baseline.text && item.version === baseline.version)) return;
         this.history.set(`history-${++this.serial}`, captureBaseline(baseline));
         while (this.history.size > 8) this.history.delete(this.history.keys().next().value!);
         this.refreshCatalog();
@@ -52,7 +52,7 @@ export class ReviewVariants {
         if (this.disposed || this.source.metadata.getSnapshot().state !== "ready") return;
         if (this.draft) this.remember(this.draft);
         const current = this.workspace.document(this.source.documentId);
-        this.draft = Object.freeze({ buffer: current.buffer, version: `reference:draft-${++this.serial}-r${current.revision}` });
+        this.draft = Object.freeze({ text: current.buffer, version: `reference:draft-${++this.serial}-r${current.revision}` });
         this.cell.set({ ...this.cell.get(), choices: this.choices(), message: "Kept the current committed text as an immutable draft." });
     };
     review(id: string): boolean {

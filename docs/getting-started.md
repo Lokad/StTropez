@@ -255,7 +255,6 @@ Use the text stored in this tab as its version. On conflict, **Compare saved** s
 [Save and conflicts](workspace.md#save-and-conflicts)
 
 ```js file=app.js
-import { TextBuffer } from "sttropez";
 
 /** @type {import("sttropez/browser").TextComparison | undefined} */
 let review;
@@ -277,7 +276,7 @@ button("Save", async () => {
             return { kind: "saved", serverVersion: submission.text };
         });
         if (result.kind === "conflict") {
-            baseline = { buffer: TextBuffer.from(result.serverVersion), version: result.serverVersion };
+            baseline = { text: result.serverVersion, version: result.serverVersion };
             review?.controller.replaceBaseline(baseline);
             output.textContent = "Another view saved first. See Compare saved.";
         } else {

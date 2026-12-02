@@ -24,7 +24,7 @@ test("independent comparison modules share workspace identity and release retain
         const workspace = new Workspace(), source = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "source", variant: "working" }, text: "working" });
         const view = workspace.createDocumentView(source.documentId);
         const host = document.createElement("section"); document.body.append(host);
-        const baseline = { buffer: TextBuffer.from("head\n  needle\nend"), version: "one" };
+        const baseline = { text: TextBuffer.from("head\n  needle\nend"), version: "one" };
         let hiddenThroughout = true;
         const stopInventory = workspace.subscribe(() => {
             const state = workspace.getSnapshot();
@@ -62,7 +62,7 @@ test("independent comparison modules share workspace identity and release retain
         const defaultWorking = one.activePane() === one.panes.working;
         const folded = editor.commands.run("fold.collapse-all"), activeReference = one.activePane() === editor && editor.getSnapshot().focused;
         const retired = one.hunkAt(0)!, next = initial.buffer.replace(initial.buffer.length, initial.buffer.length, "\nneedle");
-        const refresh = (version: string, buffer = next) => one.controller.replaceBaseline({ buffer, version });
+        const refresh = (version: string, buffer = next) => one.controller.replaceBaseline({ text: buffer, version });
         if (!refresh("two")) throw new Error("Reference refresh failed.");
         const revision = workspace.document(editor.view.documentId).revision;
         if (!refresh("three", TextBuffer.from(next.text()))) throw new Error("Equal reference refresh failed.");
@@ -97,7 +97,7 @@ test("a translated review toolbar shares navigation labels with both panes", asy
         const host = document.body.appendChild(document.createElement("section"));
         host.id = "translated-review";
         let commandLabels: Record<string, string> = { "select-all": "Tout sélectionner" };
-        const review = mountTextComparison(host, workspace, { working: id, baseline: { buffer: TextBuffer.from("a\nB\nc"), version: "1" } }, {
+        const review = mountTextComparison(host, workspace, { working: id, baseline: { text: TextBuffer.from("a\nB\nc"), version: "1" } }, {
             strings: {
                 commandLabel: id => commandLabels[id],
                 text: label => new Map([
@@ -243,7 +243,7 @@ test("browser comparison work yields within its time and iteration limits and ca
                 clockRate = rate;
                 const workspace = new Workspace(), source = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "budget", variant: "working" }, text: "working" });
                 const host = document.createElement("section"); document.body.append(host);
-                const baseline = { buffer: TextBuffer.from("baseline"), version: "one" };
+                const baseline = { text: TextBuffer.from("baseline"), version: "one" };
                 const mounted = mountTextComparison(host, workspace, { working: source.documentId, baseline });
                 try {
                     now = calls = work = 0;
@@ -285,7 +285,7 @@ test("typing below an aligned gap keeps the scrolled row in place on every paint
         const host = document.createElement("section");
         host.style.cssText = "height:300px;width:800px;position:fixed;inset:0";
         document.body.append(host);
-        const comparison = mountTextComparison(host, workspace, { working: source.documentId, baseline: { buffer: TextBuffer.from(rows.join("\n")), version: "saved" } }, { rowsAligned: true, controls: false });
+        const comparison = mountTextComparison(host, workspace, { working: source.documentId, baseline: { text: TextBuffer.from(rows.join("\n")), version: "saved" } }, { rowsAligned: true, controls: false });
         const editor = comparison.panes.working, viewport = editor.viewport, line = 40;
         const settle = async () => {
             for (let frame = 0; frame < 120; frame++) {
@@ -345,7 +345,7 @@ test("review highlights survive every typing paint while exact comparison work i
         const workspace = new Workspace(), source = workspace.createTextResource({ title: "Working", key: { scope: "test", resource: "paint", variant: "working" }, text: "old\n" + "unchanged\n".repeat(4000) });
         const host = document.createElement("section");
         host.id = "held-comparison"; host.style.height = "540px"; document.body.append(host);
-        const mounted = mountTextComparison(host, workspace, { working: source.documentId, baseline: { buffer: TextBuffer.from("new\n" + "unchanged\n".repeat(4000)), version: "one" } });
+        const mounted = mountTextComparison(host, workspace, { working: source.documentId, baseline: { text: TextBuffer.from("new\n" + "unchanged\n".repeat(4000)), version: "one" } });
         await new Promise<void>(resolve => { const stop = mounted.controller.subscribe(() => { if (mounted.controller.getSnapshot().status === "ready") { stop(); resolve(); } }); });
         const exact = mounted.hunkAt(0)!;
         mounted.panes.working.view.setSelection({ expectedRevision: 0, selection: { anchor: 1, head: 1 } }); mounted.panes.working.focus();
@@ -362,7 +362,7 @@ test("review highlights survive every typing paint while exact comparison work i
                 staleRevert: exact.revert(), currentRevert: mounted.controller.hunkAt(0)?.revert() ?? false }; },
             release: () => { TextDiff.prototype.next = next; },
             refresh: () => {
-                return mounted.controller.replaceBaseline({ buffer: TextBuffer.from("replacement reference"), version: "two" });
+                return mounted.controller.replaceBaseline({ text: TextBuffer.from("replacement reference"), version: "two" });
             },
             dispose: () => { TextDiff.prototype.next = next; mounted.dispose(); workspace.release(source.documentId, { discard: true }); host.remove(); },
         };
@@ -420,14 +420,14 @@ test("saved review follows canonical acknowledgements and adoptions without repl
             baseline: () => workspace.document(pane.view.documentId).text(),
             equalBaseline(version: string) {
                 review.setRowsAligned(true);
-                review.controller.replaceBaseline({ buffer: TextBuffer.from(pane.document().text()), version });
+                review.controller.replaceBaseline({ text: TextBuffer.from(pane.document().text()), version });
             },
             aligned() {
                 const painted = pane.viewport.activity(), working = review.panes.working.viewport.activity();
                 return review.metrics().alignment.status === "ready" && painted.aligned && painted.alignmentId === working.alignmentId;
             },
             adopt() {
-                review.controller.replaceBaseline({ buffer: TextBuffer.from("peer"), version: "2" });
+                review.controller.replaceBaseline({ text: TextBuffer.from("peer"), version: "2" });
                 workspace.adoptSaved(file.documentId, { expectedRevision: "latest", text: "accepted", serverVersion: "2", history: "record" });
                 const peer = workspace.document(pane.view.documentId).text();
                 review.controller.replaceBaseline("saved");

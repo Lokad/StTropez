@@ -199,7 +199,7 @@ test("equivalent peer saves preserve the draft and distinct unopened files requi
         assert.ok(project.reviewConflict());
         const peer = project.reviewBaseline(project.files.find(item => item.name === unopened)!);
         assert.notEqual(peer, "saved");
-        assert.ok(peer !== "saved" && peer.buffer.text() === changed[unopened]);
+        assert.ok(peer !== "saved" && peer.text === changed[unopened]);
         await project.save(() => {});
         assert.equal(store.row.token, "different");
         assert.ok(project.canSaveReviewed());
