@@ -65,7 +65,7 @@ regex worker is standalone. Import through the exports map. [API index](api.md)
 
 ### Manifest and versions
 
-`manifest.json` records `schemaVersion: 1`, build version, `entries` and `assets`. `entries.types` is
+`manifest.json` records the package version, Git commit, public entries and asset hashes. Builds from source archives without Git metadata use `commit: null`. `entries.types` is
 `index.d.ts`. Other files, including both notices, have a relative path, byte count and SHA-256. NuGet
 restore selects the version.
 

@@ -28,6 +28,18 @@ export function distribution(samples) {
     };
 }
 
+export function sourceCommit() {
+    try {
+        return execFileSync("git", ["rev-parse", "--verify", "HEAD"], {
+            encoding: "utf8",
+            stdio: ["ignore", "pipe", "ignore"],
+            windowsHide: true
+        }).trim();
+    } catch {
+        return null;
+    }
+}
+
 export async function sourceIdentity() {
     // Index entries survive an unstaged deletion. Exclude only Git's known removals;
     // a later disappearance or any other read failure still rejects the capture.
@@ -50,17 +62,7 @@ export async function sourceIdentity() {
         hash.update(path).update("\0").update(sha256).update("\0");
         files.push({ path, sha256 });
     }
-    let commit = null;
-    try {
-        commit = execFileSync("git", ["rev-parse", "--verify", "HEAD"], {
-            encoding: "utf8",
-            stdio: ["ignore", "pipe", "ignore"],
-            windowsHide: true
-        }).trim();
-    } catch {
-        /* New repository. */
-    }
-    return { commit, sha256: hash.digest("hex"), files };
+    return { commit: sourceCommit(), sha256: hash.digest("hex"), files };
 }
 
 export function environment() {

@@ -1,3 +1,4 @@
+import { sourceCommit } from "./measurement.mjs";
 import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { relative, resolve } from "node:path";
@@ -20,6 +21,7 @@ export async function filesUnder(root) {
 }
 
 const root = resolve("dist");
+const version = "0.0.0-local";
 // Source imports use .ts for direct Node replay. Consumers receive portable .js specifiers.
 for (const file of await filesUnder(root)) {
     if (file.endsWith(".d.ts")) {
@@ -32,7 +34,7 @@ await writeFile(
     JSON.stringify(
         {
             name: "sttropez",
-            version: "0.0.0-local",
+            version,
             private: true,
             license: "MIT",
             type: "module",
@@ -53,5 +55,9 @@ for (const file of await filesUnder(root)) {
 }
 await writeFile(
     resolve(root, "manifest.json"),
-    JSON.stringify({ schemaVersion: 1, version: "0.0.0-local", entries: assetManifestEntries, assets }, null, 2) + "\n"
+    JSON.stringify(
+        { schemaVersion: 1, version, commit: sourceCommit(), entries: assetManifestEntries, assets },
+        null,
+        2
+    ) + "\n"
 );

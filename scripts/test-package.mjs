@@ -11,7 +11,7 @@ import { assetManifestEntries, assetPackageExports } from "./library-entries.mjs
 import { serveStatic } from "./serve-demo.mjs";
 import { fontFixture } from "../tests/fixtures/consumer/font-fixture.ts";
 
-const version = "0.0.0-local";
+const { version, commit } = JSON.parse(await readFile("dist/manifest.json", "utf8"));
 const archive = `StTropez.Assets.${version}.nupkg`;
 const temp = await realpath(tmpdir());
 const consumer = await mkdtemp(join(temp, "sttropez-smoke-"));
@@ -45,9 +45,11 @@ async function smoke() {
     assert.equal(dirname(staged), join(consumer, "obj", "sttropez"));
     const manifestBytes = await readFile(join(staged, "manifest.json"));
     assert.deepEqual(manifestBytes, await readFile("dist/manifest.json"));
-    /** @type {{version: string, entries: Record<string, string>, assets: {path: string, bytes: number, sha256: string}[]}} */
+    /** @type {{version: string, commit: string | null, entries: Record<string, string>, assets: {path: string, bytes: number, sha256: string}[]}} */
     const manifest = JSON.parse(manifestBytes.toString());
     assert.equal(manifest.version, version);
+    assert.equal(manifest.commit, commit);
+    if (commit !== null) assert.match(commit, /^[0-9a-f]{40,64}$/);
     assert.deepEqual(manifest.entries, assetManifestEntries);
     const packed = unzipSync(await readFile(join(consumer, "feed", archive)));
     const expected = [
