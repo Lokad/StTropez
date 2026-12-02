@@ -45,7 +45,6 @@ export async function startServer(port, { watch = true } = {}) {
             "protocol/index": "tests/fixtures/protocol/index.html",
             "hosts/plain/index": "tests/fixtures/hosts/plain.html",
             "hosts/react/index": "tests/fixtures/hosts/react.html",
-            app: demoBundle.entryPoints.app,
             comparison: "tests/fixtures/comparison/main.ts",
             editing: "tests/fixtures/editing/main.ts",
             viewport: "tests/fixtures/viewport/main.ts",

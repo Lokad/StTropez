@@ -36,8 +36,7 @@ Use a separate test server. Source tests use `STTROPEZ_PORT` (default 4183). Sta
 ### What the documentation check catches
 
 After changing exports, run `npm run check:docs -- --write-api-index`. The check verifies the public index,
-local links and anchors. The handbook shares a 14,000-word prose budget across its guides. Tables, code,
-and the generated index are excluded. API examples compile against public entries. Use `file=app.js` and
+local links and anchors. API examples compile against public entries. Use `file=app.js` and
 companion filenames to compile a tutorial together. Type errors cite Markdown lines. [Public index](api.md)
 
 After changing a default binding, run `node scripts/editor-shortcuts.mjs --write`. It reads the command

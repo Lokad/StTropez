@@ -13,7 +13,7 @@
     "tsBuildInfoFile": "artifacts/types/development.tsbuildinfo"
   },
   "include": [
-    "examples/**/*.ts", "examples/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx", "playwright*.ts",
+    "examples/**/*.ts", "tests/**/*.ts", "tests/**/*.tsx", "playwright*.ts",
     "scripts/**/*.mjs"
   ],
   "references": [

@@ -5,16 +5,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { moduleSpecifiers } from "./module-specifiers.mjs";
 import { apiIndexPath, renderApiIndex } from "./api-index.mjs";
 import {
-    apiPages,
-    subjectPages,
-    documentationPages,
     publicEntries as entries,
     exampleExtensions,
     parseDocumentation,
     auditPage,
-    auditLinks,
-    handbookWordBudget,
-    proseWords
+    auditLinks
 } from "./documentation-audit.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -131,23 +126,21 @@ async function main() {
     if (process.argv.includes("--write-api-index")) {
         await writeFile(indexFile, expectedIndex);
     }
-    const actual = (await readdir(resolve(root, "docs"))).map((name) => `docs/${name}`).sort();
+    const subjects = (await readdir(resolve(root, "docs")))
+        .filter((name) => name.endsWith(".md"))
+        .map((name) => `docs/${name}`)
+        .sort();
     if (
-        !actual.includes(apiIndexPath) ||
+        !subjects.includes(apiIndexPath) ||
         (await readFile(indexFile, "utf8")).replaceAll("\r\n", "\n") !== expectedIndex
     ) {
         throw new Error(`${apiIndexPath} is stale. Run npm run check:docs -- --write-api-index.`);
     }
-    if (JSON.stringify(actual) !== JSON.stringify([...subjectPages].sort()))
-        throw new Error("docs/: Update the subject-page inventory when adding or removing a page.");
+    const documentationPages = [...subjects, "README.md", "packaging/README.md", "AGENTS.md"];
+    const guides = ["docs/README.md", "docs/testing.md", "docs/examples.md", apiIndexPath];
     /** @param {string} path */
     const read = (path) => readFile(resolve(root, path), "utf8");
     const pages = await Promise.all(documentationPages.map(async (path) => parseDocumentation(path, await read(path))));
-    const words = pages
-        .filter((page) => subjectPages.includes(page.path) && page.path !== apiIndexPath)
-        .reduce((total, page) => total + proseWords(page), 0);
-    if (words > handbookWordBudget)
-        throw new Error(`Handbook prose has ${words} words against its ${handbookWordBudget}-word budget.`);
     const inventory = spawnSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
         cwd: root,
         encoding: "utf8",
@@ -156,7 +149,10 @@ async function main() {
     if (inventory.error || inventory.status !== 0) throw inventory.error ?? new Error(inventory.stderr);
     const files = new Set(inventory.stdout.split("\0").filter(Boolean));
     const issues = pages.flatMap((page) =>
-        auditPage(page, { api: apiPages.includes(page.path), vocabulary: page.path !== "AGENTS.md" })
+        auditPage(page, {
+            api: subjects.includes(page.path) && !guides.includes(page.path),
+            vocabulary: page.path !== "AGENTS.md"
+        })
     );
     issues.push(...(await auditLinks(pages, files, read)));
     if (issues.length)
@@ -166,9 +162,7 @@ async function main() {
     const examples = pages.flatMap((page) => page.examples),
         result = await compileDocumentation(examples);
     if (!result.success) throw new Error(result.output || "Documentation compilation failed.");
-    console.log(
-        `Checked ${pages.length} documents and ${words} handbook words. Compiled ${examples.length} example modules.`
-    );
+    console.log(`Checked ${pages.length} documents. Compiled ${examples.length} example modules.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

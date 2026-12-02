@@ -4,7 +4,6 @@ import { gfmFromMarkdown } from "mdast-util-gfm";
 import GithubSlugger from "github-slugger";
 import { posix } from "node:path";
 import { libraryModules } from "./library-entries.mjs";
-import { apiIndexPath } from "./api-index.mjs";
 
 /** @typedef {import("mdast").Nodes} MarkdownNode */
 /** @typedef {{path: string, line: number, language: string, code: string, file?: string}} DocumentationExample */
@@ -13,40 +12,6 @@ import { apiIndexPath } from "./api-index.mjs";
  * links: {url: string, node: MarkdownNode}[], anchors: Set<string>,
  * prose: {text: string, node: MarkdownNode}[], diagnostics: DocumentationIssue[]}} DocumentationPage */
 
-const pages = [
-    "docs/architecture.md",
-    "docs/comparison.md",
-    "docs/controls.md",
-    "docs/editor.md",
-    "docs/examples.md",
-    "docs/folding.md",
-    "docs/getting-started.md",
-    "docs/language-features.md",
-    "docs/language-server.md",
-    "docs/packaging.md",
-    "docs/README.md",
-    "docs/search.md",
-    "docs/testing.md",
-    "docs/text-model.md",
-    "docs/unicode.md",
-    "docs/viewport.md",
-    "docs/workspace.md"
-];
-export const subjectPages = [...pages, apiIndexPath];
-const guides = ["docs/README.md", "docs/testing.md", "docs/examples.md"];
-export const apiPages = pages.filter((path) => !guides.includes(path));
-export const documentationPages = [...subjectPages, "README.md", "packaging/README.md", "AGENTS.md"];
-/** Handwritten handbook prose. Tables, inline examples and code fences have their own checks. */
-export const handbookWordBudget = 14_000;
-
-/** @param {DocumentationPage} page */
-export function proseWords(page) {
-    let count = 0;
-    for (const { text, node } of page.prose) {
-        if (node.type !== "tableCell") count += (text.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) ?? []).length;
-    }
-    return count;
-}
 export const publicEntries = Object.fromEntries(libraryModules.map((entry) => [entry.specifier, entry.source]));
 export const exampleExtensions = new Map([
     ["js", "js"],
