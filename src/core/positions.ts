@@ -18,15 +18,8 @@ export interface AnchoredRange {
     readonly onDelete: "collapse" | "invalidate";
 }
 export type PositionMapper = (offset: number, affinity?: Affinity) => MappedPosition;
-export interface PositionMapping {
-    readonly oldLength: number;
-    readonly newLength: number;
-    readonly map: PositionMapper;
-    /** Independent lookup cursor. Ordered endpoints reuse progress; arbitrary order remains valid. */
-    readonly createMapper?: () => PositionMapper;
-    readonly mapRange: (range: AnchoredRange) => AnchoredRange | undefined;
-    readonly invert: () => PositionMapping;
-}
+/** A position map produced by a buffer edit, inversion or composition. */
+export type PositionMapping = ChangePositionMap | ComposedPositionMap;
 type Change = Readonly<{ from: number; to: number; insertedLength: number; lineMove?: true | undefined }>;
 type IndexedChange = Change & Readonly<{ deltaBefore: number; coveredTo: number }>;
 type GeometryPair = Readonly<{ forward: MappingGeometry; reverse: MappingGeometry }>;
@@ -51,7 +44,7 @@ export function anchoredRange(length: number, from: number, to: number, options:
 }
 
 /** Length-only construction is shared by forward and inverse maps. */
-class ChangePositionMap implements PositionMapping {
+class ChangePositionMap {
     readonly oldLength: number;
     readonly newLength: number;
     readonly #changes: readonly IndexedChange[];
@@ -196,7 +189,7 @@ class ChangePositionMap implements PositionMapping {
 }
 
 /** Stores results in each direction, including deletion history that net edits cannot express. */
-class ComposedPositionMap implements PositionMapping {
+class ComposedPositionMap {
     readonly oldLength: number;
     readonly newLength: number;
     readonly #geometry: GeometryPair;
@@ -212,6 +205,7 @@ class ComposedPositionMap implements PositionMapping {
         const pieces = geometryPieces(this.#geometry.forward, side), piece = pieces[pieceAt(pieces, offset)]!;
         return Object.freeze({ offset: pieceOffset(piece, offset), deleted: piece.deleted });
     }
+    createMapper(): PositionMapper { return (offset, side) => this.map(offset, side); }
     mapRange(range: AnchoredRange): AnchoredRange | undefined {
         validateRange(this.oldLength, range.from, range.to);
         const from = this.map(range.from, range.fromAffinity), to = this.map(range.to, range.toAffinity);
@@ -224,32 +218,27 @@ class ComposedPositionMap implements PositionMapping {
     invert(): PositionMapping { return new ComposedPositionMap(this.#geometry.reverse, this.#geometry.forward, this.#edges); }
 }
 
-function knownMapping(map: PositionMapping): map is ChangePositionMap | ComposedPositionMap {
-    return map instanceof ComposedPositionMap || map instanceof ChangePositionMap
-        && map.map === ChangePositionMap.prototype.map && map.mapRange === ChangePositionMap.prototype.mapRange && map.invert === ChangePositionMap.prototype.invert;
-}
-/** Internal conservative proof from edit metadata, never inferred from equal endpoint offsets.
- * An opaque host map has no such proof. Inversion preserves equal edge lengths. */
-export function unchangedPositionEdges(mapping: PositionMapping): UnchangedEdges | undefined {
-    return knownMapping(mapping) ? mapping[unchangedEdges]() : undefined;
+/** Conservative proof from edit metadata. Inversion preserves equal edge lengths. */
+export function unchangedPositionEdges(mapping: PositionMapping): UnchangedEdges {
+    return mapping[unchangedEdges]();
 }
 /** Internal batch metadata only. Consumers must still prove its relationship to their buffers. */
 export function positionChanges(mapping: PositionMapping): readonly Change[] | undefined {
-    return knownMapping(mapping) && mapping instanceof ChangePositionMap ? mapping[batchChanges]() : undefined;
+    return mapping instanceof ChangePositionMap ? mapping[batchChanges]() : undefined;
 }
 
 /** Forwarding needs net text edits. Selections and history still use the full position map. */
 export function forwardedChanges(mapping: PositionMapping) {
-    return mapping instanceof ComposedPositionMap ? geometryChanges(mapping[compiledGeometry]().forward) : positionChanges(mapping)!;
+    return mapping instanceof ComposedPositionMap ? geometryChanges(mapping[compiledGeometry]().forward) : mapping[batchChanges]();
 }
 
-/** Cost of retaining this map for another composition. Opaque maps have no known bound. */
+/** Cost of retaining this map for another composition. */
 export function positionMapSize(mapping: PositionMapping): number {
     if (mapping instanceof ComposedPositionMap) {
         const { forward, reverse } = mapping[compiledGeometry]();
         return Math.max(forward.points[0].length, forward.points[1].length, reverse.points[0].length, reverse.points[1].length);
     }
-    return positionChanges(mapping)?.length ?? Infinity;
+    return mapping[batchChanges]().length;
 }
 
 /** A known replacement between two immutable buffers needs only its lengths. */
@@ -264,36 +253,23 @@ export class PositionMap extends ChangePositionMap {
     }
 }
 
-/** Known maps compile sequential semantics; opaque host mappings retain their own ordered pipeline. */
+/** Compose library maps in edit order while preserving intermediate deletions. */
 export function composePositionMaps(...input: readonly PositionMapping[]): PositionMapping {
     return composePositionMapList(input);
 }
-export function composePositionMapList(input: readonly PositionMapping[]): PositionMapping {
-    if (!input.length) throw new Error("At least one position map is required.");
-    const maps = Object.freeze([...input]);
+export function composePositionMapList(maps: readonly PositionMapping[]): PositionMapping {
+    if (!maps.length) throw new Error("At least one position map is required.");
     for (let index = 1; index < maps.length; index++) if (maps[index - 1]!.newLength !== maps[index]!.oldLength) invalidRange("map dimensions");
-    if (maps.every(knownMapping)) {
-        const join = (from: number, to: number): ChangePositionMap | ComposedPositionMap => {
-            if (to - from === 1) return maps[from]!;
-            const middle = from + Math.floor((to - from) / 2), a = join(from, middle), b = join(middle, to);
-            if (a instanceof ChangePositionMap && b instanceof ChangePositionMap) { const compact = a[compactUnitChanges](b); if (compact) return compact; }
-            const left = a[compiledGeometry]();
-            if (!left) return b;
-            const right = b[compiledGeometry](); if (!right) return a;
-            const ae = a[unchangedEdges](), be = b[unchangedEdges]();
-            return new ComposedPositionMap(composeGeometry(left.forward, right.forward), composeGeometry(right.reverse, left.reverse),
-                { prefix: Math.min(ae.prefix, be.prefix), suffix: Math.min(ae.suffix, be.suffix) });
-        };
-        return join(0, maps.length);
-    }
-    return Object.freeze({ oldLength: maps[0]!.oldLength, newLength: maps.at(-1)!.newLength,
-        map: (offset: number, side: Affinity = "after") => {
-            let deleted = false;
-            for (const map of maps) { const next = map.map(offset, side); offset = next.offset; deleted ||= next.deleted; }
-            return Object.freeze({ offset, deleted });
-        }, mapRange: (range: AnchoredRange) => {
-            let current: AnchoredRange | undefined = range;
-            for (const map of maps) { if (!current) break; current = map.mapRange(current); }
-            return current;
-        }, invert: () => composePositionMaps(...[...maps].reverse().map(map => map.invert())) });
+    const join = (from: number, to: number): ChangePositionMap | ComposedPositionMap => {
+        if (to - from === 1) return maps[from]!;
+        const middle = from + Math.floor((to - from) / 2), a = join(from, middle), b = join(middle, to);
+        if (a instanceof ChangePositionMap && b instanceof ChangePositionMap) { const compact = a[compactUnitChanges](b); if (compact) return compact; }
+        const left = a[compiledGeometry]();
+        if (!left) return b;
+        const right = b[compiledGeometry](); if (!right) return a;
+        const ae = a[unchangedEdges](), be = b[unchangedEdges]();
+        return new ComposedPositionMap(composeGeometry(left.forward, right.forward), composeGeometry(right.reverse, left.reverse),
+            { prefix: Math.min(ae.prefix, be.prefix), suffix: Math.min(ae.suffix, be.suffix) });
+    };
+    return join(0, maps.length);
 }

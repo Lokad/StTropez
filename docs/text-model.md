@@ -59,7 +59,7 @@ old end maps past the replacement, subject to another edit there.
 ranges and keeps endpoints ordered. `onDelete: "invalidate"` yields `undefined` when all original content
 disappears or a point position is deleted.
 
-The map from `apply` describes effective edits. `composePositionMaps(...maps)` joins one or more in revision order with matching lengths. `invert()`
+The map from `apply` describes effective edits. `composePositionMaps(...maps)` joins maps produced by edits or inversion in revision order with matching lengths. `invert()`
 maps surviving positions back. Optional `createMapper()` reuses traversal for ordered lookups and restarts
 on backward ones.
 

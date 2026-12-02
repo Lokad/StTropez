@@ -456,8 +456,6 @@ test("compatible prefix rebasing uses exact commit metadata and resolves additio
     assert.equal(rebaseLspCompletion(item, next, { ...change, origin: "host" }, 8), undefined);
     const unrelated = capture.document.buffer.apply([{ from: 0, to: 1, insert: "C" }, { from: 8, to: 8, insert: "m" }]);
     assert.equal(rebaseLspCompletion(item, { ...next, buffer: unrelated.buffer }, { ...change, mapping: unrelated.mapping }, 8), undefined);
-    const unknown = { oldLength: applied.mapping.oldLength, newLength: applied.mapping.newLength, map: applied.mapping.map.bind(applied.mapping), mapRange: applied.mapping.mapRange.bind(applied.mapping), invert: applied.mapping.invert.bind(applied.mapping) };
-    assert.equal(rebaseLspCompletion(item, next, { ...change, mapping: unknown }, 8), undefined);
     const first = capture.document.buffer.apply([{ from: 8, to: 8, insert: "ab" }]), second = first.buffer.apply([{ from: 8, to: 10, insert: "m" }]);
     assert.equal(second.buffer.equals(next.buffer), true);
     assert.equal(rebaseLspCompletion(item, { ...next, buffer: second.buffer }, { ...change, mapping: composePositionMaps(first.mapping, second.mapping) }, 8), undefined);

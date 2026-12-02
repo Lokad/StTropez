@@ -21,8 +21,8 @@ export function viewportRows(layer: HTMLDivElement) {
             const edges = unchangedPositionEdges(mapping);
             const delta = mapping.newLength - mapping.oldLength;
             for (const [element, { start, end }] of sources) {
-                if (edges && start < edges.prefix && end <= edges.prefix) continue;
-                if (edges && start >= mapping.oldLength - edges.suffix) {
+                if (start < edges.prefix && end <= edges.prefix) continue;
+                if (start >= mapping.oldLength - edges.suffix) {
                     if (delta) sources.set(element, { start: start + delta, end: end + delta });
                     continue;
                 }

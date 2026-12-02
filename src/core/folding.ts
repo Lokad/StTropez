@@ -141,9 +141,9 @@ function movedFold(buffer: TextBuffer, previous: TextBuffer, r: FoldRegion, swap
 /** View metadata follows document mappings. Degenerate/merged headers cease to be folds. */
 function mapFoldRegions(buffer: TextBuffer, mapping: PositionMapping, regions: readonly FoldRegion[], previous: TextBuffer, swaps?: readonly LineSwap[]): readonly FoldRegion[] {
     if (!regions.length) return regions;
-    const metadata = owned.get(regions), edges = metadata ? unchangedPositionEdges(mapping) : undefined;
-    if (edges && metadata!.maxTo <= edges.prefix && (!swaps || metadata!.maxLineTo <= swaps[0]!.first)) return regions;
-    const suffix = edges ? mapping.oldLength - edges.suffix : Infinity;
+    const metadata = owned.get(regions)!, edges = unchangedPositionEdges(mapping);
+    if (metadata.maxTo <= edges.prefix && (!swaps || metadata.maxLineTo <= swaps[0]!.first)) return regions;
+    const suffix = mapping.oldLength - edges.suffix;
     const units = mapping.newLength - mapping.oldLength, lines = buffer.lineCount - previous.lineCount;
     const mapped: FoldRegion[] = [], headers = new Map<number, number>(), stack: FoldRegion[] = [];
     const reordered: FoldRegion[] | undefined = swaps ? [] : undefined;
@@ -174,13 +174,13 @@ function mapFoldRegions(buffer: TextBuffer, mapping: PositionMapping, regions: r
             }
         }
         let next: FoldRegion | undefined;
-        if (edges && r.to <= edges.prefix) next = r;
-        else if (edges && r.from >= suffix) next = units === 0 && lines === 0 ? r : shiftRegion(r, units, lines);
+        if (r.to <= edges.prefix) next = r;
+        else if (r.from >= suffix) next = units === 0 && lines === 0 ? r : shiftRegion(r, units, lines);
         else {
             const from = mapping.map(r.from, "after"), to = mapping.map(r.to, "before");
             if (from.offset < to.offset) {
-                const lineFrom = edges && r.from < edges.prefix ? r.lineFrom : edges && r.from >= suffix ? r.lineFrom + lines : buffer.lineAt(from.offset);
-                const lineTo = edges && r.to <= edges.prefix ? r.lineTo : edges && r.to > suffix ? r.lineTo + lines : buffer.lineAt(to.offset - 1) + 1;
+                const lineFrom = r.from < edges.prefix ? r.lineFrom : r.from >= suffix ? r.lineFrom + lines : buffer.lineAt(from.offset);
+                const lineTo = r.to <= edges.prefix ? r.lineTo : r.to > suffix ? r.lineTo + lines : buffer.lineAt(to.offset - 1) + 1;
                 if (lineFrom + 1 < lineTo) {
                     let keepEnd = !to.deleted;
                     if (!keepEnd && r.lineTo < previous.lineCount && r.to === previous.offsetAt(r.lineTo)) {
@@ -425,9 +425,9 @@ function mapFoldIndex(buffer: TextBuffer, mapping: PositionMapping, previous: Te
     const layout = layouts.get(index)!, first = layout.regions[0], edges = unchangedPositionEdges(mapping);
     const meta = owned.get(layout.regions)!;
     let units = layout.units, lines = layout.lines;
-    if (!first || edges && meta.maxTo + units <= edges.prefix && (!swaps || meta.maxLineTo + lines <= swaps[0]!.first)) {
+    if (!first || meta.maxTo + units <= edges.prefix && (!swaps || meta.maxLineTo + lines <= swaps[0]!.first)) {
         if (index.lineCount === buffer.lineCount) return index;
-    } else if (!swaps && edges && first.from + units >= mapping.oldLength - edges.suffix) {
+    } else if (!swaps && first.from + units >= mapping.oldLength - edges.suffix) {
         units += buffer.length - previous.length; lines += buffer.lineCount - previous.lineCount;
         if (units === layout.units && lines === layout.lines) return index;
     } else {

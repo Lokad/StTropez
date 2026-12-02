@@ -100,7 +100,7 @@ export function mapSelectionSet(mapping: PositionMapping, value: SelectionSet): 
 
 /** @internal Map validated ranges; language commands override mapping sides, retaining stored affinities. */
 export function mapSelectionRanges(mapping: PositionMapping, value: SelectionSet, side?: Affinity): SelectionSet {
-    const map = mapping.createMapper?.() ?? ((offset, affinity) => mapping.map(offset, affinity));
+    const map = mapping.createMapper();
     return mapEndpoints(mapping.newLength, value, (offset, affinity) => map(offset, side ?? affinity).offset);
 }
 
@@ -134,7 +134,7 @@ export function documentViewMapping(mapping: PositionMapping, after?: TextBuffer
             mapSelections: set => steps.reduce((current, step) => step.mapSelections(current), set),
         };
     }
-    const { prefix, suffix } = unchangedPositionEdges(mapping)!;
+    const { prefix, suffix } = unchangedPositionEdges(mapping);
     const oldEnd = mapping.oldLength - suffix, newEnd = after.length - suffix;
     const map = (offset: number, affinity?: Affinity) => {
         if (offset === 0) return 0;

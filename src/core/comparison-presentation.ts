@@ -6,13 +6,13 @@ import type { DiffHunk, DiffRange } from "./diff.ts";
 /** Presentation only: mapped prior differences are not a new exact alignment or edit plan. */
 export function mapComparisonHunks(baseline: TextBuffer, before: TextBuffer, after: TextBuffer, mapping: PositionMapping, hunks: readonly DiffHunk[]): readonly DiffHunk[] {
     if (!hunks.length) return hunks;
-    const edges = unchangedPositionEdges(mapping), suffix = before.length - (edges?.suffix ?? 0);
+    const edges = unchangedPositionEdges(mapping), suffix = before.length - edges.suffix;
     const units = after.length - before.length, lines = after.lineCount - before.lineCount, result: DiffHunk[] = [];
     for (const hunk of hunks) {
         const r = hunk.working; let working: DiffRange, whitespaceOnly = hunk.whitespaceOnly, lineEndingOnly = hunk.lineEndingOnly;
         // Strict boundaries include new typing at either edge of an existing change.
-        if (edges && r.to < edges.prefix) working = r;
-        else if (edges && r.from > suffix) working = units === 0 && lines === 0 ? r
+        if (r.to < edges.prefix) working = r;
+        else if (r.from > suffix) working = units === 0 && lines === 0 ? r
             : Object.freeze({ from: r.from + units, to: r.to + units, lineFrom: r.lineFrom + lines, lineTo: r.lineTo + lines });
         else {
             const from = mapping.map(r.from, "before").offset, to = Math.max(from, mapping.map(r.to, "after").offset), lineFrom = after.lineAt(from);

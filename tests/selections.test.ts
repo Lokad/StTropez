@@ -51,11 +51,7 @@ test("mapping coalesces deleted carets while retaining primary identity and indi
     const replacement = new PositionMap(10, [{ from: 1, to: 7, insert: "abc" }]);
     const reordered = mapSelectionSet(replacement, opposite);
     assert.deepEqual(endpoints(reordered), [[1, 1], [4, 4]]); assert.equal(reordered.primary, 1);
-    // Host mappings need only the existing point/range contract, and may use their receiver.
-    const custom = { oldLength: replacement.oldLength, newLength: replacement.newLength,
-        map(offset: number, affinity?: "before" | "after") { assert.equal(this.oldLength, 10); return replacement.map(offset, affinity); },
-        mapRange: replacement.mapRange.bind(replacement), invert: replacement.invert.bind(replacement) };
-    assert.deepEqual(mapSelectionSet(custom, opposite), reordered);
+
 });
 
 test("selection replacement plans preserve original coordinates, per-range text and resulting primary carets", () => {
