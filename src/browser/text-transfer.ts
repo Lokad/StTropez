@@ -1,5 +1,5 @@
 import { isOffset } from "../core/bounds.ts";
-import { createSelectionSet, planSelectionEdits } from "../core/selections.ts";
+import { selectionContains, selectedText, createSelectionSet, planSelectionEdits } from "../core/selections.ts";
 import { PositionMap } from "../core/positions.ts";
 import type { DocumentId, DocumentView, Workspace } from "../core/workspace.ts";
 import type { SelectionSet } from "../core/selections.ts";
@@ -21,11 +21,11 @@ function resolve(workspace: Workspace, view: DocumentView) {
 }
 export function captureTextTransfer(workspace: Workspace, view: DocumentView): TextTransferCapture | undefined {
     const current = resolve(workspace, view); if (!current) return;
-    const { selectionSet } = view.getSnapshot(), fragments: string[] = [];
-    for (const range of selectionSet.ranges) if (range.anchor !== range.head) fragments.push(current.document.buffer.slice(Math.min(range.anchor, range.head), Math.max(range.anchor, range.head)));
-    if (!fragments.length) return;
+    const { selectionSet } = view.getSnapshot();
+    const text = selectedText(current.document.buffer, selectionSet);
+    if (!text) return;
     return Object.freeze({ workspace, documentId: view.documentId, view, revision: current.document.revision,
-        buffer: current.document.buffer, selectionSet, text: fragments.join("\n"),
+        buffer: current.document.buffer, selectionSet, text,
         moveAllowed: current.metadata.capabilities.edit.includes("human") });
 }
 export function isCurrentTextTransfer(source: TextTransferCapture): boolean {
@@ -45,7 +45,7 @@ export function applyTextDrop(request: TextDropRequest): TextDropResult {
     if (!text.length) return Object.freeze({ applied: true, operation: "noop", revision: expectedRevision, offset: null });
     const move = !!source && source.workspace === workspace && source.moveAllowed && !request.copy;
     const sameDocument = source?.workspace === workspace && source.documentId === view.documentId;
-    if (move && sameDocument && source.selectionSet.ranges.some(range => range.anchor !== range.head && offset >= Math.min(range.anchor, range.head) && offset <= Math.max(range.anchor, range.head))) {
+    if (move && sameDocument && source.selectionSet.ranges.some(range => range.anchor !== range.head && selectionContains(range, offset))) {
         return Object.freeze({ applied: true, operation: "noop", revision: expectedRevision, offset: null });
     }
     const removed = move ? planSelectionEdits(source!.buffer.length, source!.selectionSet, "") : undefined;

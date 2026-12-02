@@ -1,3 +1,4 @@
+import { selectionBounds } from "../core/selections.ts";
 import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
 import { codeActionMethod } from "../protocol/lsp-methods.ts";
 import { emptyList } from "../core/empty-list.ts";
@@ -256,7 +257,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
             const range = selectionSet.ranges[selectionSet.primary]!;
             publish({ ...empty, status: "pending", message: "Requesting code actions." });
             const batch = await client.run({ document, project: [...j.capture.project.documents.values()],
-                from: Math.min(range.anchor, range.head), to: Math.max(range.anchor, range.head) }).result;
+                ...selectionBounds(range) }).result;
             j.batch = batch;
             if (!current(j)) {
                 expire(j);

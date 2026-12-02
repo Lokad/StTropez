@@ -23,7 +23,7 @@ import type { Affinity } from "../core/positions.ts";
 import { viewportRows } from "./viewport-rows.ts";
 import { createFoldRegions, FoldIndex } from "../core/folding.ts";
 import type { FoldingSnapshot, FoldVersion } from "../core/folding.ts";
-import { sameSelectionSet } from "../core/selections.ts";
+import { selectionBounds, sameSelectionSet } from "../core/selections.ts";
 import { partitionPoint } from "../core/bound-search.ts";
 import { applyDecorationProperties, decorationParts } from "./decoration-parts.ts";
 import type { RowPart } from "./decoration-parts.ts";
@@ -609,7 +609,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         const selections: { from: number; to: number }[] = [];
         let selectedBreak = false;
         for (let index = low; index < selectionSet.ranges.length; index++) {
-            const range = selectionSet.ranges[index]!, start = Math.min(range.anchor, range.head), end = Math.max(range.anchor, range.head);
+            const range = selectionSet.ranges[index]!, { from: start, to: end } = selectionBounds(range);
             if (start >= (item.endsLine ? item.breakEnd : item.to)) break;
             if (start === end) continue;
             if (item.endsLine && end > item.to && item.breakEnd > item.to) selectedBreak = true;

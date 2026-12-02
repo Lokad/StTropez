@@ -16,6 +16,24 @@ export interface SelectionSet {
     readonly ranges: readonly Selection[];
     readonly primary: number;
 }
+export function selectionBounds({ anchor, head }: Selection) {
+    return { from: Math.min(anchor, head), to: Math.max(anchor, head) };
+}
+
+export function selectionContains(range: Selection, offset: number): boolean {
+    const { from, to } = selectionBounds(range);
+    return offset >= from && offset <= to;
+}
+
+export function selectedText(buffer: TextBuffer, selections: SelectionSet): string {
+    const parts: string[] = [];
+    for (const range of selections.ranges) {
+        const { from, to } = selectionBounds(range);
+        if (from !== to) parts.push(buffer.slice(from, to));
+    }
+    return parts.join("\n");
+}
+
 export type SelectionEditPlan = Readonly<{ edits: readonly TextEdit[]; selectionSet: SelectionSet }>;
 // Only our deeply frozen output arrays qualify; caller-owned/frozen lookalikes are validated.
 const normalizedSets = new WeakMap<readonly Selection[], SelectionSet>();
@@ -60,7 +78,7 @@ export function normalizeSelectionSet(length: number, ranges: readonly Selection
         return known;
     }
     const sorted = ranges.map((range, index) => { const value = normalizeSelection(length, range);
-        return { value, index, from: Math.min(value.anchor, value.head), to: Math.max(value.anchor, value.head) }; });
+        return { value, index, ...selectionBounds(value) }; });
     const compare = (a: typeof sorted[number], b: typeof sorted[number]) => a.from - b.from || a.to - b.to || a.index - b.index;
     if (sorted.some((item, index) => index > 0 && compare(sorted[index - 1]!, item) > 0)) sorted.sort(compare);
     type Item = typeof sorted[number];
@@ -201,7 +219,7 @@ export function planSelectionEdits(length: number, selections: SelectionSet, rep
     if (typeof replacement !== "string" && replacement.length !== value.ranges.length) invalidType("selection replacements");
     let delta = 0;
     const carets: Selection[] = [], edits = value.ranges.map((range, index) => {
-        const from = Math.min(range.anchor, range.head), to = Math.max(range.anchor, range.head), insert = typeof replacement === "string" ? replacement : replacement[index]!;
+        const { from, to } = selectionBounds(range), insert = typeof replacement === "string" ? replacement : replacement[index]!;
         const head = from + delta + insert.length; delta += insert.length - (to - from);
         carets.push({ anchor: head, head }); return Object.freeze({ from, to, insert });
     });

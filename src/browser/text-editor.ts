@@ -20,7 +20,7 @@ import { copyCaretLines, planClipboardPaste } from "../core/clipboard-edits.ts";
 import { collapsedLineBlock } from "../core/folding.ts";
 import { isCodeWordBase, wordBoundary, wordCommandOffset } from "../core/words.ts";
 import { graphemeBoundaries, pointAtBoundaries } from "../core/graphemes.ts";
-import { createSelectionSet, normalizeSelectionSet, planSelectionEdits, sameSelectionSet } from "../core/selections.ts";
+import { selectionBounds, selectionContains, selectedText, createSelectionSet, normalizeSelectionSet, planSelectionEdits, sameSelectionSet } from "../core/selections.ts";
 import { selectionOccurrences } from "../core/selection-occurrences.ts";
 import type { Affinity } from "../core/positions.ts";
 import { paneInput, type DocumentId, type DocumentSnapshot, type DocumentView, type DocumentViewSnapshot,
@@ -304,6 +304,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     const notifications = workspace.createNotificationScope();
     const editorState = new Store<TextEditorSnapshot>(Object.freeze({ focused: false, disabled: false, input: "idle", readOnly: false }), notifications);
 
+    const usable = () => !disposed && !composing && !input.disabled && live();
     const inputState = (): EditorInput => composing ? "composing" : hostInsertion ? "host-insertion" : "idle";
     function publishState(): void {
         const prior = editorState.get(), focused = !disposed && isFocused(input), disabled = disposed || input.disabled;
@@ -349,7 +350,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     let projectedSet = currentSelections();
     const apple = /Mac|iPhone|iPad|iPod/.test(win.navigator.platform);
     const registry = createCommandRegistry(apple,
-        () => !disposed && !composing && !input.disabled && live() && (!comparison || comparison.epoch() !== undefined), () => {
+        () => usable() && (!comparison || comparison.epoch() !== undefined), () => {
             const version = revision, selection = currentSelections(), epoch = comparison?.epoch();
             return () => version === revision && selection === currentSelections() && epoch === comparison?.epoch();
         }, () => editor, comparison?.commands);
@@ -635,8 +636,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
             recoveryText, typedText: type === "insertText" ? insert : undefined });
     }
     // A host callback can replace the revision or selections during a command.
-    const validCommand = (capture: CommandCapture) => !disposed && !composing && !input.disabled
-        && !(capture.deleting && input.readOnly) && live()
+    const validCommand = (capture: CommandCapture) => usable() && !(capture.deleting && input.readOnly)
         && source.getSnapshot()?.revision === capture.revision
         && currentSelections() === capture.selectionSet;
     function graphemePoint(buffer: TextBuffer, offset: number, side: -1 | 1, displayed = false): GraphemePoint {
@@ -659,12 +659,8 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         complete: (ranges: readonly Selection[]) => void, layoutValid?: () => boolean): void {
         commandTurn(() => {
             const ranges = capture.selectionSet.ranges.map(resolve);
-            if (validCommand(capture) && (!layoutValid || layoutValid())) complete(ranges);
+            if ((!layoutValid || layoutValid()) && validCommand(capture)) complete(ranges);
         });
-    }
-    function completeCaptured(capture: CommandCapture, work: () => boolean): boolean {
-        if (!validCommand(capture)) return false;
-        return work();
     }
     function selectRange(selection: Selection, expectedRevision = revision): boolean {
         return view.setSelection({ expectedRevision, selection });
@@ -684,19 +680,16 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     }
     function finishRanges(capture: CommandCapture, ranges: readonly Selection[], type?: string,
         primary = capture.selectionSet.primary, owners?: number[]): SelectionSet | undefined {
-        if (!validCommand(capture)) return;
         const selections = normalizeSelectionSet(capture.buffer.length, ranges, primary, owners);
-        completeCaptured(capture, () => {
-            if (capture.deleting) {
-                const plan = planSelectionEdits(capture.buffer.length, selections, "");
-                return apply(plan.edits, plan.selectionSet, "delete", { type, expectedRevision: capture.revision });
-            }
+        if (capture.deleting) {
+            const plan = planSelectionEdits(capture.buffer.length, selections, "");
+            apply(plan.edits, plan.selectionSet, "delete", { type, expectedRevision: capture.revision });
+        } else {
             group = undefined;
             setSelectionSet(capture.revision, selections);
             revealCaret();
             refresh();
-            return true;
-        });
+        }
         const current = currentSelections();
         return owners && !sameSelectionSet(current, selections) ? undefined : current;
     }
@@ -770,7 +763,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         return { anchor: Math.max(from, low.floor), head: Math.min(to, high.ceil) };
     }
     function selectWord(offset: number, add = false): void {
-        if (disposed || composing || input.disabled || !live()) return;
+        if (!usable()) return;
         stopDrag(); group = undefined; preferred = undefined; focus(); syncSelection();
         const capture = commandCapture(false);
         commandTurn(() => {
@@ -903,7 +896,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         }
     }
     function languageCommand(command: EditingCommand | Readonly<{ character: string }>): boolean {
-        if (disposed || composing || input.disabled || input.readOnly || !hasCommentSyntax(command)) return false;
+        if (!usable() || input.readOnly || !hasCommentSyntax(command)) return false;
         hostInsertion?.cancel();
         view.folding.revealSelection(currentFolding());
         preferred = undefined;
@@ -922,26 +915,26 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
                     overtyped.push(at); return true;
                 },
             }, configuration, folds);
-            if (language !== configuration || folds && !folds.sameProjection(currentFolds())) return;
-            completeCaptured(capture, () => {
-                const autoIndent = language.enter !== undefined && (command === "newline" || command === "insert-line-above" || command === "insert-line-below");
-                if (plan.edits.length) return apply(plan.edits, plan.selectionSet, typeof command === "object" ? "typing" : "replace", {
-                    expectedRevision: capture.revision, adjustNewlines: autoIndent, typedText: typeof command === "object" ? command.character : undefined,
-                    accepted: autoIndent ? edits => automaticIndent.remember(currentDocument(), edits, plan.edits)
-                        : typeof command === "object" ? acceptPairs : undefined });
-                if (overtyped.length) acceptPairs(plan.edits);
-                group = undefined;
-                const before = currentView();
-                if (!setSelectionSet(capture.revision, plan.selectionSet)) return false;
-                revealCaret(); refresh();
-                if (overtyped.length && typeof command === "object") dispatchTypedText(root, before, currentView(), command.character);
-                return true;
-            });
+            if (language !== configuration || folds && !folds.sameProjection(currentFolds()) || !validCommand(capture)) return;
+            const autoIndent = language.enter !== undefined && (command === "newline" || command === "insert-line-above" || command === "insert-line-below");
+            if (plan.edits.length) {
+                apply(plan.edits, plan.selectionSet, typeof command === "object" ? "typing" : "replace", {
+                expectedRevision: capture.revision, adjustNewlines: autoIndent, typedText: typeof command === "object" ? command.character : undefined,
+                accepted: autoIndent ? edits => automaticIndent.remember(currentDocument(), edits, plan.edits)
+                    : typeof command === "object" ? acceptPairs : undefined });
+                return;
+            }
+            if (overtyped.length) acceptPairs(plan.edits);
+            group = undefined;
+            const before = currentView();
+            if (!setSelectionSet(capture.revision, plan.selectionSet)) return;
+            revealCaret(); refresh();
+            if (overtyped.length && typeof command === "object") dispatchTypedText(root, before, currentView(), command.character);
         }, typeof command === "object" ? command.character : "");
         return true;
     }
     function runCommand(command: TextEditorCommand): boolean {
-        if (disposed || composing || input.disabled || !live()) return false;
+        if (!usable()) return false;
         hostInsertion?.cancel();
         const direction = movementDirections.get(command);
         if (direction) {
@@ -975,7 +968,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
                 const finish = async () => {
                     try {
                         const line = await prompt({ currentLine: buffer.lineAt(capture.selection.head) + 1, lineCount: buffer.lineCount, signal: request.abort.signal });
-                        if (request !== lineRequest || !validCommand(capture) || !root.isConnected || !workspace.ownsDocumentView(view)) return;
+                        if (request !== lineRequest || !validCommand(capture) || !root.isConnected) return;
                         if (line === undefined || !isPositiveInteger(line) || line > buffer.lineCount) return;
                         lineRequest = undefined;
                         reveal({ line: line - 1, column: 0 }, { align: "center-if-outside", select: true, focus: true });
@@ -1018,7 +1011,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
                 const capture = commandCapture(false);
                 const buffer = capture.buffer, folds = currentFolds();
                 eachRange(capture, range => {
-                    const from = Math.min(range.anchor, range.head), to = Math.max(range.anchor, range.head);
+                    const { from, to } = selectionBounds(range);
                     const { anchor } = wholeLine(buffer, from, folds);
                     const endsAtStart = from < to && to === buffer.offsetAt(buffer.lineAt(to));
                     const head = endsAtStart && from !== anchor ? to : wholeLine(buffer, to, folds).head;
@@ -1221,20 +1214,20 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         if (event.detail === 1) foldSummaryClick = (event.target as HTMLElement).dataset?.ornament === "fold";
     }, { capture: true });
     listen(root, "dblclick", event => {
-        if (event.button !== 0 || disposed || composing || input.disabled || !live()
+        if (event.button !== 0 || !usable()
             || (event.target as Element | null)?.closest(".st-viewport-gutter")) return;
         const point = pointerHit(event, viewport.getSnapshot().gutterWidth); if (!point) return;
         event.preventDefault(); if (!draggedWord && !foldSummaryClick) selectWord(point.offset, event.altKey);
     });
     const textDrag = mountTextDragDrop({ workspace, view, viewport, input,
-        available: () => !disposed && !composing && !input.disabled,
+        available: usable,
         beforeStart: () => { stopDrag(); preferred = undefined; group = undefined; },
         afterDrop: () => { revealCaret(); focus(); refresh(); },
         rejected: reason => { conflict(reason); refresh(); } });
     let mousePress: { event: PointerEvent; armed: boolean; revision: number; selectionSet: SelectionSet } | undefined;
     listen(root, "pointerdown", () => { mousePress = undefined; draggedWord = false; registry.reset(); escapeState(false); }, { capture: true });
     listen(root, "pointerdown", event => {
-        if (event.button < 0 || event.button > 2 || disposed || composing || input.disabled || !live()) return;
+        if (event.button < 0 || event.button > 2 || !usable()) return;
         const target = event.target as Element | null;
         if (target?.closest(".st-viewport-gutter")) {
             if (event.button === 0 && target.closest(".st-line-numbers span")) beginPointer(event, 1, event, true);
@@ -1268,7 +1261,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         return target.anchor < origin.anchor ? { anchor: origin.head, head: target.anchor } : { anchor: origin.anchor, head: target.head };
     }
     function beginPointer(event: PointerEvent, clicks: number, native: MouseEvent, gutter = false): void {
-        if (disposed || composing || input.disabled || !live()) return;
+        if (!usable()) return;
         // The transparent native context can overlap source text; its default hit test uses context coordinates.
         const point = pointerHit(event); if (!point) return;
         native.preventDefault(); stopDrag(); preferred = undefined; focus(); group = undefined;
@@ -1278,8 +1271,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         // A modified click needs the original caret until release distinguishes it from a drag.
         let keepSelection = columns;
         if (event.button !== 0) {
-            keepSelection = state.selectionSet.ranges.some(({ anchor, head }) =>
-                point.offset >= Math.min(anchor, head) && point.offset <= Math.max(anchor, head));
+            keepSelection = state.selectionSet.ranges.some(range => selectionContains(range, point.offset));
             if (!columns && !keepSelection) {
                 selectRange({ anchor: point.offset, head: point.offset, anchorAffinity: point.affinity, headAffinity: point.affinity });
                 refresh();
@@ -1290,7 +1282,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         const additive = !columns && !gutter && event.altKey;
         if (additive && clicks < 2) {
             const { ranges, primary } = state.selectionSet;
-            const hit = ranges.findIndex(range => point.offset >= Math.min(range.anchor, range.head) && point.offset <= Math.max(range.anchor, range.head));
+            const hit = ranges.findIndex(range => selectionContains(range, point.offset));
             if (hit >= 0) {
                 if (ranges.length > 1) {
                     const remaining = ranges.filter((_, i) => i !== hit);
@@ -1341,8 +1333,8 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         drag = { ...drag, x: event.clientX, y: event.clientY }; updateDragHead(); dragScrolling.schedule();
     });
     function validDrag(): boolean {
-        return !!drag && !disposed && !composing && !input.disabled && root.isConnected && root.clientWidth > 0 && root.clientHeight > 0
-            && drag.revision === revision && drag.selectionSet === currentSelections() && live() && root.hasPointerCapture(drag.pointer);
+        return !!drag && usable() && root.isConnected && root.clientWidth > 0 && root.clientHeight > 0
+            && drag.revision === revision && drag.selectionSet === currentSelections() && root.hasPointerCapture(drag.pointer);
     }
     function dragBounds() {
         return clientBox(root, viewport.settings().minimap, viewport.getSnapshot().gutterWidth);
@@ -1385,24 +1377,21 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
                 if (!range) break;
                 ranges.push(range);
             }
-            if (ranges.length < count || !validCommand(capture) || drag?.unit !== unit || navigationLayout() !== layout) {
+            if (ranges.length < count || drag?.unit !== unit || navigationLayout() !== layout || !validCommand(capture)) {
                 delete unit.projection;
                 return;
             }
             projection.count = count;
-            completeCaptured(capture, () => {
-                skipCaretHistory = dragCaretRecorded;
-                const crossed = ranges.slice(0, count);
-                const reached = crossed.filter(range => range.reaches);
-                const selected = reached.length ? reached : crossed;
-                try { selectRanges(selected, selected.length - 1, capture.revision); }
-                finally { skipCaretHistory = false; }
-                columnAnchor = { selections: currentSelections(), revision: capture.revision, offset: unit.anchorOffset,
-                    affinity: unit.anchorAffinity, column: unit.anchorColumn, layout };
-                if (drag?.unit === unit) drag = { ...drag, selectionSet: currentSelections() };
-                refresh();
-                return true;
-            });
+            skipCaretHistory = dragCaretRecorded;
+            const crossed = ranges.slice(0, count);
+            const reached = crossed.filter(range => range.reaches);
+            const selected = reached.length ? reached : crossed;
+            try { selectRanges(selected, selected.length - 1, capture.revision); }
+            finally { skipCaretHistory = false; }
+            columnAnchor = { selections: currentSelections(), revision: capture.revision, offset: unit.anchorOffset,
+                affinity: unit.anchorAffinity, column: unit.anchorColumn, layout };
+            if (drag?.unit === unit) drag = { ...drag, selectionSet: currentSelections() };
+            refresh();
         });
     }
     function updateDragHead(released = false): void {
@@ -1467,7 +1456,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
     listen(root, "pointerup", stopDrag); listen(root, "pointercancel", stopDrag);
     listen(root, "lostpointercapture", stopDrag);
     function canCaptureInsertion(): boolean {
-        return !disposed && root.isConnected && !readOnly && !input.disabled && !input.readOnly && !composing
+        return usable() && root.isConnected && !readOnly && !input.readOnly
             && !insertion && !drag;
     }
     for (const type of ["copy", "cut", "paste"] as const) listen(input, type, event => {
@@ -1504,8 +1493,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
                 return;
             }
             event.clipboardData.clearData(lineCopyFormat);
-            event.clipboardData.setData("text/plain", selections.ranges.filter(range => range.anchor !== range.head)
-                .map(range => buffer.slice(Math.min(range.anchor, range.head), Math.max(range.anchor, range.head))).join("\n"));
+            event.clipboardData.setData("text/plain", selectedText(buffer, selections));
             if (type === "cut") replaceSelection("", "delete");
         }
     });

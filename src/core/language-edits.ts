@@ -8,7 +8,7 @@ import type { TextBuffer } from "./text-buffer.ts";
 import type { TextEdit } from "./changes.ts";
 import type { Selection } from "./history.ts";
 import { PositionMap } from "./positions.ts";
-import { createSelectionSet, mapReplacementSelections, orderedSelections } from "./selections.ts";
+import { selectionBounds, createSelectionSet, mapReplacementSelections, orderedSelections } from "./selections.ts";
 import type { SelectionSet, SelectionEditPlan } from "./selections.ts";
 
 function textEdit(from: number, to: number, insert: string): TextEdit {
@@ -111,7 +111,7 @@ function blockComments(buffer: TextBuffer, selections: SelectionSet, pair: Editi
     }
     let after = 0, enclosing: { from: number; to: number } | undefined;
     for (const range of selections.ranges) {
-        const from = Math.min(range.anchor, range.head), to = Math.max(range.anchor, range.head);
+        const { from, to } = selectionBounds(range);
         // Selections explicitly touching their delimiters toggle even when the host
         // has no lexical information for the new text.
         const includes = to - from >= open.length + close.length && buffer.slice(from, from + open.length) === open && buffer.slice(to - close.length, to) === close;
@@ -183,7 +183,7 @@ function projectedLines(first: number, last: number, folds?: FoldIndex) {
 function lineGroups(buffer: TextBuffer, selections: SelectionSet, adjacent: boolean, folds?: FoldIndex) {
     const groups: { first: number; last: number; firstRange: number; endRange: number }[] = [];
     for (const [i, range] of selections.ranges.entries()) {
-        const from = Math.min(range.anchor, range.head), to = Math.max(range.anchor, range.head);
+        const { from, to } = selectionBounds(range);
         const last = buffer.lineAt(to);
         const through = to > from && to === buffer.offsetAt(last) ? last - 1 : last;
         const lines = projectedLines(buffer.lineAt(from), through, folds);
@@ -375,7 +375,7 @@ function indent(buffer: TextBuffer, selections: SelectionSet, command: "indent" 
     const replacements = new Map<TextEdit, number>();
     let lastIndented = -1;
     for (const [index, range] of selections.ranges.entries()) {
-        const from = Math.min(range.anchor, range.head), to = Math.max(range.anchor, range.head);
+        const { from, to } = selectionBounds(range);
         const first = buffer.lineAt(from), last = buffer.lineAt(to), start = buffer.offsetAt(first), end = lineContentEnd(buffer, first);
         const through = first !== last && to === buffer.offsetAt(last) ? last - 1 : last;
         const lines = projectedLines(first, through, folds);
@@ -482,7 +482,7 @@ export function planLanguageEdit(buffer: TextBuffer, input: SelectionSet, comman
     }
     const ranges: Selection[] = []; let delta = 0;
     for (const range of selections.ranges) {
-        const from = Math.min(range.anchor, range.head), to = Math.max(range.anchor, range.head), context = { buffer, from, to };
+        const { from, to } = selectionBounds(range), context = { buffer, from, to };
         let anchor: number, head: number;
         if (typeof command === "object") {
             const key = command.character, next = buffer.slice(to, Math.min(buffer.length, to + 1));

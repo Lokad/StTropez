@@ -1,3 +1,4 @@
+import { selectionBounds } from "./selections.ts";
 import { invalidType, invalidRange, isIndex, isOffsetRange, isPositiveInteger } from "./bounds.ts";
 import type { TextBuffer } from "./text-buffer.ts";
 import { unchangedPositionEdges } from "./positions.ts";
@@ -220,7 +221,7 @@ export function revealSelectionFolds(buffer: TextBuffer, regions: readonly FoldR
 function selectionEndpoints(buffer: TextBuffer, selections: SelectionSet, index?: FoldIndex, previous?: FoldIndex) {
     const endpoints = new Set<number>();
     for (const range of selections.ranges) {
-        const from = Math.min(range.anchor, range.head), to = Math.max(range.anchor, range.head);
+        const { from, to } = selectionBounds(range);
         const first = buffer.lineAt(from), last = buffer.lineAt(to);
         if ((!index || index.hiddenBy(first)) && !previous?.hiddenBy(first)) endpoints.add(first);
         // A whole-line selection through EOF includes the final folded row in full.

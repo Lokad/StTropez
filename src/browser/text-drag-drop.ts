@@ -1,3 +1,4 @@
+import { selectionContains } from "../core/selections.ts";
 import { listenUntil } from "./listen.ts";
 import { clientBox, hitTestRoot, onPaintedSelection } from "./dom-coordinates.ts";
 import { isFocused } from "./dom-focus.ts";
@@ -190,7 +191,7 @@ export function mountTextDragDrop(options: Readonly<{ workspace: Workspace; view
             if (!state || event.button !== 0 || event.pointerType && event.pointerType !== "mouse" || event.altKey || event.shiftKey || event.target === input
                 || !onPaintedSelection(root, event.target)) return false;
             const point = viewport.hitTest(event.clientX, event.clientY), set = view.getSnapshot().selectionSet;
-            if (!point || !set.ranges.some(range => range.anchor !== range.head && point.offset >= Math.min(range.anchor, range.head) && point.offset <= Math.max(range.anchor, range.head))) return false;
+            if (!point || !set.ranges.some(range => range.anchor !== range.head && selectionContains(range, point.offset))) return false;
             armed = { revision: state.revision, selectionSet: set, pointer: event.pointerId, offset: point.offset, affinity: point.affinity }; root.draggable = true; return true;
         },
         dispose: () => { if (disposed) return; disposed = true; finish(); listeners.abort(); subscriptions.forEach(unsubscribe => unsubscribe()); },
