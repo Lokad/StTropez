@@ -146,12 +146,10 @@ export class ViewBindings {
     constructor(controller: HostController) {
         this.controller = controller;
         this.tablePaste = new HostTablePaste();
-        this.domain = new HostDomainTools(controller.workspace, documentId => !this.tablePaste.hasPendingInput(documentId) && !(this.review?.panes.working.view.documentId === documentId && (this.review.panes.working.activity().input !== "idle"))
-            && ![...this.mounted.values()].some(value => { const activity = value.editor.activity(); return value.documentId === documentId && (activity.input !== "idle"); }));
-        const canCapture = (documentId: DocumentId) => {
-            const busy = (activity: ReturnType<TextEditor["activity"]> | undefined) => activity && (activity.input !== "idle");
-            return !this.tablePaste.hasPendingInput(documentId) && !(this.review?.panes.working.view.documentId === documentId && busy(this.review.panes.working.activity())) && ![...this.mounted.values()].some(value => value.documentId === documentId && busy(value.editor.activity()));
-        };
+        const canCapture = (documentId: DocumentId) => !this.tablePaste.hasPendingInput(documentId)
+            && (this.review?.panes.working.view.documentId !== documentId || isEditorIdle(this.review.panes.working))
+            && [...this.mounted.values()].every(value => value.documentId !== documentId || isEditorIdle(value.editor));
+        this.domain = new HostDomainTools(controller.workspace, canCapture);
         const lsp = hostLspFactories(controller.workspace);
         this.lspOwner = lsp.owner;
         // Project documents and fixture commands outlive individual panes.

@@ -16,7 +16,6 @@ import { mountActionsPanel } from "./actions-panel.ts";
 import { mountRenamePanel } from "./rename-panel.ts";
 import { mountSignaturePanel } from "./signature-panel.ts";
 import { configurationFormModel, formSaveKey, mountConfigurationPanel } from "./configuration-panel.ts";
-import { mountTransferPanel } from "./transfer-panel.ts";
 
 export function mountPlain(host: HTMLElement, controller: HostController, bindings: ViewBindings): () => void {
     const listeners = new AbortController(), subscriptions: (() => void)[] = [];
@@ -45,13 +44,11 @@ export function mountPlain(host: HTMLElement, controller: HostController, bindin
     const links = document.createElement("section"); links.className = "host-language";
     const colors = document.createElement("section"); colors.className = "host-language";
     const configuration = document.createElement("section"); configuration.className = "host-language";
-    const transfer = document.createElement("section"); transfer.className = "host-language";
     const locations = document.createElement("div"); locations.className = "host-locations";
     locations.setAttribute("role", "region"); locations.setAttribute("aria-label", "Locations");
     subscriptions.push(mountLocationsDock(locations, bindings));
-    host.replaceChildren(nav, status, recovery, conflict, scene, review, locations, navigation, links, configuration, transfer, language, tablePaste, domain, project, rename, codeActions, colors, modal);
+    host.replaceChildren(nav, status, recovery, conflict, scene, review, locations, navigation, links, configuration, language, tablePaste, domain, project, rename, codeActions, colors, modal);
     const destroyConflict = mountSaveConflictPanel(conflict, controller);
-    const destroyTransfer = mountTransferPanel(transfer, controller);
     const destroyConfiguration = mountConfigurationPanel(configuration, controller);
     const destroyColors = mountDocumentColorsPanel(colors, bindings.colors);
     const destroyLinks = mountDocumentLinksPanel(links, bindings.links, false);
@@ -121,5 +118,5 @@ export function mountPlain(host: HTMLElement, controller: HostController, bindin
         controller.activity.subscribe(updateStatus), controller.recovery.subscribe(updateRecovery),
         controller.layout.subscribe(renderReview));
     renderScene(); renderReview(); updateStatus(); updateRecovery();
-    return () => { destroyConflict(); destroyTransfer(); destroyConfiguration(); destroyColors(); destroyLinks(); destroyActions(); destroyRename(); destroySignature(); destroyProject(); destroyNavigation(); destroyDomain(); destroyTablePaste(); destroyLanguage(); destroyVariants?.(); unwatchForm?.(); subscriptions.forEach(unsubscribe => unsubscribe()); bindings.comparison(null); bindings.unmount(); sceneListeners?.abort(); listeners.abort(); host.replaceChildren(); };
+    return () => { destroyConflict(); destroyConfiguration(); destroyColors(); destroyLinks(); destroyActions(); destroyRename(); destroySignature(); destroyProject(); destroyNavigation(); destroyDomain(); destroyTablePaste(); destroyLanguage(); destroyVariants?.(); unwatchForm?.(); subscriptions.forEach(unsubscribe => unsubscribe()); bindings.comparison(null); bindings.unmount(); sceneListeners?.abort(); listeners.abort(); host.replaceChildren(); };
 }

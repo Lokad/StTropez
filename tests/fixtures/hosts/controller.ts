@@ -6,8 +6,6 @@ import { HostSourceReview, type SaveConflict } from "./source-review.ts";
 import { HostLayout } from "./layout.ts";
 import { HostLoadedSource } from "./loaded-source.ts";
 import { ConfigurationSave } from "./configuration.ts";
-import { HostTransfer } from "./transfers.ts";
-import { RunResources } from "./run-resources.ts";
 import { HostFixtureServices, SourceSaveFailure } from "./fixture-services.ts";
 import { runWithResources, type RunSettings } from "./run-command.ts";
 import type { ServiceActivity, SubmittedRun } from "./fixture-services.ts";
@@ -22,14 +20,10 @@ export type Activity = ServiceActivity & Readonly<{ pendingRuns: number; complet
 
 /** Persistent composition root shared by plain and React hosts; no DOM and no mirrored text cell. */
 export class HostController {
-    private readonly canRun: (resource: string) => boolean;
-    constructor(canRun: (resource: string) => boolean = () => true) { this.canRun = canRun; }
     readonly workspace = new Workspace({ onListenerError: error => this.reportError(error) });
     readonly source = createWorkingSource(this.workspace, "source", "Primary source", { text: "start", serverVersion: "v0" });
     readonly configurationSave = new ConfigurationSave(error => this.reportError(error));
     readonly connection = this.configurationSave.values;
-    readonly transfer = new HostTransfer(error => this.reportError(error));
-    readonly runResources = new RunResources(this.workspace, this.source, this.configurationSave, this.transfer.save);
     private readonly presentation = new HostLayout(this.workspace, this.source, this.connection);
     readonly panes = this.presentation.panes;
     private readonly activityCell = new HostCell<Activity>({ writes: 0, pendingRuns: 0, completedRuns: 0, background: 0, errors: 0, lastSavedRevision: null, lastRun: null, ordering: Object.freeze([]) });
@@ -154,16 +148,14 @@ export class HostController {
     readonly finishSave = (): void => { this.services.finishSave(); };
     readonly failSave = (): void => { this.services.failSave(); };
     private async submitRun<R>(submit: (input: SubmittedRun) => Promise<R>): Promise<R> {
-        if (![this.source.documentId, this.configurationSave.id, this.transfer.save.id].every(id => this.canRun(id))) throw new Error("Run permission denied.");
         return runWithResources(this.workspace, this.source, this.configurationSave, this.settingsCell.get(), submit);
     }
     readonly run = async (): Promise<void> => {
         if (this.disposed || !this.sourceInputReady()) return;
-        const validation = this.configurationSave.validation() ?? this.runResources.validation(); if (validation) { this.reportError(new Error(validation)); return; }
+        const validation = this.configurationSave.validation(); if (validation) { this.reportError(new Error(validation)); return; }
         let started = false;
         await this.track(this.submitRun(submission => {
-            const id = this.runResources.start(submission);
-            const pending = this.services.run(submission, status => this.runResources.finish(id, status)); started = true;
+            const pending = this.services.run(submission); started = true;
             this.updateActivity({ pendingRuns: this.activityCell.get().pendingRuns + 1, lastRun: Object.freeze({ sourceRevision: submission.source.revision,
                 configurationRevision: submission.configuration.revision, mode: submission.settings.mode }) });
             return pending;
@@ -219,18 +211,17 @@ export class HostController {
             source: { id: this.source.documentId, uri: this.workspace.document(this.source.documentId).language!.uri, revision: source.revision, length: source.buffer.length,
                 serverVersion: metadata.serverVersion, dirty: metadata.dirty, saveStatus: metadata.saveStatus },
             ...this.sourceReview.debug(),
-            transfer: { id: this.transfer.save.id, revision: this.transfer.save.values.getSnapshot().revision, dirty: this.transfer.save.values.getSnapshot().dirty, saveStatus: this.transfer.save.values.getSnapshot().saveStatus, serverVersion: this.transfer.save.values.getSnapshot().serverVersion }, transferSave: this.transfer.save.debug(), runResources: this.runResources.debug(),
             ...this.services.debug(),
             lastError: this.reportedError instanceof Error ? { name: this.reportedError.name, message: this.reportedError.message, stack: this.reportedError.stack } : null,
             history: this.workspace.observeHistory(this.source.documentId).getSnapshot(),
             configuration: { id: this.configurationSave.id, revision: form.revision, dirty: form.dirty, serverVersion: form.serverVersion, saveStatus: form.saveStatus }, configurationSave: this.configurationSave.debug(),
             proposalTransactionMs: this.proposalTransactionMs, pendingCommands: this.operations.size,
             inputRecovery: this.recoveryCell.get().items.map(item => ({ documentId: item.documentId, expectedRevision: item.expectedRevision, reason: item.reason, contextFrom: item.contextFrom, attemptedUnits: item.attemptedText.length })),
-            hostSubscriptions: this.presentation.subscriptions() + this.activityCell.count() + this.settingsCell.count() + this.recoveryCell.count() + this.sourceReview.subscriptions() + this.configurationSave.debug().subscriptions + this.transfer.save.debug().subscriptions + this.runResources.debug().subscriptions, inputCaptureGuards: this.inputCaptureGuards.size, loadPending: this.loadedSlot.pending, disposed: this.disposed };
+            hostSubscriptions: this.presentation.subscriptions() + this.activityCell.count() + this.settingsCell.count() + this.recoveryCell.count() + this.sourceReview.subscriptions() + this.configurationSave.debug().subscriptions, inputCaptureGuards: this.inputCaptureGuards.size, loadPending: this.loadedSlot.pending, disposed: this.disposed };
     }
     dispose(): Promise<void> {
         if (this.disposal) return this.disposal; this.disposed = true; this.proposal = undefined; this.sourceReview.dispose();
-        this.configurationSave.dispose(); this.transfer.save.dispose(); this.runResources.dispose();
+        this.configurationSave.dispose();
         this.inputCaptureGuards.clear();
         if (this.timer !== undefined) clearInterval(this.timer); this.timer = undefined;
         this.services.dispose();

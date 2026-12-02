@@ -40,11 +40,9 @@ export class HostFixtureServices {
         if (this.disposed) return;
         this.buffer = TextBuffer.from(text); this.version = `v${++this.serial}`;
     }
-    run(submission: SubmittedRun, settled: (status: "completed" | "failed" | "interrupted") => void): Promise<void> {
-        if (this.disposed) { settled("interrupted"); return Promise.resolve(); }
-        return new Promise((resolve, reject) => this.runs.push({ submission,
-            resolve: () => { settled(this.disposed ? "interrupted" : "completed"); resolve(); },
-            reject: error => { settled("failed"); reject(error); } }));
+    run(submission: SubmittedRun): Promise<void> {
+        if (this.disposed) return Promise.resolve();
+        return new Promise((resolve, reject) => this.runs.push({ submission, resolve, reject }));
     }
     readonly finishRun = (): void => { this.runs.shift()?.resolve(); };
     readonly failRun = (): void => { this.runs.shift()?.reject(new Error("Synthetic run failure")); };

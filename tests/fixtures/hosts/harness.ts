@@ -1,6 +1,6 @@
 import { requireDone } from "../../helpers/require-done.ts";
 import { createWorkingSource } from "./working-source.ts";
-import type { Connection, HostController } from "./controller.ts";
+import type { HostController } from "./controller.ts";
 import type { ViewBindings } from "./bindings.ts";
 import type { HostLifecycle } from "./lifecycle.ts";
 import type { DocumentId, HistorySnapshot, Selection, TextEdit, TextResourceHandle } from "../../../src/index.ts";
@@ -8,8 +8,8 @@ import type { JsonValue } from "../../../src/protocol/index.ts";
 
 type TransferTargetSnapshot = Readonly<{ documentId: DocumentId; revision: number; text: string; history: HistorySnapshot }>;
 
-export function installHostHarness(controller: HostController, bindings: ViewBindings, mode: "plain" | "react",
-    lifecycle: HostLifecycle, commits: () => Readonly<{ form: number; metadata: number }>): void {
+function createHostHarness(controller: HostController, bindings: ViewBindings,
+    lifecycle: HostLifecycle, commits: () => Readonly<{ form: number; metadata: number }>) {
     let transferTarget: TextResourceHandle | undefined;
     const inactive = new Set<TextResourceHandle>();
     const seedInactiveDocuments = () => {
@@ -35,16 +35,14 @@ export function installHostHarness(controller: HostController, bindings: ViewBin
         return { documentId: transferTarget.documentId, revision: current.revision, text: current.buffer.slice(0, current.buffer.length),
             history: controller.workspace.observeHistory(transferTarget.documentId).getSnapshot() };
     };
-    const fixture = Object.freeze({ ready: true, get settled() { return !lifecycle.disposed && bindings.settled(); }, mode, snapshot: () => { const state = controller.debug(), views = bindings.debug();
+    const fixture = Object.freeze({ ready: true, get settled() { return !lifecycle.disposed && bindings.settled(); }, snapshot: () => { const state = controller.debug(), views = bindings.debug();
         return { ...state, hostSubscriptions: state.hostSubscriptions + views.language.subscriptions + views.tablePaste.subscriptions + views.domain.subscriptions + views.navigation.subscriptions + views.project.subscriptions + views.signature.subscriptions + views.rename.subscriptions + views.actions.subscriptions + views.links.subscriptions + views.colors.subscriptions, bindings: views, commits: commits() }; },
         editSource: (expectedRevision: number, edits: readonly TextEdit[]) => controller.workspace.edit({ documentId: controller.source.documentId,
             expectedRevision, edits, origin: "host", kind: "live" }),
         previewProposal: controller.previewProposalText, applyProposal: controller.applyProposal, runCapture: (index: number) => controller.runCapture(index), setPath: controller.setPath, recoveryText: () => controller.recoveryText(),
         finishRun: controller.finishRun, failRun: controller.failRun, finishSave: controller.finishSave, failSave: controller.failSave,
         externalWrite: (text: string) => controller.externalWrite(text), finishConflictReview: controller.finishConflictReview, saveReviewedSource: controller.saveReviewedSource,
-        configurationCapture: () => controller.configurationSave.capture(), configurationValue: () => controller.connection.getSnapshot().value,
-        transferCapture: () => controller.transfer.save.capture(), transferValue: () => controller.transfer.save.values.getSnapshot().value,
-        setTransfer: controller.transfer.update, runInput: (id: number) => controller.runResources.capture(id),
+        configurationCapture: () => controller.configurationSave.capture(),
         range: (from: number, to: number) => controller.workspace.document(controller.source.documentId).buffer.slice(from, to),
         referenceRange: (from: number, to: number) => bindings.referenceRange(from, to),
         onSourceRender: (id: "primary" | "secondary" | "comparison", listener: () => void) => bindings.onSourceRender(id, listener),
@@ -77,12 +75,12 @@ export function installHostHarness(controller: HostController, bindings: ViewBin
         setDomainDelay: (delay: number) => { if (!Number.isFinite(delay) || delay < 0 || delay > 10000) throw new RangeError("Invalid domain delay."); bindings.domain.fixture.delay = delay; },
         faultDomainNext: (fault: "malformed" | "failure" | "late") => { bindings.domain.fixture.fault = fault; },
         releaseNavigationCompanion: () => bindings.navigation.releaseCompanion(),
-        setProjectDelay: bindings.project.fixture.setDelay, faultProjectNext: bindings.project.fixture.faultNext,
-        setSignatureDelay: bindings.signature.fixture.setDelay, faultSignatureNext: bindings.signature.fixture.faultNext, requestSignature: bindings.signature.inspect,
-        setColorsDelay: bindings.colors.fixture.setDelay, faultColorsNext: bindings.colors.fixture.faultNext, requestColors: bindings.colors.discover, previewColor: bindings.colors.preview,
-        setLinksDelay: bindings.links.fixture.setDelay, faultLinksNext: bindings.links.fixture.faultNext, requestLinks: bindings.links.discover, setLinkAlias: (module: string, document: DocumentId | null) => bindings.links.setAlias(module, document),
+        faultProjectNext: bindings.project.fixture.faultNext,
+        faultSignatureNext: bindings.signature.fixture.faultNext, requestSignature: bindings.signature.inspect,
+        faultColorsNext: bindings.colors.fixture.faultNext, requestColors: bindings.colors.discover, previewColor: bindings.colors.preview,
+        faultLinksNext: bindings.links.fixture.faultNext, requestLinks: bindings.links.discover, setLinkAlias: (module: string, document: DocumentId | null) => bindings.links.setAlias(module, document),
         editLinkTarget: (id: DocumentId, revision: number, edits: readonly TextEdit[]) => controller.workspace.edit({ documentId: id, expectedRevision: revision, origin: "host", edits }),
-        setActionDelay: bindings.actions.fixture.setDelay, faultActionNext: bindings.actions.fixture.faultNext, faultIdleAction: () => bindings.actions.faultIdle(), requestAction: bindings.actions.request,
+        faultActionNext: bindings.actions.fixture.faultNext, faultIdleAction: () => bindings.actions.faultIdle(), requestAction: bindings.actions.request,
         faultIdleProject: () => bindings.project.faultIdle(),
         setProjectTargetReadOnly: (id: DocumentId, value: boolean) => { const resource = controller.workspace.resource(id), metadata = resource.metadata.getSnapshot();
             controller.workspace.setCapabilities(resource.documentId, { ...metadata.capabilities, edit: value ? ["host"] : ["human", "host", "agent"] }); },
@@ -90,43 +88,13 @@ export function installHostHarness(controller: HostController, bindings: ViewBin
         inspectSymbol: (id: "primary" | "secondary" | "comparison") => bindings.hover.inspectCaret(id),
         faultHoverNext: (id: string, value: "malformed" | "failure" | "markup") => bindings.hover.faultNext(id, value),
         seedInactiveDocuments, inactiveDocuments, unmount: lifecycle.unmount, mount: lifecycle.mount, dispose: lifecycle.dispose });
-    window.hostFixture = fixture;
+    return fixture;
 }
-declare global { interface Window { hostFixture: Readonly<{ ready: boolean; settled: boolean; mode: string; snapshot: () => ReturnType<HostController["debug"]> &
-    { bindings: ReturnType<ViewBindings["debug"]>; commits: Readonly<{ form: number; metadata: number }> };
-    editSource: (expectedRevision: number, edits: readonly TextEdit[]) => ReturnType<HostController["workspace"]["edit"]>;
-    seedInactiveDocuments: () => void;
-    inactiveDocuments: () => readonly Readonly<{ id: DocumentId; revision: number; dirty: boolean }>[];
-    previewProposal: (text: string) => void; applyProposal: () => void; runCapture: (index: number) => ReturnType<HostController["runCapture"]>; setPath: (path: string) => void;
-    recoveryText: () => string | null;
-    finishRun: () => void; failRun: () => void; finishSave: () => void; failSave: () => void; range: (from: number, to: number) => string;
-    externalWrite: (text: string) => void; finishConflictReview: () => boolean; saveReviewedSource: () => void;
-    configurationCapture: () => ReturnType<HostController["configurationSave"]["capture"]>; configurationValue: () => Connection | null;
-    transferCapture: () => ReturnType<HostController["transfer"]["save"]["capture"]>; transferValue: () => import("./transfers.ts").TransferSettings | null;
-    setTransfer: HostController["transfer"]["update"]; runInput: (id: number) => ReturnType<HostController["runResources"]["capture"]>;
-    referenceRange: (from: number, to: number) => string | undefined;
-    onSourceRender: (id: "primary" | "secondary" | "comparison", listener: () => void) => () => void;
-    selectSource: (id: "primary" | "secondary", revision: number, selection: Selection) => boolean;
-    selectSourceSet: (id: "primary" | "secondary" | "comparison", revision: number, ranges: readonly Selection[], primary?: number) => boolean;
-    configureSource: (id: "primary" | "secondary" | "comparison", configuration: import("../../../src/browser/index.ts").LanguageConfiguration) => boolean;
-    setSourceReadOnly: (value: boolean) => void;
-    openTransferTarget: (text: string) => void; transferSnapshot: () => TransferTargetSnapshot;
-    editTransferTarget: (expectedRevision: number, edits: readonly TextEdit[]) => ReturnType<HostController["workspace"]["edit"]>;
-    setTransferReadOnly: (value: boolean) => void;
-    setProviderDelay: (delay: number) => void;
-    providerCustom: (method: string, params: JsonValue) => Promise<JsonValue>;
-    providerState: () => ReturnType<ViewBindings["language"]["state"]["getSnapshot"]>["provider"];
-    requestProvider: () => void;
-    setDomainDelay: (delay: number) => void; faultDomainNext: (fault: "malformed" | "failure" | "late") => void;
-    releaseNavigationCompanion: () => boolean;
-    setProjectDelay: (value: number) => void; faultProjectNext: (value: "malformed" | "failure" | "ack") => void;
-    setSignatureDelay: (value: number) => void; faultSignatureNext: (value: "malformed" | "failure" | "markup") => void; requestSignature: () => void;
-    setColorsDelay: (value: number) => void; faultColorsNext: (value: "malformed" | "failure" | "incomplete" | "markup") => void; requestColors: () => void; previewColor: () => void;
-    setLinksDelay: (value: number) => void; faultLinksNext: (value: "malformed" | "failure" | "incomplete" | "markup") => void; requestLinks: () => void; setLinkAlias: (module: string, document: DocumentId | null) => void; editLinkTarget: (id: DocumentId, revision: number, edits: readonly TextEdit[]) => unknown;
-    setActionDelay: (value: number) => void; faultActionNext: (value: "malformed" | "failure" | "incomplete" | "markup") => void; faultIdleAction: () => boolean; requestAction: () => void;
-    faultIdleProject: () => boolean;
-    setProjectTargetReadOnly: (id: DocumentId, value: boolean) => void;
-    navigationDocument: (id: DocumentId) => Readonly<{ revision: number; length: number; text: string }>;
-    inspectSymbol: (id: "primary" | "secondary" | "comparison") => boolean;
-    faultHoverNext: (id: string, value: "malformed" | "failure" | "markup") => void;
-    unmount: () => void; mount: () => void; dispose: () => Promise<void> }> } }
+
+export function installHostHarness(...args: Parameters<typeof createHostHarness>): void {
+    window.hostFixture = createHostHarness(...args);
+}
+
+declare global {
+    interface Window { hostFixture: ReturnType<typeof createHostHarness> }
+}

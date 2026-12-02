@@ -12,6 +12,6 @@ const unmount = () => { const current = cleanup; cleanup = undefined; current?.(
 const mount = () => { unmount(); cleanup = mountPlain(host, controller, bindings); };
 const lifecycle = new HostLifecycle(window, document.getElementById("recover")!, { controller, bindings, mount, unmount });
 lifecycle.start();
-installHostHarness(controller, bindings, "plain", lifecycle, () => ({ form: 0, metadata: 0 }));
+installHostHarness(controller, bindings, lifecycle, () => ({ form: 0, metadata: 0 }));
 
 }

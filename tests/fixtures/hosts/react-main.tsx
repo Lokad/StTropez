@@ -26,7 +26,6 @@ import { actionsPanelModel } from "./actions-panel.ts";
 import { renamePanelModel } from "./rename-panel.ts";
 import { signatureCommandsModel } from "./signature-panel.ts";
 import { configurationFormModel, formSavePanelModel, formSaveKey } from "./configuration-panel.ts";
-import { transferFormModel, runPanelModel } from "./transfer-panel.ts";
 import "./style.css";
 
 function Destinations({ results }: { results: DestinationList }) {
@@ -77,27 +76,6 @@ function ConfigurationSavePanel() {
         <output aria-label={model.status.label}>{model.status.text}</output>
         <div>{model.actions.map(action => <button key={action.label} disabled={action.disabled} onClick={action.invoke}>{action.label}</button>)}</div>
         <pre hidden={model.preview.hidden}>{model.preview.text}</pre></section>;
-}
-function TransferWorkspace() {
-    const transfer = controller.transfer, model = transferFormModel(transfer, useObserved(transfer.save.presentation));
-    return <section className="host-language" aria-label={model.title}><h2>{model.title}</h2>
-        <div onKeyDown={e => formSaveKey(e, transfer.save)}>{model.available ? <div>{model.fields.map(field =>
-            <label key={field.key}>{field.label}<input value={field.value} readOnly={field.readOnly} inputMode={field.inputMode} aria-invalid={field.invalid}
-                onChange={e => field.change(e.currentTarget.value)} /></label>)}</div> : <p>{model.status}</p>}
-            <output aria-label={model.save.status.label}>{model.save.status.text}</output>
-            <div>{model.save.actions.map(a => <button key={a.label} disabled={a.disabled} onClick={a.invoke}>{a.label}</button>)}</div>
-            <pre hidden={model.save.preview.hidden}>{model.save.preview.text}</pre></div><RunPanel /></section>;
-}
-function RunPanel() {
-    const model = runPanelModel(controller.runResources, useObserved(controller.runResources.state)), inspection = model.inspection;
-    return <><h3>{model.title}</h3><ul>{model.rows.items().map(run => <li key={run.key}><span>{run.status}</span>
-        <button onClick={run.inspect.invoke}>{run.inspect.label}</button>
-        <button disabled={run.progress.disabled} onClick={run.progress.invoke}>{run.progress.label}</button>
-        {run.logs().map(log => <button key={log.key} onClick={log.invoke}>{log.label}</button>)}</li>)}</ul>
-        <section aria-label={inspection.label} hidden={inspection.hidden}><h3>{inspection.title}</h3><p>{inspection.text}</p>
-            <pre hidden={inspection.preview.hidden}>{inspection.preview.text}</pre>
-            <div>{inspection.links().map(link => <button key={link.key} onClick={link.invoke}>{link.label}</button>)}</div>
-            <button onClick={inspection.refresh.invoke}>{inspection.refresh.label}</button></section></>;
 }
 function Form() {
     const state = useObserved(controller.connection), layout = useObserved(controller.layout);
@@ -163,7 +141,7 @@ function TablePasteTools() {
 function App() {
     return <><Commands /><Status /><Profiler id="metadata" onRender={metadataCommitted}><SourceMetadata /></Profiler><InputRecovery /><SaveConflict /><Scene /><SourceReview />
         <div ref={locationDockRef} className="host-locations" role="region" aria-label="Locations" /><NavigationTools /><DocumentLinksTools />
-        <ConfigurationSavePanel /><TransferWorkspace /><LanguageTools /><TablePasteTools /><DomainTools /><ProjectTools /><RenameTools /><ActionsTools /><DocumentColorsTools /><SignatureTools /></>;
+        <ConfigurationSavePanel /><LanguageTools /><TablePasteTools /><DomainTools /><ProjectTools /><RenameTools /><ActionsTools /><DocumentColorsTools /><SignatureTools /></>;
 }
 const EditNoteList = memo(function EditNoteList({ label, page, notes }: EditNotes) {
     return <ol aria-label={label} start={page * editPageSize + 1}>{notes?.map((note, i) => <li key={i}><pre>{formatEditNote(note)}</pre></li>)}</ol>;
@@ -241,6 +219,6 @@ const mount = () => {
 };
 const lifecycle = new HostLifecycle(window, document.getElementById("recover")!, { controller, bindings, mount, unmount });
 lifecycle.start();
-installHostHarness(controller, bindings, "react", lifecycle, () => ({ ...counters }));
+installHostHarness(controller, bindings, lifecycle, () => ({ ...counters }));
 
 }
