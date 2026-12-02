@@ -1,19 +1,9 @@
-import { invalidType, invalidRange, isNonNegativeInteger } from "./bounds.ts";
+import { invalidType } from "./bounds.ts";
 import { appendStep, finishSteps, type StepRun, type TextStep } from "./text-transaction.ts";
 import type { SelectionSet } from "./selections.ts";
 export type { Selection } from "./selections.ts";
 
 export type EditKind = "typing" | "delete" | "paste" | "composition" | "form" | "refactor" | "proposal" | "live" | "replace" | "canonical";
-export interface HistoryOptions {
-    /** Maximum number of retained undo groups. */
-    readonly maxGroups?: number;
-    /** Maximum number of changes retained in history. */
-    readonly maxChanges?: number;
-    /** Maximum number of changed UTF-16 units retained in history. */
-    readonly maxChangedUnits?: number;
-    /** Maximum number of selection ranges retained in history. */
-    readonly maxSelectionRanges?: number;
-}
 export interface HistorySnapshot {
     readonly undoDepth: number;
     readonly redoDepth: number;
@@ -38,20 +28,19 @@ class DocumentHistory {
     readonly slots = new Map<number, Slot>();
     start = 0;
     cursor = 0;
-    steps = 0;
     units = 0;
     selections = 0;
     last: StoredEntry | undefined;
     put(entry: StoredEntry, change: HistoryChange): void {
         const selections = selectionRanges(change);
         this.slots.set(this.cursor++, { entry, units: change.units, selections });
-        this.steps += entry.steps; this.units += change.units; this.selections += selections;
+        this.units += change.units; this.selections += selections;
         this.last = entry;
     }
     remove(index: number): StoredEntry {
         const { entry, units, selections } = this.slots.get(index)!;
         this.slots.delete(index);
-        this.steps -= entry.steps; this.units -= units; this.selections -= selections;
+        this.units -= units; this.selections -= selections;
         if (this.last === entry) this.last = undefined;
         return entry;
     }
@@ -68,11 +57,11 @@ export class TextHistory {
     #steps = 0;
     #units = 0;
     #nextId = 0;
-    readonly #limits: Readonly<{ groups: number; changes: number; units: number; selections: number }>;
-    constructor(options: HistoryOptions = {}) {
-        this.#limits = { groups: options.maxGroups ?? Number.MAX_SAFE_INTEGER, changes: options.maxChanges ?? Number.MAX_SAFE_INTEGER,
-            units: options.maxChangedUnits ?? 8_388_608, selections: options.maxSelectionRanges ?? 1_000_000 };
-        if (Object.values(this.#limits).some(value => !isNonNegativeInteger(value))) invalidRange("history limits");
+    readonly #maxUnits: number;
+    readonly #maxSelections: number;
+    constructor(maxUnits = 8_388_608, maxSelections = 1_000_000) {
+        this.#maxUnits = maxUnits;
+        this.#maxSelections = maxSelections;
     }
     snapshot(id: string): HistorySnapshot {
         const doc = this.#documents.get(id), undoDepth = doc ? doc.cursor - doc.start : 0;
@@ -100,8 +89,8 @@ export class TextHistory {
         validateHistoryGroup(group);
         const ids = changes.map(change => change.documentId);
         this.#clear(ids, true);
-        if (!this.#limits.groups || !this.#limits.changes || changes.some(change =>
-            change.units > this.#limits.units || selectionRanges(change) > this.#limits.selections)) {
+        if (changes.some(change =>
+            change.units > this.#maxUnits || selectionRanges(change) > this.#maxSelections)) {
             for (const id of ids) {
                 const top = this.peek(id, "undo");
                 if (top) this.#trimThrough(id, top.id);
@@ -114,8 +103,8 @@ export class TextHistory {
             && previous.origin === origin && previous.kind === kind && previous.group === group
             && first.before === old.after && first.initiatingView === old.initiatingView
             && first.selections.length === old.selections.length && first.selections.every((view, i) => view.viewId === old.selections[i]!.viewId)
-            && previous.steps < this.#limits.changes && previous.units + first.units <= this.#limits.units
-            && old.selections.reduce((sum, view, i) => sum + view.before.ranges.length + first.selections[i]!.after.ranges.length, 0) <= this.#limits.selections) {
+            && previous.units + first.units <= this.#maxUnits
+            && old.selections.reduce((sum, view, i) => sum + view.before.ranges.length + first.selections[i]!.after.ranges.length, 0) <= this.#maxSelections) {
             const run = appendStep(previous.run ?? { size: 1, step: textStep(old) }, textStep(first));
             let joined: TextStep | undefined;
             const step = () => joined ??= finishSteps(run);
@@ -140,8 +129,7 @@ export class TextHistory {
         }
         for (const id of ids) {
             const owner = this.#documents.get(id)!;
-            while (owner.slots.size > this.#limits.groups || owner.steps > this.#limits.changes
-                || owner.units > this.#limits.units || owner.selections > this.#limits.selections) {
+            while (owner.units > this.#maxUnits || owner.selections > this.#maxSelections) {
                 this.#trimThrough(id, owner.slots.get(owner.start)!.entry.id);
             }
         }

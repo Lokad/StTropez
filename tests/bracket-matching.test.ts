@@ -153,7 +153,7 @@ test("work, depth and cooperative budgets stay explicit without whole-buffer rea
     const cursor = checkedCursor(matcher, buffer, 0, { maxWorkUnits: 2048 }), first = cursor.next(256);
     assert.equal(first.status, "running"); assert.equal(first.result, null); assert.equal(first.workUnits, 256);
     const final = finish(cursor); assert.equal(final.result!.kind, "limited"); assert.equal(final.result!.limit, "work");
-    assert.equal(final.workUnits, 2048); assert.ok(final.readUnits <= final.scannedUnits + 256);
+    assert.equal(final.workUnits, 2048); assert.ok(final.readUnits <= final.workUnits + 256);
     assert.equal(match("((x))", 0, undefined, { maxDepth: 1 }).limit, "depth");
     assert.equal(match("((x))", 0, undefined, { maxDepth: 2 }).kind, "matched");
     assert.equal(match("()", 0, undefined, { maxWorkUnits: 4 }).kind, "matched");

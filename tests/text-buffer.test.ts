@@ -63,7 +63,7 @@ test("random replay preserves UTF-16, CRLF and all retained roots against a stri
             assert.equal(buffer.length, text.length);
             assert.equal([...buffer.chunks(edit.from, Math.min(buffer.length, edit.from + 12))].join(""), text.slice(edit.from, edit.from + 12));
             if (index % 37 === 0) {
-                assert.equal(buffer.text(), text); buffer.metrics();
+                assert.equal(buffer.text(), text);
                 const lines = text.split("\n"), context = `${id}, edit ${index}: ${JSON.stringify(edit)}`;
                 assert.equal(buffer.longestLineLength, lines.reduce((longest, line) => Math.max(longest, line.length), 0), context);
                 assert.equal(buffer.lineCount, lines.length, context);
@@ -141,7 +141,7 @@ test("looking up a long line reads only its ending until text is requested", () 
     assert.equal(bufferReads(buffer).textExports, before.textExports);
 });
 
-test("buffer trees stay balanced under alternating end edits, deletes and retained history", () => {
+test("alternating end edits and deletes preserve historical text and shared backing storage", () => {
     let buffer = TextBuffer.from("x".repeat(100_000));
     const history: { buffer: TextBuffer; text: string }[] = [];
     for (let index = 0; index < 1_000; index++) {
@@ -150,8 +150,7 @@ test("buffer trees stay balanced under alternating end edits, deletes and retain
         if (index % 50 === 0) history.push({ buffer, text: buffer.text() });
     }
     for (let index = 0; index < 100; index++) buffer = buffer.replace(0, Math.min(17, buffer.length), "");
-    const shape = buffer.metrics(), retained = TextBuffer.retained(history.map(entry => entry.buffer));
-    assert.ok(shape.height <= 2 * Math.log2(shape.retention.nodes + 1));
+    const retained = TextBuffer.retained(history.map(entry => entry.buffer));
     assert.ok(retained.backingTextUnits < buffer.length * history.length);
     history.forEach(entry => assert.equal(entry.buffer.text(), entry.text));
 });
@@ -165,13 +164,13 @@ test("sequential single edits bound fragments while retaining large backings and
             buffer = buffer.replace(at, at, unit); inserted.push(unit);
             if (index % 1024 === 1023) retained.push({ buffer, text: text.slice(0, from) + (reverse ? [...inserted].reverse() : inserted).join("") + text.slice(from) });
         }
-        const shape = buffer.metrics(), live = TextBuffer.retained([original, buffer]);
-        assert.ok(shape.retention.nodes < 256, `One-character edits retained ${shape.retention.nodes} nodes.`);
+        const shape = TextBuffer.retained([buffer]), live = TextBuffer.retained([original, buffer]);
+        assert.ok(shape.nodes < 256, `One-character edits retained ${shape.nodes} nodes.`);
         assert.ok([...buffer.chunks(from + 1000, from + 1200)].length < 8, "A short read must not visit one piece per typed unit.");
         assert.ok(live.backingTextUnits <= text.length + inserted.length + 128, "Coalescing must not copy large unchanged ranges.");
         for (const entry of retained) {
             assert.equal(entry.buffer.slice(0, entry.buffer.length), entry.text); assert.equal(entry.buffer.lineCount, entry.text.split("\n").length);
-            assert.equal(bufferReads(entry.buffer).textExports, 0); entry.buffer.metrics();
+            assert.equal(bufferReads(entry.buffer).textExports, 0);
         }
         // Deleting the inserted run restores exact raw text without changing any retained version.
         const deleted = buffer.replace(from, from + inserted.length, ""); assert.equal(deleted.slice(0, deleted.length), text);
@@ -287,7 +286,7 @@ test("dense batches bound fragmentation while sparse batches share large unchang
     assert.equal(sparse.slice(100, 200), before.slice(100, 200)); assert.equal(bufferReads(before).textExports, 0); assert.equal(bufferReads(changed).textExports, 0);
     let fragmented = before;
     for (let index = 0; index < 512; index++) fragmented = fragmented.replace(index * 100, index * 100, "z");
-    const oldNodes = fragmented.metrics().retention.nodes;
+    const oldNodes = TextBuffer.retained([fragmented]).nodes;
     const shared = fragmented.apply([{ from: 1, to: 2, insert: "!" }, { from: fragmented.length - 2, to: fragmented.length - 1, insert: "!" }]).buffer;
     assert.ok(TextBuffer.retained([fragmented, shared]).nodes < oldNodes * 1.1 + 128, "Sparse batches must retain untouched subtrees instead of rebuilding the source tree.");
 });

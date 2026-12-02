@@ -62,7 +62,6 @@ Declarations start at `index.d.ts` in the assets directory.
 | [`FoldRange`](../src/core/folding.ts) | interface | Host-owned raw anchors include a visible header and at least one complete body row. |
 | [`FoldRegion`](../src/core/folding.ts) | interface |  |
 | [`FoldVersion`](../src/core/folding.ts) | interface |  |
-| [`HistoryOptions`](../src/core/history.ts) | interface |  |
 | [`HistoryRequest`](../src/core/workspace.ts) | interface |  |
 | [`HistorySnapshot`](../src/core/history.ts) | interface |  |
 | [`IndentationFoldingCursor`](../src/core/fold-discovery.ts) | type |  |

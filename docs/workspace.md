@@ -166,10 +166,8 @@ The saved baseline survives reset. To replace it,
 
 ### History limits
 
-`WorkspaceOptions.history` accepts nonnegative safe integers. `maxGroups` and `maxChanges` default to
-unlimited, `maxChangedUnits` to 8,388,608 UTF-16 units and `maxSelectionRanges` to 1,000,000 per document.
-Zero groups disables Undo. An oversized edit applies at an Undo boundary. Evicting a shared edit removes
-history through it in every participant.
+Each document retains up to 8,388,608 changed UTF-16 units and 1,000,000 selection ranges in history.
+An oversized edit applies at an Undo boundary. Evicting a shared edit removes history through it in every participant.
 
 ### Loading and resource lifetime
 

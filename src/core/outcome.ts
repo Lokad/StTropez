@@ -6,8 +6,6 @@ export type Outcome<T, R extends string = never> = Readonly<
     | { status: "failed"; error: unknown }
 >;
 
-/** Synchronous workspace mutations report state changes and refusals. Invalid input throws at the call. */
-export type StateOutcome<T, R extends string> = Exclude<Outcome<T, R>, { status: "failed" }>;
 export const stale = Object.freeze({ status: "stale" } as const);
 export const done = <T>(value: T) => Object.freeze({ status: "done" as const, value });
 export const completed = done(undefined);

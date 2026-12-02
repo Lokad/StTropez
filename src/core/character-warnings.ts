@@ -38,7 +38,6 @@ export interface CharacterWarningBatch {
     readonly complete: boolean;
     readonly limit: "units" | "warnings" | null;
     readonly warnings: readonly CharacterWarning[];
-    readonly scannedUnits: number;
     readonly readUnits: number;
 }
 export function characterWarningLabel(warning: Pick<CharacterWarning, "kind" | "codePoint">): string {
@@ -120,6 +119,6 @@ export class CharacterWarnings {
             at += size;
         }
         const complete = start + at >= end;
-        return Object.freeze({ from, to, nextFrom: complete ? to : start + at, complete, limit, warnings: Object.freeze(warnings), scannedUnits: at, readUnits: reads });
+        return Object.freeze({ from, to, nextFrom: complete ? to : start + at, complete, limit, warnings: Object.freeze(warnings), readUnits: reads });
     }
 }

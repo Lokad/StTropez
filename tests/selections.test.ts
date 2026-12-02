@@ -135,28 +135,6 @@ test("selection-only changes seal their own typing group even when another batch
     view.dispose(); workspace.release(a.documentId, { discard: true }); workspace.release(b.documentId, { discard: true });
 });
 
-test("history bounds include captured selection ranges independently of changed text units", () => {
-    const workspace = new Workspace({ history: { maxSelectionRanges: 4 } }), source = workspace.createTextResource({ title: "Source", key: { scope: "multi", resource: "limited", variant: "working" }, text: "abc" });
-    const view = workspace.createDocumentView(source.documentId, createSelectionSet(3, [{ anchor: 0, head: 0 }, { anchor: 3, head: 3 }]));
-    const type = () => { const current = workspace.document(source.documentId), plan = planSelectionEdits(current.buffer.length, view.getSnapshot().selectionSet, "x");
-        workspace.edit({ documentId: source.documentId, expectedRevision: current.revision, origin: "human", view, ...plan }); };
-    type(); assert.equal(workspace.observeHistory(source.documentId).getSnapshot().undoDepth, 1);
-    view.setSelections({ expectedRevision: 1, ranges: [{ anchor: 0, head: 0 }, { anchor: 2, head: 2 }, { anchor: 5, head: 5 }] });
-    type(); assert.equal(workspace.observeHistory(source.documentId).getSnapshot().undoDepth, 0);
-    assert.throws(() => new Workspace({ history: { maxSelectionRanges: -1 } }), RangeError);
-    view.dispose(); workspace.release(source.documentId, { discard: true });
-    const bounded = new Workspace({ history: { maxSelectionRanges: 6 } }), other = bounded.createTextResource({ title: "Source", key: { scope: "multi", resource: "trim", variant: "working" }, text: "abc" });
-    const retained = bounded.createDocumentView(other.documentId, createSelectionSet(3, [{ anchor: 0, head: 0 }, { anchor: 3, head: 3 }]));
-    const append = (text: string) => { const d = bounded.document(other.documentId), plan = planSelectionEdits(d.buffer.length, retained.getSnapshot().selectionSet, text);
-        bounded.edit({ documentId: other.documentId, expectedRevision: d.revision, origin: "human", view: retained, ...plan }); };
-    append("X"); retained.setSelection({ expectedRevision: 1, selection: retained.getSnapshot().selection }); append("Y");
-    assert.equal(bounded.observeHistory(other.documentId).getSnapshot().undoDepth, 2);
-    append("Z"); assert.equal(bounded.observeHistory(other.documentId).getSnapshot().undoDepth, 2);
-    bounded.undo({ documentId: other.documentId, expectedRevision: 3 }); bounded.undo({ documentId: other.documentId, expectedRevision: 4 });
-    assert.equal(bounded.document(other.documentId).buffer.slice(0, 5), "XabcX");
-    retained.dispose(); bounded.release(other.documentId, { discard: true });
-});
-
 test("seeded selection replacements and shared history match an independent string oracle", () => {
     const workspace = new Workspace(), source = workspace.createTextResource({ title: "Source", key: { scope: "multi", resource: "oracle", variant: "working" }, text: "a😀\r\nβcdef".repeat(4) });
     const view = workspace.createDocumentView(source.documentId), states: { before: string; after: string; beforeSet: SelectionSet; afterSet: SelectionSet }[] = [];

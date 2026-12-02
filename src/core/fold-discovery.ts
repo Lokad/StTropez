@@ -27,16 +27,13 @@ export interface IndentationFoldingOptions {
 }
 export interface IndentationFoldingProgress {
     readonly status: KernelStatus;
-    readonly phase: "validate" | "scan" | "finish" | "publish";
     readonly workUnits: number;
     readonly readUnits: number;
-    readonly bulkWorkUnits: number;
     readonly result: readonly DiscoveredFold[] | null;
     readonly failure: string | null;
 }
 export type IndentationFoldingCursor = KernelCursor<IndentationFoldingProgress>;
-type Work = { phase: IndentationFoldingProgress["phase"]; workUnits: number; readUnits: number; bulkWorkUnits: number; checkpoint: number };
-function bulk(work: Work, units: number): void { work.workUnits += units; work.bulkWorkUnits += units; }
+type Work = { workUnits: number; readUnits: number; checkpoint: number };
 function checkpoint(work: Work): boolean {
     if (work.workUnits - work.checkpoint < 256) return false;
     work.checkpoint = work.workUnits; return true;
@@ -44,10 +41,10 @@ function checkpoint(work: Work): boolean {
 
 /** Lazy off-side/marker discovery. Work budgets do not bound elapsed time or later reconciliation. */
 export function discoverIndentationFolds(buffer: TextBuffer, options: IndentationFoldingOptions = {}): IndentationFoldingCursor {
-    const work: Work = { phase: "validate", workUnits: 0, readUnits: 0, bulkWorkUnits: 0, checkpoint: 0 };
+    const work: Work = { workUnits: 0, readUnits: 0, checkpoint: 0 };
     return kernelCursor(discover(buffer, options, work), () => work.workUnits,
-        (status, result, failure) => Object.freeze({ status, phase: work.phase, workUnits: work.workUnits,
-            readUnits: work.readUnits, bulkWorkUnits: work.bulkWorkUnits, result, failure }), "Indentation folding");
+        (status, result, failure) => Object.freeze({ status, workUnits: work.workUnits,
+            readUnits: work.readUnits, result, failure }), "Indentation folding");
 }
 function* discover(buffer: TextBuffer, options: IndentationFoldingOptions, work: Work): Generator<void, readonly DiscoveredFold[]> {
     const tabSize = options.tabSize ?? 4, markers: { start: string; end: string; group: string }[] = [];
@@ -56,7 +53,7 @@ function* discover(buffer: TextBuffer, options: IndentationFoldingOptions, work:
     for (const value of options.markers ?? []) {
         const marker = { ...value }; work.workUnits++;
         if (!marker.start || !marker.end || !marker.group) invalidType("fold markers");
-        bulk(work, marker.start.length + marker.end.length);
+        work.workUnits += marker.start.length + marker.end.length;
         if (/[\r\n]/.test(marker.start + marker.end)) invalidType("fold markers");
         prefixUnits = Math.max(prefixUnits, marker.start.length + 1, marker.end.length + 1); markers.push(marker);
         if (checkpoint(work)) yield;
@@ -73,10 +70,9 @@ function* discover(buffer: TextBuffer, options: IndentationFoldingOptions, work:
     };
     const read = (from: number, to: number) => {
         const value = buffer.slice(from, to); work.readUnits += value.length;
-        if (value.length > 4096) bulk(work, value.length); else work.workUnits += value.length;
+        work.workUnits += value.length;
         return value;
     };
-    work.phase = "scan";
     for (let line = 0; line < buffer.lineCount; line++) {
         const from = buffer.offsetAt(line), end = lineBoundary(buffer, line + 1);
         let at = from, indent = 0;
@@ -100,7 +96,7 @@ function* discover(buffer: TextBuffer, options: IndentationFoldingOptions, work:
                 if (previous && indent > previous.indent) stack.push(previous);
             }
             const matches = (marker: string) => {
-                bulk(work, Math.min(prefix.length, marker.length));
+                work.workUnits += Math.min(prefix.length, marker.length);
                 return prefix.startsWith(marker) && (!prefix[marker.length] || /\s/.test(prefix[marker.length]!));
             };
             let close = -1, open = -1;
@@ -117,14 +113,13 @@ function* discover(buffer: TextBuffer, options: IndentationFoldingOptions, work:
         }
         work.workUnits++; if (checkpoint(work)) yield;
     }
-    work.phase = "finish";
     while (stack.length) {
         const start = stack.pop()!; work.workUnits++;
         add(start.from, lastContentEnd, start.line, lastContentLine + 1);
         if (checkpoint(work)) yield;
     }
     // Unclosed markers remain expanded until their matching close exists.
-    work.phase = "publish"; bulk(work, result.length); Object.freeze(result);
+    work.workUnits += result.length; Object.freeze(result);
     if (checkpoint(work)) yield;
     return result;
 }

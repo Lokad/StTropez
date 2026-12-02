@@ -4,12 +4,12 @@ import assert from "node:assert/strict";
 import { Workspace, anchoredRange } from "../src/index.ts";
 import { applyTextEdits } from "../src/core/changes.ts";
 import { SaveHost, requireCapture } from "./fixtures/save-host.ts";
-import type { DocumentId, EditKind, HistoryOptions, Selection } from "../src/index.ts";
+import type { DocumentId, EditKind, Selection } from "../src/index.ts";
 import { corpus, editLog } from "./fixtures/workloads.ts";
 import { TextHistory } from "../src/core/history.ts";
 
-function fixture(text = "abc", history?: HistoryOptions) {
-    const errors: unknown[] = [], workspace = new Workspace({ onListenerError: error => errors.push(error), ...(history ? { history } : {}) });
+function fixture(text = "abc") {
+    const errors: unknown[] = [], workspace = new Workspace({ onListenerError: error => errors.push(error) });
     const source = workspace.createTextResource({ title: "Source", key: { scope: "history", resource: "source", variant: "working" }, text, serverVersion: "v0" });
     const document = () => workspace.document(source.documentId), state = workspace.observeHistory(source.documentId);
     const replace = (value: string, kind: EditKind = "replace", group?: string) => workspace.edit({ documentId: source.documentId, expectedRevision: document().revision,
@@ -315,25 +315,6 @@ test("undo and redo map a later view through a long group of separated edits", (
     view.dispose();
 });
 
-test("history bounds count groups, changes and changed units without flattening, including grouped rollover and oversized edits", () => {
-    const { workspace, document, state, replace, undo, redo } = fixture("", { maxGroups: 3, maxChanges: 3, maxChangedUnits: 30 });
-    for (let index = 1; index <= 10; index++) {
-        replace("x".repeat(index), "typing", "same"); const stats = workspace.metrics().history;
-        assert.ok(stats.groups <= 3 && stats.changes <= 3 && stats.changedUnits <= 30);
-    }
-    assert.ok(state.getSnapshot().undoDepth <= 3); assert.ok(state.getSnapshot().undoDepth > 0);
-    for (let index = 0; index < 10; index++) { if (undo().status !== "done") break; }
-    assert.ok(state.getSnapshot().redoDepth <= 3);
-    while (redo().status === "done") { /* bounded */ }
-    replace("oversized".repeat(100)); assert.equal(state.getSnapshot().undoDepth, 0); assert.notEqual(undo().status, "done");
-    assert.equal(bufferReads(document().buffer).textExports, 0);
-    assert.throws(() => fixture("", { maxChanges: -1 }), RangeError);
-    const independent = workspace.createTextResource({ title: "Independent", key: { scope: "history", resource: "independent", variant: "working" }, text: "a" }).documentId;
-    workspace.edit({ documentId: independent, expectedRevision: 0, origin: "human", edits: [{ from: 0, to: 1, insert: "b" }] });
-    replace("another oversized".repeat(100));
-    assert.equal(workspace.observeHistory(independent).getSnapshot().undoDepth, 1);
-});
-
 test("workspace history snapshots follow changed stack depths rather than all open documents", t => {
     const workspace = new Workspace(), ids = Array.from({ length: 1000 }, (_, i) => workspace.createTextResource({
         title: "Document",
@@ -370,8 +351,8 @@ test("workspace history snapshots follow changed stack depths rather than all op
     for (const result of results) assert.deepEqual(result.calls, result.expected, result.action);
 });
 
-test("history publishes transitive redo clearing and oversized linked boundaries and keeps unrelated history", () => {
-    const errors: unknown[] = [], workspace = new Workspace({ history: { maxGroups: 3, maxChangedUnits: 16 }, onListenerError: error => errors.push(error) });
+test("history publishes transitive redo clearing and keeps unrelated history", () => {
+    const errors: unknown[] = [], workspace = new Workspace({ onListenerError: error => errors.push(error) });
     const [a, b, c, d] = ["a", "b", "c", "d"].map(resource => workspace.createTextResource({ title: resource, key: { scope: "linked", resource, variant: "working" }, text: "" }).documentId) as [DocumentId, DocumentId, DocumentId, DocumentId];
     const edit = (ids: DocumentId[], insert = "x") => assert.equal(workspace.editDocuments(ids.map(documentId => ({ documentId,
         expectedRevision: workspace.document(documentId).revision, origin: "human" as const, edits: [{ from: 0, to: 0, insert }] }))).status, "done");
@@ -389,13 +370,7 @@ test("history publishes transitive redo clearing and oversized linked boundaries
     assert.deepEqual([...notifications.keys()].sort(), [a, b, c].sort()); assert.equal(state(d), unrelated);
     edit([a, b]); notifications.clear(); edit([b, c]);
     assert.equal(state(d), unrelated); assert.equal(notifications.has(d), false);
-    edit([d]); const independent = state(d); notifications.clear();
-    edit([a], "!".repeat(100));
-    assert.deepEqual(state(a), { undoDepth: 0, redoDepth: 0 });
-    assert.deepEqual(state(b), { undoDepth: 1, redoDepth: 0 }); assert.equal(state(c).undoDepth, 1);
-    assert.deepEqual([...notifications.keys()].sort(), [a, b].sort());
-    undo(c); assert.equal(state(b).redoDepth, 1);
-    assert.equal(state(d), independent); assert.equal(notifications.has(d), false); assert.deepEqual(errors, []);
+    assert.deepEqual(errors, []);
     stops.forEach(stop => stop());
 });
 

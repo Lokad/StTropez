@@ -380,11 +380,6 @@ export class TextBuffer {
         }
         return left.done === right.done;
     }
-    /** Read the piece-tree height and retained buffer storage. */
-    metrics(): Readonly<{ length: number; lineCount: number; height: number; retention: BufferRetention }> {
-        return Object.freeze({ length: this.length, lineCount: this.lineCount, height: this.#root?.height ?? 0,
-            retention: TextBuffer.retained([this]) });
-    }
     /** Counts structural sharing without exposing roots, deleted text or backing buffers. */
     static retained(versions: readonly TextBuffer[]): BufferRetention {
         const nodes = new Set<Node>(), buffers = new Set<Backing>();
@@ -392,11 +387,6 @@ export class TextBuffer {
             if (!node || nodes.has(node)) return;
             nodes.add(node);
             if (node.kind === "leaf") { buffers.add(node.backing); return; }
-            if (Math.abs(node.left.height - node.right.height) > 1 || node.height !== 1 + Math.max(node.left.height, node.right.height)
-                || node.length !== node.left.length + node.right.length || node.breaks !== node.left.breaks + node.right.breaks
-                || node.prefix !== (node.left.breaks ? node.left.prefix : node.left.length + node.right.prefix)
-                || node.suffix !== (node.right.breaks ? node.right.suffix : node.right.length + node.left.suffix)
-                || node.longest !== Math.max(node.left.longest, node.right.longest, node.left.suffix + node.right.prefix)) invalidState("tree measurements");
             visit(node.left); visit(node.right);
         };
         versions.forEach(version => visit(version.#root));

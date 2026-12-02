@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { nextSeed } from "./fixtures/workloads.ts";
 import assert from "node:assert/strict";
 import { TextHistory } from "../src/core/history.ts";
-import type { EditKind, HistoryChange, HistoryEntry, HistoryOptions } from "../src/core/history.ts";
+import type { EditKind, HistoryChange, HistoryEntry } from "../src/core/history.ts";
 import { TextBuffer } from "../src/index.ts";
 import { createSelectionSet } from "../src/core/selections.ts";
 
@@ -17,8 +17,8 @@ class Ledger {
     last = new Map<string, number>();
     id = 0; stamp = 0;
     coverage = { grouped: 0, evictedUndo: 0, linkedClear: 0, moved: 0 };
-    readonly limits: Required<HistoryOptions>;
-    constructor(limits: Required<HistoryOptions>) { this.limits = limits; }
+    readonly limits: { maxChangedUnits: number; maxSelectionRanges: number };
+    constructor(limits: { maxChangedUnits: number; maxSelectionRanges: number }) { this.limits = limits; }
     peek(id: string, direction: "undo" | "redo") {
         return this.rows.filter(row => row.direction === direction && row.changes.some(change => change.documentId === id))
             .sort((a, b) => b.stamp - a.stamp)[0];
@@ -57,7 +57,7 @@ class Ledger {
     record(changes: readonly Change[], origin: string, kind: EditKind, group?: string) {
         this.clear(changes.map(change => change.documentId), true);
         const first = changes[0]!, units = changes.reduce((sum, change) => sum + change.units, 0);
-        if (!this.limits.maxGroups || !this.limits.maxChanges || changes.some(change =>
+        if (changes.some(change =>
             change.units > this.limits.maxChangedUnits || ranges([change]) > this.limits.maxSelectionRanges)) {
             for (const change of changes) {
                 const top = this.peek(change.documentId, "undo"); if (top) this.trim(top);
@@ -70,7 +70,7 @@ class Ledger {
             && previous.group === group && previous.kind === kind && previous.origin === origin
             && first.before === old.after && first.initiatingView === old.initiatingView
             && first.selections.length === old.selections.length && first.selections.every(view => old.selections.some(other => view.viewId === other.viewId))
-            && this.peek(first.documentId, "undo") === previous && previous.steps + 1 <= this.limits.maxChanges
+            && this.peek(first.documentId, "undo") === previous
             && previous.units + units <= this.limits.maxChangedUnits
             && old.selections.reduce((sum, view, i) => sum + view.before.ranges.length + first.selections[i]!.after.ranges.length, 0) <= this.limits.maxSelectionRanges) {
             this.coverage.grouped++;
@@ -83,8 +83,7 @@ class Ledger {
         for (const { documentId } of changes) for (;;) {
             const rows = this.rows.filter(row => row.changes.some(change => change.documentId === documentId));
             const charges = rows.flatMap(row => row.changes.filter(change => change.documentId === documentId));
-            if (rows.length <= this.limits.maxGroups && rows.reduce((sum, row) => sum + row.steps, 0) <= this.limits.maxChanges
-                && charges.reduce((sum, change) => sum + change.units, 0) <= this.limits.maxChangedUnits && ranges(charges) <= this.limits.maxSelectionRanges) break;
+            if (charges.reduce((sum, change) => sum + change.units, 0) <= this.limits.maxChangedUnits && ranges(charges) <= this.limits.maxSelectionRanges) break;
             this.trim(rows[0]!);
         }
     }
@@ -97,10 +96,10 @@ function summary(entry: HistoryEntry | Row | undefined) {
 
 test("bounded history matches a recomputing ledger through grouping, linked movement, branching and every limit", t => {
     const coverage = { grouped: 0, evictedUndo: 0, linkedClear: 0, moved: 0 };
-    for (const options of [{}, { maxGroups: 0 }, { maxChanges: 0 }, { maxChangedUnits: 0 }, { maxSelectionRanges: 0 },
-        { maxGroups: 2 }, { maxChanges: 3 }, { maxChangedUnits: 9 }, { maxSelectionRanges: 6 }]) {
-        const limits = { maxGroups: 12, maxChanges: 18, maxChangedUnits: 60, maxSelectionRanges: 32, ...options };
-        const actual = new TextHistory(limits), expected = new Ledger(limits), ids = ["a", "b", "c", "d"];
+    for (const options of [{}, { maxChangedUnits: 0 }, { maxSelectionRanges: 0 },
+        { maxChangedUnits: 9 }, { maxSelectionRanges: 6 }]) {
+        const limits = { maxChangedUnits: 60, maxSelectionRanges: 32, ...options };
+        const actual = new TextHistory(limits.maxChangedUnits, limits.maxSelectionRanges), expected = new Ledger(limits), ids = ["a", "b", "c", "d"];
         const buffers = new Map(ids.map(id => [id, TextBuffer.from("012345678901234567890123")]));
         let seed = 0x65ab19;
         const random = (bound: number) => { seed = nextSeed(seed); return Math.floor(seed / 0x100000000 * bound); };
@@ -143,7 +142,7 @@ test("bounded history matches a recomputing ledger through grouping, linked move
 });
 
 test("history admission, eviction and diagnostics do not recount unrelated retained entries", t => {
-    const history = new TextHistory({ maxGroups: 1 });
+    const history = new TextHistory(1);
     const before = TextBuffer.from("a"), result = before.apply([{ from: 1, to: 1, insert: "b" }]);
     let selectionReads = 0;
     for (let i = 0; i < 1000; i++) history.record([Object.freeze({ documentId: String(i), before, after: result.buffer, mapping: result.mapping,

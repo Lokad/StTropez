@@ -118,7 +118,7 @@ test("large documents and horizontal fragments keep warning work local and sourc
         viewport.scrollTo({ top: viewport.getSnapshot().lineHeight * 500 }); viewport.flush();
         const rows = [...f.host.querySelectorAll<HTMLElement>(".st-viewport-layer .st-viewport-row")];
         const capture = f.editor.characterWarnings.query(3001, 5000, { maxUnits: 64, maxWarnings: 8 })!;
-        const bounded = { units: capture.scannedUnits, complete: capture.complete };
+        const bounded = { units: capture.nextFrom - capture.from, complete: capture.complete };
         const expected = rows.map(r => r.textContent), count = f.host.querySelectorAll(".st-viewport-layer .st-character-warning").length;
         // A long row must not hide warnings when its horizontal window moves or splits a surrogate pair.
         f.set("x".repeat(100000) + "\u{e0100}\u200by"); viewport.revealOffset(100002); viewport.flush();

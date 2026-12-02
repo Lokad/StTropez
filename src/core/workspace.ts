@@ -9,7 +9,7 @@ import { TextBuffer } from "./text-buffer.ts";
 import type { PositionMapping } from "./positions.ts";
 import { replacementMap } from "./positions.ts";
 import { TextHistory, validateHistoryGroup } from "./history.ts";
-import type { EditKind, HistoryChange, HistoryOptions, HistorySnapshot, Selection } from "./history.ts";
+import type { EditKind, HistoryChange, HistorySnapshot, Selection } from "./history.ts";
 import { createSelectionSet, documentViewMapping, sameSelectionSet } from "./selections.ts";
 import type { DocumentViewMapping, SelectionSet } from "./selections.ts";
 import { NotificationScope, Store } from "./observable.ts";
@@ -261,8 +261,6 @@ export interface HistoryRequest {
 export interface WorkspaceOptions {
     /** Receive exceptions raised during notification delivery. */
     readonly onListenerError?: (error: unknown) => void;
-    /** Set the limits for retained undo history. */
-    readonly history?: HistoryOptions;
 }
 
 function singleRevision(result: BatchEditResult): EditResult {
@@ -340,7 +338,7 @@ export class Workspace {
     #nextId = 0;
     #nextAttachmentId = 0;
     #nextTransaction = 0;
-    readonly #history: TextHistory;
+    readonly #history = new TextHistory();
     readonly #scope: NotificationScope;
     readonly #records = new Map<DocumentId, ResourceRecord>();
     readonly #resourceKeys = new Set<string>();
@@ -352,7 +350,6 @@ export class Workspace {
     readonly subscribe: (listener: ObservableListener) => () => void;
 
     constructor(options: WorkspaceOptions = {}) {
-        this.#history = new TextHistory(options.history);
         this.#scope = new NotificationScope(options.onListenerError);
         this.#state = new Store(0, this.#scope);
         this.getSnapshot = () => {

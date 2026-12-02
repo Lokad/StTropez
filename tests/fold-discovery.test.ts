@@ -146,11 +146,11 @@ test("dedent and EOF stacks charge work and publish complete immutable folds onl
         while (previous.status === "running") {
             const next = cursor.next(256); assert.ok(Object.isFrozen(next));
             assert.equal(next.readUnits, bufferReads(buffer).sliceUnits);
-            assert.ok(next.workUnits >= previous.workUnits); assert.ok(next.bulkWorkUnits >= previous.bulkWorkUnits);
-            assert.ok(next.workUnits - previous.workUnits - (next.bulkWorkUnits - previous.bulkWorkUnits) <= 256 + 4096);
+            assert.ok(next.workUnits >= previous.workUnits);
+            assert.ok(next.workUnits - previous.workUnits <= 256 + 4096);
             if (next.status === "running") assert.equal(next.result, null);
-            if (next.phase === (tail ? "scan" : "finish") && previous.phase === next.phase && next.readUnits === previous.readUnits
-                && next.workUnits > previous.workUnits && next.bulkWorkUnits === previous.bulkWorkUnits) drainTurns++;
+            if (next.status === "running" && previous.readUnits > 0 && next.readUnits === previous.readUnits
+                && next.workUnits > previous.workUnits) drainTurns++;
             previous = next;
         }
         assert.ok(drainTurns >= 2, "Stack completion must yield even without reading more text");
@@ -165,14 +165,14 @@ test("marker validation and lookup cooperate and cancelled or failed discovery s
     const buffer = TextBuffer.from("#start-299\nbody\n#end-299\n"), options = { markers, indentation: false };
     for (const advance of [false, true]) {
         const cursor = discoverIndentationFolds(buffer, options);
-        if (advance) { const next = cursor.next(256); assert.equal(next.status, "running"); assert.equal(next.phase, "validate"); }
+        if (advance) { const next = cursor.next(256); assert.equal(next.status, "running"); assert.equal(next.readUnits, 0); }
         const reads = bufferReads(buffer); cursor.dispose();
         assert.equal(cursor.next().status, "disposed"); assert.equal(cursor.snapshot().result, null); assert.deepEqual(bufferReads(buffer), reads);
     }
     const cursor = discoverIndentationFolds(buffer, options); let previous = cursor.snapshot(), lookupTurns = 0;
     while (previous.status === "running") {
         const next = cursor.next(256);
-        if (next.phase === "scan" && previous.phase === "scan" && next.readUnits === previous.readUnits && next.workUnits > previous.workUnits) lookupTurns++;
+        if (previous.readUnits > 0 && next.status === "running" && next.readUnits === previous.readUnits && next.workUnits > previous.workUnits) lookupTurns++;
         previous = next;
     }
     assert.ok(lookupTurns >= 2); assert.deepEqual(previous.result, [{ from: 0, to: buffer.length, group: "group-299" }]); cursor.dispose();

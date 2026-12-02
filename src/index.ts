@@ -13,7 +13,7 @@ export type { FoldRange, FoldRegion, FoldVersion, FoldingSnapshot, DocumentFoldi
 export type { DiscoveredFold, IndentationFoldingOptions, IndentationFoldingProgress, IndentationFoldingCursor } from "./core/fold-discovery.ts";
 export type { DiffHunk, DiffProgress, DiffRange } from "./core/diff.ts";
 export type { ComparisonBaseline, ComparisonController, ComparisonHunk, ComparisonSnapshot } from "./core/comparison.ts";
-export type { EditKind, HistoryOptions, HistorySnapshot, Selection } from "./core/history.ts";
+export type { EditKind, HistorySnapshot, Selection } from "./core/history.ts";
 export type { SelectionSet } from "./core/selections.ts";
 export type { LanguageConfiguration as EditingRules, EditingPair, LanguageEditContext, PairingContext, EnterIndent } from "./core/language-edits.ts";
 export type { BracketMatchOptions, BracketMatchResult } from "./core/bracket-matching.ts";

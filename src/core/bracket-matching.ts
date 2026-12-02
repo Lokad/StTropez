@@ -20,7 +20,7 @@ export interface BracketMatchResult {
     readonly direction: -1 | 1 | null;
     readonly limit: "work" | "depth" | null;
 }
-export type BracketMatchProgress = Readonly<{ status: KernelStatus; scannedUnits: number; readUnits: number; workUnits: number;
+export type BracketMatchProgress = Readonly<{ status: KernelStatus; readUnits: number; workUnits: number;
     callbackCalls: number; result: BracketMatchResult | null; failure: string | null }>;
 export type BracketMatchCursor = KernelCursor<BracketMatchProgress>;
 type Roles = { open?: EditingPair; close: Set<EditingPair> };
@@ -177,7 +177,7 @@ function bracketCursor(configuration: ResolvedLanguageConfiguration, buffer: Tex
     if (!isOffset(caret, buffer.length)) invalidRange("bracket caret");
     const { maxWorkUnits: maxWork, maxDepth } = bracketMatchLimits(options);
     const allow = configuration.allowPair;
-    let work = 0, scanned = 0, reads = 0, calls = 0, at: number | null = null, direction: -1 | 1 | null = null;
+    let work = 0, reads = 0, calls = 0, at: number | null = null, direction: -1 | 1 | null = null;
     const exhausted = Symbol("bracket work limit");
     const result = (kind: BracketMatchResult["kind"], match: number | null = null, pair: EditingPair | null = null,
         limit: BracketMatchResult["limit"] = null): BracketMatchResult => Object.freeze({ kind, at, match, pair, direction, limit });
@@ -199,7 +199,7 @@ function bracketCursor(configuration: ResolvedLanguageConfiguration, buffer: Tex
             for (const offset of typedCloser === undefined ? [caret, caret - 1] : [caret]) {
                 if (typedCloser === undefined && (offset < 0 || offset >= buffer.length)) continue;
                 yield* tick(); const char = typedCloser ?? buffer.slice(offset, offset + 1);
-                if (typedCloser === undefined) { reads++; scanned++; }
+                if (typedCloser === undefined) reads++;
                 if (!tokens.has(char)) continue;
                 const found = yield* roles(char, offset, typedCloser === undefined ? offset + 1 : offset);
                 if (!found.open && !found.close.size) { vetoed = true; continue; }
@@ -224,7 +224,6 @@ function bracketCursor(configuration: ResolvedLanguageConfiguration, buffer: Tex
                 const text = buffer.slice(from, to); reads += text.length;
                 while (offset >= from && offset < to) {
                     if (work === maxWork) throw exhausted; work++; if (work % 64 === 0) yield;
-                    scanned++;
                     const char = text[offset - from]!;
                     if (!tokens.has(char)) { offset += direction; continue; }
                     const found = yield* roles(char, offset);
@@ -256,5 +255,5 @@ function bracketCursor(configuration: ResolvedLanguageConfiguration, buffer: Tex
         } catch (error) { if (error === exhausted) return result("limited", null, null, "work"); throw error; }
     }
     return kernelCursor(scan(), () => work, (status, result, failure) => Object.freeze({
-        status, result, failure, workUnits: work, scannedUnits: scanned, readUnits: reads, callbackCalls: calls }), "Bracket match");
+        status, result, failure, workUnits: work, readUnits: reads, callbackCalls: calls }), "Bracket match");
 }

@@ -55,7 +55,7 @@ test("bounded continuation neither splits code points nor drops warnings at unit
         for (;;) {
             const batch = rules.scan(buffer, from, buffer.length, { maxUnits, maxWarnings });
             assert.ok(Object.isFrozen(batch)); assert.ok(Object.isFrozen(batch.warnings)); assert.ok(batch.warnings.every(Object.isFrozen));
-            assert.ok(batch.scannedUnits <= maxUnits); assert.ok(batch.readUnits <= maxUnits + 5); assert.ok(batch.warnings.length <= maxWarnings);
+            assert.ok(batch.nextFrom - from <= maxUnits); assert.ok(batch.readUnits <= maxUnits + 5); assert.ok(batch.warnings.length <= maxWarnings);
             actual.push(...batch.warnings); if (batch.complete) { assert.equal(batch.limit, null); assert.equal(batch.nextFrom, buffer.length); break; }
             assert.ok(batch.limit); assert.ok(batch.nextFrom > from); from = batch.nextFrom;
         }
