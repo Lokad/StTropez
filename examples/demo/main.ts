@@ -33,7 +33,7 @@ import { mountDemoFoldMenu } from "./fold-menu.ts";
 import { mountCodeMenuCommands } from "./code-menu.ts";
 import { canOpenDemoHelp } from "./diagnostics.ts";
 import { mountProblemPages } from "./problem-pages.ts";
-import { hostConfiguration, hostDecorations, mountHostIntegrations } from "./host-integrations.ts";
+import { hostConfiguration, mountHostIntegrations } from "./host-integrations.ts";
 import { inspectCharacters } from "./character-warnings.ts";
 import { demoSurface, DemoStylesUnavailable, prepareDemoShadowStyles } from "./shadow-surface.ts";
 import "./style.css";
@@ -624,8 +624,7 @@ function mountFile(file: DemoFile, focus?: "working" | "reference"): void {
                   { emit: false, folds: true }
               );
         referencePresentation = syntax;
-        if (syntax || project.sample.id === "host")
-            tokens = reference.decorations.addProvider({ order: 0, provide: syntax?.decorate ?? hostDecorations });
+        if (syntax) tokens = reference.decorations.addProvider({ order: 0, provide: syntax.decorate });
         reference.configure({
             language: {
                 ...editingConfiguration(syntax?.editing),
@@ -651,10 +650,7 @@ function mountFile(file: DemoFile, focus?: "working" | "reference"): void {
         });
         renderProblems();
     }
-    syntaxLayer = editor.decorations.addProvider({
-        order: 0,
-        provide: project.sample.id === "host" ? hostDecorations : presentation.decorate
-    });
+    if (!hostLanguage()) syntaxLayer = editor.decorations.addProvider({ order: 0, provide: presentation.decorate });
     diagnosticsLayer = editor.decorations.add({ order: 40 });
     element("character-warning-details").replaceChildren();
     const review = savedReviews.get(file);

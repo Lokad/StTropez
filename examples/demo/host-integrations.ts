@@ -1,5 +1,5 @@
-import { isEditorIdle, type InlineDecoration, type PresentedLine, type TextEditor } from "sttropez/browser";
-import type { LanguageConfiguration } from "sttropez/browser";
+import { isEditorIdle, type TextEditor } from "sttropez/browser";
+import type { LanguageConfiguration, LineTokenizer } from "sttropez/browser";
 import type { DemoFile, DemoProject } from "./project.ts";
 import { CleanupScope } from "../shared/cleanup-scope.ts";
 import { HostTablePaste } from "../shared/table-paste.ts";
@@ -7,8 +7,31 @@ import type { HostSourceNotes } from "../shared/source-notes.ts";
 import type { DemoSymbolTarget } from "./symbols.ts";
 
 export const exampleTable = "sku\tquantity\nA-100\t12\nB-200\t8\n";
+const ruleTokenizer: LineTokenizer<null> = {
+    initialState: () => null,
+    tokenize(line) {
+        const decorations = [
+            ...line.text.matchAll(
+                /#[^\n]*|"(?:""|[^"\n])*"|\b(?:dataset|columns|row|rule|when|emit)\b|\b\d+(?:\.\d+)?\b/g
+            )
+        ].map((match) => ({
+            from: line.from + match.index,
+            to: line.from + match.index + match[0].length,
+            className: match[0].startsWith("#")
+                ? "demo-token-comment"
+                : match[0].startsWith('"')
+                  ? "demo-token-string"
+                  : /^\d/.test(match[0])
+                    ? "demo-token-number"
+                    : "demo-token-keyword"
+        }));
+        return { endState: null, decorations };
+    }
+};
+
 export function hostConfiguration(tabSize: number, insertSpaces: boolean): LanguageConfiguration {
     return {
+        tokenizer: ruleTokenizer,
         tabSize,
         insertSpaces,
         lineComment: "#",
@@ -25,22 +48,6 @@ export function hostConfiguration(tabSize: number, insertSpaces: boolean): Langu
                 : 0
         })
     };
-}
-/** Tiny example-owned lexer over bounded presented fragments, with no compiler/provider dependency. */
-export function hostDecorations(line: PresentedLine): readonly InlineDecoration[] {
-    return [
-        ...line.text.matchAll(/#[^\n]*|"(?:""|[^"\n])*"|\b(?:dataset|columns|row|rule|when|emit)\b|\b\d+(?:\.\d+)?\b/g)
-    ].map((match) => ({
-        from: line.from + match.index,
-        to: line.from + match.index + match[0].length,
-        className: match[0].startsWith("#")
-            ? "demo-token-comment"
-            : match[0].startsWith('"')
-              ? "demo-token-string"
-              : /^\d/.test(match[0])
-                ? "demo-token-number"
-                : "demo-token-keyword"
-    }));
 }
 
 function mountNotes(
