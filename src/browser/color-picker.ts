@@ -15,7 +15,7 @@ const hex = (color: LspColor) => "#" + channels
 
 /** Review formats against the swatch that opened the picker, even when the caret is elsewhere. */
 export function mountColorPicker(editor: TextEditor, colors: DocumentColorController, capture: () => Capture | undefined,
-    signal: AbortSignal) {
+    signal: AbortSignal, request: (mark: LspDocumentColor) => ReturnType<DocumentColorController["request"]>) {
     const { panel, status: message, list, pages, showEdits, node, button } =
         reviewPanel(editor, signal, "st-color-picker", "Color picker");
     panel.setAttribute("role", "dialog");
@@ -110,11 +110,11 @@ export function mountColorPicker(editor: TextEditor, colors: DocumentColorContro
         overlay.show({ revision: target.document.revision, offset }, focus);
         onAbort(target.signal, () => closeLater(target));
     }
-    function discover(target: Capture, from: number, to: number, original?: LspColor) {
-        void colors.request().then(reply => {
+    function discover(target: Capture, mark: LspDocumentColor) {
+        void request(mark).then(reply => {
             if (source !== target || !target.isCurrent()) return;
-            choice = reply.status === "done" ? reply.value.find(item => item.from === from && item.to === to
-                && (!original || item.color.alpha === original.alpha && channels.every(key => item.color[key] === original[key]))) : undefined;
+            choice = reply.status === "done" ? reply.value.find(item => item.from === mark.from && item.to === mark.to
+                && item.color.alpha === mark.color.alpha && channels.every(key => item.color[key] === mark.color[key])) : undefined;
             if (choice) void update();
             else close(panel.matches(":focus-within"));
         });
@@ -134,7 +134,7 @@ export function mountColorPicker(editor: TextEditor, colors: DocumentColorContro
         if (discovered) {
             choice = discovered;
             void update();
-        } else discover(target, mark.from, mark.to, mark.color);
+        } else discover(target, mark);
         return true;
     }
     const listen = listenUntil(signal);

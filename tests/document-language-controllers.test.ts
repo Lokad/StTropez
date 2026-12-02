@@ -285,7 +285,7 @@ for (const method of ["textDocument/codeAction", "textDocument/rename", "textDoc
     });
 }
 
-test("requests expire an obsolete project capture before contacting the provider", async t => {
+test("project requests expire an obsolete document while source-only links stay current", async t => {
     const f = await fixture(t);
     const other = f.workspace.document(f.other.documentId);
     const project = { documents: () => [other] };
@@ -297,9 +297,13 @@ test("requests expire an obsolete project capture before contacting the provider
     assert.deepEqual(await rename.apply("next"), { status: "stale" });
     assert.equal(rename.getSnapshot().status, "expired");
     assert.equal(f.sent("textDocument/rename").length, 0);
-    assert.deepEqual(await links.request(), { status: "stale" });
-    assert.equal(links.getSnapshot().status, "expired");
-    assert.equal(f.sent("textDocument/documentLink").length, 0);
+    f.peer.onRequest("textDocument/documentLink", () => [{ range, target: "generic:other" }]);
+    const [link] = await requireDone(links.request());
+    f.workspace.edit({ documentId: other.documentId, expectedRevision: f.workspace.document(other.documentId).revision,
+        edits: [{ from: 0, to: 0, insert: "again " }], origin: "human" });
+    f.workspace.setCapabilities(other.documentId, { edit: [], save: true });
+    assert.equal(links.getSnapshot().status, "ready");
+    assert.equal(await requireDone(link!.open(() => {})), "generic:other");
     assert.deepEqual(await codeActions.request(), { status: "stale" });
     assert.equal(codeActions.getSnapshot().status, "expired");
     assert.equal(f.sent("textDocument/codeAction").length, 0);
@@ -478,21 +482,10 @@ test("a painted link resolves on its clicked pane after the scanning pane closes
     assert.equal(f.provider.metrics().scopes, initial);
 });
 
-const linkChanges = {
-    ...sourceChanges,
-    "target edit": (f: Fixture) => {
-        const target = f.workspace.document(f.other.documentId);
-        f.workspace.edit({ documentId: target.documentId, expectedRevision: target.revision, origin: "host",
-            edits: [{ from: 0, to: 0, insert: "new " }] });
-    },
-    "target edit authority": (f: Fixture) => f.workspace.setCapabilities(f.other.documentId, { edit: [], save: true }),
-};
-for (const [cause, interrupt] of Object.entries(linkChanges)) {
+for (const [cause, interrupt] of Object.entries(sourceChanges)) {
     test(`a delayed link reply leaves no destination after ${cause}`, { timeout: 5000 }, async t => {
         const f = await fixture(t);
-        const { links } = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, links: { paint: false },
-            documents: () => [f.workspace.document(f.other.documentId)],
-        });
+        const { links } = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, links: { paint: false } });
         const answer = [{ range, target: "generic:other" }];
         const held = holdReply(f, "textDocument/documentLink", answer);
         const pending = links.request();
@@ -533,27 +526,6 @@ test("a captured link cannot open a replacement at the same range", { timeout: 5
     assert.deepEqual(visits, []);
     assert.deepEqual(await next.value[0]!.open(visit), { status: "done", value: "generic:new" });
     assert.deepEqual(visits, ["generic:new"]);
-});
-
-test("cancelling while collecting link targets releases the project and permits a fresh lookup", async t => {
-    const f = await fixture(t);
-    let cancel = true;
-    const { links } = attachEditorLanguage(f.editor, f.provider, { ...disabledLanguageFeatures, links: { paint: false },
-        documents() {
-            if (cancel) links.cancel();
-            return [f.workspace.document(f.other.documentId)];
-        },
-    });
-    f.peer.onRequest("textDocument/documentLink", () => [{ range, target: "generic:other" }]);
-    const leases = f.workspace.metrics().leases;
-    assert.deepEqual(await links.request(), { status: "stale" });
-    assert.equal(f.workspace.metrics().leases, leases);
-    assert.equal(links.getSnapshot().status, "idle");
-    assert.equal(f.sent("textDocument/documentLink").length, 0);
-    cancel = false;
-    const next = await links.request();
-    assert.equal(next.status, "done");
-    assert.equal(next.value[0]?.target, "generic:other");
 });
 
 test("a diagnostic tracks its text through an edit and a fresh push replaces the selectable range", async t => {

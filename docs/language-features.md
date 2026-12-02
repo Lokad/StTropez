@@ -227,7 +227,8 @@ arguments. Return a revocable server or local route, or `null`. After cancelling
 
 ### Document links
 
-The editor underlines document links. `linkAt(offset)` checks the current list before painted ranges.
+The editor underlines document links. Discovery and resolution need only the source document.
+`linkAt(offset)` checks the current list before painted ranges.
 `links.request()` gives choices with range, tooltip and optional target. Authorize the destination and
 cancel navigation if focus leaves its pane.
 

@@ -6,7 +6,7 @@ import type { JsonValue } from "./wire.ts";
 import { decodeLspColor, decodeLspColorPresentations, decodeLspDocumentColors, decodeLspDocumentLinks, decodeLspResolvedDocumentLink, decodeLspSignatureHelp } from "./lsp-features.ts";
 import type { LspColorPresentation, LspSignatureHelp, LspColor, LspDocumentColor, LspDocumentLink, LspSignature } from "./lsp-features.ts";
 import type { LspPrepare, LspWorkspace } from "./lsp-workspace.ts";
-import type { LspConnectContext } from "./lsp-session.ts";
+import type { LspConnectContext, LspDocumentCapture } from "./lsp-session.ts";
 import type { LspDocumentOwner } from "./lsp-client.ts";
 
 export type LspSignatureContext = Readonly<{ triggerKind: 1 | 2 | 3; triggerCharacter?: string; isRetrigger: boolean; activeSignatureHelp?: JsonValue }>;
@@ -83,16 +83,39 @@ export function linkClient(provider: LspWorkspace | LspDocumentOwner,
             } });
         }, watched ? "documentLink/resolve" : undefined) });
 }
-export function colorClient(provider: LspWorkspace | LspDocumentOwner): LspColorClient {
+function presentationParams(capture: LspDocumentCapture, item: LspDocumentColor, color: LspColor) {
+    return { color: decodeLspColor(color), range: { start: capture.index.at(item.from), end: capture.index.at(item.to) } };
+}
+export function colorClient(provider: LspWorkspace | LspDocumentOwner,
+    watched?: { item: LspDocumentColor; isCurrent(): boolean }): LspColorClient {
     const lane = createLspClient(provider, documentColorMethod, colorPresentationMethod);
+    if (watched) {
+        const { item, isCurrent } = watched;
+        const check = () => { if (!isCurrent()) throwStaleRequest(); };
+        return Object.freeze<LspColorClient>({ ...lspFeatureHandle(lane), run: request => ({
+            cancel: lane.cancel,
+            result: Promise.resolve({ items: Object.freeze([item]), isCurrent,
+                async presentations(mark, color, prepare, onCancel) {
+                    if (mark !== item) invalidType("document color choice");
+                    const call = lane.request({ ...request, prepare }, colorPresentationMethod, capture => {
+                        check();
+                        return presentationParams(capture, item, color);
+                    }, result => result.decode(() => {
+                        check();
+                        return decodeLspColorPresentations(result.response, item, result.capture);
+                    }));
+                    const stop = onCancel?.(call.cancel);
+                    try { return await call.result; } finally { stop?.(); }
+                } }),
+        }) });
+    }
     return Object.freeze({ ...lspFeatureHandle(lane),
         run: (request: LspDocumentRequest) => lane.request(request, documentColorMethod, () => ({}), result => {
             const { capture, isCurrent } = result;
             const items = result.decode(() => decodeLspDocumentColors(result.response, capture));
             return Object.freeze({ items, isCurrent, presentations: async (item: LspDocumentColor, color: LspColor, preparePresentation?: LspPrepare, onCancel?: LspConnectContext["onCancel"]) => {
                 if (!items.includes(item)) invalidType("document color choice");
-                const value = await result.follow(colorPresentationMethod, colorPresentationMethod, {
-                    textDocument: { uri: capture.document.uri }, color: decodeLspColor(color), range: { start: capture.index.at(item.from), end: capture.index.at(item.to) } }, preparePresentation, onCancel);
+                const value = await result.follow(colorPresentationMethod, colorPresentationMethod, presentationParams(capture, item, color), preparePresentation, onCancel);
                 return result.decode(() => decodeLspColorPresentations(value, item, capture));
             } });
         }) });

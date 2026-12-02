@@ -291,6 +291,10 @@ test("clicking the rename status or disabled Apply keeps the next keystroke in t
 });
 
 test("pointer inspection yields to the picker and one Escape closes it", async ({ page }) => {
+    let scans = 0;
+    page.on("websocket", socket => socket.on("framesent", ({ payload }) => {
+        if (JSON.parse(payload.toString()).method === "textDocument/documentColor") scans++;
+    }));
     await page.goto("/controls/");
     const source = page.getByRole("textbox", { name: "colors.ts" });
     const row = page.locator(".st-viewport-row").first();
@@ -315,6 +319,7 @@ test("pointer inspection yields to the picker and one Escape closes it", async (
     await swatch.click();
     const alpha = dialog.getByRole("spinbutton", { name: "Opacity (%)" });
     await expect(dialog.locator("ins").first()).toBeVisible();
+    expect(scans).toBe(1);
     await alpha.fill("50");
     await expect(source).toHaveValue('const accent = "#5fae99";\nuse(accent);');
     await alpha.press("Tab");

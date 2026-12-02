@@ -2,7 +2,7 @@ import type { TextEdit } from "../core/changes.ts";
 import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
 import { onAbort } from "./listen.ts";
 import { emptyList } from "../core/empty-list.ts";
-import { documentColorMethod, colorPresentationMethod } from "../protocol/lsp-methods.ts";
+import { featureChanged, documentColorMethod, colorPresentationMethod } from "../protocol/lsp-methods.ts";
 import { languageReview, releaseDocumentJob } from "./language-review.ts";
 import { changedDocument, type ChangedDocument } from "./language-command.ts";
 import type { Observable } from "../core/observable.ts";
@@ -214,7 +214,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
             return fail(error);
         }
     }
-    async function request(): Promise<Outcome<readonly DocumentColorChoice[], LanguageRefusal>> {
+    async function request(mark?: LspDocumentColor): Promise<Outcome<readonly DocumentColorChoice[], LanguageRefusal>> {
         scope.assertWritable();
         if (signal.aborted) return stale;
         const refusal = owner.refusal(documentColorMethod);
@@ -229,7 +229,12 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
                 return viewUnavailable;
             }
             const { document } = source;
-            const client = colorClient(owner);
+            const connection = provider.getSnapshot();
+            const watched = mark && swatches?.at(mark.from, item => item === mark)
+                ? { item: mark, isCurrent: () => !featureChanged(connection, provider.getSnapshot(), documentColorMethod)
+                    && !featureChanged(connection, provider.getSnapshot(), colorPresentationMethod)
+                    && swatches?.at(mark.from, item => item === mark) === mark } : undefined;
+            const client = colorClient(owner, watched);
             const j: Job = { source, client, invalid: false,
                 project: retainDocuments(workspace, available, () => expire(j)) };
             pending = active.job = j;
@@ -250,7 +255,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
                 });
                 return item;
             }));
-            swatches?.accept(document, reply.items);
+            if (!watched) swatches?.accept(document, reply.items);
             publish("ready", { colors });
             return done(colors);
         } catch (error) {
@@ -275,7 +280,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
         swatches = undefined;
     });
     const controller: DocumentColorController = Object.freeze<DocumentColorController>({
-        ...controls, request, dismissPreview, colorAt: offset => swatches?.at(offset),
+        ...controls, request: () => request(), dismissPreview, colorAt: offset => swatches?.at(offset),
         openPicker(mark) {
             scope.assertWritable();
             if (!picker) return false;
@@ -286,7 +291,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
     });
     try {
         if (options.control) {
-            picker = mountColorPicker(editor, controller, capture, signal);
+            picker = mountColorPicker(editor, controller, capture, signal, request);
         }
         if (options.paint ?? picker) swatches = mountSwatches(editor, owner, picker && controller.openPicker);
         return controller;

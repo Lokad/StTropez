@@ -369,6 +369,12 @@ export function decodeLspCompletions(value: unknown, capture: LspDocumentCapture
     // Candidate count and aggregate item text are not protocol validity rules. The session's
     // configurable RPC message limit bounds transport; hosts bound presentation independently.
     current(capture); const index = capture.index, point = index.at(offset); let incomplete = false, defaults: Record<string, unknown> = {}, values: unknown[];
+    let defaultRange: LspCompletionFallback | undefined;
+    let defaultWire: { insert: LspRange; replace: LspRange } | undefined;
+    function checkedRange(from: number, to: number, replaceTo: number): LspCompletionFallback {
+        if (to > replaceTo || from > offset || to < offset || [from, to, replaceTo].some(at => index.at(at).line !== point.line)) invalid();
+        return { from, to, replaceTo };
+    }
     if (value === null) values = [];
     else if (Array.isArray(value)) values = value;
     else { if (!isRecord(value) || typeof value.isIncomplete !== "boolean" || !Array.isArray(value.items)) invalid(); incomplete = value.isIncomplete; values = value.items;
@@ -378,8 +384,10 @@ export function decodeLspCompletions(value: unknown, capture: LspDocumentCapture
             if (defaults.data !== undefined) decodeJson(defaults.data);
             if (defaults.editRange !== undefined) {
                 const value = defaults.editRange; if (!isRecord(value)) invalid();
-                const insert = lspRangeOffsets(index, "start" in value ? value : value.insert), replace = lspRangeOffsets(index, "start" in value ? value : value.replace);
-                if (insert.from !== replace.from || insert.to > replace.to || insert.from > offset || insert.to < offset || [insert.from, insert.to, replace.to].some(at => index.at(at).line !== point.line)) invalid();
+                const insert = lspRangeOffsets(index, "start" in value ? value : value.insert);
+                const replace = "start" in value ? insert : lspRangeOffsets(index, value.replace);
+                if (insert.from !== replace.from) invalid();
+                defaultRange = checkedRange(insert.from, insert.to, replace.to);
             }
         } }
     let fallbackRange: LspCompletionFallback | undefined; const omitted: { label: string; reason: string }[] = [];
@@ -397,23 +405,24 @@ export function decodeLspCompletions(value: unknown, capture: LspDocumentCapture
         const description = documentation(item.documentation), filterText = item.filterText === undefined ? label : text(item.filterText), sortText = item.sortText === undefined ? label : text(item.sortText);
         if (item.preselect !== undefined && typeof item.preselect !== "boolean") invalid();
         const commits = commitCharacters(item.commitCharacters !== undefined ? item.commitCharacters : defaults.commitCharacters !== undefined ? defaults.commitCharacters : options.commitCharacters);
-        if (item.data !== undefined) decodeJson(item.data);
+        if (!options.resolve && item.data !== undefined) decodeJson(item.data);
         let insert: TextEdit, replace: TextEdit;
         if (item.textEdit !== undefined) {
             if (!isRecord(item.textEdit)) invalid(); const inserted = text(item.textEdit.newText);
             if ("range" in item.textEdit) { if ("insert" in item.textEdit || "replace" in item.textEdit) invalid(); insert = replace = Object.freeze({ ...lspRangeOffsets(index, item.textEdit.range), insert: inserted }); }
             else { insert = Object.freeze({ ...lspRangeOffsets(index, item.textEdit.insert), insert: inserted }); replace = Object.freeze({ ...lspRangeOffsets(index, item.textEdit.replace), insert: inserted }); }
+            if (insert.from !== replace.from) invalid();
+            checkedRange(insert.from, insert.to, replace.to);
         } else {
-            const editRange = defaults.editRange, inserted = text(editRange === undefined ? item.insertText ?? label : item.textEditText ?? label);
-            if (editRange !== undefined) {
-                if (!isRecord(editRange)) invalid();
-                if ("start" in editRange) insert = replace = Object.freeze({ ...lspRangeOffsets(index, editRange), insert: inserted });
-                else { insert = Object.freeze({ ...lspRangeOffsets(index, editRange.insert), insert: inserted }); replace = Object.freeze({ ...lspRangeOffsets(index, editRange.replace), insert: inserted }); }
-            } else { fallbackRange ??= typeof fallback === "function" ? fallback() : fallback;
-                insert = Object.freeze({ from: fallbackRange.from, to: fallbackRange.to, insert: inserted }); replace = Object.freeze({ from: fallbackRange.from, to: fallbackRange.replaceTo, insert: inserted }); }
+            if (!defaultRange && !fallbackRange) {
+                const value = typeof fallback === "function" ? fallback() : fallback;
+                fallbackRange = checkedRange(value.from, value.to, value.replaceTo);
+            }
+            const { from, to, replaceTo } = (defaultRange ?? fallbackRange)!;
+            const inserted = text(defaultRange ? item.textEditText ?? label : item.insertText ?? label);
+            insert = Object.freeze({ from, to, insert: inserted });
+            replace = to === replaceTo ? insert : Object.freeze({ from, to: replaceTo, insert: inserted });
         }
-        if (insert.from !== replace.from || insert.to > replace.to || insert.from > offset || insert.to < offset) invalid();
-        for (const at of [insert.from, insert.to, replace.to]) if (index.at(at).line !== point.line) invalid();
         let additional: TextEdit[] = [];
         if (item.additionalTextEdits !== undefined) { if (!Array.isArray(item.additionalTextEdits)) invalid(); additional = item.additionalTextEdits.map(value => edit(index, value)).sort((a, b) => a.from - b.from || a.to - b.to); }
         let resolution: JsonValue | null = null;
@@ -424,21 +433,29 @@ export function decodeLspCompletions(value: unknown, capture: LspDocumentCapture
             }
             if (item.textEdit === undefined && defaults.editRange !== undefined) {
                 if (wire === item) wire = { ...item };
-                wire.textEdit = { newText: insert.insert, insert: { start: index.at(insert.from), end: index.at(insert.to) }, replace: { start: index.at(replace.from), end: index.at(replace.to) } };
+                if (!defaultWire) {
+                    const start = index.at(insert.from), end = index.at(insert.to);
+                    defaultWire = { insert: { start, end }, replace: { start, end: replace.to === insert.to ? end : index.at(replace.to) } };
+                }
+                wire.textEdit = { newText: insert.insert, ...defaultWire };
             }
             resolution = decodeJson(wire);
         }
+        function omit(reason: string) {
+            // Omitted items must still carry valid, disjoint edits.
+            decodePlan(() => plan(index.buffer.length, insert, additional));
+            if (replace.to !== insert.to) decodePlan(() => plan(index.buffer.length, replace, additional));
+            omitted.push(Object.freeze({ label, reason }));
+        }
         if (item.command !== undefined) {
             decodeLspCommand(item.command);
-            decodePlan(() => plan(index.buffer.length, insert, additional)); decodePlan(() => plan(index.buffer.length, replace, additional));
-            omitted.push(Object.freeze({ label, reason: "Completion commands are not supported." })); return;
+            omit("Completion commands are not supported.");
+            return;
         }
         let snippet: readonly SnippetStop[] | null = null;
         if ((item.insertTextFormat ?? defaults.insertTextFormat) === 2) {
-            // Invalid edits cannot hide behind an unsupported optional snippet construct.
-            decodePlan(() => plan(index.buffer.length, insert, additional)); decodePlan(() => plan(index.buffer.length, replace, additional));
             const parsed = parseSnippet(insert.insert, capture.maxDocumentUnits);
-            if (!parsed.snippet) { omitted.push(Object.freeze({ label, reason: parsed.reason })); return; }
+            if (!parsed.snippet) { omit(parsed.reason); return; }
             snippet = parsed.snippet.stops; insert = Object.freeze({ ...insert, insert: parsed.snippet.text }); replace = Object.freeze({ ...replace, insert: parsed.snippet.text });
         }
         const primary = Object.freeze({ from: insert.from, insertTo: insert.to, replaceTo: replace.to, text: insert.insert });

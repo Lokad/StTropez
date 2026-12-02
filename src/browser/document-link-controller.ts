@@ -117,7 +117,7 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
                 project: retainDocuments(workspace, available, () => expire(j)) };
             pending = active.job = j;
             bindCapture(j, source);
-            j.project.capture(source.document, options.documents?.());
+            j.project.include(source.document);
             return j;
         } catch (error) {
             if (!pending) source.cancel();
