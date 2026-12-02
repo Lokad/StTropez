@@ -170,11 +170,7 @@ function switchView(review: boolean) {
         if (captured) savedReview = captured;
         current.dispose();
         current = mount(review);
-        if (savedReview && current.comparison)
-            current.comparison.restoreView(
-                { ...savedReview, working: current.editor.captureView() },
-                { selection: "current" }
-            );
+        if (savedReview && current.comparison) current.comparison.restoreView(savedReview);
     }
     document.querySelector("#source")!.setAttribute("aria-pressed", String(!review));
     document.querySelector("#changes")!.setAttribute("aria-pressed", String(review));

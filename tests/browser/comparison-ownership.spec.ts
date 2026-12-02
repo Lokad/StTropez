@@ -182,10 +182,20 @@ test("a document reference follows edits in its source editor and stays read-onl
             working: differentBaseline.panes.working.view.getSnapshot().selection.head,
             reference: differentBaseline.panes.baseline.view.getSnapshot().selection.head };
         differentBaseline.dispose();
+        const view = workspace.createDocumentView(working);
+        const first = mountTextComparison(temporary, workspace, { working: view, baseline });
+        const saved = first.captureView();
+        first.dispose();
+        view.setSelection({ expectedRevision: 0, selection: { anchor: 0, head: 1 } });
+        const reopened = mountTextComparison(temporary, workspace, { working: view, baseline });
+        reopened.restoreView(saved);
+        const liveSelection = view.getSnapshot().selection;
+        reopened.dispose();
+        view.dispose();
         host.addEventListener("release", () => { review.dispose(); source.dispose(); host.remove(); }, { once: true });
-        return { followsReference: review.panes.baseline.view.documentId === baseline, restoredToOther, partial };
+        return { followsReference: review.panes.baseline.view.documentId === baseline, restoredToOther, partial, liveSelection };
     });
-    expect(result).toEqual({ followsReference: true, restoredToOther: { status: "stale" },
+    expect(result).toEqual({ liveSelection: expect.objectContaining({ anchor: 0, head: 1 }), followsReference: true, restoredToOther: { status: "stale" },
         partial: { restored: { status: "done", value: undefined }, aligned: true, linked: false, working: 1, reference: 0 } });
     const host = page.locator("#follow-document"), source = host.getByRole("textbox", { name: "Reference source editor" });
     const reference = host.getByRole("textbox", { name: "Comparison baseline source" });

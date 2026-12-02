@@ -82,7 +82,7 @@ Call `comparison.captureView()` before unmounting. After remounting, `comparison
 the alignment, scroll linking and working view. It returns `stale` for a different working resource and
 `refused` with reason `view-unavailable` when there is no state to restore. The reference
 selection, folds and scroll anchors apply only to the captured reference identity, buffer and version.
-Pass `{ selection: "current" }` to keep the working view’s live caret. [Decorations](viewport.md#decoration-layers)
+When the working pane uses the same retained view, its current scroll, folds and selection survive. A fresh working view uses the captured state. [Decorations](viewport.md#decoration-layers)
 
 Only changed source rows get tinted. Insertions and deletions mark a point on the empty side. Theme
 backgrounds with `--st-comparison-baseline-line` and `--st-comparison-working-line`, gutters with the

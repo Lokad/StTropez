@@ -146,7 +146,7 @@ test("remounting after edits uses the retained selection, maps a fresh view or c
             const live = view.getSnapshot().selectionSet, kept = editor.restoreView(saved);
             const retained = live === view.getSnapshot().selectionSet;
             const here = editor.captureView(); view.setSelection({ expectedRevision: 2, selection: { anchor: 1, head: 1 } });
-            const exact = editor.restoreView(here, { selection: "current" });
+            const exact = editor.restoreView(here);
             const beforeRewrite = editor.captureView();
             editor.dispose();
             workspace.replaceText(id, "ABCDE", { expectedRevision: 2, origin: "host", history: "record" });

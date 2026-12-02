@@ -165,6 +165,7 @@ export type SaveWriter = (submission: SaveSubmission) => SaveResponse | Promise<
 export type SaveSettlement = SaveResponse | Readonly<{ kind: "failed"; error: unknown } | { kind: "abandoned" }>;
 export type SaveRefusal = "not-ready" | "save-denied" | "input-pending";
 export type SaveCapture<T> = Exclude<Outcome<T, SaveRefusal>, { status: "failed" }>;
+type UnreviewedSave<T> = Exclude<SaveCapture<T>, { status: "stale" }>;
 /** One captured write. Call run for storage I/O or settle with the outcome of an externally sequenced write. */
 export interface SaveTicket {
     /** Identify the captured document within its owning workspace. */
@@ -853,6 +854,8 @@ export class Workspace {
         return undefined;
     }
     /** Reserve a write of the current text after earlier saves for this document. */
+    captureSave(documentId: DocumentId, review?: undefined): UnreviewedSave<SaveTicket>;
+    captureSave(documentId: DocumentId, review: SaveReview | undefined): SaveCapture<SaveTicket>;
     captureSave(documentId: DocumentId, review?: SaveReview): SaveCapture<SaveTicket> {
         this.#scope.assertWritable();
         const reason = this.#saveRefusal(documentId);
@@ -866,7 +869,7 @@ export class Workspace {
         return done(this.#reserveSave(record, () => requireSavePermission(record.metadata.get()), review?.serverVersion));
     }
     /** Reserve all requested documents together for a batch write. */
-    captureSaves(ids: readonly DocumentId[]): SaveCapture<readonly SaveTicket[]> {
+    captureSaves(ids: readonly DocumentId[]): UnreviewedSave<readonly SaveTicket[]> {
         this.#scope.assertWritable();
         const group = [...ids];
         if (new Set(group).size !== group.length) throwError("Capture each document once per save.");

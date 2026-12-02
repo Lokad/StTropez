@@ -1643,7 +1643,12 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
             return Object.freeze({ ...buffer.positionAt(offset), offset, revision });
         },
         captureView: () => { syncSelection(); return viewport.captureView(); },
-        restoreView: (state, options) => { const result = viewport.restoreView(state, options); if (result) refresh(); return result; },
+        restoreView: (state, options) => {
+            const fromRetained = retained && state.folding?.viewId === view.id;
+            const result = viewport.restoreView(state, options?.selection || !fromRetained ? options : { selection: "current" });
+            if (result) refresh();
+            return result;
+        },
         metrics: () => Object.freeze({ ...activity(), inputUnits: input.value.length, inputEvents, lastInputMs, lastBeforeInputMs, keydownEvents, lastKeydownMs,
             conflicts }),
         dispose: () => {
@@ -1685,7 +1690,7 @@ export function mountEditor(host: HTMLElement, workspace: Workspace, target: Doc
         updatePresentation();
         const saved = retained && retainedViews.get(view);
         if (saved) {
-            editor.restoreView(saved, { selection: "current" });
+            editor.restoreView(saved);
             retainedViews.delete(view);
         }
     }

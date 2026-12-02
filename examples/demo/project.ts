@@ -521,9 +521,9 @@ export class DemoProject {
         const initial = this.editable;
         const batch = this.workspace.captureSaves(initial.map((file) => file.resource.documentId));
         if (batch.status !== "done") {
-            if (batch.status === "refused" && batch.reason === "input-pending")
+            if (batch.reason === "input-pending")
                 this.message = "Save skipped while an edit was pending. Save again to keep your changes.";
-            else this.showSaveFailure(new Error(batch.status === "refused" ? batch.reason : "The files changed."));
+            else this.showSaveFailure(new Error(batch.reason));
             changed();
             return;
         }

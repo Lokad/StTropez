@@ -69,7 +69,7 @@ export interface TextComparisonDiagnostics {
 /** Both pane views and layout for one working resource. The reference view belongs to its captured baseline. */
 export interface ComparisonViewState {
     readonly resource: ResourceKey;
-    readonly working: ViewState;
+    readonly working?: ViewState;
     readonly documentId: DocumentId | null;
     readonly baseline: ComparisonBaseline;
     readonly baselineView: ViewState;
@@ -437,7 +437,9 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
             restoreView(saved: ComparisonViewState | undefined, options?: ViewRestoreOptions) {
                 const state = controller.getSnapshot();
                 if (disposed || saved && saved.resource !== state.working?.key) return stale;
-                if (!saved || !working.restoreView(saved.working, options)) return viewUnavailable;
+                if (!saved) return viewUnavailable;
+                const current = view && saved.working?.folding?.viewId === view.id && options?.selection !== "captured";
+                if (saved.working && !current && !working.restoreView(saved.working, options)) return viewUnavailable;
                 setRowsAligned(saved.rowsAligned);
                 setScrollLinked(saved.scrollLinked);
                 if (saved.documentId !== referenceId || saved.baseline.buffer !== state.baseline?.buffer

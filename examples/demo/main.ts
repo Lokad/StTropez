@@ -691,8 +691,7 @@ function mountFile(file: DemoFile, focus?: "working" | "reference"): void {
     diagnosticsLayer = editor.decorations.add({ order: 40 });
     element("character-warning-details").replaceChildren();
     const review = savedReviews.get(file);
-    if (review && comparison)
-        comparison.restoreView({ ...review, working: editor.captureView() }, { selection: "current" });
+    if (review && comparison) comparison.restoreView(review);
     folding = editor.folding!;
     stopFolding = foldMenu.bind(editor, folding, comparison ? "Your changes" : "Source");
     viewListeners = new AbortController();

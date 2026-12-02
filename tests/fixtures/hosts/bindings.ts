@@ -63,7 +63,7 @@ export class ViewBindings {
     readonly comparison = (host: HTMLDivElement | null): void => {
         if (this.review) {
             this.reviewState = this.review.captureView();
-            if (this.reviewState) this.retainState("comparison", this.review.panes.working.view.documentId, this.reviewState.working);
+            if (this.reviewState?.working) this.retainState("comparison", this.review.panes.working.view.documentId, this.reviewState.working);
         }
         const previous = this.reviewScope; this.reviewScope = undefined; previous?.dispose();
         if (!host) return;
@@ -96,8 +96,8 @@ export class ViewBindings {
             reference.decorations.addProvider({ order: 0, provide: referencePresentation.decorate });
             scope.defer(this.language.attachReference("reference", reference, referencePresentation, () => review.controller.getSnapshot().baseline));
             const state = this.states.get("comparison")?.get(view.documentId);
-            if (review.restoreView(this.reviewState, { selection: "current" }).status !== "done" && state) {
-                review.panes.working.restoreView(state, { selection: "current" });
+            if (review.restoreView(this.reviewState).status !== "done" && state) {
+                review.panes.working.restoreView(state);
             }
             const documentId = review.panes.working.view.documentId;
             review.panes.working.element.addEventListener(inputConflictEvent, event => this.controller.captureInputConflict(documentId, (event as CustomEvent<unknown>).detail), { signal: listeners.signal });
@@ -263,7 +263,7 @@ export class ViewBindings {
                 scope.defer(pane.subscribe(() => {
                     if (pane.getSnapshot() !== target && this.mounted.get(id)?.editor === editor) this.detach(id);
                 }));
-                const state = this.states.get(id)?.get(documentId); if (state) editor.restoreView(state, { selection: "current" });
+                const state = this.states.get(id)?.get(documentId); if (state) editor.restoreView(state);
                 this.mounted.set(id, { editor, documentId, target, dispose: scope.dispose }); this.mounts++;
             } catch (error) { scope.rollback(error); }
         };

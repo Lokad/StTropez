@@ -122,7 +122,7 @@ export function createNavigationHistory(workspace: Workspace): NavigationHistory
                     if (disposed) return "empty";
                     if (!editor || editor === "busy" || editor.view !== target.view || !live(editor) || busy(editor)
                         || !owns(target) || target.revision !== target.view.getSnapshot().revision
-                        || !editor.restoreView(target.state)) return "busy";
+                        || !editor.restoreView(target.state, { selection: "captured" })) return "busy";
                     if (disposed) return "empty";
                     from.pop()!.stop();
                     if (departure && owns(departure)) {

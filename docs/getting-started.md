@@ -264,7 +264,7 @@ let baseline = "saved";
 button("Save", async () => {
     const capture = workspace.captureSave(file.documentId);
     if (capture.status !== "done") {
-        output.textContent = capture.status === "refused" ? capture.reason : "Review the current version.";
+        output.textContent = capture.reason;
         return;
     }
     try {
