@@ -5,8 +5,8 @@ import { onAbort } from "./listen.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { invalidRange, isOffsetRange } from "../core/bounds.ts";
 import { LiteralSearch } from "../core/search.ts";
-import type { TextEditor, TextEditorActivity } from "./text-editor.ts";
-import { paneInput, type DocumentSnapshot, type DocumentView, type PendingInput, type Workspace } from "../core/workspace.ts";
+import type { TextEditor } from "./text-editor.ts";
+import { paneInput, type DocumentSnapshot, type PendingInput } from "../core/workspace.ts";
 import { unchangedPositionEdges } from "../core/positions.ts";
 import { FindIndex } from "../core/find-index.ts";
 import { LiteralFindRepair } from "./find-index.ts";
@@ -21,8 +21,6 @@ import { createCooperativeRunner } from "./cooperative-runner.ts";
 import { indexedSelection, matchesRange, replacementRange, nextIndexedMatch } from "./find-navigation.ts";
 import { visibleFindMatch } from "./find-preview.ts";
 import { humanEditRefusal } from "./input-events.ts";
-import type { TextViewport } from "./viewport.ts";
-import type { DecorationLayers } from "./decoration-layers.ts";
 const literalBudget = Object.freeze({ units: 4096, matches: 1024, calls: 32 });
 type ReplacementRefusal = EditReason | "composition-active";
 const replacementMessages: Partial<Record<ReplacementRefusal, string>> = {
@@ -32,24 +30,8 @@ const replacementMessages: Partial<Record<ReplacementRefusal, string>> = {
 };
 /** Case, whole-word and regular-expression options for one query. */
 export type FindFlags = Readonly<{ wholeWord?: boolean; matchCase?: boolean; regularExpression?: boolean }>;
-/** Choose highlights, an optional regex backend and its query delay at construction. */
+/** Choose highlights, an optional regex backend at construction. */
 export type FindControllerOptions = Readonly<{ regularExpressionBackend?: FindBackend; highlightMatches?: boolean }>;
-type FindEvents = Pick<EventTarget, "addEventListener" | "removeEventListener">;
-/** View operations consumed by find. A mounted TextEditor satisfies this contract directly. */
-export type FindHost = Readonly<{
-    view: DocumentView;
-    signal?: AbortSignal;
-    decorations?: DecorationLayers;
-    element: Readonly<{ ownerDocument: FindEvents & Readonly<{ defaultView: Readonly<{
-        performance: Pick<Performance, "now">;
-        setTimeout: (work: () => void, delay: number) => number; clearTimeout: (timer: number) => void;
-    }> | null }> }>;
-    getSnapshot: () => Pick<ReturnType<TextEditor["getSnapshot"]>, "readOnlyReason">;
-    onEditIntent: TextEditor["onEditIntent"];
-    activity: () => Pick<TextEditorActivity, "disposed" | "input">;
-    viewport: Pick<TextEditor["viewport"], "revealRange">;
-    focus: () => void;
-}>;
 /** Stable cause of the last published notice, independent of its display message. */
 export type FindReason = EditReason | "composition-active" | "backend-unavailable" | "invalid-pattern" | "search-failed"
     | "replacement-failed" | "view-unavailable" | "cancelled" | "replaced";
@@ -107,10 +89,7 @@ const hasResults = (state: FindSnapshot) => state.status === "ready" || state.st
 
 /** Host-rendered find UI; scanning/planning yield, while replacement uses one captured transaction. */
 export function createFindController(editor: TextEditor, options: FindControllerOptions = {}): FindController {
-    return findForView(editor.workspace, editor, options, editor.viewport);
-}
-
-export function findForView(workspace: Workspace, editor: FindHost, options: FindControllerOptions = {}, viewport?: TextViewport): FindController {
+    const { workspace, viewport } = editor;
     const backend = options.regularExpressionBackend;
     if (editor.activity().disposed || !workspace.ownsDocumentView(editor.view)) throw new Error("Find requires the captured document view.");
     const documentId = editor.view.documentId, resource = workspace.resource(documentId), lease = workspace.acquire(documentId), owner = editor.element.ownerDocument, win = owner.defaultView!;
@@ -184,7 +163,7 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
         if (to > state.length) invalidRange("match range");
         return matches.matchesIn(from, to);
     };
-    const addHighlights = () => editor.decorations?.addProvider({ order: 60, minimap: false, provide: line => {
+    const addHighlights = () => editor.decorations.addProvider({ order: 60, minimap: false, provide: line => {
         const state = store.get();
         if (!state.count || state.revision !== line.revision || !valid()) return emptyList;
         const doc = readDocument();
@@ -405,7 +384,7 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
             cancelPreview(); selectMatch(preferred, true); return;
         }
         const fold = projection.collapsedCount ? projection.hiddenBy(readDocument().buffer.lineAt(matches.at(preferred).from)) : undefined;
-        const visible = viewport && visibleFindMatch(viewport, matches, preferred, fold?.lineFrom);
+        const visible = visibleFindMatch(viewport, matches, preferred, fold?.lineFrom);
         const index = visible ?? preferred;
         // Flushing painted fragments can notify a host, which may replace the search or the view.
         if (pendingPreview !== preview) return;
@@ -418,17 +397,15 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
     function capturePreview(previousSelection?: SelectionSet): void {
         if (!store.get().highlightMatches || store.get().status !== "searching") return;
         const listeners = new AbortController(), events = { signal: listeners.signal, passive: true };
-        const root = viewport?.element, top = root?.scrollTop, left = root?.scrollLeft;
-        const scrollUnchanged = () => root?.scrollTop === top && root?.scrollLeft === left;
+        const root = viewport.element, top = root.scrollTop, left = root.scrollLeft;
+        const scrollUnchanged = () => root.scrollTop === top && root.scrollLeft === left;
         captureFocus();
         const selection = currentSelection();
         pendingPreview = { selection, followSelected: previousSelection === selection, scrollUnchanged, listeners };
         owner.addEventListener("focusout", cancelPreview, events);
-        if (root) {
-            root.addEventListener("wheel", cancelPreview, events);
-            root.addEventListener("scroll", () => { if (!scrollUnchanged()) cancelPreview(); }, events);
-            root.ownerDocument.defaultView!.addEventListener("blur", cancelPreview, events);
-        }
+        root.addEventListener("wheel", cancelPreview, events);
+        root.addEventListener("scroll", () => { if (!scrollUnchanged()) cancelPreview(); }, events);
+        win.addEventListener("blur", cancelPreview, events);
     }
     function finishAdvance(): void {
         const selection = advanceAfterReplace;
@@ -602,7 +579,6 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
         if ((event as FocusEvent).relatedTarget) focusChanged();
     }
     function captureFocus() {
-        if (!viewport) return;
         const root = viewport.element.getRootNode() as Document | ShadowRoot;
         let active = root.activeElement ?? viewport.element.ownerDocument.activeElement;
         while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
@@ -615,8 +591,7 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
         return active;
     }
     owner.addEventListener("focusin", focusChanged);
-    const window = viewport?.element.ownerDocument.defaultView;
-    window?.addEventListener("blur", focusChanged);
+    win.addEventListener("blur", focusChanged);
     const compositionStarted = () => {
         cancelNavigation();
         if (store.get().status !== "replacing") return;
@@ -649,7 +624,7 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
         const current = selectionIndex();
         if (current !== state.current || state.wrappedTo) publish({ current, wrappedTo: null });
     });
-    const subscriptions = [stopSelection, () => owner.removeEventListener("focusin", focusChanged), () => window?.removeEventListener("blur", focusChanged),
+    const subscriptions = [stopSelection, () => owner.removeEventListener("focusin", focusChanged), () => win.removeEventListener("blur", focusChanged),
         () => focusOrigin?.removeEventListener("blur", originBlurred), editIntent, stopFolds, documentChanges.subscribe(() => {
         const current = documentChanges.getSnapshot();
         if (current && sameOwner(observed, current) && current.revision === observed.revision && current.buffer === observed.buffer) return;
@@ -660,7 +635,7 @@ export function findForView(workspace: Workspace, editor: FindHost, options: Fin
     const dispose = () => {
         if (disposed || scope.deferCleanup(dispose)) return;
         disposed = true;
-        editor.signal?.removeEventListener("abort", dispose);
+        editor.signal.removeEventListener("abort", dispose);
         const notice = planCursor ? cancelledReplacement : noNotice;
         stop(); backend?.dispose(); subscriptions.forEach(unsubscribe => unsubscribe());
         layer?.dispose(); lease.dispose();

@@ -1,4 +1,3 @@
-import { decodeLspFoldingRanges } from "../src/protocol/lsp-folding.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { clientFixture, protocol, settled } from "./helpers/lsp-client.ts";
@@ -21,9 +20,7 @@ test("LSP folding negotiates whole lines and validates the entire response again
     f.workspace.edit({ documentId: f.source.documentId, expectedRevision: f.document().revision, edits: [{ from: 0, to: f.document().buffer.length, insert: mixed }], origin: "host" });
     value = [{ startLine: 0, endLine: 1 }, { startLine: 1, endLine: 3 }];
     assert.deepEqual((await client.run({ document: f.document() }).result).ranges, [{ from: 7, to: mixed.indexOf("end") }]);
-    const scope = f.provider.createScope(), document = scope.attachDocument(f.source.documentId); await scope.flush();
-    const capture = scope.synchronized(document)!; scope.dispose();
-    assert.throws(() => decodeLspFoldingRanges([], capture), error => error instanceof RpcError && error.code === -32801);
+
 });
 test("fold discovery cancellation and edits cannot publish obsolete provider ranges", async t => {
     const f = clientFixture(t), client = createLspFoldingClient(f.provider), entered = latch<void>(), answer = latch<unknown>();

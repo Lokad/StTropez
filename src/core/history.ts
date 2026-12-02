@@ -8,7 +8,7 @@ export interface HistorySnapshot {
     readonly undoDepth: number;
     readonly redoDepth: number;
 }
-export type HistorySelection = Readonly<{ viewId: string; before: SelectionSet; after: SelectionSet }>;
+type HistorySelection = Readonly<{ viewId: string; before: SelectionSet; after: SelectionSet }>;
 export type HistoryChange = TextStep & Readonly<{ documentId: string;
     units: number; initiatingView: string | null; selections: readonly HistorySelection[] }>;
 export type HistoryEntry = Readonly<{ id: number; origin: string; kind: EditKind; group: string | null;

@@ -11,7 +11,6 @@ export interface CaretRectangle {
     readonly revision: number;
     readonly padding?: true;
 }
-export { graphemeBoundaries };
 /** Resolve source offsets within a painted row, skipping ornaments without source text. */
 export function rowTextRanges(element: HTMLElement) {
     const nodes: Text[] = [], owner = element.ownerDocument;

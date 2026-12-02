@@ -23,7 +23,7 @@ function lineAnchors(pattern: string): string {
     }
     return source;
 }
-export function regexExpression(pattern: string, matchCase = true, wholeWord = false): RegExp {
+function regexExpression(pattern: string, matchCase = true, wholeWord = false): RegExp {
     const flags = matchCase ? "gmu" : "gimu", validated = new RegExp(pattern, flags);
     const lines = lineAnchors(pattern);
     // Wrap before native matching so alternatives/backtracking can reach a valid boundary.

@@ -4,9 +4,8 @@ import assert from "node:assert/strict";
 import { Workspace } from "../src/index.ts";
 import type { FindBackend, FindQueryCapture, FindPlanStep } from "../src/core/find.ts";
 import type { SearchStep } from "../src/core/search.ts";
-import { findForView } from "../src/browser/find.ts";
+import { findController, type FindTestPane } from "./helpers/find-editor.ts";
 import type { FindSnapshot } from "../src/browser/index.ts";
-import type { FindHost } from "../src/browser/find.ts";
 import { regexMatches, regexReplacement } from "../src/core/regex-search.ts";
 
 for (const terminal of ["ready", "failed", "disposed"] as const)
@@ -16,7 +15,7 @@ test(`unchanged regex transfer steps preserve snapshot identity and accumulated 
     let serial = 0, now = 0, calls = 0, disposed = false, late: ((step: SearchStep) => void) | undefined;
     const owner = Object.assign(new EventTarget(), { defaultView: { performance: { now: () => now },
         setTimeout: (work: () => void) => { tasks.set(++serial, work); return serial; }, clearTimeout: (id: number) => tasks.delete(id) } });
-    const editor = { view, element: { ownerDocument: owner }, ...editorState(), activity: () => ({ input: "idle", disposed: false }), viewport: { revealRange: () => {} }, focus: () => {} } satisfies FindHost;
+    const editor = { view, element: { ownerDocument: owner }, ...editorState(), activity: () => ({ input: "idle", disposed: false }), viewport: { revealRange: () => {} }, focus: () => {} } satisfies FindTestPane;
     const backend: FindBackend = { dispose: () => { disposed = true; }, replace: () => { throw new Error("Unexpected replacement."); }, search: () => ({
         dispose: () => {}, next: () => {
             calls++; now += calls === 52 ? 80 : calls;
@@ -25,7 +24,7 @@ test(`unchanged regex transfer steps preserve snapshot identity and accumulated 
             return Promise.resolve({ done: calls === 53, scanned: calls === 53 ? 6 : calls > 50 ? 3 : 0,
                 readUnits: 1, matches: calls === 51 ? [{ from: 0, to: 3 }] : [] });
         } }) };
-    const find = findForView(workspace, editor, { regularExpressionBackend: backend });
+    const find = findController(workspace, editor, { regularExpressionBackend: backend });
     find.setFlags({ regularExpression: true }); const states: FindSnapshot[] = [], stop = find.subscribe(() => states.push(find.getSnapshot()));
     const tick = async () => { const next = tasks.entries().next().value; if (next) { tasks.delete(next[0]); next[1](); } await Promise.resolve(); await Promise.resolve(); };
     try {
@@ -62,7 +61,7 @@ function fixture(text: string, supplied = true) {
     const tasks = new Map<number, () => void>(), held: (() => void)[] = [], plans: { disposed: boolean; capture: FindQueryCapture }[] = [];
     const owner = Object.assign(new EventTarget(), { defaultView: { performance, setTimeout: (work: () => void) => { tasks.set(++serial, work); return serial; }, clearTimeout: (id: number) => tasks.delete(id) } });
     const editor = { view, element: { ownerDocument: owner }, ...editorState(), activity: () => ({ disposed: false, input: composing ? "composing" : "idle" }),
-        viewport: { revealRange: () => {} }, focus: () => { focused++; } } satisfies FindHost;
+        viewport: { revealRange: () => {} }, focus: () => { focused++; } } satisfies FindTestPane;
     const backend: FindBackend = {
         dispose: () => { backendDisposed = true; },
         search: capture => {
@@ -83,7 +82,7 @@ function fixture(text: string, supplied = true) {
             }, dispose: () => { job.disposed = true; } };
         },
     };
-    const find = findForView(workspace, editor, supplied ? { regularExpressionBackend: backend } : {});
+    const find = findController(workspace, editor, supplied ? { regularExpressionBackend: backend } : {});
     const tick = async () => { if (tasks.size) { const [id, work] = tasks.entries().next().value!; tasks.delete(id); work(); } await Promise.resolve(); await Promise.resolve(); };
     const drain = async () => { for (let turns = 0; turns < 100; turns++) { await tick(); if (!tasks.size) return; } throw new Error("Find did not yield."); };
     return { workspace, source, view, peer, owner, editor, find, plans, tick, drain,
@@ -229,7 +228,7 @@ test("a held replacement reply cannot edit a replacement document in the same pa
         f.hold(); f.find.replaceAll("dog"); await f.tick(); await f.tick();
         assert.equal(f.find.getSnapshot().status, "replacing");
         f.find.dispose();
-        const next = findForView(f.workspace, { ...f.editor, view });
+        const next = findController(f.workspace, { ...f.editor, view });
         try {
             next.setQuery("cat"); await f.drain();
             const ready = next.getSnapshot(), selected = view.getSnapshot(), original = f.workspace.document(replacement.documentId);

@@ -16,7 +16,7 @@ export type LspDocumentHighlights = Readonly<{ items: readonly LspDocumentHighli
     intersect: (from: number, to: number) => readonly LspDocumentHighlight[] }>;
 
 /** Complete response validation and an immutable interval index, including overlapping ranges. */
-export function decodeLspDocumentHighlights(value: unknown, capture: LspDocumentCapture): LspDocumentHighlights {
+function decodeLspDocumentHighlights(value: unknown, capture: LspDocumentCapture): LspDocumentHighlights {
     if (!capture.isCurrent()) throwStaleRequest();
     if (value !== null && !Array.isArray(value)) throw new ProtocolDecodeError("Expected LSP document highlights.");
     const items = Object.freeze((value ?? []).map((item: unknown): LspDocumentHighlight => {

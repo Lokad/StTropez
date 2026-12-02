@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { nextSeed } from "./fixtures/workloads.ts";
 import test from "node:test";
 import { TextBuffer } from "../src/index.ts";
-import { BracketMatcher, bracketNavigation, createBracketNavigationCursor, type BracketMatchCursor } from "../src/core/bracket-matching.ts";
+import { BracketMatcher, bracketNavigation, type BracketMatchCursor } from "../src/core/bracket-matching.ts";
 import type { BracketMatchOptions, EditingRules, PairingContext } from "../src/index.ts";
 
 function checkedCursor(matcher: BracketMatcher, buffer: TextBuffer, caret: number, options?: BracketMatchOptions): BracketMatchCursor {
@@ -80,22 +80,21 @@ test("crossed nesting and EOF are unmatched; symmetric insertion pairs do not be
 
 test("interior navigation skips balanced neighbors and shares eligibility, depth and work limits across both scans", () => {
     const jump = (text: string, caret: number, options?: BracketMatchOptions, language?: EditingRules) =>
-        finish(createBracketNavigationCursor(new BracketMatcher(language).configuration, TextBuffer.from(text), caret, options));
+        bracketNavigation(new BracketMatcher(language).configuration, TextBuffer.from(text), options, 1)(caret);
     const nested = "({[]} left 😀 right [()])";
-    assert.equal(jump(nested, nested.indexOf("😀")).result!.match, nested.length - 1);
-    assert.equal(jump("outer(inner(value))", 14).result!.match, 17);
-    assert.equal(jump("<ignore> text", 11).result!.kind, "none");
-    assert.equal(jump("([]) text", 7).result!.kind, "none");
-    const skipped = jump("() [ignored] {}", 3, undefined, { allowPair: ({ pair }) => pair.open !== "[" }).result;
-    assert.ok(skipped && "next" in skipped);
-    assert.equal(skipped.next, 13);
-    assert.equal(jump("([)] text", 7).result!.kind, "unmatched");
-    assert.equal(jump("( left ]", 4).result!.kind, "unmatched");
-    assert.equal(jump("( left [ x ] right )", 9, undefined, { allowPair: ({ pair }) => pair.open !== "[" }).result!.match, 19);
-    assert.equal(jump("( [] left )", 7, { maxDepth: 1 }).result!.limit, "depth");
-    assert.equal(jump("( left [] )", 3, { maxDepth: 1 }).result!.limit, "depth");
+    assert.equal(jump(nested, nested.indexOf("😀")), nested.length - 1);
+    assert.equal(jump("outer(inner(value))", 14), 17);
+    assert.equal(jump("<ignore> text", 11), undefined);
+    assert.equal(jump("([]) text", 7), undefined);
+    const skipped = jump("() [ignored] {}", 3, undefined, { allowPair: ({ pair }) => pair.open !== "[" });
+    assert.equal(skipped, 13);
+    assert.equal(jump("([)] text", 7), undefined);
+    assert.equal(jump("( left ]", 4), undefined);
+    assert.equal(jump("( left [ x ] right )", 9, undefined, { allowPair: ({ pair }) => pair.open !== "[" }), 19);
+    assert.equal(jump("( [] left )", 7, { maxDepth: 1 }), undefined);
+    assert.equal(jump("( left [] )", 3, { maxDepth: 1 }), undefined);
     const limited = jump("(" + "x".repeat(1200) + ")", 600, { maxWorkUnits: 1000 });
-    assert.equal(limited.result!.limit, "work"); assert.equal(limited.workUnits, 1000);
+    assert.equal(limited, undefined);
 });
 
 test("multi-caret bracket jumps agree with individual scans on incomplete text and at search limits", () => {

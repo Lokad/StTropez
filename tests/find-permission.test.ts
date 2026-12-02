@@ -2,8 +2,7 @@ import { editorState } from "./helpers/editor-state.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Workspace } from "../src/index.ts";
-import { findForView } from "../src/browser/find.ts";
-import type { FindHost } from "../src/browser/find.ts";
+import { findController, type FindTestPane } from "./helpers/find-editor.ts";
 
 for (const change of ["permission", "read-only"] as const) test(`literal replacement respects ${change} changes and requires explicit retry`, () => {
     const workspace = new Workspace(), source = workspace.createTextResource({ title: "Source", key: { scope: "find", resource: "authority", variant: "working" }, text: "cat cat" });
@@ -11,8 +10,8 @@ for (const change of ["permission", "read-only"] as const) test(`literal replace
     let serial = 0; const tasks = new Map<number, () => void>();
     const owner = Object.assign(new EventTarget(), { defaultView: { performance, setTimeout: (work: () => void) => { tasks.set(++serial, work); return serial; }, clearTimeout: (id: number) => tasks.delete(id) } });
     const editor = { view, element: { ownerDocument: owner }, ...editorState(), activity: () => ({ disposed: false, input: "idle" }),
-        viewport: { revealRange: () => {} }, focus: () => {} } satisfies FindHost;
-    const find = findForView(workspace, editor), drain = () => { while (tasks.size) { const [id, work] = tasks.entries().next().value!; tasks.delete(id); work(); } };
+        viewport: { revealRange: () => {} }, focus: () => {} } satisfies FindTestPane;
+    const find = findController(workspace, editor), drain = () => { while (tasks.size) { const [id, work] = tasks.entries().next().value!; tasks.delete(id); work(); } };
     try {
         find.setQuery("cat"); drain(); view.setSelections({ expectedRevision: 0, ranges: [{ anchor: 0, head: 3 }, { anchor: 7, head: 7 }] });
         const before = workspace.document(source.documentId), selected = view.getSnapshot().selectionSet, history = workspace.observeHistory(source.documentId).getSnapshot(), idleSubscriptions = workspace.metrics().subscriptions;

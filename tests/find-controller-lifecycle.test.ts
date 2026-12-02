@@ -3,8 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { compareText } from "../src/core/comparison.ts";
 import { TextBuffer, Workspace } from "../src/index.ts";
-import { findForView } from "../src/browser/find.ts";
-import type { FindHost } from "../src/browser/find.ts";
+import { findController, type FindTestPane } from "./helpers/find-editor.ts";
 
 test("controller and workspace notifications reject writes and defer cancellation through nested delivery", async t => {
     const errors: unknown[] = [], workspace = new Workspace({ onListenerError: error => errors.push(error) });
@@ -14,10 +13,10 @@ test("controller and workspace notifications reject writes and defer cancellatio
     const owner = Object.assign(new EventTarget(), { defaultView: { performance,
         setTimeout: (work: () => void) => { tasks.set(++serial, work); return serial; }, clearTimeout: (id: number) => tasks.delete(id) } });
     const editor = { view, element: { ownerDocument: owner }, ...editorState(), activity: () => ({ input: "idle", disposed: false }),
-        viewport: { revealRange: () => {} }, focus: () => {} } satisfies FindHost;
+        viewport: { revealRange: () => {} }, focus: () => {} } satisfies FindTestPane;
     const scope = workspace.createNotificationScope();
     const observe = t.mock.method(workspace, "createNotificationScope", () => scope);
-    const find = findForView(workspace, editor);
+    const find = findController(workspace, editor);
     observe.mock.restore();
     const comparison = compareText(workspace, documentId, { buffer: TextBuffer.from("cat"), version: "one" });
     const other = new Workspace(), independent = other.createTextResource({ title: "Other", key: { scope: "find", resource: "other", variant: "working" }, text: "a" }).documentId;
@@ -59,8 +58,8 @@ test("changing whole-word mode excludes selected substring matches", () => {
     const owner = Object.assign(new EventTarget(), { defaultView: { performance,
         setTimeout: (work: () => void) => { tasks.set(++serial, work); return serial; }, clearTimeout: (id: number) => tasks.delete(id) } });
     const editor = { view, element: { ownerDocument: owner }, ...editorState(), activity: () => ({ input: "idle", disposed: false }),
-        viewport: { revealRange: () => {} }, focus: () => { focused++; } } satisfies FindHost;
-    const find = findForView(workspace, editor);
+        viewport: { revealRange: () => {} }, focus: () => { focused++; } } satisfies FindTestPane;
+    const find = findController(workspace, editor);
     const drain = () => { for (let turns = 0; tasks.size; turns++) { assert.ok(turns < 100); const [id, work] = tasks.entries().next().value!; tasks.delete(id); work(); } };
     try {
         view.setSelection({ expectedRevision: 0, selection: { anchor: original.length, head: original.lastIndexOf("cat") } });
@@ -98,8 +97,8 @@ for (const lifetime of ["destroyed", "view-disposed"] as const) for (const compo
         let inactive = false;
         const editor = { view, element: { ownerDocument: owner }, ...editorState({ readOnlyReason: "read-only" }), activity: () => ({ input: inactive && composing ? "composing" : "idle", disposed: false }),
             viewport: { revealRange: () => { assert.equal(inactive, false, "Inactive view must not be revealed."); } },
-            focus: () => { assert.equal(inactive, false, "Inactive editor must not receive focus."); } } satisfies FindHost;
-        const find = findForView(workspace, editor); let stop = () => {};
+            focus: () => { assert.equal(inactive, false, "Inactive editor must not receive focus."); } } satisfies FindTestPane;
+        const find = findController(workspace, editor); let stop = () => {};
         try {
             find.setQuery("sample");
             for (let turns = 0; find.getSnapshot().status !== "ready"; turns++) { assert.ok(turns < 100); await new Promise(resolve => setTimeout(resolve, 1)); }
@@ -130,8 +129,8 @@ test("case options retain raw Unicode matches and literal Replace All commits in
     const owner = Object.assign(new EventTarget(), { defaultView: { performance,
         setTimeout: (work: () => void) => { tasks.set(++serial, work); return serial; }, clearTimeout: (id: number) => tasks.delete(id) } });
     const editor = { view, element: { ownerDocument: owner }, ...editorState(), activity: () => ({ input: "idle", disposed: false }),
-        viewport: { revealRange: () => {} }, focus: () => {} } satisfies FindHost;
-    const find = findForView(workspace, editor), text = () => { const buffer = workspace.document(documentId).buffer; return buffer.slice(0, buffer.length); };
+        viewport: { revealRange: () => {} }, focus: () => {} } satisfies FindTestPane;
+    const find = findController(workspace, editor), text = () => { const buffer = workspace.document(documentId).buffer; return buffer.slice(0, buffer.length); };
     const runOne = () => { const [id, work] = tasks.entries().next().value!; tasks.delete(id); work(); };
     const drain = () => { for (let turns = 0; tasks.size; turns++) { assert.ok(turns < 100); runOne(); } };
     try {

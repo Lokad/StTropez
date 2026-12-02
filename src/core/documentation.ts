@@ -7,7 +7,7 @@ export type DocumentationContent = readonly DocumentationPart[];
 export type DocumentationInline = Readonly<{ kind: "text"; value: string } | { kind: "code"; value: string }
     | { kind: "em" | "strong"; children: readonly DocumentationInline[] }
     | { kind: "link"; target: string; title: string; children: readonly DocumentationInline[] }>;
-export type DocumentationBlock = Readonly<{ kind: "plaintext"; value: string }
+type DocumentationBlock = Readonly<{ kind: "plaintext"; value: string }
     | { kind: "paragraph"; children: readonly DocumentationInline[] }
     | { kind: "code"; value: string; language: string }
     | { kind: "list"; start: number | null; items: readonly (readonly DocumentationInline[])[] }>;

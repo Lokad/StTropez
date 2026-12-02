@@ -7,8 +7,7 @@ import { LiteralSearch } from "../src/core/search.ts";
 import { unchangedPositionEdges } from "../src/core/positions.ts";
 import { FindIndex } from "../src/core/find-index.ts";
 import { LiteralFindRepair } from "../src/browser/find-index.ts";
-import { findForView } from "../src/browser/find.ts";
-import type { FindHost } from "../src/browser/find.ts";
+import { findController, type FindTestPane } from "./helpers/find-editor.ts";
 
 const options = { matchCase: true, wholeWord: false };
 function scan(buffer: TextBuffer, query: string, settings = options) {
@@ -109,8 +108,8 @@ function fixture(text: string, clock: Pick<Performance, "now"> = performance) {
     const view = workspace.createDocumentView(documentId), tasks = new Map<number, () => void>(); let serial = 0;
     const owner = Object.assign(new EventTarget(), { defaultView: { performance: clock,
         setTimeout: (work: () => void) => { tasks.set(++serial, work); return serial; }, clearTimeout: (id: number) => tasks.delete(id) } });
-    const editor = { view, element: { ownerDocument: owner }, ...editorState(), activity: () => ({ input: "idle", disposed: false }), viewport: { revealRange: () => {} }, focus: () => {} } satisfies FindHost;
-    const find = findForView(workspace, editor), document = () => workspace.document(documentId);
+    const editor = { view, element: { ownerDocument: owner }, ...editorState(), activity: () => ({ input: "idle", disposed: false }), viewport: { revealRange: () => {} }, focus: () => {} } satisfies FindTestPane;
+    const find = findController(workspace, editor), document = () => workspace.document(documentId);
     const step = () => { const entry = tasks.entries().next().value; assert.ok(entry); tasks.delete(entry[0]); entry[1](); };
     const drain = () => { for (let turns = 0; tasks.size; turns++) { assert.ok(turns < 1000); step(); } assert.deepEqual(errors, []); };
     const edit = (from: number, to: number, insert: string) => { assert.equal(workspace.edit({ documentId, expectedRevision: document().revision, origin: "human", edits: [{ from, to, insert }], kind: "replace" }).status, "done"); };

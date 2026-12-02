@@ -68,7 +68,7 @@ function region(buffer: TextBuffer, id: string, from: number, to: number, collap
     const lineFrom = buffer.lineAt(from), lineTo = buffer.lineAt(to - 1) + 1;
     return lineFrom + 1 < lineTo ? Object.freeze({ id, from, to, lineFrom, lineTo, collapsed, ...(group === undefined ? {} : { group }) }) : undefined;
 }
-export function sameFoldRegions(a: readonly FoldRegion[], b: readonly FoldRegion[]): boolean {
+function sameFoldRegions(a: readonly FoldRegion[], b: readonly FoldRegion[]): boolean {
     return a === b || a.length === b.length && a.every((r, i) => { const s = b[i]!; return r.id === s.id && r.from === s.from && r.to === s.to && r.collapsed === s.collapsed && r.lineFrom === s.lineFrom && r.lineTo === s.lineTo && r.group === s.group; });
 }
 function shiftRegion(r: FoldRegion, units: number, lines: number): FoldRegion {
@@ -139,7 +139,7 @@ function movedFold(buffer: TextBuffer, previous: TextBuffer, r: FoldRegion, swap
 }
 
 /** View metadata follows document mappings. Degenerate/merged headers cease to be folds. */
-export function mapFoldRegions(buffer: TextBuffer, mapping: PositionMapping, regions: readonly FoldRegion[], previous: TextBuffer, swaps?: readonly LineSwap[]): readonly FoldRegion[] {
+function mapFoldRegions(buffer: TextBuffer, mapping: PositionMapping, regions: readonly FoldRegion[], previous: TextBuffer, swaps?: readonly LineSwap[]): readonly FoldRegion[] {
     if (!regions.length) return regions;
     const metadata = owned.get(regions), edges = metadata ? unchangedPositionEdges(mapping) : undefined;
     if (edges && metadata!.maxTo <= edges.prefix && (!swaps || metadata!.maxLineTo <= swaps[0]!.first)) return regions;
@@ -421,7 +421,7 @@ export function revealIndexRange(buffer: TextBuffer, index: FoldIndex, from: num
 }
 
 /** Whole-fold translations preserve header ordering, nesting and every hidden-row interval. */
-export function mapFoldIndex(buffer: TextBuffer, mapping: PositionMapping, previous: TextBuffer, index: FoldIndex, swaps?: readonly LineSwap[]): FoldIndex {
+function mapFoldIndex(buffer: TextBuffer, mapping: PositionMapping, previous: TextBuffer, index: FoldIndex, swaps?: readonly LineSwap[]): FoldIndex {
     const layout = layouts.get(index)!, first = layout.regions[0], edges = unchangedPositionEdges(mapping);
     const meta = owned.get(layout.regions)!;
     let units = layout.units, lines = layout.lines;

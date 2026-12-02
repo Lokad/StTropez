@@ -24,7 +24,7 @@ export interface SnippetStop {
     readonly ranges: readonly SnippetOccurrence[];
 }
 export type Snippet = Readonly<{ text: string; stops: readonly SnippetStop[] }>;
-export type SnippetParseResult = Readonly<{ snippet: Snippet; reason?: never } | { reason: string; snippet?: never }>;
+type SnippetParseResult = Readonly<{ snippet: Snippet; reason?: never } | { reason: string; snippet?: never }>;
 class UnsupportedSnippet extends Error {}
 
 /** Numbered stops, literal defaults/choices and mirrors; no variables, nesting or transforms. */

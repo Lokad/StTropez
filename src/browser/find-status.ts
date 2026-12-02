@@ -8,7 +8,7 @@ function matchCount(count: number): string {
     return `${count} ${count === 1 ? "match" : "matches"}`;
 }
 
-export function findNotice(state: FindSnapshot): string {
+function findNotice(state: FindSnapshot): string {
     return state.reason === "replaced" ? `Replaced ${matchCount(state.replacedCount)}.` : state.message;
 }
 

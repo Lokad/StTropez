@@ -50,7 +50,7 @@ export function createClosingBracketCursor(configuration: ResolvedLanguageConfig
     return bracketCursor(configuration, buffer, at, {}, { closer });
 }
 /** Jump to the partner, the enclosing closer, or the next eligible bracket. */
-export function createBracketNavigationCursor(configuration: ResolvedLanguageConfiguration, buffer: TextBuffer, caret: number, options?: BracketMatchOptions) {
+function createBracketNavigationCursor(configuration: ResolvedLanguageConfiguration, buffer: TextBuffer, caret: number, options?: BracketMatchOptions) {
     return bracketCursor(configuration, buffer, caret, options ?? {}, "enclosing");
 }
 type Delimiter = {

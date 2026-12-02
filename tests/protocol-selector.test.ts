@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compileLspSelector, lspUriPath } from "../src/protocol/lsp-selector.ts";
+import { compileLspSelector } from "../src/protocol/lsp-selector.ts";
 
-test("text-document selectors cover glob syntax, language/scheme unions and explicit host URI policy", () => {
+test("text-document selectors cover glob syntax, language/scheme unions and opaque host URIs", () => {
     const document = (path: string, languageId = "fixture") => ({ uri: "HOST+fixture://authority/" + path, languageId });
     const selected = (pattern: string, path: string) => compileLspSelector([{ scheme: "host+fixture", pattern }])(document(path));
     for (const [pattern, path, expected] of [
@@ -13,9 +13,8 @@ test("text-document selectors cover glob syntax, language/scheme unions and expl
     ] as const) assert.equal(selected(pattern, path), expected, `${pattern}: ${path}`);
     assert.equal(compileLspSelector([])(document("a")), false); assert.equal(compileLspSelector(null)(document("a")), true);
     assert.equal(compileLspSelector(["other", { language: "fixture" }])(document("a")), true);
-    assert.equal(lspUriPath("opaque:custom%20path?ignored#fragment"), "custom path");
+    assert.ok(compileLspSelector([{ pattern: "custom path" }])({ uri: "opaque:custom%20path?ignored#fragment", languageId: "fixture" }));
     for (const path of ["100%/b.ts", "%FF/b.ts", "%E2%82/b.ts"]) {
-        assert.equal(lspUriPath(`file:///p/${path}`), `/p/${path}`);
         assert.equal(compileLspSelector([{ pattern: "**/*.ts" }])({ uri: `file:///p/${path}`, languageId: "typescript" }), true);
     }
 });

@@ -8,7 +8,7 @@ import type { LspWorkspace } from "./lsp-workspace.ts";
 import type { DiscoveredFold } from "../core/fold-discovery.ts";
 
 /** Complete-line LSP folding; malformed shapes fail the batch, invalid line ranges are ignored. */
-export function decodeLspFoldingRanges(value: unknown, capture: LspDocumentCapture): readonly DiscoveredFold[] {
+function decodeLspFoldingRanges(value: unknown, capture: LspDocumentCapture): readonly DiscoveredFold[] {
     if (!capture.isCurrent()) throwStaleRequest();
     if (value === null) return emptyList;
     if (!Array.isArray(value)) throw new ProtocolDecodeError("Expected LSP folding ranges.");

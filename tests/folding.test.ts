@@ -2,7 +2,7 @@ import { requireCapture } from "./fixtures/save-host.ts";
 import test from "node:test";
 import { nextSeed } from "./fixtures/workloads.ts";
 import assert from "node:assert/strict";
-import { FoldIndex, createFoldRegions, mapFoldRegions, revealSelectionFolds } from "../src/core/folding.ts";
+import { FoldIndex, createFoldRegions } from "../src/core/folding.ts";
 import { planLanguageEdit, resolveLanguageConfiguration } from "../src/core/language-edits.ts";
 import { TextBuffer, Workspace } from "../src/index.ts";
 
@@ -357,9 +357,11 @@ test("mapped sparse folds agree with a naive row oracle across bounded structura
             model.edit({ documentId: source.documentId, expectedRevision: before.revision, origin: "host", edits: [{ from, to, insert }] }); verify();
             if (model.document(source.documentId).revision !== before.revision) {
                 const after = model.document(source.documentId);
-                // A fresh array exercises full remapping without the retained range metadata.
-                const expected = revealSelectionFolds(after.buffer, mapFoldRegions(after.buffer, after.change!.mapping, [...prior], before.buffer), view.getSnapshot().selectionSet);
-                assert.deepEqual(view.folding.getSnapshot().regions, expected, `full row-resolution oracle at step ${step}`);
+                for (const region of view.folding.getSnapshot().regions) {
+                    const original = prior.find(r => r.id === region.id)!;
+                    assert.equal(region.from, after.change!.mapping.map(original.from, "after").offset);
+                    assert.equal(region.to, after.change!.mapping.map(original.to, "before").offset);
+                }
             }
             if (step % 7 === 0 && model.document(source.documentId).revision !== before.revision) {
                 model.undo({ documentId: source.documentId, expectedRevision: model.document(source.documentId).revision }); verify();

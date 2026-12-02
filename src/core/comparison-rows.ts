@@ -12,7 +12,7 @@ import { partitionPoint } from "./bound-search.ts";
 type Gap = Readonly<{ row: number; end: number; before: number; anchor: number }>;
 type Hidden = Readonly<{ from: number; to: number; header: number }>;
 type Span = { a0: number; a1: number; b0: number; b1: number };
-export type ComparisonGap = Readonly<{ line: number; offset: number }>;
+type ComparisonGap = Readonly<{ line: number; offset: number }>;
 
 /** Immutable sparse source/visual coordinates. Padding has no source characters. */
 class ComparisonRowIndex {
@@ -160,7 +160,7 @@ function* plan(a: TextBuffer, b: TextBuffer, hunks: readonly DiffHunk[], af: Fol
         working: new ComparisonRowIndex(b, bf, workingGaps), rowCount: rows, runCount });
 }
 
-export type ComparisonRowsProgress = Readonly<{ status: KernelStatus; work: number; result: ComparisonRows | null; failure: string | null }>;
+type ComparisonRowsProgress = Readonly<{ status: KernelStatus; work: number; result: ComparisonRows | null; failure: string | null }>;
 /** Charges collapsed-fold, hunk and span operations, independent of expanded folds or unchanged/padded row counts. */
 export class ComparisonRowsCursor {
     readonly #driver: KernelCursor<ComparisonRowsProgress>;

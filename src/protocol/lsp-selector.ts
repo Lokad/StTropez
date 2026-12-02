@@ -5,14 +5,14 @@ export interface LspSelectorDocument {
     readonly uri: string;
     readonly languageId: string;
 }
-/** Stable URI-to-path policy for a binding's lifetime; rebind or reconnect after changing that policy. */
+/** Match a document against a registration’s language, scheme and path. */
 export type LspSelector = (document: LspSelectorDocument) => boolean;
 type Token = Readonly<{ kind: "literal"; value: string } | { kind: "any" } | { kind: "star" } | { kind: "glob" } | { kind: "directory" } |
     { kind: "class"; negate: boolean; ranges: readonly (readonly [number, number])[] }>;
 function invalid(): never { throw new ProtocolDecodeError("Unsupported or malformed text-document selector."); }
 
-/** Opaque URI identity is preserved. A host can replace path decoding/case policy explicitly. */
-export function lspUriPath(uri: string): string {
+/** Extract the path for pattern matching while preserving the original identifier. */
+function lspUriPath(uri: string): string {
     const match = /^[a-zA-Z][a-zA-Z0-9+.-]*:(?:\/\/[^/?#]*)?([^?#]*)/.exec(uri);
     if (!match) throw new TypeError("Document URI must be absolute.");
     // Invalid percent escapes are literal path text, never a session-fatal URI operation.
