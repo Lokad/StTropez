@@ -1,4 +1,4 @@
-import type { DocumentSnapshot, BufferChangeSpan, DiscoveredFold } from "sttropez";
+import type { DocumentSnapshot, DiscoveredFold } from "sttropez";
 import type { InlineDecoration, PresentedLine } from "sttropez/browser";
 import { DemoSyntaxColors } from "./syntax-colors.ts";
 import { DemoEditingRules } from "./editing-rules.ts";
@@ -209,7 +209,7 @@ export class DemoPresentation {
             previous.capture.key !== capture.key ||
             previous.capture.documentId !== capture.documentId
         ) {
-            this.beginUpload(capture, job, { from: 0, to: 0, insertFrom: 0, insertTo: capture.buffer.length });
+            this.beginUpload(capture, job, { from: 0, to: 0, insertTo: capture.buffer.length });
             return;
         }
         const from = edges.prefix,
@@ -218,11 +218,16 @@ export class DemoPresentation {
         this.beginUpload(
             capture,
             job,
-            { from, to: length - suffix, insertFrom: from, insertTo: capture.buffer.length - suffix },
+            { from, to: length - suffix, insertTo: capture.buffer.length - suffix },
             previous.job
         );
     }
-    private beginUpload(capture: DocumentSnapshot, job: number, span: BufferChangeSpan, base?: number): void {
+    private beginUpload(
+        capture: DocumentSnapshot,
+        job: number,
+        span: { from: number; to: number; insertTo: number },
+        base?: number
+    ): void {
         try {
             this.post({
                 kind: "start",
@@ -230,7 +235,7 @@ export class DemoPresentation {
                 ...(base === undefined ? {} : { change: { base, from: span.from, to: span.to } })
             });
             this.uploading = job;
-            this.upload(capture, job, span.insertFrom, span.insertTo);
+            this.upload(capture, job, span.from, span.insertTo);
         } catch {
             this.fail();
         }

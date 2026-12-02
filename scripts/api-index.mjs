@@ -8,14 +8,7 @@ export const apiIndexPath = "docs/api.md";
 // A runtime export needs a handbook page that tells a host when to use it.
 const handbook = new Map(
     Object.entries({
-        "Text model": [
-            "text-model",
-            "TextBuffer",
-            "textDifference",
-            "bufferDifference",
-            "anchoredRange",
-            "composePositionMaps"
-        ],
+        "Text model": ["text-model", "TextBuffer", "textDifference", "anchoredRange", "composePositionMaps"],
         Workspace: ["workspace", "Workspace", "runSaveBatch", "captureViewRequest"],
         "Character warnings": ["unicode", "characterWarningLabel"],
         Editor: ["editor", "mountTextEditor", "editRefusedEvent", "inputConflictEvent", "isEditorIdle"],

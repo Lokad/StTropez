@@ -1,3 +1,4 @@
+import { commonText, charge, type ScanWork } from "./buffer-change.ts";
 import { emptyList } from "./empty-list.ts";
 import type { TextBuffer } from "./text-buffer.ts";
 import { kernelCursor } from "./kernel-cursor.ts";
@@ -28,48 +29,8 @@ export interface DiffProgress {
     readonly failure: string | null;
 }
 
-type Stats = { work: number; yielded: number; readUnits: number; lineEdits: number };
+type Stats = ScanWork & { lineEdits: number };
 const block = 256;
-function charge(stats: Stats, units = 1): boolean {
-    stats.work += units;
-    if (stats.work - stats.yielded < block) return false;
-    stats.yielded = stats.work;
-    return true;
-}
-
-// A shared immutable span can skip many equal rows, even when an independently
-// restored edge is the first thing encountered. Independent text uses bounded reads.
-function* commonText(a: TextBuffer, b: TextBuffer, from: number, to: number, otherFrom: number, otherTo: number,
-    atStart: boolean, stats: Stats): Generator<void, number> {
-    const limit = Math.min(to - from, otherTo - otherFrom);
-    let common = 0, nextShared = 0;
-    while (common < limit) {
-        if (common >= nextShared && limit - common > block) {
-            const bounds = atStart ? { from: from + common, to, otherFrom: otherFrom + common, otherTo }
-                : { from, to: to - common, otherFrom, otherTo: otherTo - common };
-            let shared = 0;
-            for (const length of a.sharedEdge(b, atStart ? "start" : "end", bounds)) {
-                shared = length;
-                if (charge(stats)) yield;
-            }
-            common += shared;
-            if (common === limit) break;
-            nextShared = common + (nextShared === 0 ? block : 4096);
-        }
-        const length = Math.min(block, limit - common);
-        const x = atStart ? from + common : to - common - length, y = atStart ? otherFrom + common : otherTo - common - length;
-        const left = a.slice(x, x + length), right = b.slice(y, y + length);
-        stats.readUnits += length * 2;
-        if (charge(stats, length * 2)) yield;
-        if (left !== right) {
-            let matched = 0;
-            while (left[atStart ? matched : length - matched - 1] === right[atStart ? matched : length - matched - 1]) matched++;
-            return common + matched;
-        }
-        common += length;
-    }
-    return common;
-}
 
 type Dictionary = { first: Map<string, number>; tails: Map<number, Map<string, number>>; size: number };
 function intern(dict: Dictionary, parent: number, text: string): number {

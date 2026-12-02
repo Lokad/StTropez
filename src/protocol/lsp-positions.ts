@@ -2,7 +2,7 @@ import { invalidRange } from "../core/bounds.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { isLspUint } from "./wire.ts";
 import type { TextBuffer } from "../core/text-buffer.ts";
-import { bufferDifference } from "../core/buffer-change.ts";
+import { replacementSpan } from "../core/buffer-change.ts";
 import { partitionPoint } from "../core/bound-search.ts";
 import type { TextEdit } from "../core/changes.ts";
 
@@ -46,9 +46,10 @@ async function scan(buffer: TextBuffer, from: number, to: number, cooperate: Lsp
     return Uint32Array.from(bare);
 }
 function replacement(before: TextBuffer, after: TextBuffer) {
-    const span = bufferDifference(before, after);
+    // The wire needs a valid enclosing range. Skip shared storage without inspecting old text.
+    const span = replacementSpan(before, after, true);
     let from = Math.max(0, span.from - 1), to = Math.min(before.length, span.to + 1);
-    let end = span.insertTo + to - span.to;
+    let end = span.from + span.insertedLength + to - span.to;
     if (interior(before, from) || interior(after, from)) from--;
     if (interior(before, to) || interior(after, end)) { to++; end++; }
     return { from, to, insertFrom: from, insertTo: end };

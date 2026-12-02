@@ -77,7 +77,7 @@ test("documentation compiler rejects private imports and reports invalid public 
         "```js file=app.js", "count.toUpperCase();", "```"
     ].join("\n"));
     const result = await compileDocumentation([...tutorial, { path, line: 8, language: "ts",
-        code: 'import { bufferDifference } from "sttropez";\nexport const broken = bufferDifference("not a buffer", "query");' }]);
+        code: 'import { textDifference } from "sttropez";\nexport const broken = textDifference(42, "query");' }]);
     assert.equal(result.success, false);
     assert.match(result.output, /docs\/broken-example\.md\(9,\d+\): error TS2345/);
     assert.match(result.output, /TextBuffer/);

@@ -1,8 +1,9 @@
+import { replacementSpan } from "./buffer-change.ts";
 import type { ComparisonBaseline } from "./comparison.ts";
 import { readOnlyRefusal, done, refused, stale, type Outcome } from "./outcome.ts";
 import { throwError, throwDisposed, invalidType, invalidRange, isNonNegativeInteger } from "./bounds.ts";
 import type { TextEdit } from "./changes.ts";
-import { compactDocumentEdit, replacementSpan, textDifference } from "./changes.ts";
+import { compactDocumentEdit, textDifference } from "./changes.ts";
 import { documentChange } from "./document-change.ts";
 import { stageTextTransaction, type StagedText, type TextTransaction } from "./text-transaction.ts";
 import { TextBuffer } from "./text-buffer.ts";

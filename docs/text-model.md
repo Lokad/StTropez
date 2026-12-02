@@ -46,7 +46,8 @@ string insertions. Same-offset insertions follow array order.
 original buffer, identity map and zero changed units. Otherwise it counts removed plus inserted units.
 Invalid batches throw. `replace(from, to, insert)` returns just the buffer. Both are synchronous.
 
-`textDifference(before, after)` trims common string edges and returns one replacement or `null`. Use
+`textDifference(before, after)` accepts strings or buffers and returns the smallest single replacement, or `null` for equal text.
+It skips shared buffer storage and compares other text in bounded slices. Use
 [comparison](comparison.md) for review hunks.
 
 ### Position maps and anchors
@@ -73,11 +74,7 @@ and affinities, otherwise the first supplied member’s.
 Carets default to `"after"`. Nonempty ranges exclude edge insertions. The view maps its carets and selections
 through every document edit. [Document views](workspace.md#document-views)
 
-### Conservative change spans and diagnostics
-
-Use `bufferDifference(before, after)` from `sttropez` to find storage shared at both ends.
-Replace `[from, to)` with `after.chunks(insertFrom, insertTo)` to reconstruct the newer buffer.
-Separately stored equal text can yield a whole-document replacement.
+### Buffer diagnostics
 
 `sharedEdge(other, "start" | "end", range?)` reports how many units it has proved equal from the chosen end. A step may report the same count while it examines another tree node. An empty range produces no steps. Close the iterator if you stop early. `metrics()` walks a tree and
 `TextBuffer.retained(versions)` counts shared storage. Run both outside handlers.

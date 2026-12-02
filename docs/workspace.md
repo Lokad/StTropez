@@ -153,7 +153,7 @@ import { textDifference, type DocumentId, type Workspace } from "sttropez";
 
 export function reviewRollback(workspace: Workspace, id: DocumentId, draft: string) {
     const reviewed = workspace.document(id);
-    const change = textDifference(reviewed.text(), draft);
+    const change = textDifference(reviewed.buffer, draft);
     return () => workspace.edit({
         documentId: id, expectedRevision: reviewed.revision, origin: "host",
         edits: change ? [change] : [], kind: "replace", history: "reset"

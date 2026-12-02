@@ -9,7 +9,6 @@ Declarations start at `index.d.ts` in the assets directory.
 | Export | Handbook |
 | --- | --- |
 | `anchoredRange` | [Text model](text-model.md) |
-| `bufferDifference` | [Text model](text-model.md) |
 | `characterWarningLabel` | [Character warnings](unicode.md) |
 | `composePositionMaps` | [Text model](text-model.md) |
 | `runSaveBatch` | [Workspace](workspace.md) |

@@ -1,3 +1,4 @@
+import { replacementSpan } from "./buffer-change.ts";
 import { invalidRange, isNonNegativeInteger } from "./bounds.ts";
 import type { TextBuffer } from "./text-buffer.ts";
 
@@ -55,34 +56,10 @@ export function applyTextEdits(text: string, edits: readonly TextEdit[]): string
 }
 
 /** Minimal single replacement for explicit whole-text boundaries such as native input or canonical saves. */
-export function textDifference(before: string, after: string): TextEdit | null {
+export function textDifference(before: string | TextBuffer, after: string | TextBuffer): TextEdit | null {
     if (before === after) return null;
-    let from = 0, oldEnd = before.length, newEnd = after.length;
-    while (from < oldEnd && from < newEnd && before.charCodeAt(from) === after.charCodeAt(from)) from++;
-    while (oldEnd > from && newEnd > from && before.charCodeAt(oldEnd - 1) === after.charCodeAt(newEnd - 1)) { oldEnd--; newEnd--; }
-    return Object.freeze({ from, to: oldEnd, insert: after.slice(from, newEnd) });
-}
-
-/** Compare the unproved edges in bounded slices, keeping a supplied buffer intact. */
-export function replacementSpan(before: TextBuffer, after: string | TextBuffer) {
-    const limit = Math.min(before.length, after.length);
-    function equalEdge(reverse: boolean, available: number, prefix: number): number {
-        let matched = 0;
-        if (typeof after !== "string") {
-            for (const count of before.sharedEdge(after, reverse ? "end" : "start",
-                { from: prefix, to: before.length, otherFrom: prefix, otherTo: after.length })) matched = count;
-        }
-        while (matched < available) {
-            const size = Math.min(8192, available - matched);
-            const a = reverse ? before.length - matched - size : matched, b = reverse ? after.length - matched - size : matched;
-            const difference = textDifference(before.slice(a, a + size), after.slice(b, b + size));
-            if (difference) return matched + (reverse ? size - difference.to : difference.from);
-            matched += size;
-        }
-        return matched;
-    }
-    const from = equalEdge(false, limit, 0), suffix = equalEdge(true, limit - from, from);
-    return { from, to: before.length - suffix, insertedLength: after.length - suffix - from };
+    const { from, to, insertedLength } = replacementSpan(before, after);
+    return from === to && !insertedLength ? null : Object.freeze({ from, to, insert: after.slice(from, from + insertedLength) });
 }
 
 /** Hosts can submit a whole file. Compare its edges without flattening a fragmented buffer. */
