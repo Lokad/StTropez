@@ -1,19 +1,16 @@
 import { expect } from "./fixtures.ts";
 import { presentationTest as test } from "./presentation-fixture.ts";
 
+type SampleModule = typeof import("../helpers/mount-sample.ts");
+
 test("document mounts own Find, fold discovery and pending insertions across a remount", async ({ page }) => {
     const fixture = await page.evaluateHandle(async () => {
         const path = "/presentation-fixture/";
-        const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
+        const { mountSample } = await import(path + "sample.js") as SampleModule;
         const { createFindController } = await import(path + "find.js") as typeof import("../../src/browser/find.ts");
         const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
-        const workspace = new Workspace();
-        const source = workspace.createTextResource({ title: "Source", key: { scope: "test", resource: "document", variant: "working" }, text: "one\n  two\nend" });
-        const view = workspace.createDocumentView(source.documentId);
-        const host = document.createElement("main");
-        host.style.height = "240px"; document.body.append(host);
-        const mount = () => mountTextEditor(host, workspace, view);
-        const editor = mount(), find = createFindController(editor);
+        const { workspace, resource: source, host, view, editor } = mountSample("one\n  two\nend", "height:240px", { retainView: true });
+        const find = createFindController(editor);
         let reply: (() => void) | undefined, discoverySignal: AbortSignal | undefined;
         editor.configure({ language: { tabSize: 2, folds: (_document, signal, tabSize) => {
             if (tabSize !== 2) throw new Error("Discovery used a different tab size from editing.");
@@ -30,7 +27,7 @@ test("document mounts own Find, fold discovery and pending insertions across a r
                 const insertion = editor.captureInsertion();
                 if (!insertion) throw new Error("Could not capture the selected text.");
                 editor.dispose();
-                replacement = mount(); replacement.focus(); reply!();
+                replacement = mountTextEditor(host, workspace, view); replacement.focus(); reply!();
                 return { expired: insertion.signal.aborted && !insertion.insert("stale"),
                     cancelled: discoverySignal?.aborted, find: find.getSnapshot().status, folds: folds.getSnapshot().status };
             },
@@ -57,15 +54,11 @@ test("document mounts own Find, fold discovery and pending insertions across a r
 test("a narrower pane keeps a previously visible caret in view and preserves deliberate scrolling away", async ({ page }) => {
     const result = await page.evaluate(async () => {
         const path = "/presentation-fixture/";
-        const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
+        const { mountSample } = await import(path + "sample.js") as SampleModule;
         const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
-        const workspace = new Workspace();
-        const id = workspace.createTextResource({ title: "line", key: { scope: "test", resource: "wide", variant: "working" }, text: ("a".repeat(800) + "\n").repeat(60) }).documentId;
-        const host = document.createElement("div");
-        host.style.cssText = "width:800px;height:180px";
-        document.body.append(host);
-        const view = workspace.createDocumentView(id);
-        let editor = mountTextEditor(host, workspace, view);
+        const sample = mountSample(("a".repeat(800) + "\n").repeat(60), "width:800px;height:180px", { retainView: true });
+        const { workspace, host, view } = sample;
+        let { editor } = sample;
         try {
             const viewport = editor.viewport;
             editor.view.setSelection({ expectedRevision: 0, selection: { anchor: 310, head: 300 } });
@@ -112,13 +105,11 @@ test("a narrower pane keeps a previously visible caret in view and preserves del
 test("remounting after edits uses the retained selection, maps a fresh view or clamps older captures", async ({ page }) => {
     const result = await page.evaluate(async () => {
         const path = "/presentation-fixture/";
-        const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
+        const { mountSample } = await import(path + "sample.js") as SampleModule;
         const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
-        const workspace = new Workspace();
-        const file = workspace.createTextResource({ title: "Source", key: { scope: "test", resource: "restore", variant: "working" }, text: "left\nmiddle\nright" });
-        const id = file.documentId, view = workspace.createDocumentView(id);
-        const host = document.createElement("main"); host.style.height = "160px"; document.body.append(host);
-        let editor = mountTextEditor(host, workspace, view);
+        const sample = mountSample("left\nmiddle\nright", "height:160px", { retainView: true });
+        const { workspace, id, view, host } = sample;
+        let { editor } = sample;
         try {
             view.setSelections({ expectedRevision: 0, ranges: [{ anchor: 1, head: 1 }, { anchor: 16, head: 13 }], primary: 1 });
             editor.viewport.flush();
@@ -171,19 +162,11 @@ test("remounting after edits uses the retained selection, maps a fresh view or c
 test("Back restores the origin selections across edits at a same-file destination", async ({ page }) => {
     const result = await page.evaluate(async () => {
         const path = "/presentation-fixture/";
-        const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
-        const { mountTextEditor, createNavigationHistory } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
-        const workspace = new Workspace();
+        const { mountSample } = await import(path + "sample.js") as SampleModule;
+        const { createNavigationHistory } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
         const padding = "abc\n".repeat(60);
-        const resource = workspace.createTextResource({
-            title: "Jump",
-            key: { scope: "test", resource: "jump", variant: "source" },
-            text: padding + "abc\norigin line\n" + padding,
-        });
-        const { documentId: documentId } = resource;
-        const host = document.body.appendChild(document.createElement("section"));
-        host.style.height = "160px";
-        const editor = mountTextEditor(host, workspace, documentId), history = createNavigationHistory(workspace);
+        const { workspace, resource, id: documentId, host, editor } = mountSample(padding + "abc\norigin line\n" + padding, "height:160px");
+        const history = createNavigationHistory(workspace);
         try {
             const { view, viewport } = editor, revision = workspace.document(documentId).revision;
             const at = padding.length;
@@ -216,18 +199,11 @@ test("Back restores the origin selections across edits at a same-file destinatio
 
 test("revealing a source range in a read-only editor aligns the painted rows and preserves the caller's focus", async ({ page }) => {
     const result = await page.evaluate(async () => {
-        const path = "/presentation-fixture/";
-        const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
-        const { mountTextEditor } = await import(path + "browser.js") as typeof import("../../src/browser/index.ts");
-        const workspace = new Workspace();
-        const resource = workspace.createTextResource({
-            title: "Source",
-            key: { scope: "test", resource: "reveal", variant: "working" },
-            text: Array.from({ length: 200 }, (_, i) => "row " + i + " 😀").join("\r\n"),
-        });
-        const host = document.createElement("main"), other = document.createElement("button");
-        host.style.height = "200px"; document.body.append(other, host);
-        const editor = mountTextEditor(host, workspace, resource.documentId, { readOnly: true });
+        const path = "/presentation-fixture/sample.js";
+        const { mountSample } = await import(path) as SampleModule;
+        const text = Array.from({ length: 200 }, (_, i) => "row " + i + " 😀").join("\r\n");
+        const { workspace, resource, host, editor } = mountSample(text, "height:200px", { readOnly: true });
+        const other = document.body.appendChild(document.createElement("button"));
         try {
             const { view, viewport } = editor, { buffer, revision } = workspace.document(resource.documentId);
             view.setSelections({ expectedRevision: revision, ranges: [{ anchor: 5, head: 1 }, { anchor: 7, head: 7 }], primary: 0 });
