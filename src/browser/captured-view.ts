@@ -63,7 +63,7 @@ export interface CapturedViewRequest {
     readonly signal: AbortSignal;
     /** Check whether the captured state still matches its owner. */
     readonly isCurrent: () => boolean;
-    /** Expire the current operation and release its pending work. */
+    /** Invalidate the capture and abort work that uses its signal. */
     readonly cancel: () => void;
     /** Consume once, keeping retention through this synchronous operation. No edit authority is granted. */
     readonly commit: (operation: () => boolean) => boolean;

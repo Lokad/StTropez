@@ -48,8 +48,6 @@ changed characters. Uneven or longer rows use line tints. Revert restores whole 
 
 Mount the comparison in a container with a definite height so both panes have a scroll area.
 
-<a id="hunk-commands-and-host-tickets"></a>
-
 ### Reverting a change or accepting a version
 
 F7 and Shift+F7 wrap from the active caret and reveal both ranges.
@@ -65,17 +63,15 @@ When an asynchronous baseline arrives, check that it belongs to the intended rev
 ### Baseline views and decoration
 
 Pass language settings to the comparison for coloring and folds on both sides. Use `find.attach(comparison)` to search either pane. Disposing either pane closes the review. Refresh
-preserves the reference editor, reruns Find and maps surviving folds.
+preserves the baseline editor, reruns Find and maps surviving folds.
 
 Call `comparison.captureView()` before unmounting. After remounting, `comparison.restoreView(saved)` restores
 the alignment, scroll linking and working view. It returns `stale` for a different working resource and
-`refused` with reason `view-unavailable` when there is no state to restore. The reference
-selection, folds and scroll anchors apply only to the captured reference identity, buffer and version.
+`refused` with reason `view-unavailable` when there is no state to restore. The baseline
+selection, folds and scroll anchors apply only to the captured baseline identity, buffer and version.
 When the working pane uses the same retained view, its current scroll, folds and selection survive. A fresh working view uses the captured state. [Decorations](viewport.md#decoration-layers)
 
-Only changed source rows get tinted. Insertions and deletions mark a point on the empty side. Theme
-backgrounds with `--st-comparison-baseline-line` and `--st-comparison-working-line`, gutters with the
-corresponding `-bar` variables and spans with `--st-comparison-removed` and `--st-comparison-added`.
+Only changed source rows get tinted. Insertions and deletions mark a point on the empty side. [Comparison palette](controls.md#theme)
 
 `activePane()` tracks focus and starts on working. Register a shared command once. Shortcuts pass the
 originating editor. Toolbar `commands.run` uses the active pane. Each pane has a keymap. Refresh expires

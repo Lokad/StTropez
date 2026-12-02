@@ -99,7 +99,6 @@ export interface TextComparison extends Observable<TextComparisonSnapshot> {
     readonly revertSelectedHunk: (shown?: TextComparisonSnapshot) => boolean;
     /** Read the current hunk at a zero-based index. */
     readonly hunkAt: (index: number) => ComparisonHunk | undefined;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 

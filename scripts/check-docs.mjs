@@ -137,7 +137,7 @@ async function main() {
         throw new Error(`${apiIndexPath} is stale. Run npm run check:docs -- --write-api-index.`);
     }
     const documentationPages = [...subjects, "README.md", "packaging/README.md", "AGENTS.md"];
-    const guides = ["docs/README.md", "docs/testing.md", "docs/examples.md", apiIndexPath];
+    const guides = ["docs/architecture.md", "docs/README.md", "docs/testing.md", "docs/examples.md", apiIndexPath];
     /** @param {string} path */
     const read = (path) => readFile(resolve(root, path), "utf8");
     const pages = await Promise.all(documentationPages.map(async (path) => parseDocumentation(path, await read(path))));

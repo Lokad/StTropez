@@ -71,7 +71,6 @@ export interface LspDocumentSnapshot {
 export interface LspDocument {
     /** Read the latest published state synchronously. */
     readonly getSnapshot: () => LspDocumentSnapshot;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 export interface LspCall<T> {
@@ -791,7 +790,6 @@ export class LspSession {
         this.#publish(dispose ? "disposed" : "disconnected", error.message);
         if (dispose) this.#store.close("LSP session");
     }
-    /** Release this handle and its owned resources. */
     dispose(): void {
         if (this.#phase === "disposed" || this.#scope.deferCleanup(() => this.dispose())) return;
         this.#drop(new Error("LSP session disposed."), true);

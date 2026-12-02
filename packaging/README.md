@@ -1,16 +1,10 @@
 # StTropez browser assets
 
-Local evaluation package. Contains compiled ESM, declarations and scoped CSS, with no managed
-assembly or runtime dependency. StTropez is released under the MIT license. Release metadata
-has not been selected; this package is not a published release.
+This assets-only NuGet package contains compiled ES modules, declarations, the editor stylesheet and a regex worker.
 
-Reference `StTropez.Assets` directly from the project owning the frontend. Restore exposes
-`StTropezAssetRoot`. Explicitly invoke `StTropezPrepareAssets` with `StTropezStageDirectory`
-pointing to a dedicated generated directory; `StTropezPreparedRoot` names its content-addressed
-asset folder. No preparation runs automatically during restore/build. The host may instead
-resolve the immutable `StTropezAssetRoot` directly.
-
-Configure the host's frontend resolution against that folder. Its `package.json` exports are:
+Reference `StTropez.Assets` from the frontend project. After restore, point your frontend resolver at
+`StTropezAssetRoot`. To stage a copy, set `StTropezStageDirectory` to a generated directory and invoke
+`StTropezPrepareAssets`. Read the resulting folder from `StTropezPreparedRoot`.
 
 | Import | Asset | Purpose |
 | --- | --- | --- |
@@ -20,10 +14,5 @@ Configure the host's frontend resolution against that folder. Its `package.json`
 | `sttropez/editor.css` | `editor.css` | Scoped editor styles |
 | `sttropez/regex-worker.js` | `browser/regex-worker.js` | Standalone module worker for regex find |
 
-The host may mount the staged folder as a local package, or configure its TypeScript paths and
-bundler aliases explicitly. Include the CSS in its stylesheet/static-asset pipeline. Serve the
-regex worker at a host-selected URL and supply a worker factory when enabling regex find.
-Retain `LICENSE.txt` (StTropez MIT) and `UNICODE-LICENSE.txt` (included Unicode data) with
-bundled or deployed assets. Both notices are included in the package and staged folder.
-NuGet restore does not install an npm package or configure frontend resolution. No TypeScript
-compilation or additional installation is performed by this package. The host owns its tools.
+Load the stylesheet and supply a worker factory if you enable regex Find. Include `LICENSE.txt` and
+`UNICODE-LICENSE.txt` with deployed assets.

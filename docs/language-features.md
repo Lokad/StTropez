@@ -31,16 +31,18 @@ lines, positions or reversed ranges fail validation.
 
 ### Diagnostics
 
-`diagnostics: {}` paints pushes. `item.select()` reveals a diagnostic in this pane.
+The editor paints diagnostics sent by the server. `item.select()` reveals a diagnostic in this pane.
 Each `EditorDiagnostic` has UTF-16 offsets `from` and `to`, a message, severity, source and optional code and
 tags. Severity 1–4 selects `.st-diagnostic-error`, `.st-diagnostic-warning`, `.st-diagnostic-information`
 or `.st-diagnostic-hint`. A missing severity uses the error style. Tag 2 adds `.st-deprecated`.
 
 For problems, read `scope.observeDiagnostics(binding)`. During edits, pending results map surviving ranges. Disconnecting clears the result.
 
-Versioned pushes must match the synchronized version. Unversioned pushes have a null version.
-`isPlacementCurrent()` checks offsets and `isCurrent()` checks analysis. Only fresh versioned marks enter
-code actions. Malformed or stale pushes leave the report intact. Unplaced items retain their messages.
+StTropez accepts a versioned report only when its version matches the synchronized document.
+An unversioned report has a null version. `isPlacementCurrent()` tells you whether a mark points
+to the right range. `isCurrent()` tells you whether the analysis is fresh. Code actions receive only
+fresh, versioned diagnostics. A malformed or outdated push leaves the previous report intact.
+The Problems list can show messages even when their ranges cannot be placed.
 
 Build a Problems list from the current marks. Each button retains the diagnostic it was created for.
 
@@ -94,7 +96,7 @@ occurrences. Multiline text adopts local indentation and endings unless `insertT
 
 ### Hover and documentation
 
-`hover: { control: true }` opens on 300 ms dwell or Ctrl+K Ctrl+I (Cmd on Apple). Keyboard hover reveals the
+The hover card opens on 300 ms dwell or Ctrl+K Ctrl+I (Cmd on Apple). Keyboard hover reveals the
 caret and keeps focus. Escape dismisses. `hover.request()` takes the caret or `{ revision, offset }`.
 `"reuse"` shares an existing symbol lookup. Diagnostics can appear first. Mapped marks show “Awaiting
 recheck”.
@@ -103,7 +105,7 @@ Completion, hover and signatures default to plaintext. Hover and signatures acce
 
 ### Signature help
 
-`signature: { control: true }` enables Ctrl/Cmd+Shift+Space in either pane. Triggers use the caret after
+The signature control opens in either pane. Triggers use the caret after
 pairing. A comma clears the parameter highlight pending refresh. Up/Down cycles overloads unless completion
 owns the keys. Typing in the same argument list keeps the chosen overload while the server offers it
 and it accepts the active parameter. Escape closes the top popup. Leaving the call, blur or composition dismisses help. Custom
@@ -163,7 +165,7 @@ Disposed views are skipped. Pass `undefined` for `current` if no editor is open 
 
 ### Rename and workspace edits
 
-`rename: { control: true }` opens at the symbol with F2. Enter applies. Ctrl/Cmd+Enter previews. Set
+Rename opens at the symbol under the caret. Enter applies. Ctrl/Cmd+Enter previews. Set
 `control.review` to preview on Enter. Enable custom Apply while `preview.canApply`. Use `documents` to capture participating files up front. The provider can also resolve an eligible open resource or ask the host to authorize another target.
 `rename.apply(name)` applies directly.
 
@@ -191,7 +193,7 @@ changed file reverts all.
 
 A read-only pane refuses server commands and code-action requests.
 
-`codeActions: { control: true }` binds Ctrl/Cmd+. to selection fixes. Arrows choose, Enter previews or
+The quick-fix control lists actions for the selection. Arrows choose, Enter previews or
 applies, Escape closes. `code-actions.show` reuses a diagnostic’s choices. A delayed fix edits its source while
 typing stays in the newly focused field.
 
@@ -218,14 +220,14 @@ Supply `documents()` for cross-file edits. Edits commit in one Undo before the c
 `reviewCommandEdit(request, context)` for writable targets. Close approval on `context.onCancel`.
 Earlier edits stay undoable on later failure.
 
-For a pane menu, attach `serverCommands: {}` and call `attachment.serverCommands.run(name, args)` with an advertised
+For a pane menu, call `attachment.serverCommands.run(name, args)` with an advertised
 name. A `done` outcome lists the changed documents. Build menus from `provider.commandNames()`. `codeActions.commandPolicy` receives the exact command and
 arguments. Return a revocable server or local route, or `null`. After cancelling a sent command check
 `commandRequiresReconnect`. [Command review](language-server.md#commands-and-edit-decisions)
 
 ### Document links
 
-`links: { paint: true }` underlines links. `linkAt(offset)` checks the current list before painted ranges.
+The editor underlines document links. `linkAt(offset)` checks the current list before painted ranges.
 `links.request()` gives choices with range, tooltip and optional target. Authorize the destination and
 cancel navigation if focus leaves its pane.
 
@@ -244,7 +246,7 @@ lists survive caret movement. Edits, a new request, revoked authority or disposa
 
 ### Document colors
 
-`colors: { control: true }` shows swatches, opacity, formats and edit review. Apply commits the change as one Undo group and returns focus to the editor. Escape dismisses the picker. Pass
+The color control shows swatches, opacity, formats and edit review. Apply commits the change as one Undo group and returns focus to the editor. Escape dismisses the picker. Pass
 `colorAt(offset)` or a `colors.request()` choice to `openPicker`.
 
 Custom pickers call `choice.presentations(rgba)` with channels in `[0, 1]`. On a new value,
@@ -266,7 +268,7 @@ export function editColor(colors: DocumentColorController, offset: number) {
 
 ### Occurrences
 
-`occurrences: {}` paints settled text, read and write marks. A caret inside a highlighted identifier reuses
+The editor highlights text, reads and writes reported for the current symbol. A caret inside a highlighted identifier reuses
 the result. Edits, blur or provider changes clear it. Query with `intersect(from, to)`. Style
 `.st-occurrence-text`, `.st-occurrence-read` and `.st-occurrence-write`.
 

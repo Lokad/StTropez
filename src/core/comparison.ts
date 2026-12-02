@@ -37,7 +37,6 @@ export interface ComparisonController extends Observable<ComparisonSnapshot> {
     readonly hunkAt: (index: number) => ComparisonHunk | undefined;
     /** Compare against a supplied buffer or follow the workspace’s saved baseline. */
     readonly replaceBaseline: (baseline: ComparisonBaseline | "saved") => boolean;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 function baseline(value: ComparisonBaseline, epoch: number): ComparisonBaseline<TextBuffer> & Readonly<{ epoch: number }> {

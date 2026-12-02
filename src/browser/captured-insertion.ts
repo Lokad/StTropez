@@ -21,7 +21,7 @@ export interface CapturedInsertion {
     readonly isCurrent: () => boolean;
     /** Insert at the captured selections if their target remains current. */
     readonly insert: (text: string | readonly string[]) => boolean;
-    /** Expire the current operation and release its pending work. */
+    /** Discard the insertion and release its target without editing. */
     readonly cancel: () => void;
 }
 

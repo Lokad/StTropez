@@ -31,7 +31,6 @@ export interface NavigationHistory extends Observable<NavigationDepths> {
     readonly back: NavigationTravel;
     /** Visit the next location in the navigation history. */
     readonly forward: NavigationTravel;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 type Entry = { view: DocumentView; origin: ViewState; state: ViewState; revision: number; stop: () => void };

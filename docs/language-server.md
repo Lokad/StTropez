@@ -78,8 +78,6 @@ export function localProvider(schedule: RpcScheduler) {
 
 ## Contract
 
-<a id="transport-and-session"></a>
-
 ### Open the connection
 
 Pass the factory’s `AbortSignal` to credential lookup and transport opening. Disconnect, disposal or
@@ -98,8 +96,6 @@ Cancellation rejects the call and releases its deadline. Validate immutable cust
 decoders throw `ProtocolDecodeError` for malformed or unsupported data. Throw `RpcError` to return a
 structured error.
 
-<a id="feature-capability-queries"></a>
-
 ### Negotiate features
 
 `initialize` advertises supported methods and push diagnostics. Restrict with `features` or
@@ -107,8 +103,6 @@ structured error.
 matching registrations. `queryFeatureOptions(method, document)` returns options. Pass a workspace document
 snapshot or a session’s `{ uri, languageId }`. `requestDocument` synchronizes text. Prepare-rename requires
 `prepareProvider: true`.
-
-<a id="workspace-ownership-and-synchronization"></a>
 
 ### Attach documents and synchronize edits
 
@@ -122,9 +116,8 @@ Edits and reconnects can change decoration placement without producing a new rep
 
 Changing the URI or language ID expires replies. Reattach to open the new identity. Wire versions advance
 across URI reuse on one connection and are distinct from local revisions. Loss of open/close or
-incremental-change coverage closes the remote copy. Regaining coverage sends current text. Edits expire
-requests before sync. Sparse updates send descending previous-revision ranges, dense updates can send one
-spanning range.
+incremental-change coverage closes the remote copy. Regaining coverage sends current text. An edit expires outstanding requests before synchronization. For sparse changes the client sends the ranges
+from the end of the previous revision toward the start. For dense changes it can send a single replacement.
 
 | Call | Guarantee |
 | --- | --- |
@@ -159,7 +152,7 @@ Show `provider.commandNames()` while `commandAvailable`. Discard choices on disc
 or a change to `registrationVersion("workspace/executeCommand")`: the new server registration may authorize a different set.
 
 The client advertises transactional text edits by default. `applyEdit: true` also receives edits during a
-command. Supply `reviewCommandEdit` on the editor language attachment. To review a raw command, call the reservation’s `dispose()` in `finally` so the next command can run. Use an independent `scope.request` only for commands that cannot send workspace edits. The reservation associates an incoming edit with the approval for its initiating command.
+command. Supply `reviewCommandEdit` on the editor language attachment. For a raw command, reserve its place before sending it. Release that reservation in `finally` so another command can run. Use an independent `scope.request` only for commands that cannot send workspace edits. The reservation associates an incoming edit with the approval for its initiating command.
 
 Moving the caret preserves standalone commands. Cancelling before send frees the reservation. After send,
 edits lack a command ID. StTropez declines them until the matching reply arrives. While

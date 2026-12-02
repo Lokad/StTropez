@@ -32,7 +32,6 @@ export interface FindBar extends Observable<FindSnapshot | null> {
     readonly open: (options?: Readonly<{ replace?: boolean }>) => void;
     /** Close the bar and return focus to the active editor. */
     readonly close: () => void;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 

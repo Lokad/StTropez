@@ -73,7 +73,7 @@ export interface ResourceMetadata {
 }
 /** Observe document revisions through release. Read permissions and storage state from metadata. */
 export interface TextResourceHandle extends Observable<DocumentSnapshot | undefined> {
-    /** Identify the captured document within its owning workspace. */
+    /** The document ID within this workspace. */
     readonly documentId: DocumentId;
     /** Observe permissions, saving and dirty state without reading the text. */
     readonly metadata: Observable<ResourceMetadata>;
@@ -110,7 +110,7 @@ export interface DocumentViewSnapshot {
 export interface DocumentView extends Observable<DocumentViewSnapshot> {
     /** Stable identity of this view, including when its editor is remounted. */
     readonly id: ViewId;
-    /** Identify the captured document within its owning workspace. */
+    /** The document ID within this workspace. */
     readonly documentId: DocumentId;
     /** Observe and update fold regions for this view. */
     readonly folding: DocumentFolding;
@@ -118,7 +118,6 @@ export interface DocumentView extends Observable<DocumentViewSnapshot> {
     readonly setSelection: (request: Readonly<{ expectedRevision: number; selection: Selection }>) => boolean;
     /** Replace the selection ranges and primary range at the expected revision. */
     readonly setSelections: (request: Readonly<{ expectedRevision: number; ranges: readonly Selection[]; primary?: number }>) => boolean;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 export interface WorkspaceSnapshot {
@@ -128,11 +127,10 @@ export interface WorkspaceSnapshot {
 }
 /** Keeps a document in its workspace until the lease is disposed. */
 export interface ResourceLease {
-    /** Identify the captured document within its owning workspace. */
+    /** The document ID within this workspace. */
     readonly documentId: DocumentId;
     /** Indicates whether this lease still retains the document. */
     readonly active: () => boolean;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 /** Captured text, revision and expected storage version supplied to a host write. */
@@ -168,7 +166,7 @@ export type SaveCapture<T> = Exclude<Outcome<T, SaveRefusal>, { status: "failed"
 type UnreviewedSave<T> = Exclude<SaveCapture<T>, { status: "stale" }>;
 /** One captured write. Call run for storage I/O or settle with the outcome of an externally sequenced write. */
 export interface SaveTicket {
-    /** Identify the captured document within its owning workspace. */
+    /** The document ID within this workspace. */
     readonly documentId: DocumentId;
     /** Local document revision at capture time. */
     readonly revision: number;

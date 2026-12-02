@@ -5,9 +5,7 @@ supports keyboard selection and copying across virtualized rows.
 
 ## Use
 
-Size the container and load the [editor stylesheet](getting-started.md#open-the-first-editor).
-Give each editor or comparison its own container. Dispose the mount before reusing its container
-or passing its retained view to another mount. Detached editors resume painting when reattached.
+Give the preview a height and load the editor stylesheet. [Mounting an editor](editor.md#mounting-and-presentation)
 
 ```ts
 import type { DocumentId, Workspace } from "sttropez";
@@ -26,26 +24,9 @@ export function showPreview(host: HTMLElement, workspace: Workspace, documentId:
 
 ## Contract
 
-### Mounting and presentation
+### Style changes
 
-The editor owns its viewport. Mount by document ID or pass a retained `DocumentView` to keep
-selection, folds and scroll across mounts. `ariaLabel` defaults to the document title.
-
-### Theme the editor
-
-Set CSS properties on the host. A comparison passes them to both panes.
-
-```css
-.source-pane {
-    --st-background: #18212c;
-    --st-foreground: #eef2f7;
-    --st-gutter-foreground: #abb9c8;
-    --st-selection: #345578;
-    --st-font: Consolas, monospace;
-    --st-font-size: 15px;
-    --st-line-height: 24px;
-}
-```
+Set the theme on the host. A comparison inherits it in both panes. [Theme properties](controls.md#theme)
 
 Changing a class, inline style or `data-theme` on the editor or an ancestor refreshes its measurements
 and minimap. Call `invalidate()` when editing stylesheet rules directly.
@@ -204,10 +185,3 @@ scroll.
 
 LF starts a row, CR before LF is hidden and lone CR displays a control symbol. Text sets horizontal extent.
 Frames reuse unchanged rows.
-
-## Host responsibilities
-
-Size and style the host. Keep controls outside the viewport subtree. Dispose the mount on detach and release
-retained views and resources.
-
-Rows use unwrapped, left-to-right geometry. [Layout and device support](README.md#support-matrix)

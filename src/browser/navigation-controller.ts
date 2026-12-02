@@ -68,9 +68,8 @@ export interface NavigationSnapshot {
 export interface NavigationController extends Observable<NavigationSnapshot> {
     /** Look up a definition or references from the issuing view. */
     readonly request: (options?: NavigationRequest) => Promise<Outcome<NavigationResult, LanguageRefusal>>;
-    /** Expire the current operation and release its pending work. */
+    /** Dismiss the destinations and cancel the lookup. */
     readonly cancel: () => void;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 const idle: NavigationSnapshot = Object.freeze({ status: "idle", result: null });

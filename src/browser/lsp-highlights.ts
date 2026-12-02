@@ -24,7 +24,6 @@ export interface OccurrencesController extends Observable<LspHighlightSnapshot> 
     readonly refresh: () => void;
     /** Read occurrences intersecting the given document range. */
     readonly intersect: (from: number, to: number) => readonly LspDocumentHighlight[];
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 

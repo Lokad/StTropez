@@ -4,7 +4,6 @@ export interface KernelCursor<P> {
     readonly next: (workBudget?: number) => P;
     /** Read the last published progress without advancing the computation. */
     readonly snapshot: () => P;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 

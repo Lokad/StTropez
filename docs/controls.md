@@ -2,12 +2,7 @@
 
 Find, completion, hover, signature help, rename, quick fixes, locations and the color picker share the editor palette.
 
-Pass `linkPolicy: { canOpenLink, openLink }` to `attachEditorLanguage`. Both callbacks receive the URI string. The first authorizes the destination and the second opens it. The policy handles links in hover, signature help and document navigation.
-The `links.open` and `colors.edit` commands act on the item under the caret when its control is available.
-Each control is optional. Set the palette on a common ancestor of the editor, comparison and Find bar.
-The comparison fills a container with a definite height. For a floating Find bar, pass
-`placement: "overlay"` to `mountFindBar` and position a common ancestor of its host and the editor
-with `position: relative`. Opening Find then keeps the editor's height and scroll position.
+Set the palette on a common ancestor of the editor, comparison and Find bar. A host can replace or disable each control. [Language features](language-features.md) · [Floating Find bar](search.md)
 
 ## Mount controls
 
@@ -43,9 +38,8 @@ one popup at a time. The Find bar has its own lifetime.
 A hover card offers Code actions on a diagnostic or a selection with known fixes. Edit color appears
 on swatches and Open link on links accepted by the attachment. Stale buttons expire with the card.
 
-The location chooser jumps in the issuing pane. For another file, return the destination editor or present the jump in the host. [Navigation and target loading](language-features.md#navigation-and-target-loading)
-One result opens directly. For several, the chooser shows file, line and excerpt. Use arrows or Page Up/Down,
-Enter to open and Escape to dismiss. Results expire on focus or selection changes.
+The location chooser shows a file, line and excerpt for each result. Arrow and Page keys move through the list.
+Enter opens the destination and Escape dismisses it. [Opening another file](language-features.md#navigation-and-target-loading)
 
 Return false from `beforeOpen()` to decline a quick fix, rename, hover or signature lookup. Set the hook
 on `codeActions.control`, `rename.control`, `hover.control` or `signature`. Use `rename.control.onNotice(message)`

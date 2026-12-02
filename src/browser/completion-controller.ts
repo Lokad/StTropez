@@ -90,9 +90,8 @@ export interface CompletionControllerOptions {
 export interface CompletionController extends Observable<CompletionSnapshot> {
     /** Request suggestions at the current caret. */
     readonly request: () => Promise<Outcome<CompletionSnapshot, LanguageRefusal | "unsupported-selection" | "read-only">>;
-    /** Expire the current operation and release its pending work. */
+    /** Dismiss the list and discard pending completions. */
     readonly cancel: () => void;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 function connectionStatus(phase: LspWorkspaceSnapshot["phase"]): CompletionSnapshot["status"] {

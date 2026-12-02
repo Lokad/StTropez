@@ -3,7 +3,7 @@
 Closing a pane can leave its document, Undo history and retained view ready to reopen.
 [Reference host](../examples/reference/main.ts)
 
-## Use
+## Dependency direction
 
 ```mermaid
 flowchart TD
@@ -15,41 +15,7 @@ flowchart TD
     Protocol --> Core
 ```
 
-Capture the pane before analysis. Await `settled` and check `isCurrent()` before display. Use the captured
-revision for edits. Dispose on dismissal.
-
-```ts
-import type { TextBuffer } from "sttropez";
-import { captureViewRequest, type TextEditor } from "sttropez/browser";
-
-export function startAnalysis(
-    editor: TextEditor,
-    analyze: (buffer: TextBuffer, signal: AbortSignal) => Promise<string>
-) {
-    const capture = captureViewRequest(editor);
-    if (!capture) return;
-    const settled = (async () => {
-        try {
-            const value = await analyze(capture.document.buffer, capture.signal);
-            if (!capture.isCurrent()) return undefined;
-            return Object.freeze({
-                documentId: capture.document.documentId, revision: capture.document.revision, value
-            });
-        } catch (error) {
-            if (!capture.isCurrent()) return undefined;
-            capture.cancel();
-            throw error;
-        }
-    })();
-    return Object.freeze({ settled, isCurrent: capture.isCurrent, dispose: capture.cancel });
-}
-```
-
-## Contract
-
-<a id="layers-and-enforcement"></a>
-
-### What each layer can import
+## What each layer can import
 
 | Layer | Owns | Can use |
 | --- | --- | --- |
@@ -85,8 +51,6 @@ Give the editor an empty container. Keep host controls outside it. In React, mou
 commands in handlers and use effects for listeners.
 [React example](getting-started.md#mount-an-editor-in-react)
 
-<a id="performance-invariants-and-cost-boundaries"></a>
-
 ### What costs time and memory?
 
 Typing and scrolling bound the input context and rendered fragments. An edit near the start can invalidate
@@ -94,17 +58,3 @@ syntax through EOF. Large edit batches, full-text exports, resource listings, se
 full input. Retained text, caches and history cost memory. Measure startup, handler time and visible
 completion separately. Check text, syntax, selection and gutter together.
 [Interaction clocks](testing.md#measuring-an-interaction) · [Testing](testing.md)
-
-<a id="dependency-and-acceleration-policy"></a>
-
-### Dependencies and alternatives to TypeScript
-
-The runtime has zero third-party dependencies. A proposed WASM kernel must match TypeScript correctness,
-cancellation and revision handling. Measure startup, encoding, copying and result conversion in the
-comparison.
-
-## Host responsibilities
-
-Own endpoints, credentials, persistence and service execution. Dispose pane subscriptions with their mount
-and release retained targets when a request finishes or is cancelled.
-[Editor ownership](editor.md#mounting-and-presentation) · [Save and conflicts](workspace.md#save-and-conflicts)

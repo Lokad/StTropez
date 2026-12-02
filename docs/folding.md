@@ -42,8 +42,6 @@ export function publishSection(
 
 ## Contract
 
-<a id="ranges-versions-and-projection"></a>
-
 ### How fold ranges map to visible rows
 
 A `FoldRange` spans `[from, to)` UTF-16 units with a header and at least one body row. Ending at a line
@@ -68,7 +66,7 @@ by their zero-based header line. Markers keep their declared group. Both prefixe
 indentation and end at whitespace or line end. Unclosed markers yield no fold.
 
 A discovery function in `settings.language.folds` receives a captured document and an `AbortSignal` after a 100 ms delay. Return ranges, `{ ranges, isCurrent }`, a cursor or a promise for any. The
-controller retains the outer range at a shared header and drops crossings. `initiallyCollapsed` affects new
+controller keeps the larger range when two folds start on the same line. It drops a range that crosses another without containing it. `initiallyCollapsed` affects new
 folds.
 A block growing over a visible selection endpoint opens. Pending input settles before publication.
 Stale replies expire and failure leaves mapped folds visible.

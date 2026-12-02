@@ -81,9 +81,8 @@ const empty: CodeActionSnapshot = Object.freeze({ status: "idle", message: "", c
 export interface CodeActionController extends Observable<CodeActionSnapshot> {
     /** Request fixes for the current range and diagnostics. */
     readonly request: () => Promise<Outcome<readonly CodeActionChoice[], LanguageRefusal | "read-only">>;
-    /** Expire the current operation and release its pending work. */
+    /** Dismiss the action list and cancel any pending preview. */
     readonly cancel: () => void;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 

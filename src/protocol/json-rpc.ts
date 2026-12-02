@@ -14,7 +14,6 @@ export interface RpcTransport {
     readonly send: (message: string) => void;
     /** Receive incoming transport messages and closure notifications until unsubscribed. */
     readonly subscribe: (listener: Readonly<{ message: (message: string) => void; close: (reason: Error) => void }>) => () => void;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 /** In-memory client and server endpoints for scripting a provider with a host-controlled delivery queue. */
@@ -266,7 +265,6 @@ export class JsonRpcConnection {
     /** Read diagnostic counters on demand. */
     metrics(): RpcMetrics { return Object.freeze({ disposed: this.#disposed, pendingRequests: this.#pending.size, incomingRequests: this.#incoming.size,
         requestHandlers: this.#requests.size, notificationHandlers: [...this.#notifications.values()].reduce((n, handlers) => n + handlers.size, 0) }); }
-    /** Release this handle and its owned resources. */
     dispose(reason: Error = closedConnection()): void {
         if (this.#disposed) return; this.#disposed = true; this.#release(this.#stopListening);
         for (const entry of this.#pending.values()) { this.#release(entry.stop); entry.reject(reason); } this.#pending.clear();

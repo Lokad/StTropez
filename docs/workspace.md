@@ -180,8 +180,6 @@ Call `workspace.release(id)` after last use. The workspace releases the document
 Pass `{ releaseLanguageUri: true }` to free the URI while existing views finish closing. Add `discard: true`
 only when the host has decided to discard unsaved work. If a lease delays release, later unsaved edits keep the document alive.
 
-<a id="delayed-work-and-presentation"></a>
-
 ### Keep a delayed reply on its original editor
 
 Capture the original editor and document. Before displaying a reply, check the editor's lifetime, the
@@ -211,7 +209,7 @@ the capture. Disposing its editor aborts it even if another mount reuses the vie
 
 `commit(operation)` consumes a live capture and returns `false` if it expired. Use `available` for host checks.
 Cancel on dismissal. Release outside notification delivery. For a delayed close prompt, check the pane and
-revision again when the user confirms. [Selection-bound request](architecture.md#use)
+revision again when the user confirms.
 
 ### Save and conflicts
 
@@ -232,9 +230,10 @@ export async function save(workspace: Workspace, id: DocumentId,
 Capture returns `missing-document`, `save-denied` or `input-pending` when the document cannot be saved.
 For pending input, retry after `metadata.inputPending` clears. This flag covers all panes on the document.
 Submission rechecks save permission. Each press gets its own result.
-If the store normalizes text, compare the stored text with the canonical form of the submission before reporting a lost write as a conflict. If the write reply is lost, read the stored copy and return `{ kind: "unknown", serverVersion, storedValue }`.
-Matching text acknowledges the submission and leaves later edits dirty. Different text at a new version opens
-conflict review. Different text at the old version leaves the save unconfirmed. If the read fails, propagate the error.
+If a reply is lost, read the stored copy and return `{ kind: "unknown", serverVersion, storedValue }`.
+Compare the stored text with the submission as the store would normalize it. A match acknowledges that
+save even if the user has typed since. With different text, a new storage version opens conflict review.
+If the version is the same, the write is unconfirmed. Report a failed read to the caller.
 
 With last-write-wins storage, read the version immediately before each queued write and observe peer writes.
 Another writer can intervene between the read and the write. Use an atomic version check when overwriting
@@ -314,6 +313,7 @@ export function forwardEdits(workspace: Workspace, uri: string,
 Snapshot, document change and release listeners receive `afterDelivery(work)`. Use it to write after
 the current command finishes. A one-shot listener can unsubscribe itself and queue work in the same callback.
 Unsubscribing outside the listener cancels its pending work. Follow-up chains allow 256 callbacks.
+For host-only rendering, a microtask can also run after delivery. Check the mount’s abort signal in that callback.
 Closing a view or releasing a lease inside a listener takes effect after the current command.
 
 `batch(action)` groups notifications. Writes survive exceptions. Captured

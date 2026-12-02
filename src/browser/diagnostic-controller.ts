@@ -40,7 +40,6 @@ export interface DiagnosticControllerOptions {
     readonly paint?: boolean;
 }
 export interface DiagnosticController extends Observable<DiagnosticSnapshot> {
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 

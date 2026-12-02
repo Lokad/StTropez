@@ -3,7 +3,7 @@
 Put each regression where its failure is observable. A stale save needs a model and a held reply. A
 misplaced caret needs a browser.
 
-## Use
+## Run a focused check
 
 Install the locked dependencies and select the affected suite.
 
@@ -14,24 +14,7 @@ node --test tests/input-context.test.ts tests/input-target.test.ts
 npm run test:browsers -- --project=chromium --project=firefox --project=webkit tests/browser/input-target.spec.ts
 ```
 
-| Command | Coverage |
-| --- | --- |
-| `npm run format`, `npm run check:format` | Format or check TypeScript and JavaScript in the examples and contributor scripts |
-| `npm run typecheck`, `npm run check:docs` | Strict projects, compiled handbook examples, links, prose and public index |
-| `npm test` | Models, host policy and integration. Use `node --test` for a focused run. For tests importing example code, add `--import ./tests/helpers/source-imports.mjs` before `--test` to share the source classes. |
-| `npm run test:browser`, `test:browsers` | Full source suite in Chromium (CI) or all three engines |
-| `npm run check` | Formatting, types, docs, models, integration, the library build and all examples against its shipped declarations |
-| `npm run inspect` | Screenshots of the demo and reference host in `artifacts/inspect/` |
-| `npm run build:demo`, `npm run test:demo` | Build and exercise the static deployment |
-| `npm run test:package` | Restore and run one consumer |
-| `npm run bench`, `bench:all` | Model and editing benchmarks or all four suites |
-
-Use a separate test server. Source tests use `STTROPEZ_PORT` (default 4183). Static tests take
-`STTROPEZ_DEMO_PORT` locally or `STTROPEZ_DEMO_URL` for a deployment.
-
-## Contract
-
-<a id="documentation-gate"></a>
+Use a separate server for browser tests. Set `STTROPEZ_DEMO_URL` to run the static suite against a deployment. [Commands and ports](../README.md#commands)
 
 ### What the documentation check catches
 
@@ -42,8 +25,6 @@ companion filenames to compile a tutorial together. Type errors cite Markdown li
 After changing a default binding, run `node scripts/editor-shortcuts.mjs --write`. It reads the command
 registries on a mounted editor and comparison in headless Chromium with each platform setting.
 Omit `--write` to compare the handbook with the current bindings. [Keyboard reference](editor.md#default-key-bindings)
-
-<a id="test-ownership"></a>
 
 ### Where to put a regression test
 
@@ -79,14 +60,12 @@ later dirty edits. [Save retries](../tests/browser/save-conflicts.spec.ts) ·
 
 ### Fixtures and test hooks
 
-The WebSocket fixture exercises the client against the LSP 3.17.5 reference implementation. Headless Chrome on Windows restored the static demo’s text, selections, Undo, language services and local save from the browser’s back/forward cache. Check cache restoration on the target device. [Fixture peer](../tests/fixtures/protocol/reference-peer.ts)
+The WebSocket fixture exercises the client against the LSP 3.17.5 reference implementation. Check back/forward cache restoration on the target device. [Fixture peer](../tests/fixtures/protocol/reference-peer.ts)
 
 Read text from a fixture range. Inspect rendered rows for layout or color. Keep demo probes with their
 scenario. Use the [fixture bundler](../tests/helpers/fixture-modules.ts) for direct source imports.
 Playwright retains failure traces. Match injected errors by message and source URL.
 [Browser error checks](../tests/helpers/browser-errors.ts)
-
-<a id="readiness-and-visible-continuity"></a>
 
 ### When is the editor ready for an assertion?
 
@@ -116,7 +95,7 @@ Growing edits start with shorter comments so their results also fit the limit. W
 comment toggles, Undo/Redo, line movement, multi-caret word deletion and vertical navigation
 must reach the model within 25 ms and the first matching editor render within 33 ms, using the best of five for each clock. The report
 keeps individual samples in `artifacts/bench/editing/commands.json`. Capture-to-bubble dispatch also includes
-other listeners. Physical display needs a device measurement.
+other listeners.
 
 ### Unicode regeneration
 
@@ -133,7 +112,7 @@ output.
 
 Start at keydown capture for a handled Enter and at beforeinput capture for native `insertText`.
 Report handler duration separately from the time until the expected text, syntax, selection and
-gutter are visible. State which frames satisfy readiness. Physical display latency requires a device measurement. [Visible readiness](#readiness-and-visible-continuity)
+gutter are visible. State which frames satisfy readiness. Physical display latency requires a device measurement. [Visible readiness](#when-is-the-editor-ready-for-an-assertion)
 
 | Clock | Start and finish |
 | --- | --- |
@@ -148,8 +127,6 @@ Elapsed time includes waits. Work units count algorithm steps. For aggregate bro
 report the change in layout and style counters over the batch. For provider time, name the
 request, transport and scheduling boundaries. Count events, transactions and UTF-16 units separately.
 
-### Measurement policy
-
 Choose a model, editing, viewport or comparison [suite](../scripts/benchmark-suites.mjs).
 
 ```sh
@@ -162,18 +139,13 @@ Pass workload arguments to one suite. The group runner records its inputs and ou
 `artifacts/bench/campaigns` and stops on failure. Only success updates the latest report. Reuse it when
 inputs and configuration match.
 
-Name the start event and readiness condition. For typing, report handler time, time through painted text and
-selection, and the full action. For bulk edits, include the longest uninterrupted step. Include required
-service delays. A display measurement requires a device.
-[Clock definitions](testing.md#measuring-an-interaction)
+For bulk edits, include the longest uninterrupted step. Include the service delay if the user needs the result.
 
 Check the result before timing. Record source, lockfile, build mode, seed, corpus, machine, OS, browser,
 viewport, font, load, power and raw samples. Separate cold and warm runs. Alternate comparisons on the same
 machine and trace separately. Nested intervals can overlap. Report counts, maxima and nearest-rank
 percentiles. Below 20 samples, label the maximum. Retain failures. Retry only with a new hypothesis and
 bounded experiment.
-
-<a id="retention-and-lifecycle"></a>
 
 ### Measuring what stays in memory after disposal
 
@@ -215,10 +187,3 @@ unavailable checks pending. [Support matrix](README.md#support-matrix)
 
 Run browser-history tests in an isolated profile. Keep the page active inside the headless browser so frames
 run. [Playwright navigation](https://playwright.dev/docs/navigations#backforward-cache-bfcache)
-
-## Contributor responsibilities
-
-Run focused regressions while editing. Batch broad browser and consumer qualification. Measure changes on
-the keystroke or frame path. [Contributor rules](../AGENTS.md)
-
-[Physical input and display support](README.md#support-matrix)

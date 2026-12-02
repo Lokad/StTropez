@@ -78,15 +78,11 @@ references import the package’s `build/` props and targets.
 Preparation copies offline and skips unchanged files. `StTropezPreparedRoot` names the staged directory by
 the manifest’s SHA-256. Verify individual file hashes against their entries. The host cleans old stages.
 
-<a id="producer-contract"></a>
-
 ### Building the NuGet package
 
 With Node.js 24+, locked dev packages and a `net10.0` SDK, run `npm run pack:nuget`. It builds modules and
 declarations and creates an archive in `artifacts/nuget/feed/`. `npm run test:package` restores it in a
 [reference consumer](testing.md#package-qualification).
-
-<a id="bounds-and-validation"></a>
 
 ### Troubleshooting a restored build
 

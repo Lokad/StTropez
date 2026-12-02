@@ -44,8 +44,6 @@ transactions forward the workspace reason. Progress can retain an earlier notice
 
 Literal matches occupy nonoverlapping UTF-16 ranges. LF and CRLF match across line endings. Bare CR stays literal. Whole-word search considers adjacent letters, numbers, connectors, combining marks and join controls.
 
-<a id="replacement-and-authority"></a>
-
 ### When a match can be replaced
 
 Enable Replace All when editable, `status === "ready"` and `count > 0`. Observe `readOnly`. The saved

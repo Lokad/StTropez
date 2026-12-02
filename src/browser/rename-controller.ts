@@ -45,9 +45,8 @@ export interface RenameController extends Observable<RenameSnapshot> {
     review(name: string): Promise<Outcome<RenamePreview, LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
     /** Apply a new name across the captured project. */
     apply(name: string): Promise<Outcome<readonly ChangedDocument[], LanguageRefusal | "empty-name" | "read-only" | "no-change">>;
-    /** Expire the current operation and release its pending work. */
+    /** Discard the rename preview and cancel any outstanding request. */
     cancel(): void;
-    /** Release this handle and its owned resources. */
     dispose(): void;
 }
 type Job = { source: CapturedViewRequest; project: ReturnType<typeof retainEditProject>;

@@ -41,9 +41,8 @@ export interface DocumentLinkControllerOptions {
 export interface DocumentLinkController extends Observable<DocumentLinkSnapshot> {
     /** Ask the provider for links in the current document. */
     readonly request: () => Promise<Outcome<readonly DocumentLinkChoice[], LanguageRefusal>>;
-    /** Expire the current operation and release its pending work. */
+    /** Dismiss the link result and cancel outstanding link requests. */
     readonly cancel: () => void;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
     /** Read the link covering the document offset. */
     readonly linkAt: (offset: number) => DocumentLinkChoice | undefined;

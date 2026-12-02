@@ -38,9 +38,8 @@ export interface SignatureSnapshot {
 export interface SignatureController extends Observable<SignatureSnapshot> {
     /** Request signature help for the current call site. */
     readonly request: () => Promise<Outcome<SignatureSnapshot, LanguageRefusal>>;
-    /** Expire the current operation and release its pending work. */
+    /** Dismiss the signature and cancel any outstanding request. */
     readonly cancel: () => void;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 type Call = ReturnType<LspSignatureClient["run"]>;

@@ -3,7 +3,7 @@
 Build a two-pane checklist editor with shared text and Undo, a saved baseline and a separate caret in each
 pane.
 
-## Use
+## Try the reference host
 
 Try the [reference host](http://127.0.0.1:4173/reference/) with `npm run demo`. Edit `quote.ts`, open
 **Changes**, choose **Save** and reload. **Connect language server** enables completion and
@@ -16,7 +16,7 @@ so a later save can detect a competing write. A backend can supply a version or 
 
 ```js file=app.js
 import { Workspace } from "sttropez";
-import { mountTextEditor } from "sttropez/browser";
+import { isEditorIdle, mountTextEditor } from "sttropez/browser";
 
 const workspace = new Workspace();
 const name = "tasks.md";
@@ -68,7 +68,7 @@ From `site/`, run `python -m http.server 8000` and open `http://localhost:8000/`
 
 ### Add features to a browser IDE
 
-Append the following blocks to `app.js` in order, except for the tokenizer marked `checklist.js`. The resource reports pending input across all its panes.
+Append the following blocks to `app.js` in order, except for the tokenizer marked `checklist.js`.
 
 ```js file=app.js
 const controls = new AbortController();
@@ -84,13 +84,12 @@ const button = (label, command) => {
     toolbar.append(item);
 };
 
-/** @param {import("sttropez").TextResourceHandle} resource */
-const editsReady = resource => {
-    if (!resource.metadata.getSnapshot().inputPending) return true;
-    output.textContent = "An edit is pending. Try again when it finishes.";
+/** @param {import("sttropez/browser").TextEditor} pane */
+const canLeave = pane => {
+    if (isEditorIdle(pane)) return true;
+    output.textContent = "Finish editing before leaving the pane.";
     return false;
 };
-const checklistReady = () => editsReady(file);
 ```
 
 #### Switch and move tabs
@@ -147,7 +146,7 @@ button("Review close", () => {
     output.textContent = notes.metadata.getSnapshot().dirty ? "Close notes and keep the draft?" : "Close notes?";
 });
 button("Close notes", () => {
-    if (!closing || !editsReady(notes)) return;
+    if (!closing || !canLeave(closing.tab.editor)) return;
     const current = closing.tab === notesTab && closing.revision === notes.getSnapshot()?.revision;
     closing = undefined;
     if (!current) { output.textContent = "Notes changed. Review close again."; return; }
@@ -188,8 +187,6 @@ button("Undo", () => {
     if (result.status === "refused" && result.reason === "input-pending") output.textContent = "Finish typing and try again.";
 });
 ```
-
-<a id="split-the-view-and-color-tokens"></a>
 
 #### Plug in a standalone tokenizer
 
@@ -297,7 +294,6 @@ button("Save", async () => {
 ```js file=app.js
 const marker = "- [ ] ";
 button("Run", () => {
-    if (!checklistReady()) return;
     const draft = file.getSnapshot();
     if (!draft) return;
     const count = draft.text().split("\n").filter(line => line.startsWith(marker)).length;
@@ -315,7 +311,6 @@ import { mountTextComparison } from "sttropez/browser";
 const reviewHost = document.getElementById("review");
 if (!reviewHost) throw new Error("Missing review container.");
 button("Compare saved", () => {
-    if (!checklistReady()) return;
     if (!review) {
         review = mountTextComparison(reviewHost, workspace, { working: file.documentId, baseline });
     }
@@ -360,18 +355,15 @@ button("Connect", async () => {
 });
 ```
 
-## Contract
-
-Edits and Undo advance the revision. Undo to the saved text marks the file clean.
-
-## Host responsibilities
+## Close the workspace
 
 Before closing, check both documents for pending input and confirm whether to discard unsaved text.
 Close the separately mounted review and editors, then release the documents.
 
 ```js file=app.js
 button("Close", () => {
-    if (!checklistReady() || !editsReady(notes)) return;
+    const panes = [editor, split, notesTab?.editor, review?.panes.working, review?.panes.baseline];
+    if (panes.some(pane => pane && !canLeave(pane))) return;
     const dirty = file.metadata.getSnapshot().dirty || notes.metadata.getSnapshot().dirty;
     if (dirty && !window.confirm("Discard unsaved changes and close the workspace?")) return;
     controls.abort();
@@ -389,7 +381,7 @@ button("Close", () => {
 });
 ```
 
-### Mount an editor in React
+## Mount an editor in React
 
 Create one callback ref per host pane.
 

@@ -92,7 +92,7 @@ other edit origins break the group. One Undo removes a committed dead key. Undo/
 Click a number to select the line, ending and folded body. Drag for whole lines, Shift+click to extend.
 Each comparison pane numbers its own lines and leaves alignment gaps blank.
 
-### Shortcuts
+### Keyboard editing
 
 `Mod` is Cmd on Apple and Ctrl elsewhere. The word modifier is Option on Apple and Ctrl elsewhere.
 `editor.keymap.getShortcuts(id)` returns platform-specific display labels for the active shortcuts, including host bindings.
@@ -112,15 +112,18 @@ Move Line keeps the selection with its text. Copy Line selects the copy. Delete 
 column where the surviving line allows it. Inserting a sibling of a collapsed block uses the header’s
 indentation. The language’s Enter rule can indent the new line inside a block before its closing delimiter.
 
-Go to line passes `requestLine` one-based `currentLine`, `lineCount` and an abort signal.
+### Go to Line
+
+Go to Line passes `requestLine` one-based `currentLine`, `lineCount` and an abort signal.
 Return a line or `undefined`, directly or in a promise. Selection, revision or mount changes expire it. On French AZERTY, `Ctrl+:` toggles line comments and `Ctrl+;` opens fixes.
 [Keyboard support](README.md#support-matrix)
+
+### Pointer selection
 
 Shift+click extends the primary selection. Alt+click toggles a caret and Alt+drag adds a range.
 Double-click selects a word, triple-click a line, four clicks the document. Shift+Alt+click
 selects a column from the caret. Further Shift+Alt+clicks move the opposite corner.
-Shift+Alt+drag or middle-drag starts at the press. Visible
-rows reaching the nearer edge participate. If all fall short, each gets an end-of-line caret.
+Shift+Alt+drag or middle-drag starts at the press. The editor includes each visible row that reaches the start of the rectangle. If every row is shorter, it places a caret at each line ending.
 
 ### Clipboard and text drag
 
@@ -195,6 +198,8 @@ export function attachConvertedPaste(
 | `lineComment`, `blockComment` | Supply a single-line marker or `{ open, close }`. Toggle removes one marker if every nonblank line has one, otherwise it inserts at common indentation. |
 | `pairs`, `allowPair` | Default pairs are parentheses, brackets and braces. Supply distinct single-unit openings, or `[]` to disable. `allowPair` controls opening and surrounding text. Typing a tracked closer moves the caret past it. |
 | `enter` | Omit for a plain newline, use `"keep"` to copy indentation or supply a rule to add, remove or split indentation. The ending follows the local line, then the preceding line at EOF, then LF. |
+| `tokenizer` | Color each line and carry a primitive state to the next. [Line tokenizer](viewport.md#color-lines-with-a-stateful-lexer) |
+| `folds` | Discover folding ranges for this language. [Fold discovery](folding.md) |
 
 An opener surrounds a selection or inserts its closer. Typing the tracked closer steps over it
 once. Backspace between untouched delimiters removes both. Composition inserts literal text.
@@ -259,7 +264,7 @@ export function ownInputRecovery(
 
 `editRefusedEvent` gives the `documentId` and refusal reason (`read-only`).
 `inputConflictEvent` carries the document ID, reason, `expectedRevision` and `attemptedText`.
-Prefer `attemptedEdit` for the UTF-16 span. `contextFrom` alone can be zero for a pending insertion.
+Read the attempted UTF-16 range from `attemptedEdit`. The start of the native text window, `contextFrom`, can be zero even when the insertion targets a later position.
 Validate event data before storage, omit unsuitable `cause` values and recheck the resource and revision
 on recovery.
 

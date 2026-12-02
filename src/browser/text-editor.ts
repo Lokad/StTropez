@@ -160,7 +160,7 @@ export interface TextEditor extends Observable<TextEditorSnapshot> {
     readonly element: HTMLDivElement;
     /** Workspace that owns this editor’s document. */
     readonly workspace: Workspace;
-    /** Aborts when the captured operation or its owner expires. */
+    /** Aborts when the editor is disposed. */
     readonly signal: AbortSignal;
     /** Retained view supplying the selection and folds for this pane. */
     readonly view: DocumentView;

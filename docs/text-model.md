@@ -79,8 +79,7 @@ Use `bufferDifference(before, after)` from `sttropez` to find storage shared at 
 Replace `[from, to)` with `after.chunks(insertFrom, insertTo)` to reconstruct the newer buffer.
 Separately stored equal text can yield a whole-document replacement.
 
-`sharedEdge(other, "start" | "end", range?)` yields cumulative proven lengths, possibly repeated. An empty
-range yields nothing. Close abandoned iterators. `metrics()` walks a tree and
+`sharedEdge(other, "start" | "end", range?)` reports how many units it has proved equal from the chosen end. A step may report the same count while it examines another tree node. An empty range produces no steps. Close the iterator if you stop early. `metrics()` walks a tree and
 `TextBuffer.retained(versions)` counts shared storage. Run both outside handlers.
 
 ## Host responsibilities

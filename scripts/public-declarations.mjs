@@ -119,7 +119,10 @@ export function publicDeclarationIssues(program, exports) {
                 )
                     continue;
                 documented.add(declaration);
-                if (!ts.displayPartsToString(member.getDocumentationComment(checker)).trim()) {
+                if (
+                    member.name !== "dispose" &&
+                    !ts.displayPartsToString(member.getDocumentationComment(checker)).trim()
+                ) {
                     issues.push({ node: declaration, owner, message: `Document ${member.name}.` });
                 }
             }

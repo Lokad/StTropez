@@ -712,7 +712,6 @@ export class LspWorkspace {
             documentParticipants: [...this.#documents.values()].reduce((sum, entry) => sum + entry.users.size, 0),
             commandQuarantined: this.getSnapshot().commandRequiresReconnect, protocol: this.#session.metrics() });
     }
-    /** Release this handle and its owned resources. */
     dispose(): void {
         if (this.#disposed || this.#notifications.deferCleanup(() => this.dispose())) return;
         this.#disposed = true;

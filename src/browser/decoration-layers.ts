@@ -19,13 +19,11 @@ export interface DecorationLayer {
     readonly set: (revision: number, ranges: readonly InlineDecoration[]) => boolean;
     /** Remove all published decorations from this layer. */
     readonly clear: () => void;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 export interface DecorationProvider {
     /** Repaint the specified line interval after provider data changes. */
     readonly invalidate: (fromLine?: number, toLine?: number) => void;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 export interface DecorationLayers {

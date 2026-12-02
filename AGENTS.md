@@ -8,21 +8,17 @@ StTropez is a standalone TypeScript editor and workspace foundation.
 - `src/protocol` is headless and may depend on core. Supply transport and scheduling through interfaces; keep DOM, Node and platform networking/storage APIs out of this layer. Browser transport adapters belong in `src/browser`.
 - Add a public value when a host, sample or demo calls it. Export text algorithms from `sttropez` and language protocol tools from `sttropez/protocol`. Test internal helpers through their owning module.
 - `src/browser` owns its DOM subtree. A host owns surrounding application UI and services.
-- React hosts use controllers with stable observable handles for shared state and pure function components. Effects register/clean up listeners; never use effects, layout effects or memo callbacks to synchronize or manage application/editor state. Mount views through stable refs or explicit host lifecycle APIs. Keep reactive libraries and design-system components in the host.
+- Follow the [React host lifecycle](docs/architecture.md#dom-and-framework-ownership). Mount with stable refs, handle commands in event handlers, and reserve effects for listener setup and cleanup.
 - Keep resource identity, document revision, tab identity and view state separate. Never address delayed work by a tab's array position or by whichever editor is focused later.
 - Preserve strict TypeScript and explicit lifecycle/disposal. Use immutable public snapshots and versioned transactions.
-- `external/` is ignored reference material. Do not import or copy its implementation into production. Any future upstream code reuse requires explicit licensing and attribution review.
-- Keep external-editor comparisons, upstream source links and revision manifests in ignored local research. Committable files describe StTropez's own requirements, design and measurements without naming reference editors.
-- `PLAN.md` is an ignored local roadmap. Keep all project files generic: no private repositories, tickets, customer data, endpoints, or copied internal implementation details.
+- Keep `PLAN.md`, editor comparisons and upstream references in ignored research. Tracked files use generic examples and exclude private data, endpoints, tickets and internal implementation details. Reusing code from `external/` requires explicit licensing and attribution review.
+- Keep milestone logs in one folder under `artifacts/`. Delete it when the milestone closes. Preserve retained research and inputs used by tracked tooling.
 - Before adding logic, search this project and relevant public references for an existing solution. Explain a deliberate new implementation where reuse conflicts with the zero-dependency requirement.
 - Support documents up to 512,000 UTF-8 bytes. Keep demo samples, test documents and benchmarks inside this bound.
-- Target French AZERTY, US QWERTY and US International keyboards. Support dead-key composition. Non-Latin input methods and right-to-left editing are outside scope.
-- Keep the built JavaScript within its checked size budget. Changing the ceiling in either direction requires owner approval.
-- Report the total built JavaScript before compression and name the code removed. Report gzip separately. Build-time aliases and moving code between chunks do not count as structural cuts.
-- Cover a defect once, at the layer that owns the behavior. Identify the owning test and any limits when reporting a fix. Use focused regressions during implementation. Run `npm run check` at milestones and select affected browser, package, demo and measurement checks from `docs/testing.md`.
-- Close a milestone when its definition of done is met. Vary the reproduction once before closing a defect. Fix library defects at their owning layer.
-- Run affected spec groups locally after changes to layout, popup rules or shared styles. Report each failed CI run and its cause.
-- Run the focused owner test locally. CI runs full Chromium and the restored consumer. Keep independent work moving while device or owner decisions are pending, and record them in the local roadmap.
+- Target French AZERTY, US QWERTY and US International keyboards. Support dead-key composition. Non-Latin input methods and right-to-left editing are outside scope. Built-in control text is English.
+- Measure built JavaScript before compression and with gzip. Report the total and the code removed. Aliases and moving code between chunks do not count as cuts. Changing the ceiling requires owner approval.
+- Reproduce a defect, vary the reproduction once, then fix and test it at its owning layer. Run the focused regression locally and report its limits. For layout, popup or shared style changes, also run the affected spec groups.
+- At milestones run `npm run check` and select affected browser, package, demo and measurement checks from [Testing](docs/testing.md). CI runs full Chromium and the restored consumer. Report failed CI runs and their causes. Record pending device checks or decisions in the local roadmap.
 - Keep one documentation page per contract. Explain what hosts must do and why. Change prose for a fix only if it changes the host's obligations. Use headings suited to the subject and compile TypeScript examples against public entries.
 - Keep support limits in `docs/README.md` and clock definitions in `docs/testing.md`. Link to the owning page. Describe current behavior in present tense. Keep investigation notes in ignored research and use Git for change history.
 - Use one statement per line and aim for 120 columns in new or edited code. Run `npm run format` for example and script code. Measure footprint on built assets.

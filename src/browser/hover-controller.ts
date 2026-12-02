@@ -42,9 +42,8 @@ export interface HoverSnapshot {
 export interface HoverController extends Observable<HoverSnapshot> {
     /** Look up documentation at the caret or supplied offset. */
     readonly request: (anchor?: OverlayPosition, mode?: "refresh" | "reuse") => Promise<Outcome<HoverSnapshot, LanguageRefusal | "unavailable-position">>;
-    /** Expire the current operation and release its pending work. */
+    /** Close the hover and ignore an outstanding reply. */
     readonly cancel: () => void;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 

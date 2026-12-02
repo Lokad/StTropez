@@ -7,7 +7,7 @@
 - [Switch files and keep a draft](getting-started.md#switch-and-move-tabs)
 - [Mount an editor in React](getting-started.md#mount-an-editor-in-react)
 - [Add a tokenizer](getting-started.md#plug-in-a-standalone-tokenizer)
-- [Find a keyboard shortcut](editor.md#shortcuts)
+- [Find a keyboard shortcut](editor.md#keyboard-editing)
 - [Save while typing continues](workspace.md#save-and-conflicts)
 - [Connect a language server](language-server.md#use)
 
@@ -69,3 +69,9 @@ Malformed arguments can throw before a command starts. [Versioned edits](workspa
 | View | One set of selections, folds and scroll offsets for a document. |
 | Capture | The target and inputs retained when an operation starts, including the checks needed to use its result. |
 | Lease | Keeps the resource in the workspace until release. |
+| Save ticket | A captured revision and its place in the document’s save queue. Settling the ticket lets the next write proceed. |
+| Provider scope | A group of documents and requests that a host can release together. |
+| Binding | The connection between a local document and the URI synchronized with a language server. |
+| Connection epoch | Identifies one connection to the server. Reconnecting invalidates replies from the previous connection. |
+| Generation | A counter identifying one version of a view, fold set or other owned state. |
+| Command reservation | Associates incoming server edits with the host’s approval for one command until it finishes. |

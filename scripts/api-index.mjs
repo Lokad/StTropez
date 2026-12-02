@@ -1,20 +1,50 @@
-import { posix, relative, resolve, sep } from "node:path";
+import { relative, resolve } from "node:path";
 import ts from "typescript-api";
 import { libraryModules } from "./library-entries.mjs";
 import { publicDeclarationIssues } from "./public-declarations.mjs";
 
 export const apiIndexPath = "docs/api.md";
 
-/** @param {import("typescript-api").Symbol} symbol @param {import("typescript-api").TypeChecker} checker */
-function exportKind(symbol, checker) {
-    if (symbol.flags & ts.SymbolFlags.Class) return "class";
-    if (symbol.flags & ts.SymbolFlags.Interface) return "interface";
-    if (symbol.flags & ts.SymbolFlags.TypeAlias) return "type";
-    if (symbol.flags & ts.SymbolFlags.Enum) return "enum";
-    const value = symbol.valueDeclaration;
-    if (value && checker.getTypeOfSymbolAtLocation(symbol, value).getCallSignatures().length) return "function";
-    return "value";
-}
+// A runtime export needs a handbook page that tells a host when to use it.
+const handbook = new Map(
+    Object.entries({
+        "Text model": [
+            "text-model",
+            "TextBuffer",
+            "textDifference",
+            "bufferDifference",
+            "anchoredRange",
+            "composePositionMaps"
+        ],
+        Workspace: ["workspace", "Workspace", "runSaveBatch", "captureViewRequest"],
+        "Character warnings": ["unicode", "characterWarningLabel"],
+        Editor: ["editor", "mountTextEditor", "editRefusedEvent", "inputConflictEvent", "isEditorIdle"],
+        Find: ["search", "mountFindBar"],
+        Comparison: ["comparison", "mountTextComparison"],
+        "Language features": [
+            "language-features",
+            "attachEditorLanguage",
+            "diagnosticDecoration",
+            "createNavigationHistory",
+            "decodeLspDiagnostics",
+            "lspRangeOffsets"
+        ],
+        "Language server": [
+            "language-server",
+            "openWebSocketTransport",
+            "BrowserLspWorkspace",
+            "LspWorkspace",
+            "JsonRpcConnection",
+            "createRpcTransportPair",
+            "LspLineIndex",
+            "ProtocolDecodeError",
+            "RpcError"
+        ],
+        Folding: ["folding", "createLspFoldingClient"]
+    }).flatMap(([title, [page, ...names]]) =>
+        names.map((name) => /** @type {const} */ ([name, `[${title}](${page}.md)`]))
+    )
+);
 
 /** @param {string} root */
 export function renderApiIndex(root) {
@@ -33,8 +63,7 @@ export function renderApiIndex(root) {
     const lines = [
         "# Public API index",
         "",
-        "Import a name from the entry above its table. Each entry includes TypeScript declarations in the package.",
-        "Follow a name to its source, or use Go to Definition in your project to open the installed declaration."
+        "These are the runtime exports. Each entry’s declarations also list its public types."
     ];
     for (const { specifier, source, types } of libraryModules) {
         const file = program.getSourceFile(resolve(root, source));
@@ -46,24 +75,18 @@ export function renderApiIndex(root) {
             "",
             `Declarations start at \`${types}\` in the assets directory.`,
             "",
-            "| Export | Kind | Purpose |",
-            "| --- | --- | --- |"
+            "| Export | Handbook |",
+            "| --- | --- |"
         );
         const symbols = checker.getExportsOfModule(entry).sort((a, b) => a.name.localeCompare(b.name, "en"));
         for (const symbol of symbols) {
             const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
             contracts.add(target);
-            const declaration = target.declarations?.[0];
-            if (!declaration) throw new Error(`Cannot locate ${specifier} export ${symbol.name}.`);
-            const path = relative(root, declaration.getSourceFile().fileName).split(sep).join("/");
-            const url = posix.relative(posix.dirname(apiIndexPath), path);
-            const prose = ts.displayPartsToString(target.getDocumentationComment(checker)).trim().replace(/\s+/g, " ");
-            const comment = prose.split(/(?<=[.!?])\s+/u, 1)[0] ?? "";
-            const kind =
-                symbol.declarations?.some(ts.isTypeOnlyExportDeclaration) && target.flags & ts.SymbolFlags.Value
-                    ? "type"
-                    : exportKind(target, checker);
-            lines.push(`| [\`${symbol.name}\`](${url}) | ${kind} | ${comment.replaceAll("|", "\\|")} |`);
+            if (!(target.flags & ts.SymbolFlags.Value) || symbol.declarations?.some(ts.isTypeOnlyExportDeclaration))
+                continue;
+            const page = handbook.get(symbol.name);
+            if (!page) throw new Error(`Which handbook page describes ${specifier} export ${symbol.name}?`);
+            lines.push(`| \`${symbol.name}\` | ${page} |`);
         }
     }
     const issues = publicDeclarationIssues(program, contracts);

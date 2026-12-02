@@ -72,9 +72,8 @@ export interface DocumentColorController extends Observable<DocumentColorSnapsho
     readonly request: () => Promise<Outcome<readonly DocumentColorChoice[], LanguageRefusal>>;
     /** Close the pending presentation preview. */
     readonly dismissPreview: () => void;
-    /** Expire the current operation and release its pending work. */
+    /** Dismiss the color result and cancel pending requests. */
     readonly cancel: () => void;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 type Capture = CapturedViewRequest;

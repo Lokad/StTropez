@@ -28,9 +28,8 @@ export type CommandEditReviewer = (request: LspApplyEdit, context: LspRequestCon
 export interface ServerCommands extends Observable<readonly ChangedDocument[]> {
     /** Execute an authorized command against the captured project. */
     readonly run: (name: string, args?: readonly JsonValue[]) => Promise<Outcome<readonly ChangedDocument[], "read-only" | "command-unavailable" | "view-unavailable" | "declined">>;
-    /** Expire the current operation and release its pending work. */
+    /** Cancel the active command and its pending approval. */
     readonly cancel: () => void;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 

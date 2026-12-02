@@ -5,20 +5,13 @@ Try the [TypeScript demo](https://lokad.github.io/StTropez/) or use the
 
 ## Development routes
 
-With Node 24 or later, run
-
-```sh
-npm ci
-npm run demo
-```
-
-Open `http://127.0.0.1:4173/`. Override the port with `STTROPEZ_PORT`.
+Start the development server and open a route below. [Run the demo](../README.md#try-the-demo)
 
 | Route | Purpose |
 | --- | --- |
 | `/` | TypeScript playground |
 | `/keyboard.html` | Record keyboard and clipboard behavior on a chosen Windows layout |
-| `/reference/` | [Embedding walkthrough](getting-started.md#use) |
+| `/reference/` | [Embedding walkthrough](getting-started.md#try-the-reference-host) |
 | `/hosts/plain/`, `/hosts/react/` | Shared [controller](../tests/fixtures/hosts/controller.ts), two panes, deferred saves and remount |
 | `/editing/`, `/viewport/` | Input, selection, scrolling and layout |
 | `/controls/` | Try the built-in language controls and line tokenizer |
@@ -38,8 +31,6 @@ To try conflicts, edit the same sample in two tabs and save one. In the other, *
 you keep your version or take the saved files. Identical saves preserve the peer’s Undo. **Save locally**
 recreates a removed save. Each Save press captures its text, even during an earlier write. Later edits stay
 dirty. Reload opens the last saved project.
-
-<a id="provider-ownership-and-adaptations"></a>
 
 The playground runs TypeScript in a browser worker locally and on Pages. The WebSocket fixture runs a
 separate server.
@@ -70,6 +61,6 @@ npm run build:demo
 npm run preview:demo
 ```
 
-Open `http://127.0.0.1:4174/StTropez/` or set `STTROPEZ_DEMO_PORT`. `npm run test:demo` checks this build.
+Open `http://127.0.0.1:4174/StTropez/`. `npm run test:demo` checks this build.
 The [Pages workflow](../.github/workflows/pages.yml) deploys after CI. The compiler ships separately from
 the [NuGet package](packaging.md).

@@ -38,7 +38,6 @@ export interface FoldingController extends Observable<FoldingStatus> {
     readonly expand: (group?: string) => boolean;
     /** Restart fold discovery against the current text. */
     readonly refresh: () => void;
-    /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
 
