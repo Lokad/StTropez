@@ -92,12 +92,10 @@ export class HostDocumentLinks {
     readonly disconnect = () => {
         this.disconnected = true;
         this.cancel();
-        for (const s of this.sessions.keys()) s.controller?.setPaint(false);
     };
     readonly reconnect = () => {
         this.disconnected = false;
         this.cancel();
-        for (const s of this.sessions.keys()) s.controller?.setPaint(true);
         this.host.reconnect?.();
     };
     private listEditor() {
@@ -112,7 +110,7 @@ export class HostDocumentLinks {
             this.active = undefined;
             this.publish();
         });
-        const { links: controller, dispose } = attachEditorLanguage(editor, this.options.provider, { ...disabledLanguageFeatures, links: { paint: !this.disconnected },
+        const { links: controller, dispose } = attachEditorLanguage(editor, this.options.provider, { ...disabledLanguageFeatures, links: { paint: true },
             documents: () => [...(this.route?.documents.values() ?? [])],
             prepare: (method, scope) => {
                 if (method !== "textDocument/documentLink") return;

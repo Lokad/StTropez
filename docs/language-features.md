@@ -191,8 +191,7 @@ changed file reverts all.
 
 ### Code actions and commands
 
-A read-only pane refuses server commands and code-action requests. Set `codeActions.listWhenReadOnly`
-to show available fixes on that pane. Applying a fix requires a writable pane.
+A read-only pane refuses server commands and code-action requests.
 
 `codeActions: { control: true }` binds Ctrl/Cmd+. to selection fixes. Arrows choose, Enter previews or
 applies, Escape closes. `code-actions.show` reuses a diagnostic’s choices. A delayed fix edits its source while
@@ -247,9 +246,7 @@ lists survive caret movement. Edits, a new request, revoked authority or disposa
 
 ### Document colors
 
-`colors: { control: true }` shows swatches, opacity, formats and edit review. Use `control: "apply-on-change"`
-to apply when the user commits a field or format. Both modes preserve the selection, group the edit into one
-Undo and return focus to the editor. Escape dismisses the picker. `colors: { control: false }` keeps the swatches. Pass
+`colors: { control: true }` shows swatches, opacity, formats and edit review. Apply commits the change as one Undo group and returns focus to the editor. Escape dismisses the picker. Pass
 `colorAt(offset)` or a `colors.request()` choice to `openPicker`.
 
 Custom pickers call `choice.presentations(rgba)` with channels in `[0, 1]`. On a new value,

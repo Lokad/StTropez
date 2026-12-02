@@ -11,6 +11,7 @@ export async function requestActionsForReview(controller: CodeActionController) 
     if (first && !first.needsResolve && first.disabled === null && controller.getSnapshot().choice === null) {
         await first.select({ review: true });
     }
+    return result;
 }
 
 /** Keep the list page across choices, and start each edit preview on its first page. */

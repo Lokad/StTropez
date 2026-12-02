@@ -1,3 +1,4 @@
+import type { DocumentationOptions } from "./documentation.ts";
 import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
 import { transientSurface } from "./transient-surface.ts";
 import { builtinKeyPriority } from "./command-registry.ts";
@@ -6,7 +7,7 @@ import { viewUnavailable, done, failed, stale, type Outcome } from "../core/outc
 import { asError, isStaleRequest } from "../protocol/wire.ts";
 import { signatureHelpMethod } from "../protocol/lsp-methods.ts";
 import { controllerObservable } from "./controller-observable.ts";
-import { mountSignaturePopup, type SignaturePopupOptions } from "./signature-popup.ts";
+import { mountSignaturePopup } from "./signature-popup.ts";
 import { Store } from "../core/observable.ts";
 import type { Observable } from "../core/observable.ts";
 import type { DocumentViewSnapshot } from "../core/workspace.ts";
@@ -23,8 +24,8 @@ import { acceptedTypedText, typedTextEvent } from "./input-events.ts";
 export interface SignatureControllerOptions {
     /** Allow the host to suppress a signature lookup. */
     readonly beforeRequest?: () => void;
-    /** Enable the built-in control or configure its behavior. */
-    readonly control?: boolean | SignaturePopupOptions;
+    /** Show the built-in control. */
+    readonly control?: boolean;
 }
 export interface SignatureSnapshot {
     readonly status: "idle" | "pending" | "ready" | "empty" | "expired" | "failed" | "disposed";
@@ -50,7 +51,7 @@ const manual = Object.freeze({ triggerKind: 1, isRetrigger: false } as const);
 const changed = Object.freeze({ triggerKind: 3, isRetrigger: true } as const);
 
 /** Manual and advertised signature triggers on a single mounted editing surface. */
-export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, options: SignatureControllerOptions & LanguageServices): SignatureController {
+export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, options: SignatureControllerOptions & LanguageServices, links: DocumentationOptions = {}): SignatureController {
     const { workspace, view, element } = editor;
     const win = element.ownerDocument.defaultView!;
     const { provider } = owner;
@@ -284,7 +285,7 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
         bind("signature.next", "Next signature", ["ArrowDown"], canCycle, () => cycle(1));
         bind("signature.dismiss", "Dismiss signature help", ["Escape"], () => armed, () => { const visible = !!cell.get().anchor; cancel(); return visible; });
         if (options.control) {
-            onDispose(mountSignaturePopup(editor, cell.observable, options.control === true ? {} : options.control));
+            onDispose(mountSignaturePopup(editor, cell.observable, links));
         }
     } catch (error) {
         events.abort();

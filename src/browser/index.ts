@@ -24,9 +24,7 @@ export type { DocumentLinkChoice, DocumentLinkController, DocumentLinkController
 export type { RenamePopupOptions } from "./rename-popup.ts";
 export type { RenameController, RenameControllerOptions, RenamePreview, RenameSnapshot } from "./rename-controller.ts";
 export type { SignatureController, SignatureControllerOptions, SignatureSnapshot } from "./signature-controller.ts";
-export type { SignaturePopupOptions } from "./signature-popup.ts";
 export type { HoverPopupAction, HoverPopupOptions } from "./hover-popup.ts";
-export type { NavigationControlOptions } from "./location-chooser.ts";
 export type { NavigationRequest, NavigationKind, NavigationController, NavigationControllerOptions, NavigationPointerLink, NavigationSnapshot, NavigationResult, NavigationChoice, NavigationDestination, NavigationPresentation } from "./navigation-controller.ts";
 export type { HoverController, HoverControllerOptions, HoverDiagnostics, HoverSnapshot } from "./hover-controller.ts";
 export type { CodeActionPopupOptions } from "./code-action-popup.ts";

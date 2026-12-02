@@ -142,9 +142,7 @@ const mounts: Mounts = {
         } });
     },
     completion: mountCompletion,
-    signature: (editor, owner, settings, _, host) => mountSignature(editor, owner, settings.control ? {
-        ...settings, control: { ...(settings.control === true ? {} : settings.control), ...host.linkPolicy },
-    } : settings),
+    signature: (editor, owner, settings, _, host) => mountSignature(editor, owner, settings, host.linkPolicy),
     occurrences: mountOccurrences,
     colors: mountDocumentColors,
     links: mountDocumentLinks,

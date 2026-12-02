@@ -46,7 +46,7 @@ return host buttons with a `label` and a `run` callback. Stale buttons expire wi
 
 The location chooser jumps in the issuing pane. For another file, return the destination editor or present the jump in the host. [Navigation and target loading](language-features.md#navigation-and-target-loading)
 One result opens directly. For several, the chooser shows file, line and excerpt. Use arrows or Page Up/Down,
-Enter to open and Escape to dismiss. `fileLabel(destination)` supplies the display name for a result, using its document ID or URI. Results expire on focus or selection changes.
+Enter to open and Escape to dismiss. Results expire on focus or selection changes.
 
 Use `codeActions.control.beforeOpen` to decline a request by returning false. Rename calls
 `rename.control.beforeOpen` before capturing the source. To display an empty rename result in your own status

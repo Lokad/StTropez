@@ -15,7 +15,7 @@ const hex = (color: LspColor) => "#" + channels
 
 /** Review formats against the swatch that opened the picker, even when the caret is elsewhere. */
 export function mountColorPicker(editor: TextEditor, colors: DocumentColorController, capture: () => Capture | undefined,
-    signal: AbortSignal, applyOnChange: boolean) {
+    signal: AbortSignal) {
     const { panel, status: message, list, pages, showEdits, node, button, text } =
         reviewPanel(editor, signal, "st-color-picker", "Color picker");
     panel.setAttribute("role", "dialog");
@@ -51,7 +51,6 @@ export function mountColorPicker(editor: TextEditor, colors: DocumentColorContro
     let source: Capture | undefined;
     let choice: DocumentColorChoice | undefined;
     let proposed: LspColor;
-    let committed = false;
     function closeLater(target: Capture | undefined, focus?: boolean) {
         queueMicrotask(() => {
             if (source === target) close(focus ?? panel.matches(":focus-within"));
@@ -72,28 +71,7 @@ export function mountColorPicker(editor: TextEditor, colors: DocumentColorContro
     }
     onAbort(signal, () => close());
     function review() {
-        const state = colors.getSnapshot();
-        const selected = state.presentations[format.selectedIndex]?.select({ review: true });
-        if (!committed || !source || !choice || selected?.status !== "done") return;
-        committed = false;
-        const previous = source, mark = choice;
-        const receipt = selected.value.apply();
-        if (receipt.status !== "done") return;
-        const target = capture();
-        if (!target || target.document.documentId !== previous.document.documentId) { target?.cancel(); close(true); return; }
-        let { from, to } = mark;
-        if (target.document.revision !== previous.document.revision) {
-            const change = target.document.change;
-            if (change?.previousRevision !== previous.document.revision || receipt.value[0]?.documentId !== target.document.documentId) {
-                target.cancel(); close(true); return;
-            }
-            from = change.mapping.map(from, "before").offset;
-            to = change.mapping.map(to, "after").offset;
-        }
-        previous.cancel();
-        choice = undefined;
-        bind(target, from);
-        discover(target, from, to);
+        colors.getSnapshot().presentations[format.selectedIndex]?.select({ review: true });
     }
     function render() {
         if (!source) return;
@@ -111,7 +89,6 @@ export function mountColorPicker(editor: TextEditor, colors: DocumentColorContro
             if (selection?.apply().status === "done") close(true);
         }, apply);
         apply.disabled = !selection?.canApply;
-        apply.hidden = applyOnChange;
         showEdits(selection);
         message.textContent = text(status === "failed" ? detail
             : status === "discovering" || status === "previewing" ? "Getting color formats…"
@@ -149,7 +126,6 @@ export function mountColorPicker(editor: TextEditor, colors: DocumentColorContro
         const target = capture();
         if (!target) return false;
         if (!surface.claim()) { target.cancel(); return false; }
-        committed = false;
         format.replaceChildren();
         proposed = mark.color;
         rgb.value = hex(proposed);
@@ -170,7 +146,6 @@ export function mountColorPicker(editor: TextEditor, colors: DocumentColorContro
     });
     listen(fields, "input", event => {
         if (!source || event.target === format) return;
-        committed = false;
         if (event.target === alpha) proposed = { ...proposed, alpha: alpha.valueAsNumber / 100 };
         else {
             const value = parseInt(rgb.value.slice(1), 16);
@@ -183,8 +158,7 @@ export function mountColorPicker(editor: TextEditor, colors: DocumentColorContro
         else message.textContent = text("Enter an opacity between 0 and 100.");
     });
     listen(fields, "change", event => {
-        committed = applyOnChange;
-        if (committed || event.target === format) review();
+        if (event.target === format) review();
     });
     onAbort(signal, colors.subscribe(render));
     return { open, close };

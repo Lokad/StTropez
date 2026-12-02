@@ -60,18 +60,16 @@ export interface DocumentColorSnapshot {
     readonly changed: boolean;
 }
 export interface DocumentColorControllerOptions {
-    /** Enable the picker and optionally apply the presentation as the color changes. */
-    readonly control?: boolean | "apply-on-change";
-    /** Show inline swatches or supply a callback for painted colors. */
-    readonly paint?: boolean | ((item: LspDocumentColor) => void);
+    /** Show the picker for reviewing a color change. */
+    readonly control?: boolean;
+    /** Show inline swatches. */
+    readonly paint?: boolean;
 }
 export interface DocumentColorController extends Observable<DocumentColorSnapshot> {
     /** Look up the color occurrence at a document offset. */
     readonly colorAt: (offset: number) => LspDocumentColor | undefined;
     /** Open the built-in color control for a current occurrence. */
     readonly openPicker: (mark: LspDocumentColor) => boolean;
-    /** Show or hide inline color swatches. */
-    readonly setSwatches: (enabled: boolean) => void;
     /** Read document colors for the current editor revision. */
     readonly request: () => Promise<Outcome<readonly DocumentColorChoice[], LanguageRefusal>>;
     /** Close the pending presentation preview. */
@@ -108,18 +106,6 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
             status => publish(status), j => j.preview?.capture.cancel());
     let picker: ReturnType<typeof mountColorPicker> | undefined;
     let swatches: ReturnType<typeof mountSwatches> | undefined;
-    function setSwatches(enabled: boolean) {
-        scope.assertWritable();
-        if (signal.aborted || enabled === !!swatches) return;
-        if (enabled) {
-            const activate = typeof options.paint === "function" ? options.paint : picker && controller.openPicker;
-            swatches = mountSwatches(editor, owner, activate);
-        } else {
-            picker?.close();
-            swatches?.dispose();
-            swatches = undefined;
-        }
-    }
     const writable = () => writableDocument(editor, view.documentId);
     function publish(status: DocumentColorSnapshot["status"], patch: Partial<Omit<DocumentColorSnapshot, "status">> = {}) {
         scope.publish(state, Object.freeze({ ...idle, status, ...patch }));
@@ -294,7 +280,7 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
         swatches = undefined;
     });
     const controller: DocumentColorController = Object.freeze<DocumentColorController>({
-        ...controls, request, dismissPreview, setSwatches, colorAt: offset => swatches?.at(offset),
+        ...controls, request, dismissPreview, colorAt: offset => swatches?.at(offset),
         openPicker(mark) {
             scope.assertWritable();
             if (!picker) return false;
@@ -304,10 +290,10 @@ export function mountDocumentColors(editor: TextEditor, owner: LspDocumentOwner,
         },
     });
     try {
-        if (options.control && typeof options.paint !== "function") {
-            picker = mountColorPicker(editor, controller, capture, signal, options.control === "apply-on-change");
+        if (options.control) {
+            picker = mountColorPicker(editor, controller, capture, signal);
         }
-        setSwatches(!!(options.paint ?? picker));
+        if (options.paint ?? picker) swatches = mountSwatches(editor, owner, picker && controller.openPicker);
         return controller;
     } catch (error) { controls.dispose(); throw error; }
 }

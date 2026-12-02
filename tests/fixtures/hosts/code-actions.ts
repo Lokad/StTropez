@@ -105,9 +105,8 @@ export class HostActionsTools {
                 }
             },
             ...(review && { reviewCommandEdit: review.reviewActionEdit }),
-            codeActions: { control: false, listWhenReadOnly: true,
+            codeActions: { control: false,
                 ...(commandPolicy && { commandPolicy }),
-                ...(review && { canRunCommand: () => review.canRunAction(editor) }),
             },
         });
         let actionsPanel;
@@ -154,7 +153,12 @@ export class HostActionsTools {
         const controller = origin.controller;
         this.panel = { source: origin, settings, stop: controller.subscribe(() => this.publish()), pages: createActionPages(controller, this.reviewKey, () => this.publish()) };
         this.requested++;
-        void requestActionsForReview(controller);
+        const panel = this.panel;
+        void requestActionsForReview(controller).then(result => {
+            if (this.panel === panel && result.status === "refused") {
+                this.publish({ message: "Code action request refused: " + result.reason });
+            }
+        });
         if (keyboard && this.moduleField.element && this.cell.get().pending) { this.moduleField.element.focus(); this.moduleField.element.select(); }
     }
     openChangedDocument(document: DocumentId): void {

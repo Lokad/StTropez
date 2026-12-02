@@ -7,20 +7,14 @@ import { choiceRows, moveChoice } from "./choice-rows.ts";
 import { editorElement } from "./editor-element.ts";
 import { isMountedEditor } from "./captured-view.ts";
 import { viewUnavailable, failed, refused, stale } from "../core/outcome.ts";
-import type { NavigationController, NavigationControllerOptions, NavigationKind, NavigationDestination, NavigationPresentation, NavigationResult } from "./navigation-controller.ts";
+import type { NavigationController, NavigationControllerOptions, NavigationKind, NavigationPresentation, NavigationResult } from "./navigation-controller.ts";
 import type { NavigationOrigin } from "./navigation-history.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 
-export interface NavigationControlOptions {
-    /** Supply display text identifying a navigation destination. */
-    readonly fileLabel?: (target: NavigationDestination) => string;
-}
-
 export function mountLocationChooser(editor: TextEditor, navigation: NavigationController, options: NavigationControllerOptions,
     refusal: (kind: NavigationKind) => ReturnType<typeof refused<"unsupported" | "disconnected">> | undefined) {
     const { strings } = editor;
-    const label = typeof options.control === "object" ? options.control.fileLabel : undefined;
     const notice = (error: unknown) => showControlNotice(editor, strings.text(asError(error).message));
     const doc = editor.element.ownerDocument;
     const panel = editorElement(doc, "section", "navigation");
@@ -81,8 +75,8 @@ export function mountLocationChooser(editor: TextEditor, navigation: NavigationC
             const excerpt = locationExcerpt(target);
             const { documentId, uri } = target.document;
             const title = editor.workspace.document(documentId).title;
-            const file = label?.(target) ?? (title && title !== uri ? title :
-                uri.split(/[?#]/, 1)[0]!.split(/[/:]/).filter(Boolean).at(-1) ?? uri);
+            const file = title && title !== uri ? title :
+                uri.split(/[?#]/, 1)[0]!.split(/[/:]/).filter(Boolean).at(-1) ?? uri;
             button.textContent = strings.location(file, excerpt.line, excerpt.column);
             button.dataset.location = String(index);
             const code = doc.createElement("code"), mark = doc.createElement("mark");

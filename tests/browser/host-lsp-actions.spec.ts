@@ -220,9 +220,9 @@ test.describe(`plain LSP code actions`, () => {
         await page.evaluate(() => window.hostFixture.setSourceReadOnly(true));
         await input(page).press("Control+.");
         const status = page.getByLabel("Code action status", { exact: true });
-        await expect(status).toContainText("read-only or locked");
+        await expect(status).toContainText("request refused: read-only");
         await expect(button(page, "Apply captured action")).toBeDisabled();
-        await expect(edits(page)).toHaveCount(1);
+        await expect(edits(page)).toHaveCount(0);
         await page.evaluate(() => window.hostFixture.setSourceReadOnly(false));
         await preview(page);
         await choices(page).nth(1).click();

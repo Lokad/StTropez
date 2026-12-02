@@ -63,14 +63,10 @@ export interface CodeActionSnapshot {
     readonly changes: readonly ChangedDocument[];
 }
 export interface CodeActionControllerOptions {
-    /** Allow inspecting available fixes in a read-only pane. Applying a fix requires a writable pane. */
-    readonly listWhenReadOnly?: boolean;
     /** Enable the built-in control or configure its behavior. */
     readonly control?: boolean | CodeActionPopupOptions;
     /** Decide which server commands this attachment may execute. */
     readonly commandPolicy?: LspCommandPolicy;
-    /** Recheck host permission before dispatching a server command. */
-    readonly canRunCommand?: () => boolean;
 }
 
 type Job = {
@@ -110,7 +106,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
     const scope = workspace.createNotificationScope(options.onError), cell = new Store(empty, scope);
     const client = actionClient(owner, options), events = new AbortController();
     let job: Job | undefined, disposed = false;
-    const canList = () => !editor.getSnapshot().readOnlyReason || options.listWhenReadOnly === true;
+    const canList = () => !editor.getSnapshot().readOnlyReason;
     const publish = (state: CodeActionSnapshot) => scope.publish(cell, Object.freeze(state));
     function current(j: Job): boolean {
         return job === j && !j.invalid && j.capture.current()
@@ -164,7 +160,7 @@ export function mountCodeActions(editor: TextEditor, owner: LspDocumentOwner, op
         if (editor.getSnapshot().readOnlyReason) return readOnlyRefusal;
         if (disabled(batch, action) !== null) return refused("disabled");
         if (!writableEdit(editor, action.edit)) return readOnlyRefusal;
-        if (action.command && (!client.getSnapshot().commandAvailable || options.canRunCommand?.() === false)) {
+        if (action.command && !client.getSnapshot().commandAvailable) {
             publish({ ...cell.get(), message: "Another command is active. Try again." });
             return refused("command-unavailable");
         }

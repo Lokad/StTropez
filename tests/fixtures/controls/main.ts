@@ -34,7 +34,7 @@ const provider = new BrowserLspWorkspace(workspace, {
     connect: signal => openWebSocketTransport(new URL("/lsp-fixture", location.href.replace(/^http/, "ws")).href, { signal }),
 });
 const language = attachEditorLanguage(editor, provider, {
-    colors: { control: "apply-on-change" },
+    colors: { control: true },
     reviewCommandEdit: () => false,
     codeActions: {
         commandPolicy: ({ command }) => command === "fixture.status" ? { kind: "server" } : null,

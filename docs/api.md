@@ -221,7 +221,6 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`NavigationChoice`](../src/browser/navigation-controller.ts) | interface |  |
 | [`NavigationController`](../src/browser/navigation-controller.ts) | interface |  |
 | [`NavigationControllerOptions`](../src/browser/navigation-controller.ts) | interface |  |
-| [`NavigationControlOptions`](../src/browser/location-chooser.ts) | interface |  |
 | [`NavigationDepths`](../src/browser/navigation-history.ts) | interface |  |
 | [`NavigationDestination`](../src/browser/navigation-controller.ts) | interface |  |
 | [`NavigationHistory`](../src/browser/navigation-history.ts) | interface |  |
@@ -253,7 +252,6 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`ServerCommands`](../src/browser/language-command.ts) | interface |  |
 | [`SignatureController`](../src/browser/signature-controller.ts) | interface |  |
 | [`SignatureControllerOptions`](../src/browser/signature-controller.ts) | interface |  |
-| [`SignaturePopupOptions`](../src/browser/signature-popup.ts) | interface |  |
 | [`SignatureSnapshot`](../src/browser/signature-controller.ts) | interface |  |
 | [`TextComparison`](../src/browser/comparison.ts) | interface | Two review panes with hunk navigation and guarded reversion against the captured baseline. |
 | [`TextComparisonDiagnostics`](../src/browser/comparison.ts) | interface | Diff step durations and the current scroll and row-alignment state. |

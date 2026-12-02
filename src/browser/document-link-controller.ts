@@ -45,8 +45,6 @@ export interface DocumentLinkController extends Observable<DocumentLinkSnapshot>
     readonly cancel: () => void;
     /** Release this handle and its owned resources. */
     readonly dispose: () => void;
-    /** Show or hide decorations for document links. */
-    readonly setPaint: (enabled: boolean) => void;
     /** Read the link covering the document offset. */
     readonly linkAt: (offset: number) => DocumentLinkChoice | undefined;
 }
@@ -210,24 +208,13 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
         if (j.watched ? providerChanged(j) : j.reply && !j.reply.isCurrent() && (!j.source || providerChanged(j))) expire(j);
     });
     let paint: ReturnType<typeof watchLinks> | undefined;
-    let choices = new WeakMap<LspDocumentLink, DocumentLinkChoice>();
+    const choices = new WeakMap<LspDocumentLink, DocumentLinkChoice>();
     const controls = mount(() => {
         stop();
         paint?.dispose();
         paint = undefined;
     });
-    function setPaint(enabled: boolean) {
-        scope.assertWritable();
-        if (signal.aborted || enabled === !!paint) return;
-        if (enabled) paint = watchLinks(editor, owner);
-        else {
-            if (active.job?.watched) expire(active.job);
-            paint?.dispose();
-            paint = undefined;
-            choices = new WeakMap();
-        }
-    }
-    try { setPaint(!!options.paint); } catch (error) { controls.dispose(); throw error; }
+    try { if (options.paint) paint = watchLinks(editor, owner); } catch (error) { controls.dispose(); throw error; }
     function linkAt(offset: number) {
         if (!Number.isSafeInteger(offset)) return;
         const snapshot = state.get();
@@ -246,5 +233,5 @@ export function mountDocumentLinks(editor: TextEditor, owner: LspDocumentOwner, 
             return found;
         }
     }
-    return Object.freeze({ ...controls, request, linkAt, setPaint });
+    return Object.freeze({ ...controls, request, linkAt });
 }

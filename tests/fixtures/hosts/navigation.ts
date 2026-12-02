@@ -79,9 +79,7 @@ export class HostNavigationTools {
                     return this.host.canCapture(id) && (!captured || this.available(captured))
                         ? presentDocument(this.host, id, captured ? [captured] : []) : undefined;
                 },
-                control: {
-                    fileLabel: at => workspace.observeDocument(at.document.documentId as DocumentId).getSnapshot()?.title ?? at.document.uri,
-                },
+                control: true,
             },
         });
         session.controller = attachment?.navigation;

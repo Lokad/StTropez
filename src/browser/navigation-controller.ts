@@ -1,6 +1,6 @@
 import type { LspDocumentSnapshot } from "../protocol/lsp-session.ts";
 import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
-import { mountLocationChooser, type NavigationControlOptions } from "./location-chooser.ts";
+import { mountLocationChooser } from "./location-chooser.ts";
 import { onAbort } from "./listen.ts";
 import { controllerObservable } from "./controller-observable.ts";
 import { Store } from "../core/observable.ts";
@@ -53,8 +53,8 @@ export interface NavigationPointerLink {
 export interface NavigationControllerOptions {
     /** A view-bound chooser expires when its source caret or folded projection changes. */
     readonly resultLifetime?: "document" | "view";
-    /** Enable the built-in control or configure its behavior. */
-    readonly control?: boolean | NavigationControlOptions;
+    /** Show the built-in control. */
+    readonly control?: boolean;
     /** Return a pane to reveal in, or "presented" when the host handles the jump itself. */
     readonly openDocument?: (target: NavigationDestination) => NavigationPresentation | Promise<NavigationPresentation>;
     /** Capture the issuing position for Back before looking up the destination. */
