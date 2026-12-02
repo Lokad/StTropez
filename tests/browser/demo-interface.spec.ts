@@ -1,3 +1,4 @@
+import { copySelection as copyOutput, holdRegexReply } from "../helpers/find-page.ts";
 import { demoSample } from "../../examples/demo/samples.ts";
 import { latch } from "../helpers/latch.ts";
 import { moveEditorIntoShadow } from "../helpers/shadow-editor.ts";
@@ -15,14 +16,6 @@ async function openRows(page: Page, url: string) {
     await page.goto(url);
     await page.locator("#sample").selectOption("large");
     return page.getByRole("textbox", { name: "large.ts", exact: true });
-}
-
-function copyOutput(reader: Locator) {
-    return reader.evaluate(node => {
-        const event = new ClipboardEvent("copy", { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
-        node.dispatchEvent(event);
-        return event.defaultPrevented ? event.clipboardData!.getData("text/plain") : null;
-    });
 }
 
 test("dragging across emitted JavaScript copies both lines and preserves the selection on re-emit", async ({ page, baseURL }) => {
@@ -335,106 +328,6 @@ test("off-screen Undo and Redo reveal surrounding code and retain the typing tar
     }
 });
 
-test("Find toggles regex on the existing query and replaces captured groups in one undo", async ({ page, baseURL }) => {
-    await page.goto(browserDemo(baseURL!));
-    const query = page.getByRole("textbox", { name: "Find text" }), mode = page.getByRole("button", { name: "Use regular expression" });
-    const status = page.locator(".st-find-status"), replaceAll = page.getByRole("button", { name: "Replace all" });
-    const previous = page.getByRole("button", { name: "Previous match", exact: true }), next = page.getByRole("button", { name: "Next match", exact: true });
-    const source = page.getByRole("textbox", { name: "main.ts", exact: true }), pattern = String.raw`quantity:\s*(\d+)`;
-    await source.press("Control+f"); await query.fill(pattern);
-    await expect(mode).toHaveAttribute("aria-pressed", "false"); await expect(status).toHaveText("No matches");
-    await expect(previous).toBeDisabled(); await expect(next).toBeDisabled();
-    await mode.press("Enter"); await expect(mode).toHaveAttribute("aria-pressed", "true"); await expect(query).toBeFocused();
-    await expect(status).toHaveText("2 matches");
-    await expect(previous).toBeEnabled(); await expect(next).toBeEnabled();
-    await expect(page.locator("#editor .st-viewport-row").filter({ has: page.locator(".st-search-match") })).toHaveCount(2);
-    const selected = () => source.evaluate(node => { const input = node as HTMLTextAreaElement; return input.value.slice(input.selectionStart, input.selectionEnd); });
-    await page.keyboard.press("Enter"); await expect.poll(selected).toBe("quantity: 2"); await expect(query).toBeFocused();
-    await expect(status).toHaveText("1 of 2");
-    await query.dispatchEvent("keydown", { key: "Enter", repeat: true });
-    await expect(status).toHaveText("1 of 2");
-    await page.keyboard.press("Shift+Enter"); await expect.poll(selected).toBe("quantity: 4"); await expect(query).toBeFocused();
-    await expect(status).toHaveText("2 of 2 · Wrapped to end");
-    await query.press("Enter"); await expect(status).toHaveText("1 of 2 · Wrapped to start");
-    await page.locator(".st-replace-toggle").click();
-    const close = page.locator(".st-find-close");
-    const closeBefore = await close.boundingBox();
-    await query.fill("(");
-    await expect(status).toHaveText(/^Invalid regular expression: .*(group|parenthe|missing \))/i);
-    await expect(query).toHaveAttribute("aria-invalid", "true");
-    expect(await close.boundingBox()).toEqual(closeBefore);
-    await status.click();
-    await expect(query).toBeFocused();
-    await expect(page.locator(".st-replace-current")).toBeDisabled(); await expect(replaceAll).toBeDisabled();
-    await expect(replaceAll).toHaveAttribute("title", /Invalid regular expression/);
-    await expect(next).toBeDisabled(); await expect(previous).toBeDisabled();
-    await query.press("Enter"); expect(await selected()).toBe("quantity: 2"); await expect(query).toBeFocused();
-    await query.fill(pattern); await expect(replaceAll).toBeEnabled();
-    await expect(query).toHaveAttribute("aria-invalid", "false");
-    await page.getByRole("textbox", { name: "Replacement text" }).fill("quantity: $1 + 1"); await replaceAll.click();
-    await expect(page.locator("#editor")).toContainText("quantity: 4 + 1");
-    await page.locator('[data-panel="changes"]').click();
-    const panes = page.locator(".st-comparison-panes > section"), saved = panes.first(), working = panes.last();
-    await expect(working).toContainText("quantity: 2 + 1"); await expect(working).toContainText("quantity: 4 + 1");
-    await expect(saved).not.toContainText(" + 1"); await expect(mode).toHaveAttribute("aria-pressed", "true");
-    await working.getByRole("textbox").press("Control+z");
-    await expect(working).not.toContainText(" + 1"); await expect(working).toContainText("quantity: 2"); await expect(working).toContainText("quantity: 4");
-    await mode.click(); await expect(status).toHaveText("No matches");
-    await query.fill(""); await expect(status).toBeEmpty(); await expect(next).toBeDisabled(); await expect(previous).toBeDisabled();
-    await query.press("Escape");
-    const input = working.getByRole("textbox");
-    await input.press("Control+Home"); await input.press("Shift+End"); await input.press("Control+f");
-    const firstLine = 'import { calculateTotal } from "./pricing";';
-    await expect(query).toHaveValue(firstLine); await expect(query).toBeFocused();
-    await mode.click(); await query.press("Escape"); await input.press("Control+f");
-    await expect(query).toHaveValue('import \\{ calculateTotal \\} from "\\./pricing";');
-    await expect(status).toHaveText("1 of 1"); await query.press("Escape");
-    await input.press("End"); await input.press("Control+f");
-    await expect(query).toHaveValue('import \\{ calculateTotal \\} from "\\./pricing";');
-});
-
-test("typing with Find open keeps unaffected highlights and the count on screen", async ({ page, baseURL }) => {
-    for (const [sample, query, rowText, count] of [["shipping", "number", "weightKg", 10], ["results", "sharedValue", "const use5 =", 1201]] as const) {
-        const url = new URL(browserDemo(baseURL!)); url.searchParams.set("sample", sample); await page.goto(url.href);
-        await expect(page.locator("#language-status")).toHaveText("Language ready", { timeout: 30000 });
-        await page.locator("#find-toggle").click(); await page.locator(".st-find-query").fill(query);
-        await expect(page.locator(".st-find-status")).toHaveText(new RegExp(`^(1 of ${count}|${count} matches)$`));
-        const editor = page.locator("#editor"), row = editor.locator(".st-viewport-row").filter({ hasText: rowText }).first();
-        await row.click({ position: { x: 30, y: 8 } });
-        await page.keyboard.press("Home");
-        const before = await editor.locator(".st-search-match").count(); expect(before).toBeGreaterThan(1);
-        for (const key of ["a", "b", "c"]) {
-            const paint = await page.evaluateHandle(() => ({ result: new Promise<{ marks: number; status: string }[]>(resolve => {
-                document.addEventListener("beforeinput", () => {
-                    const snapshot = () => ({ marks: document.querySelectorAll("#editor .st-search-match").length,
-                        status: document.querySelector(".st-find-status")!.textContent! });
-                    requestAnimationFrame(() => { const first = snapshot(); requestAnimationFrame(() => resolve([first, snapshot()])); });
-                }, { once: true, capture: true });
-            }) }));
-            await page.keyboard.type(key);
-            expect(await paint.evaluate(value => value.result)).toEqual(Array(2).fill({ marks: before, status: `${count} matches` }));
-            await paint.dispose();
-        }
-        await expect(editor).toContainText("abc");
-    }
-});
-
-test("clicking Replace keeps the next keystroke in the Find bar", async ({ page, baseURL }) => {
-    await page.goto(browserDemo(baseURL!));
-    const source = page.locator("#editor textarea"), query = page.locator(".st-find-query"), replacement = page.locator(".st-replacement");
-    const status = page.locator(".st-find-status");
-    await source.press("Control+Home"); await source.press("Control+f"); await page.locator(".st-find-regex").click();
-    await query.fill(String.raw`quant\w+`); await expect(status).toHaveText("1 of 4");
-    await page.locator(".st-find-next").click(); await expect(query).toBeFocused();
-    await page.locator(".st-replace-toggle").click(); await expect(replacement).toBeFocused();
-    await page.keyboard.type("qty"); await page.locator(".st-replace-current").click();
-    await expect(status).toContainText("2 of 3"); await expect(replacement).toBeFocused();
-    await page.keyboard.press("F3"); await expect(status).toHaveText("3 of 3");
-    await page.locator(".st-find-previous").click(); await expect(replacement).toBeFocused();
-    await page.keyboard.type("X"); await expect(replacement).toHaveValue("qtyX");
-    await page.keyboard.press("Escape"); await expect(query).toBeHidden(); await expect(source).toBeFocused();
-});
-
 test("Find previews a folded match when its header is on screen", async ({ page, baseURL }) => {
     await page.goto(browserDemo(baseURL!));
     await page.locator("#sample").selectOption("shipping");
@@ -468,27 +361,6 @@ test("Find previews a folded match when its header is on screen", async ({ page,
     await expect(viewport.getByRole("button", { name: "Expand lines 11–15" })).toBeInViewport();
 });
 
-test("clearing Find returns to the caret and Escape keeps typing at the previewed match", async ({ page, baseURL }) => {
-    await page.goto(browserDemo(baseURL!));
-    await page.locator("#sample").selectOption("shipping");
-    const source = page.getByRole("textbox", { name: "shipping.ts", exact: true });
-    const query = page.locator(".st-find-query"), rows = page.locator("#editor .st-viewport-row");
-    const first = rows.filter({ hasText: "type Zone" }), match = rows.filter({ hasText: "console.log" });
-    await source.press("Control+Home"); await source.press("Control+f"); await query.fill("console");
-    await expect(match).toBeInViewport(); await expect(first).not.toBeInViewport();
-    await query.fill(""); await expect(first).toBeInViewport(); await expect(query).toBeFocused();
-    await query.fill("console"); await expect(match).toBeInViewport();
-    await query.press("Escape"); await expect(source).toBeFocused();
-    await page.keyboard.type("logger"); await expect(rows.filter({ hasText: "logger.log" })).toBeInViewport();
-    await source.press("Control+z"); await expect(match).toBeInViewport();
-    await source.press("Control+f"); await query.fill("conso"); await query.press("Enter");
-    await expect.poll(() => copyOutput(source)).toBe("conso");
-    await query.press("End"); await query.pressSequentially("le.log");
-    await expect.poll(() => copyOutput(source)).toBe("console.log"); await expect(query).toBeFocused();
-    await query.press("Escape"); await page.keyboard.type("report");
-    await expect(rows.filter({ hasText: "report(quote.name" })).toBeInViewport();
-});
-
 test("opening Find and Replace keeps the same code under the pointer", async ({ page, baseURL }) => {
     const source = page.getByRole("textbox", { name: "main.ts", exact: true });
     const row = page.locator('#editor .st-viewport-row[data-line="0"]'), query = page.locator(".st-find-query");
@@ -508,53 +380,6 @@ test("opening Find and Replace keeps the same code under the pointer", async ({ 
         await page.mouse.click(point.x, point.y); await expect(source).toBeFocused();
         await page.keyboard.insertText("X"); await expect(row).toContainText(/imXp|impX/);
     }
-});
-
-test("multiline Find and Replace preserves line breaks, regex captures and one-step Undo", async ({ page, baseURL }) => {
-    await page.goto(browserDemo(baseURL!));
-    await page.locator("#sample").selectOption("host");
-    await page.locator("#files").getByRole("button", { name: "inventory.csv", exact: true }).click();
-    const source = page.getByRole("textbox", { name: "inventory.csv", exact: true });
-    const original = "start\nitem 2\nend\nstart\nitem 4\nend";
-    const raw = original.replaceAll("\n", "\r\n");
-    await source.press("Control+a");
-    await source.evaluate((el, text) => {
-        const paste = new ClipboardEvent("paste", { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
-        paste.clipboardData!.setData("text/plain", text); el.dispatchEvent(paste);
-    }, raw);
-    await expect(source).toHaveValue(original);
-    await source.press("Control+a"); expect(await copyOutput(source)).toBe(raw); await source.press("Control+Home");
-    const query = page.locator(".st-find-query"), status = page.locator(".st-find-status"), replacement = page.locator(".st-replacement");
-    await source.press("Shift+End"); await source.press("Control+f");
-    await expect(query).toBeFocused(); await expect(query).toHaveValue("start");
-    await expect(status).toHaveText(/(of 2|2 matches)$/);
-    await expect(page.locator("#editor .st-search-match").first()).toHaveText("start");
-    await query.press("Control+a"); await page.keyboard.insertText("item 4\nend");
-    await expect(query).toHaveValue("item 4\nend"); await expect(status).toHaveText("1 of 1");
-    await query.press("Enter"); await expect(query).toBeFocused();
-    await query.press("Control+h"); await expect(replacement).toBeFocused(); await expect(query).toHaveValue("item 4\nend");
-    await replacement.fill("lastREMOVE");
-    await replacement.evaluate(node => (node as HTMLTextAreaElement).setSelectionRange(4, 10));
-    await replacement.press("Control+Enter");
-    await replacement.dispatchEvent("keydown", { key: "Enter", ctrlKey: true, repeat: true });
-    await page.keyboard.insertText("line"); await expect(replacement).toHaveValue("last\nline");
-    await expectPanelKeyReserved(replacement, "Enter");
-    await replacement.dispatchEvent("keydown", { key: "Enter", repeat: true });
-    await expect(source).toHaveValue(original); await expect(replacement).toHaveValue("last\nline");
-    await replacement.press("Enter"); await expect(source).toHaveValue("start\nitem 2\nend\nstart\nlast\nline");
-    const replace = page.locator(".st-replace-current");
-    await expect(replace).toBeDisabled();
-    await replace.click({ force: true });
-    await expect(replacement).toBeFocused();
-    await page.keyboard.type("!");
-    await expect(replacement).toHaveValue("last\nline!");
-    await page.keyboard.press("Escape"); await source.press("Control+z"); await expect(source).toHaveValue(original);
-    await source.press("Control+h"); await page.locator(".st-find-regex").click();
-    await query.fill("start\\r?\nitem (\\d)\\r?\nend"); await expect(status).toHaveText(/2 matches|of 2/);
-    await replacement.fill("$1\\nnext\\\\n"); await page.locator(".st-replace-all").click();
-    await expect(source).toHaveValue("2\nnext\\n\n4\nnext\\n");
-    await source.press("Control+z"); await expect(source).toHaveValue(original);
-    await source.press("Control+a"); expect(await copyOutput(source)).toBe(raw);
 });
 
 test("Find combines case and word boundaries and keeps the options across files", async ({ page, baseURL }) => {
@@ -650,67 +475,6 @@ test("the Find toolbar follows generated output and both Changes panes", async (
     await page.keyboard.press("F3");
     await expect.poll(offset).toBeGreaterThan(first);
     await workingInput.press("Shift+F3"); await expect.poll(offset).toBe(first); await expect(query).toBeHidden();
-});
-
-async function holdRegexReply(page: Page, operation: "regex-matches" | "regex-edits" = "regex-matches") {
-    type Probe = { pending: (() => void)[]; holding: boolean };
-    type ProbeWindow = typeof window & { regexProbe: Probe };
-    await page.addInitScript(operation => {
-        const probe: Probe = { pending: [], holding: true };
-        Object.assign(window, { regexProbe: probe });
-        window.Worker = class extends Worker {
-            constructor(url: string | URL, options?: WorkerOptions) {
-                super(url, options);
-                if (new URL(url, document.baseURI).pathname.endsWith("/regex-worker.js")) this.addEventListener("message", event => {
-                    if (!probe.holding || event.data?.operation !== operation) return;
-                    event.stopImmediatePropagation();
-                    probe.pending.push(() => this.dispatchEvent(new MessageEvent("message", { data: event.data })));
-                }, { capture: true });
-            }
-        };
-    }, operation);
-    return {
-        waiting: () => page.evaluate(() => (window as ProbeWindow).regexProbe.pending.length),
-        setHolding: (hold: boolean) => page.evaluate(hold => { (window as ProbeWindow).regexProbe.holding = hold; }, hold),
-        release: () => page.evaluate(() => {
-            const probe = (window as ProbeWindow).regexProbe;
-            probe.holding = false;
-            for (const deliver of probe.pending.splice(0)) deliver();
-        }),
-    };
-}
-
-test("closed Find repeats a finished regex and repaints it on reopen without another lookup", async ({ page, baseURL }) => {
-    const gate = await holdRegexReply(page);
-    await page.goto(browserDemo(baseURL!));
-    await gate.setHolding(false);
-    const source = page.getByRole("textbox", { name: "main.ts", exact: true });
-    const query = page.locator(".st-find-query"), marks = page.locator("#editor .st-search-match");
-    await source.press("Control+a");
-    await page.keyboard.insertText("// start red one red");
-    await source.press("Control+Home");
-    await source.press("Control+f");
-    await page.locator(".st-find-regex").click();
-    await query.fill("red");
-    await expect(marks).toHaveCount(2);
-    await expect(page.locator(".st-find-status")).toHaveText("1 of 2");
-    await query.press("Escape");
-    await gate.setHolding(true);
-    await source.press("F3");
-    await expect(page.locator(".st-find-status")).toHaveText("2 of 2");
-    await expect(query).toBeHidden();
-    await expect(marks).toHaveCount(0);
-    await source.press("Control+f");
-    await expect(marks).toHaveCount(2);
-    expect(await gate.waiting()).toBe(0);
-    await query.press("Escape");
-    await source.press("Control+End");
-    await page.keyboard.insertText("\n// red");
-    await source.press("F3");
-    await expect.poll(gate.waiting).toBe(1);
-    await gate.release();
-    await expect(page.locator(".st-find-status")).toContainText("of 3");
-    await expect(marks).toHaveCount(0);
 });
 
 test("Save during Replace all keeps the saved copy until the edit is ready and Save is retried", async ({ page, context, baseURL }) => {

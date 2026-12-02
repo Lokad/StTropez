@@ -1,4 +1,5 @@
-import { ready, test, expect } from "./fixtures.ts";
+import { copySelection, holdRegexReply } from "../helpers/find-page.ts";
+import { ready, test, expect, expectPanelKeyReserved } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 const snapshot = (page: Page) => page.evaluate(() => window.editingFixture.snapshot());
 
@@ -145,4 +146,200 @@ test("visible highlighting reuses unchanged lines and native glyph selection sur
     await page.keyboard.press("End"); await page.keyboard.type("x"); await ready(page);
     await expect(page.locator("#primary .st-token-comment")).toHaveText("// TODOx");
     expect(page.workers()).toEqual([]);
+});
+
+const sample = 'import { calculateTotal } from "./pricing";\nquantity: 2\nquantity: 4\nquantity * quantity;';
+async function seedFind(page: Page, text: string) {
+    await page.evaluate(text => window.editingFixture.setText(text), text);
+    await ready(page);
+}
+
+test("Find toggles regex on the existing query and replaces captured groups in one undo", async ({ page }) => {
+    await seedFind(page, sample);
+    const query = page.getByRole("textbox", { name: "Find text" }), mode = page.getByRole("button", { name: "Use regular expression" });
+    const status = page.locator(".st-find-status"), replaceAll = page.getByRole("button", { name: "Replace all" });
+    const previous = page.getByRole("button", { name: "Previous match", exact: true }), next = page.getByRole("button", { name: "Next match", exact: true });
+    const source = page.getByRole("textbox", { name: "Primary source", exact: true }), pattern = String.raw`quantity:\s*(\d+)`;
+    await source.press("Control+f"); await query.fill(pattern);
+    await expect(mode).toHaveAttribute("aria-pressed", "false"); await expect(status).toHaveText("No matches");
+    await expect(previous).toBeDisabled(); await expect(next).toBeDisabled();
+    await mode.press("Enter"); await expect(mode).toHaveAttribute("aria-pressed", "true"); await expect(query).toBeFocused();
+    await expect(status).toHaveText("2 matches");
+    await expect(previous).toBeEnabled(); await expect(next).toBeEnabled();
+    await expect(page.locator("#primary .st-viewport-row").filter({ has: page.locator(".st-search-match") })).toHaveCount(2);
+    const selected = () => source.evaluate(node => { const input = node as HTMLTextAreaElement; return input.value.slice(input.selectionStart, input.selectionEnd); });
+    await page.keyboard.press("Enter"); await expect.poll(selected).toBe("quantity: 2"); await expect(query).toBeFocused();
+    await expect(status).toHaveText("1 of 2");
+    await query.dispatchEvent("keydown", { key: "Enter", repeat: true });
+    await expect(status).toHaveText("1 of 2");
+    await page.keyboard.press("Shift+Enter"); await expect.poll(selected).toBe("quantity: 4"); await expect(query).toBeFocused();
+    await expect(status).toHaveText("2 of 2 · Wrapped to end");
+    await query.press("Enter"); await expect(status).toHaveText("1 of 2 · Wrapped to start");
+    await page.locator(".st-replace-toggle").click();
+    const close = page.locator(".st-find-close");
+    const closeBefore = await close.boundingBox();
+    await query.fill("(");
+    await expect(status).toHaveText(/^Invalid regular expression: .*(group|parenthe|missing \))/i);
+    await expect(query).toHaveAttribute("aria-invalid", "true");
+    expect(await close.boundingBox()).toEqual(closeBefore);
+    await status.click();
+    await expect(query).toBeFocused();
+    await expect(page.locator(".st-replace-current")).toBeDisabled(); await expect(replaceAll).toBeDisabled();
+    await expect(replaceAll).toHaveAttribute("title", /Invalid regular expression/);
+    await expect(next).toBeDisabled(); await expect(previous).toBeDisabled();
+    await query.press("Enter"); expect(await selected()).toBe("quantity: 2"); await expect(query).toBeFocused();
+    await query.fill(pattern); await expect(replaceAll).toBeEnabled();
+    await expect(query).toHaveAttribute("aria-invalid", "false");
+    await page.getByRole("textbox", { name: "Replacement text" }).fill("quantity: $1 + 1"); await replaceAll.click();
+    await expect(page.locator("#primary")).toContainText("quantity: 4 + 1");
+    await source.press("Control+z");
+    await expect(source).not.toHaveValue(/ \+ 1/);
+    await expect(source).toHaveValue(sample);
+    await mode.click(); await expect(status).toHaveText("No matches");
+    await query.fill(""); await expect(status).toBeEmpty(); await expect(next).toBeDisabled(); await expect(previous).toBeDisabled();
+    await query.press("Escape");
+    const input = source;
+    await input.press("Control+Home"); await input.press("Shift+End"); await input.press("Control+f");
+    const firstLine = 'import { calculateTotal } from "./pricing";';
+    await expect(query).toHaveValue(firstLine); await expect(query).toBeFocused();
+    await mode.click(); await query.press("Escape"); await input.press("Control+f");
+    await expect(query).toHaveValue('import \\{ calculateTotal \\} from "\\./pricing";');
+    await expect(status).toHaveText("1 of 1"); await query.press("Escape");
+    await input.press("End"); await input.press("Control+f");
+    await expect(query).toHaveValue('import \\{ calculateTotal \\} from "\\./pricing";');
+});
+
+test("clicking Replace keeps the next keystroke in the Find bar", async ({ page }) => {
+    await seedFind(page, sample);
+    const source = page.locator("#primary textarea"), query = page.locator(".st-find-query"), replacement = page.locator(".st-replacement");
+    const status = page.locator(".st-find-status");
+    await source.press("Control+Home"); await source.press("Control+f"); await page.locator(".st-find-regex").click();
+    await query.fill(String.raw`quant\w+`); await expect(status).toHaveText("1 of 4");
+    await page.locator(".st-find-next").click(); await expect(query).toBeFocused();
+    await page.locator(".st-replace-toggle").click(); await expect(replacement).toBeFocused();
+    await page.keyboard.type("qty"); await page.locator(".st-replace-current").click();
+    await expect(status).toContainText("2 of 3"); await expect(replacement).toBeFocused();
+    await page.keyboard.press("F3"); await expect(status).toHaveText("3 of 3");
+    await page.locator(".st-find-previous").click(); await expect(replacement).toBeFocused();
+    await page.keyboard.type("X"); await expect(replacement).toHaveValue("qtyX");
+    await page.keyboard.press("Escape"); await expect(query).toBeHidden(); await expect(source).toBeFocused();
+});
+
+test("clearing Find returns to the caret and Escape keeps typing at the previewed match", async ({ page }) => {
+    await seedFind(page, "type Zone = string;\n" + "// row\n".repeat(80) + "console.log(quote.name);");
+    const source = page.getByRole("textbox", { name: "Primary source", exact: true });
+    const query = page.locator(".st-find-query"), rows = page.locator("#primary .st-viewport-row");
+    const first = rows.filter({ hasText: "type Zone" }), match = rows.filter({ hasText: "console.log" });
+    await source.press("Control+Home"); await source.press("Control+f"); await query.fill("console");
+    await expect(match).toBeInViewport(); await expect(first).not.toBeInViewport();
+    await query.fill(""); await expect(first).toBeInViewport(); await expect(query).toBeFocused();
+    await query.fill("console"); await expect(match).toBeInViewport();
+    await query.press("Escape"); await expect(source).toBeFocused();
+    await page.keyboard.type("logger"); await expect(rows.filter({ hasText: "logger.log" })).toBeInViewport();
+    await source.press("Control+z"); await expect(match).toBeInViewport();
+    await source.press("Control+f"); await query.fill("conso"); await query.press("Enter");
+    await expect.poll(() => copySelection(source)).toBe("conso");
+    await query.press("End"); await query.pressSequentially("le.log");
+    await expect.poll(() => copySelection(source)).toBe("console.log"); await expect(query).toBeFocused();
+    await query.press("Escape"); await page.keyboard.type("report");
+    await expect(rows.filter({ hasText: "report(quote.name" })).toBeInViewport();
+});
+
+test("closed Find repeats a finished regex and repaints it on reopen without another lookup", async ({ page }) => {
+    const gate = await holdRegexReply(page);
+    await page.reload(); await ready(page);
+    await gate.setHolding(false);
+    const source = page.getByRole("textbox", { name: "Primary source", exact: true });
+    const query = page.locator(".st-find-query"), marks = page.locator("#primary .st-search-match");
+    await source.press("Control+a");
+    await page.keyboard.insertText("// start red one red");
+    await source.press("Control+Home");
+    await source.press("Control+f");
+    await page.locator(".st-find-regex").click();
+    await query.fill("red");
+    await expect(marks).toHaveCount(2);
+    await expect(page.locator(".st-find-status")).toHaveText("1 of 2");
+    await query.press("Escape");
+    await gate.setHolding(true);
+    await source.press("F3");
+    await expect(page.locator(".st-find-status")).toHaveText("2 of 2");
+    await expect(query).toBeHidden();
+    await expect(marks).toHaveCount(0);
+    await source.press("Control+f");
+    await expect(marks).toHaveCount(2);
+    expect(await gate.waiting()).toBe(0);
+    await query.press("Escape");
+    await source.press("Control+End");
+    await page.keyboard.insertText("\n// red");
+    await source.press("F3");
+    await expect.poll(gate.waiting).toBe(1);
+    await gate.release();
+    await expect(page.locator(".st-find-status")).toContainText("of 3");
+    await expect(marks).toHaveCount(0);
+});
+
+test("typing with Find open keeps unaffected highlights and the count on screen", async ({ page }) => {
+    for (const count of [10, 1201]) {
+        const query = "sharedValue", rowText = "const use5 =";
+        await seedFind(page, Array.from({ length: count }, (_, i) => `const use${i} = sharedValue;`).join("\n"));
+        await openFind(page); await page.locator(".st-find-query").fill(query);
+        await expect(page.locator(".st-find-status")).toHaveText(new RegExp(`^(1 of ${count}|${count} matches)$`));
+        const editor = page.locator("#primary"), row = editor.locator(".st-viewport-row").filter({ hasText: rowText }).first();
+        await row.click({ position: { x: 30, y: 8 } });
+        await page.keyboard.press("Home");
+        const before = await editor.locator(".st-search-match").count(); expect(before).toBeGreaterThan(1);
+        for (const key of ["a", "b", "c"]) {
+            const paint = await page.evaluateHandle(() => ({ result: new Promise<{ marks: number; status: string }[]>(resolve => {
+                document.addEventListener("beforeinput", () => {
+                    const snapshot = () => ({ marks: document.querySelectorAll("#primary .st-search-match").length,
+                        status: document.querySelector(".st-find-status")!.textContent! });
+                    requestAnimationFrame(() => { const first = snapshot(); requestAnimationFrame(() => resolve([first, snapshot()])); });
+                }, { once: true, capture: true });
+            }) }));
+            await page.keyboard.type(key);
+            expect(await paint.evaluate(value => value.result)).toEqual(Array(2).fill({ marks: before, status: `${count} matches` }));
+            await paint.dispose();
+        }
+        await expect(editor).toContainText("abc");
+    }
+});
+
+test("multiline Find and Replace preserves line breaks, regex captures and one-step Undo", async ({ page }) => {
+    const source = page.getByRole("textbox", { name: "Primary source", exact: true });
+    const original = "start\nitem 2\nend\nstart\nitem 4\nend";
+    const raw = original.replaceAll("\n", "\r\n");
+    await seedFind(page, raw);
+    await expect(source).toHaveValue(original);
+    await source.press("Control+a"); expect(await copySelection(source)).toBe(raw); await source.press("Control+Home");
+    const query = page.locator(".st-find-query"), status = page.locator(".st-find-status"), replacement = page.locator(".st-replacement");
+    await source.press("Shift+End"); await source.press("Control+f");
+    await expect(query).toBeFocused(); await expect(query).toHaveValue("start");
+    await expect(status).toHaveText(/(of 2|2 matches)$/);
+    await expect(page.locator("#primary .st-search-match").first()).toHaveText("start");
+    await query.press("Control+a"); await page.keyboard.insertText("item 4\nend");
+    await expect(query).toHaveValue("item 4\nend"); await expect(status).toHaveText("1 of 1");
+    await query.press("Enter"); await expect(query).toBeFocused();
+    await query.press("Control+h"); await expect(replacement).toBeFocused(); await expect(query).toHaveValue("item 4\nend");
+    await replacement.fill("lastREMOVE");
+    await replacement.evaluate(node => (node as HTMLTextAreaElement).setSelectionRange(4, 10));
+    await replacement.press("Control+Enter");
+    await replacement.dispatchEvent("keydown", { key: "Enter", ctrlKey: true, repeat: true });
+    await page.keyboard.insertText("line"); await expect(replacement).toHaveValue("last\nline");
+    await expectPanelKeyReserved(replacement, "Enter");
+    await replacement.dispatchEvent("keydown", { key: "Enter", repeat: true });
+    await expect(source).toHaveValue(original); await expect(replacement).toHaveValue("last\nline");
+    await replacement.press("Enter"); await expect(source).toHaveValue("start\nitem 2\nend\nstart\nlast\nline");
+    const replace = page.locator(".st-replace-current");
+    await expect(replace).toBeDisabled();
+    await replace.click({ force: true });
+    await expect(replacement).toBeFocused();
+    await page.keyboard.type("!");
+    await expect(replacement).toHaveValue("last\nline!");
+    await page.keyboard.press("Escape"); await source.press("Control+z"); await expect(source).toHaveValue(original);
+    await source.press("Control+h"); await page.locator(".st-find-regex").click();
+    await query.fill("start\\r?\nitem (\\d)\\r?\nend"); await expect(status).toHaveText(/2 matches|of 2/);
+    await replacement.fill("$1\\nnext\\\\n"); await page.locator(".st-replace-all").click();
+    await expect(source).toHaveValue("2\nnext\\n\n4\nnext\\n");
+    await source.press("Control+z"); await expect(source).toHaveValue(original);
+    await source.press("Control+a"); expect(await copySelection(source)).toBe(raw);
 });
