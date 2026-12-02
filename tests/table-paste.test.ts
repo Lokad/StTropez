@@ -1,24 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Workspace } from "../src/index.ts";
-import type { TextEditor } from "../src/browser/index.ts";
+import { editorClock, editorDouble } from "./helpers/editor-state.ts";
 import { HostTablePaste } from "../examples/shared/table-paste.ts";
 import { captureInsertion } from "../src/browser/captured-insertion.ts";
 
 function fixture() {
     const workspace = new Workspace(), source = workspace.createTextResource({ title: "Source", key: { scope: "table", resource: "source", variant: "working" }, text: "abc\r\nxyz" });
     const view = workspace.createDocumentView(source.documentId), peer = workspace.createDocumentView(source.documentId);
-    const timers = new Map<number, () => void>(); let serial = 0, composing = false;
-    const owner = { defaultView: { performance, setTimeout: (work: () => void) => { timers.set(++serial, work); return serial; }, clearTimeout: (id: number) => timers.delete(id) }, activeElement: null };
-    const editor = { workspace, view, signal: new AbortController().signal,
-        element: { ownerDocument: owner }, registerPasteHandler: () => () => {},
+    const { timers, window } = editorClock();
+    let composing = false;
+    const owner = { defaultView: window, activeElement: null };
+    const editor = editorDouble({ workspace, view, signal: new AbortController().signal,
+        element: { ownerDocument: owner } as unknown as HTMLDivElement, registerPasteHandler: () => () => {},
         captureInsertion: () => captureInsertion(editor, () => !composing,
             (plan, revision) => workspace.edit({ documentId: source.documentId, expectedRevision: revision, edits: plan.edits, selectionSet: plan.selectionSet, origin: "human", view, kind: "paste" }).status === "done", () => {}),
-        focus: () => { throw new Error("Table paste must not focus a later editor."); } } as unknown as TextEditor;
+        focus: () => { throw new Error("Table paste must not focus a later editor."); } });
     const tools = new HostTablePaste(), detach = tools.attach("primary", editor); tools.setEnabled(true);
     const text = () => { const b = workspace.document(source.documentId).buffer; return b.slice(0, b.length); };
     const paste = (plain: string) => tools.insertTable("primary", plain);
-    const turn = () => { const entry = timers.entries().next().value; if (entry) { timers.delete(entry[0]); entry[1](); } };
+    const turn = () => { const entry = timers.entries().next().value; if (entry) { timers.delete(entry[0]); entry[1].run(); } };
     const drain = () => { let steps = 0; while (timers.size) { turn(); if (++steps > 1000) throw new Error("Conversion did not finish."); } };
     return { workspace, source, view, peer, tools, paste, drain, turn, timers, text, detach, setComposing: (value: boolean) => { composing = value; },
         finish: () => { detach(); view.dispose(); peer.dispose(); workspace.release(source.documentId, { discard: true }); assert.equal(timers.size, 0); assert.deepEqual({ views: workspace.metrics().views, leases: workspace.metrics().leases, subscriptions: workspace.metrics().subscriptions }, { views: 0, leases: 0, subscriptions: 0 }); } };

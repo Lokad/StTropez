@@ -1,3 +1,4 @@
+import { editorDouble } from "./helpers/editor-state.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { getEventListeners } from "node:events";
@@ -6,7 +7,6 @@ import type { ComparisonSnapshot, DocumentView } from "../src/index.ts";
 import { createComparisonAlignment } from "../src/browser/comparison-alignment.ts";
 import { createComparisonScroll } from "../src/browser/comparison-scroll.ts";
 import { createComparisonPanes } from "../src/browser/comparison-panes.ts";
-import type { TextEditor } from "../src/browser/text-editor.ts";
 import type { TextViewport, ViewportComparisonRows } from "../src/browser/viewport.ts";
 
 function fixture(count = 5000) {
@@ -37,9 +37,9 @@ function fixture(count = 5000) {
     }
     const working = viewport(view), reference = viewport(refView);
     const workingInput = new EventTarget() as HTMLTextAreaElement, referenceInput = new EventTarget() as HTMLTextAreaElement;
-    const editor = { view, viewport: working.value, activity: () => ({ input: composing ? "composing" : "idle", pendingDragScroll: false }) } as unknown as TextEditor;
+    const editor = editorDouble({ view, viewport: working.value, activity: () => ({ input: composing ? "composing" : "idle", pendingDragScroll: false }) });
     let compositions = 0, focuses = 0;
-    const baselineEditor = { view: refView, document: () => workspace.document(refView.documentId), viewport: reference.value, focus: () => { focuses++; } } as unknown as TextEditor;
+    const baselineEditor = editorDouble({ view: refView, document: () => workspace.document(refView.documentId), viewport: reference.value, focus: () => { focuses++; } });
     const baselineMount = { editor: baselineEditor, input: referenceInput, setComparisonRows: reference.setComparisonRows };
     const panes = createComparisonPanes({ editor, input: workingInput, setComparisonRows: working.setComparisonRows }, () => { compositions++; }); panes.setReference(baselineMount);
     const alignment = createComparisonAlignment(win, panes, () => state, () => notifications++, () => !composing);

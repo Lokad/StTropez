@@ -1,23 +1,19 @@
 import { disabledLanguageFeatures } from "./helpers/language-options.ts";
-import { editorState } from "./helpers/editor-state.ts";
+import { controllerEditor } from "./helpers/editor-state.ts";
 import test from "node:test";
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { attachEditorLanguage } from "../src/browser/index.ts";
-import type { HoverDiagnostics, TextEditor } from "../src/browser/index.ts";
+import type { HoverDiagnostics } from "../src/browser/index.ts";
 import { latch } from "./helpers/latch.ts";
 import { clientFixture, deadlineClock, settled } from "./helpers/lsp-client.ts";
 
 async function fixture(t: TestContext, text: string, diagnostics?: HoverDiagnostics, options?: Parameters<typeof clientFixture>[3]) {
     const f = clientFixture(t, undefined, undefined, options), { workspace, provider } = f, documentId = f.source.documentId;
     workspace.edit({ documentId, expectedRevision: f.document().revision, origin: "human", edits: [{ from: 0, to: f.document().buffer.length, insert: text }] });
-    const view = workspace.createDocumentView(documentId);
-    const timers = new Map<number, () => void>(); let serial = 0;
-    const owner = { defaultView: { setTimeout: (work: () => void) => { timers.set(++serial, work); return serial; }, clearTimeout: (id: number) => timers.delete(id) } };
-    const mount = new AbortController();
-    const editor = { workspace, view, document: f.document, signal: mount.signal,
-        element: { ownerDocument: owner, isConnected: true }, ...editorState(),
-        activity: () => ({ input: "idle" }), focus: () => { throw new Error("Hover moved focus."); } } as unknown as TextEditor;
+    const { editor, view, lifetime: mount, timers, dispose } = controllerEditor(workspace, documentId, {
+        focused: false, focus() { throw new Error("Hover moved focus."); },
+    });
     const language = attachEditorLanguage(editor, provider, { ...disabledLanguageFeatures, hover: { control: false, ...(diagnostics && { diagnostics }) } });
     await provider.connect();
     await settled();
@@ -29,7 +25,7 @@ async function fixture(t: TestContext, text: string, diagnostics?: HoverDiagnost
         return { entered: entered.promise, reply: answer.resolve };
     }
     const finish = async () => {
-        language.dispose(); view.dispose(); await settled();
+        language.dispose(); dispose(); await settled();
         assert.equal(timers.size, 0); assert.equal(workspace.metrics().leases, 0);
         assert.equal(provider.metrics().scopes, 0);
     };

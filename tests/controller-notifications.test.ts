@@ -1,28 +1,19 @@
 import { disabledLanguageFeatures } from "./helpers/language-options.ts";
-import { editorState } from "./helpers/editor-state.ts";
+import { controllerEditor } from "./helpers/editor-state.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { attachFolding } from "../src/browser/folding-controller.ts";
-import { createCommandRegistry } from "../src/browser/command-registry.ts";
 import { attachEditorLanguage } from "../src/browser/index.ts";
-import { createDecorationLayers } from "../src/browser/decoration-layers.ts";
-import type { TextEditor } from "../src/browser/text-editor.ts";
 import { clientFixture } from "./helpers/lsp-client.ts";
 
 for (const kind of ["folding", "highlights"] as const) test(`${kind} commands reject listener reentry while internal revision refresh remains available`, async t => {
-    const f = clientFixture(t), view = f.workspace.createDocumentView(f.source.documentId);
-    const tasks = new Map<number, () => void>(); let serial = 0;
-    const owner = { defaultView: { performance, setTimeout: (work: () => void) => { tasks.set(++serial, work); return serial; }, clearTimeout: (id: number) => tasks.delete(id) } };
-    const registry = createCommandRegistry(false, () => true, () => () => true, () => editor);
+    const f = clientFixture(t);
+    const { editor, view, dispose, timers: tasks } = controllerEditor(f.workspace, f.source.documentId, { focused: false });
     if (kind === "folding") {
         const before = f.workspace.document(view.documentId);
         f.workspace.edit({ documentId: before.documentId, expectedRevision: before.revision, edits: [{ from: 0, to: 0, insert: "head\nbody\n" }], origin: "host" });
         view.folding.setRanges(view.folding.getSnapshot(), [{ id: "block", from: 0, to: 10 }]);
     }
-    const layers = createDecorationLayers(f.document, () => {}, () => true);
-    const lifetime = new AbortController();
-    const editor = { decorations: layers.handle, commands: registry.commands, keymap: registry.keymap, signal: lifetime.signal, workspace: f.workspace, view, document: f.document, element: Object.assign(new EventTarget(), { ownerDocument: owner }), ...editorState(),
-        activity: () => ({ input: "idle" }), viewport: { revealRange: () => {} }, focus: () => {} } as unknown as TextEditor;
     const controller = kind === "folding" ? attachFolding(editor, () => [])
         : attachEditorLanguage(editor, f.provider, { ...disabledLanguageFeatures, occurrences: {} }).occurrences;
     const commands = [controller.refresh];
@@ -44,7 +35,7 @@ for (const kind of ["folding", "highlights"] as const) test(`${kind} commands re
         assert.notEqual(controller.getSnapshot().status, "disposed");
         await Promise.resolve();
         assert.equal(controller.getSnapshot().status, "disposed");
-    } finally { lifetime.abort(); stop(); layers.dispose(); view.dispose(); }
+    } finally { dispose(); stop(); }
     assert.equal(controller.getSnapshot().status, "disposed");
     assert.equal(closed, 1);
     assert.throws(() => controller.subscribe(() => {}), /disposed/);

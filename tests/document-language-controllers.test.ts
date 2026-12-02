@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { attachEditorLanguage, type TextEditor } from "../src/browser/index.ts";
 import { createDecorationLayers } from "../src/browser/decoration-layers.ts";
-import { editorState } from "./helpers/editor-state.ts";
+import { controllerEditor } from "./helpers/editor-state.ts";
 import { latch } from "./helpers/latch.ts";
 import { clientFixture, deadlineClock, settled } from "./helpers/lsp-client.ts";
 import { ResponseError } from "vscode-languageserver-protocol/node.js";
@@ -16,20 +16,8 @@ async function fixture(t: TestContext, options?: Parameters<typeof clientFixture
     const { workspace, provider } = f;
     const scope = provider.createScope();
     const binding = scope.attachDocument(f.source.documentId);
-    const view = workspace.createDocumentView(f.source.documentId);
-    const lifetime = new AbortController();
-    const editor = {
-        ...editorState(), workspace, view, document: f.document, signal: lifetime.signal,
-        element: { isConnected: true, ownerDocument: { defaultView: { setTimeout, clearTimeout } } },
-        viewport: { revealOffset() {} }, focus() {},
-        activity: () => ({ input: "idle" }),
-    } as unknown as TextEditor;
-    t.after(() => {
-        lifetime.abort();
-        view.dispose();
-
-        scope.dispose();
-    });
+    const { editor, view, dispose } = controllerEditor(workspace, f.source.documentId, { focused: false });
+    t.after(() => { dispose(); scope.dispose(); });
     f.peer.onRequest("test/barrier", () => null);
     await provider.connect();
     return {
@@ -40,10 +28,7 @@ async function fixture(t: TestContext, options?: Parameters<typeof clientFixture
             return scope.captureProject().get(binding.getSnapshot().uri)!.version;
         },
         select: () => view.setSelection({ expectedRevision: f.document().revision, selection: { anchor: 1, head: 1 } }),
-        replace: () => {
-            lifetime.abort();
-            view.dispose();
-        },
+        replace: dispose,
     };
 }
 

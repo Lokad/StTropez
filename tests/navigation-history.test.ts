@@ -1,3 +1,4 @@
+import { editorDouble } from "./helpers/editor-state.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Workspace } from "../src/index.ts";
@@ -13,15 +14,16 @@ function pane(workspace: Workspace, name: string, head: number, top: number) {
         const { selection, selectionSet } = view.getSnapshot();
         return { ...selection, selectionSet, scrollLeft: 7, scrollTop };
     }
-    const editor = {
-        workspace, view, signal: mount.signal, element: { isConnected: true },
-        activity: () => ({ input: composing ? "composing" : "idle" }), captureView,
+    const editor = editorDouble({
+        workspace, view, signal: mount.signal, element: { isConnected: true } as HTMLDivElement,
+        activity: () => ({ input: composing ? "composing" : "idle", pendingDragScroll: false }), captureView,
         restoreView(state: ViewState) {
             scrollTop = state.scrollTop;
             const set = state.selectionSet!;
-            return view.setSelections({ expectedRevision: view.getSnapshot().revision, ranges: set.ranges, primary: set.primary }) ? { status: "done" } : { status: "stale" };
+            return view.setSelections({ expectedRevision: view.getSnapshot().revision, ranges: set.ranges, primary: set.primary }) ? { status: "done", value: { selection: "captured", foldsRestored: false, horizontalAnchorRestored: false, verticalAnchorRestored: false } }
+                : { status: "stale" };
         },
-    } as unknown as TextEditor;
+    });
     return { editor, view, mount, captureView, scrollTo(top: number) { scrollTop = top; }, setComposing(value: boolean) { composing = value; } };
 }
 
