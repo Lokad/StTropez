@@ -1,3 +1,4 @@
+import { indentText, indentUnits, leadingColumns, nextColumn } from "./indentation.ts";
 import { invalidRange, isOffset } from "./bounds.ts";
 import type { Affinity } from "./positions.ts";
 import type { TextEdit } from "./changes.ts";
@@ -5,18 +6,13 @@ import type { InsertionIndentation } from "./insertion-text.ts";
 import { partitionPoint } from "./bound-search.ts";
 
 type Line = { from: number; body: number; to: number; end: number; columns: number };
-const columns = (text: string, from: number, to: number, tabSize: number) => {
-    let result = 0;
-    for (let at = from; at < to; at++) result += text[at] === "\t" ? tabSize - result % tabSize : 1;
-    return result;
-};
 function lines(text: string, tabSize: number): Line[] {
     const result: Line[] = []; let from = 0;
     for (;;) {
         const newline = text.indexOf("\n", from), end = newline < 0 ? text.length : newline + 1;
         const to = newline < 0 ? end : newline > from && text[newline - 1] === "\r" ? newline - 1 : newline;
-        let body = from; while (body < to && (text[body] === " " || text[body] === "\t")) body++;
-        result.push({ from, body, to, end, columns: columns(text, from, body, tabSize) });
+        const { offset: body, column: columns } = leadingColumns(text, from, to, tabSize);
+        result.push({ from, body, to, end, columns });
         if (newline < 0) return result; from = end;
     }
 }
@@ -43,11 +39,11 @@ export function snippetFieldMapper(source: string, tabSize: number): (target: st
             if (offset >= a.body) return b.body + offset - a.body;
             if (offset === a.from) return b.from;
             let columnAt = sourceColumns.get(offset);
-            if (columnAt === undefined) { columnAt = columns(source, a.from, offset, tabSize); sourceColumns.set(offset, columnAt); }
+            if (columnAt === undefined) { columnAt = leadingColumns(source, a.from, offset, tabSize).column; sourceColumns.set(offset, columnAt); }
             const wanted = Math.max(0, b.columns + columnAt - a.columns);
             let at = b.from, column = 0;
             while (at < b.body && column < wanted) {
-                const next = column + (target[at] === "\t" ? tabSize - column % tabSize : 1);
+                const next = nextColumn(column, target.charCodeAt(at), tabSize);
                 if (next > wanted && affinity === "before") break; column = next; at++;
             }
             return at;
@@ -58,10 +54,10 @@ export function snippetFieldMapper(source: string, tabSize: number): (target: st
             if (edit.to > a.body || !/^[ \t]*$/.test(edit.insert)) return;
             if (previousIndent !== edit) {
                 const prefix = source.slice(a.from, edit.from) + edit.insert + source.slice(edit.to, a.body);
-                indentDelta = columns(prefix, 0, prefix.length, tabSize) - a.columns; previousIndent = edit;
+                indentDelta = leadingColumns(prefix, 0, prefix.length, tabSize).column - a.columns; previousIndent = edit;
             }
             const count = Math.max(0, b.columns + indentDelta);
-            const insert = indentation.insertSpaces ? " ".repeat(count) : "\t".repeat(Math.floor(count / tabSize)) + " ".repeat(count % tabSize);
+            const insert = indentText(indentUnits(0, count, tabSize, indentation.insertSpaces));
             return { from: b.from, to: b.body, insert };
         }
     };

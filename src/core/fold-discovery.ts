@@ -1,4 +1,5 @@
-import { invalidType, invalidRange, isOffsetRange, isPositiveInteger } from "./bounds.ts";
+import { leadingColumns, validateTabSize } from "./indentation.ts";
+import { invalidType, invalidRange, isOffsetRange } from "./bounds.ts";
 import type { TextBuffer } from "./text-buffer.ts";
 import type { FoldRange, FoldRegion } from "./folding.ts";
 import { movedCollapsedRegions, prepareFoldRanges } from "./folding.ts";
@@ -48,7 +49,7 @@ export function discoverIndentationFolds(buffer: TextBuffer, options: Indentatio
 }
 function* discover(buffer: TextBuffer, options: IndentationFoldingOptions, work: Work): Generator<void, readonly DiscoveredFold[]> {
     const tabSize = options.tabSize ?? 4, markers: { start: string; end: string; group: string }[] = [];
-    if (!isPositiveInteger(tabSize) || tabSize > 256) invalidRange("folding tab size");
+    validateTabSize(tabSize);
     let prefixUnits = 1;
     for (const value of options.markers ?? []) {
         const marker = { ...value }; work.workUnits++;
@@ -77,12 +78,12 @@ function* discover(buffer: TextBuffer, options: IndentationFoldingOptions, work:
         const from = buffer.offsetAt(line), end = lineBoundary(buffer, line + 1);
         let at = from, indent = 0;
         while (at < end) {
-            const chunk = read(at, Math.min(end, at + 4096)); let units = 0;
-            while (units < chunk.length && (chunk[units] === " " || chunk[units] === "\t")) {
-                indent += chunk[units++] === "\t" ? tabSize - indent % tabSize : 1;
-            }
-            at += units; if (checkpoint(work)) yield;
-            if (units < chunk.length) break;
+            const chunk = read(at, Math.min(end, at + 4096));
+            const prefix = leadingColumns(chunk, 0, chunk.length, tabSize, indent);
+            indent = prefix.column;
+            at += prefix.offset;
+            if (checkpoint(work)) yield;
+            if (prefix.offset < chunk.length) break;
         }
         const prefix = read(at, Math.min(end, at + prefixUnits));
         if (checkpoint(work)) yield;

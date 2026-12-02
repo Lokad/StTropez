@@ -1,3 +1,4 @@
+import { leadingColumns, nextColumn } from "./indentation.ts";
 import { invalidRange } from "./bounds.ts";
 import { lineBoundary, lineContentEnd, lineEnding } from "./newlines.ts";
 import { collapsedLineBlock, type FoldIndex } from "./folding.ts";
@@ -25,9 +26,9 @@ export { resolveLanguageConfiguration } from "./language-configuration.ts";
 export type { EditingPair, LanguageEditContext, PairingContext, EnterIndent, EditingRules, ResolvedLanguageConfiguration } from "./language-configuration.ts";
 type TypedCharacter = Readonly<{ character: string; canOvertype?: (offset: number) => boolean }>;
 
-function whitespace(read: (from: number, to: number) => string, from: number, to: number): number {
+function whitespace(buffer: TextBuffer, from: number, to: number): number {
     while (from < to) {
-        const text = read(from, Math.min(to, from + 4096)), length = /^[ \t]*/.exec(text)![0].length;
+        const text = buffer.slice(from, Math.min(to, from + 4096)), length = leadingColumns(text, 0, text.length, 1).offset;
         from += length;
 
         if (length < text.length) break;
@@ -36,16 +37,16 @@ function whitespace(read: (from: number, to: number) => string, from: number, to
 }
 
 function closerIndent(buffer: TextBuffer, at: number, key: string, config: ResolvedLanguageConfiguration,
-    previousEnd: number, read: (from: number, to: number) => string): TextEdit | undefined {
+    previousEnd: number): TextEdit | undefined {
     const line = buffer.lineAt(at), start = buffer.offsetAt(line);
-    if (!line || start < previousEnd || (whitespace(read, start, at)) !== at) return;
+    if (!line || start < previousEnd || (whitespace(buffer, start, at)) !== at) return;
     const cursor = createClosingBracketCursor(config, buffer, at, key);
     try {
         const { result } = cursor.next(Number.MAX_SAFE_INTEGER);
         if (result?.kind !== "matched" || result.match === null || result.direction !== -1) return;
         const openStart = buffer.offsetAt(buffer.lineAt(result.match));
-        const indent = read(openStart, whitespace(read, openStart, result.match));
-        if (indent !== read(start, at)) return textEdit(start, at, indent);
+        const indent = buffer.slice(openStart, whitespace(buffer, openStart, result.match));
+        if (indent !== buffer.slice(start, at)) return textEdit(start, at, indent);
     } finally { cursor.dispose(); }
 }
 /** A leading tab completes the first stop, including any spaces before it. */
@@ -72,7 +73,7 @@ export function lineColumnScanner(read: (from: number, to: number) => string, ta
                 const ch = text.charCodeAt(i);
                 if (!firstText && ch !== 32 && ch !== 9) firstText = { offset, column, previousStop, indentation: false };
                 if (indentOnly && firstText) return firstText;
-                const next = column + (ch === 9 ? tabSize - column % tabSize : 1);
+                const next = nextColumn(column, ch, tabSize);
                 if (next > maxColumn) return { offset, column, previousStop, indentation: !firstText };
                 if (column % tabSize === 0) previousStop = offset;
                 column = next;
@@ -87,8 +88,7 @@ function publish(edits: TextEdit[], selectionSet: SelectionSet): SelectionEditPl
     return Object.freeze({ edits: Object.freeze(edits), selectionSet });
 }
 
-function blockComments(buffer: TextBuffer, selections: SelectionSet, pair: EditingPair, allowPair: ResolvedLanguageConfiguration["allowPair"],
-    read: (from: number, to: number) => string): SelectionEditPlan {
+function blockComments(buffer: TextBuffer, selections: SelectionSet, pair: EditingPair, allowPair: ResolvedLanguageConfiguration["allowPair"]): SelectionEditPlan {
     const { open, close } = pair, edits: TextEdit[] = [];
     const comments: { from: number; to: number }[] = [];
     // Read each window once as ordered selections advance. The overlap keeps a
@@ -99,7 +99,7 @@ function blockComments(buffer: TextBuffer, selections: SelectionSet, pair: Editi
         while (from < limit) {
             if (from < windowStart || from + delimiter.length > windowStart + window.length) {
                 windowStart = from;
-                window = read(from, Math.min(buffer.length, from + 2048 + Math.max(open.length, close.length) - 1));
+                window = buffer.slice(from, Math.min(buffer.length, from + 2048 + Math.max(open.length, close.length) - 1));
             }
             const end = Math.min(limit, windowStart + window.length - delimiter.length + 1);
             const part = window.slice(from - windowStart, end - windowStart + delimiter.length - 1);
@@ -114,12 +114,12 @@ function blockComments(buffer: TextBuffer, selections: SelectionSet, pair: Editi
         const from = Math.min(range.anchor, range.head), to = Math.max(range.anchor, range.head);
         // Selections explicitly touching their delimiters toggle even when the host
         // has no lexical information for the new text.
-        const includes = to - from >= open.length + close.length && read(from, from + open.length) === open && read(to - close.length, to) === close;
+        const includes = to - from >= open.length + close.length && buffer.slice(from, from + open.length) === open && buffer.slice(to - close.length, to) === close;
         let left = from, right = to;
-        if (!includes && left && read(left - 1, left) === " ") left--;
-        if (!includes && right < buffer.length && read(right, right + 1) === " ") right++;
+        if (!includes && left && buffer.slice(left - 1, left) === " ") left--;
+        if (!includes && right < buffer.length && buffer.slice(right, right + 1) === " ") right++;
         const surrounded = !includes && left >= open.length && right + close.length <= buffer.length
-            && read(left - open.length, left) === open && read(right, right + close.length) === close;
+            && buffer.slice(left - open.length, left) === open && buffer.slice(right, right + close.length) === close;
         if (includes || surrounded) {
             const start = includes ? from : left - open.length, end = includes ? to : right + close.length;
             if (start >= (comments.at(-1)?.to ?? 0)) {
@@ -142,8 +142,8 @@ function blockComments(buffer: TextBuffer, selections: SelectionSet, pair: Editi
             && enclosing !== comments.at(-1)) {
             comments.push(enclosing);
             let innerFrom = enclosing.from + open.length, innerTo = enclosing.to - close.length;
-            if (innerFrom < innerTo && read(innerFrom, innerFrom + 1) === " ") innerFrom++;
-            if (innerFrom < innerTo && read(innerTo - 1, innerTo) === " ") innerTo--;
+            if (innerFrom < innerTo && buffer.slice(innerFrom, innerFrom + 1) === " ") innerFrom++;
+            if (innerFrom < innerTo && buffer.slice(innerTo - 1, innerTo) === " ") innerTo--;
             edits.push(textEdit(enclosing.from, innerFrom, ""), textEdit(innerTo, enclosing.to, ""));
         }
     }
@@ -196,12 +196,12 @@ function lineGroups(buffer: TextBuffer, selections: SelectionSet, adjacent: bool
 }
 
 /** Sequential line commands share buffer reads across neighboring short rows. */
-function lineWindow(buffer: TextBuffer, limit: number, read: (from: number, to: number) => string) {
+function lineWindow(buffer: TextBuffer, limit: number) {
     let base = 0, text = "";
     const slice = (from: number, to: number) => {
         if (from < base || to > base + text.length) {
             base = from;
-            text = read(from, Math.min(limit, Math.max(from + 1024, to)));
+            text = buffer.slice(from, Math.min(limit, Math.max(from + 1024, to)));
         }
         return text.slice(from - base, to - base);
     };
@@ -214,11 +214,11 @@ function lineWindow(buffer: TextBuffer, limit: number, read: (from: number, to: 
 }
 
 function lineComments(buffer: TextBuffer, selections: SelectionSet, command: "line-comment" | "add-line-comment" | "remove-line-comment",
-    marker: string, tabSize: number, read: (from: number, to: number) => string, folds?: FoldIndex): SelectionEditPlan {
+    marker: string, tabSize: number, folds?: FoldIndex): SelectionEditPlan {
     const edits: TextEdit[] = [];
     for (const interval of lineGroups(buffer, selections, false, folds)) {
         const limit = lineBoundary(buffer, interval.last + 1);
-        const { slice: readAhead, next: nextLine } = lineWindow(buffer, limit, read);
+        const { slice: readAhead, next: nextLine } = lineWindow(buffer, limit);
         const scan = lineColumnScanner(readAhead, tabSize);
         const lines: { start: number; offset: number; column: number; blank: boolean; markerEnd: number }[] = [];
         let minimum = Infinity;
@@ -272,21 +272,20 @@ function lineComments(buffer: TextBuffer, selections: SelectionSet, command: "li
     return publish(edits, mapReplacementSelections(buffer.length, selections, edits));
 }
 
-function enterIndent(buffer: TextBuffer, from: number, to: number, config: ResolvedLanguageConfiguration, unit: string,
-    read: (from: number, to: number) => string, afterFold = false) {
+function enterIndent(buffer: TextBuffer, from: number, to: number, config: ResolvedLanguageConfiguration, unit: string, afterFold = false) {
     if (!config.enter) return { outer: "", inner: "", split: false };
 
     const rule = typeof config.enter === "function" ? config.enter({ buffer, from, to }) : { indent: 0 as const };
     // A visible closing delimiter still puts this line inside the folded block.
     const indent = afterFold && !rule.split ? 0 : rule.indent;
-    const start = buffer.offsetAt(buffer.lineAt(from)), end = whitespace(read, start, from);
-    let outer = read(start, end);
+    const start = buffer.offsetAt(buffer.lineAt(from)), end = whitespace(buffer, start, from);
+    let outer = buffer.slice(start, end);
     if (indent === -1) outer = outer.slice(outdentLength(outer, config.tabSize));
     return { outer, inner: outer + (indent === 1 ? unit : ""), split: rule.split === true };
 }
 
 function insertOrDeleteLines(buffer: TextBuffer, selections: SelectionSet, command: LineInsertion | "delete-lines",
-    config: ResolvedLanguageConfiguration, unit: string, read: (from: number, to: number) => string, folds?: FoldIndex): SelectionEditPlan {
+    config: ResolvedLanguageConfiguration, unit: string, folds?: FoldIndex): SelectionEditPlan {
     const edits: TextEdit[] = [], ranges: Selection[] = [];
     let delta = 0;
     for (const group of lineGroups(buffer, selections, command === "delete-lines", folds)) {
@@ -308,7 +307,7 @@ function insertOrDeleteLines(buffer: TextBuffer, selections: SelectionSet, comma
             const beforeLine = above || group.last + 1 < buffer.lineCount && !!folded;
             const at = beforeLine ? buffer.offsetAt(above ? group.first : group.last + 1) : end;
             const context = preceding < 0 ? 0 : lineContentEnd(buffer, folded?.lineFrom ?? preceding);
-            const indent = preceding < 0 ? "" : enterIndent(buffer, context, folded ? at : context, config, unit, read, !!folded).inner;
+            const indent = preceding < 0 ? "" : enterIndent(buffer, context, folded ? at : context, config, unit, !!folded).inner;
             const ending = lineEnding(buffer, Math.max(0, preceding)), insert = beforeLine ? indent + ending : ending + indent;
             edits.push(textEdit(at, at, insert));
             rowStart = at + delta + indent.length + (beforeLine ? 0 : ending.length);
@@ -323,8 +322,7 @@ function insertOrDeleteLines(buffer: TextBuffer, selections: SelectionSet, comma
     return publishRanges(edits, buffer.length + delta, ranges, selections.primary);
 }
 
-function shiftLines(buffer: TextBuffer, selections: SelectionSet, command: LineShift,
-    read: (from: number, to: number) => string, folds?: FoldIndex): SelectionEditPlan {
+function shiftLines(buffer: TextBuffer, selections: SelectionSet, command: LineShift, folds?: FoldIndex): SelectionEditPlan {
     const copy = command === "copy-line-up" || command === "copy-line-down", up = command.endsWith("-up");
     const edits: TextEdit[] = [], ranges: Selection[] = [];
     let delta = 0;
@@ -333,7 +331,7 @@ function shiftLines(buffer: TextBuffer, selections: SelectionSet, command: LineS
         const after = lineBoundary(buffer, group.last + 1);
         let destination = start + delta, newEnding = after - end;
         if (copy) {
-            const body = read(start, end), separator = lineEnding(buffer, group.last);
+            const body = buffer.slice(start, end), separator = lineEnding(buffer, group.last);
             const beforeNext = !up && after > end && !!collapsedLineBlock(folds, group.last);
             const at = up ? start : beforeNext ? after : end;
             edits.push(textEdit(at, at, up || beforeNext ? body + separator : separator + body));
@@ -345,15 +343,15 @@ function shiftLines(buffer: TextBuffer, selections: SelectionSet, command: LineS
             // cost no more buffer reads than one selected line.
             const first = collapsedLineBlock(folds, group.first - 1)?.lineFrom ?? group.first - 1;
             const before = buffer.offsetAt(first), beforeEnd = lineContentEnd(buffer, group.first - 1);
-            const neighbour = read(before, beforeEnd);
+            const neighbour = buffer.slice(before, beforeEnd);
             edits.push(Object.freeze({ from: before, to: start, insert: "", lineMove: true }),
-                textEdit(end, end, read(beforeEnd, start) + neighbour));
+                textEdit(end, end, buffer.slice(beforeEnd, start) + neighbour));
             destination = before; newEnding = start - beforeEnd;
         } else if (!up && group.last + 1 < buffer.lineCount) {
             const through = collapsedLineBlock(folds, group.last + 1)?.lineTo ?? group.last + 2;
             const nextEnd = lineContentEnd(buffer, through - 1);
-            const neighbour = read(after, nextEnd);
-            edits.push(Object.freeze({ from: start, to: start, insert: neighbour + read(end, after), lineMove: true }),
+            const neighbour = buffer.slice(after, nextEnd);
+            edits.push(Object.freeze({ from: start, to: start, insert: neighbour + buffer.slice(end, after), lineMove: true }),
                 textEdit(end, nextEnd, ""));
             destination += nextEnd - end;
             newEnding = lineBoundary(buffer, through) - nextEnd;
@@ -371,16 +369,14 @@ function shiftLines(buffer: TextBuffer, selections: SelectionSet, command: LineS
     return publishRanges(edits, buffer.length + delta, ranges, selections.primary);
 }
 
-function indent(buffer: TextBuffer, selections: SelectionSet, command: "indent" | "indent-lines" | "outdent", config: ResolvedLanguageConfiguration,
-    read: (from: number, to: number) => string, folds?: FoldIndex): SelectionEditPlan {
+function indent(buffer: TextBuffer, selections: SelectionSet, command: "indent" | "indent-lines" | "outdent", config: ResolvedLanguageConfiguration, folds?: FoldIndex): SelectionEditPlan {
     const { tabSize, insertSpaces } = config, unit = insertSpaces ? " ".repeat(tabSize) : "\t";
-    const scan = lineColumnScanner(read, tabSize), edits: TextEdit[] = [];
-    const reader = { length: buffer.length, lineCount: buffer.lineCount, offsetAt: (line: number) => buffer.offsetAt(line), slice: read };
+    const scan = lineColumnScanner((from, to) => buffer.slice(from, to), tabSize), edits: TextEdit[] = [];
     const replacements = new Map<TextEdit, number>();
     let lastIndented = -1;
     for (const [index, range] of selections.ranges.entries()) {
         const from = Math.min(range.anchor, range.head), to = Math.max(range.anchor, range.head);
-        const first = buffer.lineAt(from), last = buffer.lineAt(to), start = buffer.offsetAt(first), end = lineContentEnd(reader, first);
+        const first = buffer.lineAt(from), last = buffer.lineAt(to), start = buffer.offsetAt(first), end = lineContentEnd(buffer, first);
         const through = first !== last && to === buffer.offsetAt(last) ? last - 1 : last;
         const lines = projectedLines(first, through, folds);
         const folded = lines.first < first || lines.last > through;
@@ -388,7 +384,7 @@ function indent(buffer: TextBuffer, selections: SelectionSet, command: "indent" 
             const begin = Math.max(lines.first, lastIndented + 1);
             if (begin > lines.last) continue;
             const limit = lineBoundary(buffer, lines.last + 1);
-            const rows = lineWindow(buffer, limit, read);
+            const rows = lineWindow(buffer, limit);
             const leading = lineColumnScanner(rows.slice, tabSize);
             let rowStart = buffer.offsetAt(begin);
             for (let line = begin; line <= lines.last; line++) {
@@ -420,13 +416,13 @@ function indent(buffer: TextBuffer, selections: SelectionSet, command: "indent" 
                 const whole = scan(start, end, true);
                 if (whole.indentation) {
                     const previousEnd = lineContentEnd(buffer, first - 1), previousStart = buffer.offsetAt(first - 1);
-                    const previousIndent = whitespace(read, previousStart, previousEnd);
+                    const previousIndent = whitespace(buffer, previousStart, previousEnd);
                     const rule = typeof config.enter === "function" ? config.enter({ buffer, from: previousEnd, to: previousEnd }).indent : 0;
-                    const skip = rule === -1 ? outdentLength(read(previousStart, Math.min(previousIndent, previousStart + tabSize)), tabSize) : 0;
+                    const skip = rule === -1 ? outdentLength(buffer.slice(previousStart, Math.min(previousIndent, previousStart + tabSize)), tabSize) : 0;
                     const prefix = previousStart + skip, previous = scan(prefix, previousIndent);
                     const extra = rule === 1 ? (insertSpaces ? tabSize : tabSize - previous.column % tabSize) : 0;
                     if (whole.column < previous.column + extra) {
-                        edit = textEdit(start, end, read(prefix, previousIndent) + (rule === 1 ? unit : ""));
+                        edit = textEdit(start, end, buffer.slice(prefix, previousIndent) + (rule === 1 ? unit : ""));
                     }
                 }
             }
@@ -473,30 +469,28 @@ export function planLanguageEdit(buffer: TextBuffer, input: SelectionSet, comman
     if (folds && folds.lineCount !== buffer.lineCount) invalidRange("fold line count");
     const selections = orderedSelections(buffer.length, input);
 
-    const read = (from: number, to: number) => buffer.slice(from, to);
-    const reader = { lineCount: buffer.lineCount, offsetAt: (line: number) => buffer.offsetAt(line), slice: read };
     const unit = config.insertSpaces ? " ".repeat(config.tabSize) : "\t", edits: TextEdit[] = [];
     if (command === "insert-line-above" || command === "insert-line-below" || command === "delete-lines")
-        return insertOrDeleteLines(buffer, selections, command, config, unit, read, folds);
+        return insertOrDeleteLines(buffer, selections, command, config, unit, folds);
     if (command === "move-line-up" || command === "move-line-down" || command === "copy-line-up" || command === "copy-line-down")
-        return shiftLines(buffer, selections, command, read, folds);
-    if (command === "indent" || command === "indent-lines" || command === "outdent") return indent(buffer, selections, command, config, read, folds);
-    if (command === "block-comment" && config.blockComment) return blockComments(buffer, selections, config.blockComment, config.allowPair, read);
+        return shiftLines(buffer, selections, command, folds);
+    if (command === "indent" || command === "indent-lines" || command === "outdent") return indent(buffer, selections, command, config, folds);
+    if (command === "block-comment" && config.blockComment) return blockComments(buffer, selections, config.blockComment, config.allowPair);
     if (command === "line-comment" || command === "add-line-comment" || command === "remove-line-comment") {
         if (!config.lineComment) return publish(edits, selections);
-        return lineComments(buffer, selections, command, config.lineComment, config.tabSize, read, folds);
+        return lineComments(buffer, selections, command, config.lineComment, config.tabSize, folds);
     }
     const ranges: Selection[] = []; let delta = 0;
     for (const range of selections.ranges) {
         const from = Math.min(range.anchor, range.head), to = Math.max(range.anchor, range.head), context = { buffer, from, to };
         let anchor: number, head: number;
         if (typeof command === "object") {
-            const key = command.character, next = read(to, Math.min(buffer.length, to + 1));
+            const key = command.character, next = buffer.slice(to, Math.min(buffer.length, to + 1));
 
             const closing = config.pairs.find(pair => pair.close === key), opening = config.pairs.find(pair => pair.open === key);
             const allowed = (pair: EditingPair, operation: PairingContext["operation"]) => config.allowPair?.({ ...context, pair, operation }) ?? true;
             if (from === to && closing && closing.open !== key) {
-                const indent = closerIndent(buffer, from, key, config, edits.at(-1)?.to ?? 0, read);
+                const indent = closerIndent(buffer, from, key, config, edits.at(-1)?.to ?? 0);
                 if (indent) { edits.push(indent); delta += indent.insert.length - (indent.to - indent.from); }
             }
             const atCloser = from === to && closing !== undefined && next === key;
@@ -512,8 +506,8 @@ export function planLanguageEdit(buffer: TextBuffer, input: SelectionSet, comman
                 delta += insert.length - (to - from);
             }
         } else if (command === "newline") {
-            const indent = enterIndent(buffer, from, to, config, unit, read);
-            const ending = lineEnding(reader, buffer.lineAt(from)), first = ending + indent.inner;
+            const indent = enterIndent(buffer, from, to, config, unit);
+            const ending = lineEnding(buffer, buffer.lineAt(from)), first = ending + indent.inner;
             const insert = first + (indent.split ? ending + indent.outer : "");
 
             edits.push(textEdit(from, to, insert));

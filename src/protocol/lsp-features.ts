@@ -1,3 +1,4 @@
+import { validateTabSize } from "../core/indentation.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { invalidRange, isNonNegativeInteger } from "../core/bounds.ts";
 import { wireLimits, ProtocolDecodeError, isRecord, isLspUint, isLspInteger, throwStaleRequest, isCapturedJson, jsonEqual, decodeJson } from "./wire.ts";
@@ -5,7 +6,7 @@ import { validateTextEdits } from "../core/changes.ts";
 import { positionChanges } from "../core/positions.ts";
 import { lineEnding } from "../core/newlines.ts";
 import { parseSnippet, offsetSnippetStops } from "../core/snippets.ts";
-import { adjustInsertionText, insertionContext, validateInsertionIndentation } from "../core/insertion-text.ts";
+import { adjustInsertionText, insertionContext } from "../core/insertion-text.ts";
 import type { InsertionIndentation } from "../core/insertion-text.ts";
 import { createSelectionSet } from "../core/selections.ts";
 import type { SelectionSet } from "../core/selections.ts";
@@ -384,7 +385,7 @@ export function decodeLspCompletions(value: unknown, capture: LspDocumentCapture
     let fallbackRange: LspCompletionFallback | undefined; const omitted: { label: string; reason: string }[] = [];
     const indentation = { tabSize: options.indentation?.tabSize ?? 4, insertSpaces: options.indentation?.insertSpaces ?? true,
         maxUnits: capture.maxDocumentUnits ?? Number.MAX_SAFE_INTEGER };
-    validateInsertionIndentation(indentation);
+    validateTabSize(indentation.tabSize);
     if (!isNonNegativeInteger(indentation.maxUnits)) invalidRange("completion document limit");
     const insertions = new Map<1 | 2, LspCompletion["insertion"]>();
     const items = values.map((item: unknown): LspCompletion | undefined => {

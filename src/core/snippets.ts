@@ -1,3 +1,4 @@
+import { indentText, indentUnits, leadingColumns } from "./indentation.ts";
 import { emptyList } from "./empty-list.ts";
 import { invalidType, invalidRange, isNonNegativeInteger } from "./bounds.ts";
 import { applyTextEdits, validateTextEdits } from "./changes.ts";
@@ -204,16 +205,14 @@ export function snippetChoiceText(stop: SnippetStop, range: SnippetOccurrence, c
     if (value === undefined) return;
     if (range.insertion) {
         if (range.firstLine) {
-            const context = range.insertion, { sourceColumns, columns } = range.firstLine; let end = 0, target = sourceColumns;
-            while (end < value.length && (value[end] === " " || value[end] === "\t")) { target += value[end] === "\t" ? context.tabSize - target % context.tabSize : 1; end++; }
-            target = Math.max(columns, target + context.columns);
-            const first = context.tabSize - columns % context.tabSize;
-            const tabs = context.insertSpaces || target - columns < first ? 0 : 1 + Math.floor((target - columns - first) / context.tabSize);
-            const spaces = target - columns - (tabs ? first + (tabs - 1) * context.tabSize : 0);
-            const limit = Math.min(Number.MAX_SAFE_INTEGER, maxUnits - (tabs + spaces - end));
+            const context = range.insertion, { sourceColumns, columns } = range.firstLine;
+            const { offset: end, column } = leadingColumns(value, 0, value.length, context.tabSize, sourceColumns);
+            const target = Math.max(columns, column + context.columns);
+            const units = indentUnits(columns, target, context.tabSize, context.insertSpaces);
+            const limit = Math.min(Number.MAX_SAFE_INTEGER, maxUnits - (units.tabs + units.spaces - end));
             if (limit < 0) invalidRange("snippet insertion limit");
             const adjusted = adjustInsertionText(value, context, limit).text;
-            return "\t".repeat(tabs) + " ".repeat(spaces) + adjusted.slice(end);
+            return indentText(units) + adjusted.slice(end);
         }
         return adjustInsertionText(value, range.insertion, maxUnits).text;
     }

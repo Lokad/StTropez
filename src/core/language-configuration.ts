@@ -1,4 +1,5 @@
-import { invalidRange, isPositiveInteger } from "./bounds.ts";
+import { validateTabSize } from "./indentation.ts";
+import { invalidRange } from "./bounds.ts";
 import type { TextBuffer } from "./text-buffer.ts";
 
 export interface EditingPair {
@@ -33,7 +34,7 @@ const defaultPairs: readonly EditingPair[] = [{ open: "(", close: ")" }, { open:
 
 export function resolveLanguageConfiguration(value: EditingRules = {}): ResolvedLanguageConfiguration {
     const tabSize = value.tabSize ?? 4;
-    if (!isPositiveInteger(tabSize) || tabSize > 256) invalidRange("tab size");
+    validateTabSize(tabSize);
     const pair = (value: EditingPair, single: boolean): EditingPair => {
         if (!value.open || !value.close || /[\r\n]/.test(value.open + value.close) || single && (value.open.length !== 1 || value.close.length !== 1)) invalidRange("editing delimiter");
         return Object.freeze({ open: value.open, close: value.close });

@@ -1,4 +1,5 @@
-import { invalidRange, isNonNegativeInteger, isOffset, isPositiveInteger } from "./bounds.ts";
+import { indentText, indentUnits, leadingColumns, validateTabSize } from "./indentation.ts";
+import { invalidRange, isNonNegativeInteger, isOffset } from "./bounds.ts";
 import { applyTextEdits } from "./changes.ts";
 import { lineEnding } from "./newlines.ts";
 import { PositionMap } from "./positions.ts";
@@ -15,21 +16,15 @@ export type InsertionText = Readonly<{ text: string; mapping: PositionMapping;
     mapPosition: (offset: number, affinity?: Affinity) => number;
     markerIndentation: (offset: number) => InsertionMarkerIndentation | undefined }>;
 
-export function validateInsertionIndentation(value: InsertionIndentation): void {
-    if (!isPositiveInteger(value.tabSize) || value.tabSize > 256)
-        invalidRange("insertion indentation");
-}
 /** Read only leading whitespace before the insertion, in bounded source slices. */
 export function insertionContext(buffer: TextBuffer, offset: number, indentation: InsertionIndentation): InsertionContext {
-    validateInsertionIndentation(indentation);
+    validateTabSize(indentation.tabSize);
     const line = buffer.lineAt(offset), start = buffer.offsetAt(line); let columns = 0;
-    outer: for (let at = start; at < offset; at += 4096) {
+    for (let at = start; at < offset; at += 4096) {
         const value = buffer.slice(at, Math.min(offset, at + 4096));
-        for (const unit of value) {
-            if (unit === " ") columns++;
-            else if (unit === "\t") columns += indentation.tabSize - columns % indentation.tabSize;
-            else break outer;
-        }
+        const prefix = leadingColumns(value, 0, value.length, indentation.tabSize, columns);
+        columns = prefix.column;
+        if (prefix.offset < value.length) break;
     }
     return Object.freeze({ tabSize: indentation.tabSize, insertSpaces: indentation.insertSpaces, columns, lineEnding: lineEnding(buffer, line) });
 }
@@ -41,7 +36,7 @@ export function adjustInsertionText(value: string, context: InsertionContext, ma
 }
 /** Transfer editor-generated newline indentation between captured insertion contexts. */
 export function reindentInsertionText(value: string, sourceColumns: number, context: InsertionContext, maxUnits = Number.MAX_SAFE_INTEGER): InsertionText {
-    validateInsertionIndentation(context);
+    validateTabSize(context.tabSize);
     if (!isNonNegativeInteger(context.columns)
         || !isNonNegativeInteger(sourceColumns)
         || !isNonNegativeInteger(maxUnits))
@@ -54,17 +49,13 @@ export function reindentInsertionText(value: string, sourceColumns: number, cont
         if (end + 1 - from !== context.lineEnding.length) {
             changes.push({ from, to: end + 1, insert: context.lineEnding }); length += context.lineEnding.length - (end + 1 - from);
         }
-        let to = end + 1, columns = 0; const tabEnds: number[] = [];
-        while (to < value.length) {
-            if (value[to] === " ") columns++;
-            else if (value[to] === "\t") { columns += context.tabSize - columns % context.tabSize; tabEnds.push(to + 1, columns); }
-            else break;
-            to++;
-        }
-        columns = Math.max(0, columns + context.columns - sourceColumns);
+        const tabEnds: number[] = [];
+        const prefix = leadingColumns(value, end + 1, value.length, context.tabSize, 0, tabEnds);
+        const to = prefix.offset;
+        const columns = Math.max(0, prefix.column + context.columns - sourceColumns);
         if (!Number.isSafeInteger(columns)) invalidRange("insertion limit");
         runs.push({ from: end + 1, to, columns, tabEnds });
-        const tabs = context.insertSpaces ? 0 : Math.floor(columns / context.tabSize), spaces = context.insertSpaces ? columns : columns % context.tabSize;
+        const { tabs, spaces } = indentUnits(0, columns, context.tabSize, context.insertSpaces);
         let same = to - end - 1 === tabs + spaces;
         for (let i = end + 1; same && i < to; i++) same = value[i] === (i - end - 1 < tabs ? "\t" : " ");
         if (!same) { changes.push({ from: end + 1, to, insert: columns }); length += tabs + spaces - (to - end - 1); }
@@ -76,8 +67,10 @@ export function reindentInsertionText(value: string, sourceColumns: number, cont
     const edits = changes.map(change => {
         const columns = change.insert; if (typeof columns === "string") return { ...change, insert: columns };
         let insert = indents.get(columns);
-        if (insert === undefined) { insert = context.insertSpaces ? " ".repeat(columns)
-            : "\t".repeat(Math.floor(columns / context.tabSize)) + " ".repeat(columns % context.tabSize); indents.set(columns, insert); }
+        if (insert === undefined) {
+            insert = indentText(indentUnits(0, columns, context.tabSize, context.insertSpaces));
+            indents.set(columns, insert);
+        }
         return { from: change.from, to: change.to, insert };
     });
     const mapping = new PositionMap(value.length, edits), breaks = changes.filter(change => typeof change.insert === "string");
