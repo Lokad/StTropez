@@ -19,7 +19,6 @@ export function showChanges(
 ) {
     const options: TextComparisonOptions = {
         ariaLabel: "Révision",
-        rowsAligned: true,
         strings: {
             text: label => label === "Use baseline" ? "Rétablir" : label,
             statusText: ({ selectedHunk, comparison }) => selectedHunk === null
@@ -104,7 +103,7 @@ export function bindReviewNote(comparison: TextComparison, addNote: (pane: TextE
 
 ### Linked scrolling and aligned rows
 
-Scrolling defaults to independent. `rowsAligned: true` aligns rows and links vertical scroll.
+Rows align and scroll together by default. Pass `rowsAligned: false` to start with independent rows and scrolling.
 `scrollLinked: false` keeps alignment alone. `setRowsAligned(true)` enables linking again. Disable with
 `setScrollLinked(false)`. Horizontal scroll and selections stay independent.
 

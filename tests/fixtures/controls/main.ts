@@ -30,7 +30,6 @@ editor.configure<boolean>({ language: { tokenizer: {
 const find = mountFindBar(document.querySelector("#find")!, { strings });
 find.attach(editor);
 const provider = new BrowserLspWorkspace(workspace, {
-    workspaceEdits: true,
     connect: signal => openWebSocketTransport(new URL("/lsp-fixture", location.href.replace(/^http/, "ws")).href, { signal }),
 });
 const language = attachEditorLanguage(editor, provider, {

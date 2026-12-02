@@ -405,7 +405,8 @@ export function mountTextComparison<State extends TokenizerState>(host: HTMLElem
         }
     }
     try {
-        render(); setRowsAligned(options.rowsAligned ?? false); setScrollLinked(options.scrollLinked ?? options.rowsAligned ?? false);
+        render(); setRowsAligned(options.rowsAligned ?? true);
+        setScrollLinked(options.scrollLinked ?? options.rowsAligned ?? true);
         const reference = referenceEditor();
         if (!reference) throwError("Comparison reference expired during mount.");
         mounted = true;

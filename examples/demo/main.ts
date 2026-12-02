@@ -624,8 +624,6 @@ function mountFile(file: DemoFile, focus?: "working" | "reference"): void {
             {
                 settings,
                 requestLine: linePrompt(document),
-                scrollLinked: true,
-                rowsAligned: true,
                 ariaLabel: `Changes in ${file.name}`
             }
         );

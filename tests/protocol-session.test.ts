@@ -39,7 +39,7 @@ const input = (text = "a😀\r\nb\rc\n", uri = "host+fixture://project/scope/doc
 
 test("initialize advertises the supported methods or the explicit subset on every connection", async t => {
     for (const limited of [false, true]) {
-        const host = fixture(t), session = new LspSession({ ...host, ...(limited ? { features: ["textDocument/hover"], diagnostics: false } as const : {}) });
+        const host = fixture(t), session = new LspSession({ ...host, ...(limited ? { features: ["textDocument/hover"], diagnostics: false, workspaceEdits: false } as const : {}) });
         t.after(() => session.dispose());
         for (let i = 0; i < 2; i++) {
             await session.connect();
@@ -50,6 +50,7 @@ test("initialize advertises the supported methods or the explicit subset on ever
             assert.equal(!!caps.textDocument?.publishDiagnostics, !limited);
             assert.equal(!!caps.textDocument?.rename, !limited);
             assert.equal(!!caps.workspace?.executeCommand, !limited);
+            assert.equal(!!caps.workspace?.workspaceEdit, !limited);
             assert.equal(caps.workspace?.applyEdit, undefined);
             const advertised = session.getSnapshot().clientFeatures;
             assert.ok(Object.isFrozen(advertised));
@@ -347,7 +348,7 @@ test("registration changes during indexing reconcile the latest snapshot without
 });
 
 test("code-action resolve options follow matching registrations and immutable negotiated capabilities", async t => {
-    const host = fixture(t, { positionEncoding: "utf-16", textDocumentSync: 2, codeActionProvider: false }), session = new LspSession({ ...host, features: ["textDocument/codeAction"], workspaceEdits: true }); t.after(() => session.dispose());
+    const host = fixture(t, { positionEncoding: "utf-16", textDocumentSync: 2, codeActionProvider: false }), session = new LspSession({ ...host, features: ["textDocument/codeAction"] }); t.after(() => session.dispose());
     const document = session.bindDocument(input()), other = session.bindDocument({ ...input("other", "other:document", "other"), languageId: "plain" }); await session.connect(); await session.flush(); const peer = host.peers[0]!;
     assert.deepEqual(peer.initialize()!.capabilities.textDocument!.codeAction!.resolveSupport!.properties, ["edit"]); assert.equal(peer.initialize()!.capabilities.workspace!.workspaceEdit!.documentChanges, true); assert.equal(peer.initialize()!.capabilities.workspace!.applyEdit, undefined);
     assert.deepEqual(session.featureOptions("textDocument/codeAction", document), []);

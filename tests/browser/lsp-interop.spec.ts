@@ -26,7 +26,7 @@ test("manual completion uses a selected prefix in either direction and honors pr
             if (request.method !== "textDocument/completion") return server.send(message);
             requests.push(request.params.position.character);
             const range = { start: { line: 0, character: 6 }, end: { line: 0, character: 13 } };
-            const item = explicit ? { label: "sample", textEdit: { range, newText: "sample" } } : { label: "sample" };
+            const item = explicit ? { label: "sample", filterText: "xsample", textEdit: { range, newText: "sample" } } : { label: "sample" };
             client.send(JSON.stringify({ jsonrpc: "2.0", id: request.id, result: [item] }));
         });
     });

@@ -22,7 +22,7 @@ export function hostLspFactories(owner: Workspace): Readonly<{
     const url = new URL("/lsp-fixture", location.href); url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
     const connection = new FixtureLspWorkspace(owner, { connect: signal => openWebSocketTransport(url.href, { signal }),
         initializationOptions: { fixtureDynamicLanguage: new URLSearchParams(location.search).get("lspSubset") === "dynamic" },
-        workspaceEdits: true, applyEdit: true });
+        applyEdit: true });
     return Object.freeze({
         owner: connection,
         signature: { provider: connection, prepare: policy => session => connection.prepareRequest(session, "textDocument/signatureHelp", policy) },

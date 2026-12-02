@@ -23,6 +23,8 @@ test(`plain linked review scroll preserves captured rows, selections, history, r
     const raw = rows.join(""), offset = (line: number) => rows.slice(0, line).join("").length;
     await p.evaluate(text => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, [{ from: 0, to: f.snapshot().source.length, insert: text }]); }, raw);
     for (const name of ["Open source review", "Use working baseline"]) { await button(p, name).click(); await waitForReview(p); }
+    await p.getByRole("checkbox", { name: "Align review rows" }).uncheck();
+    await check(p).uncheck(); await waitForReview(p);
     const edits = [{ from: offset(20) + 4, to: offset(20) + 4, insert: "XYZ" }, { from: offset(80), to: offset(80), insert: "inserted\r\n".repeat(5) }, { from: offset(140), to: offset(147), insert: "" }];
     let working = raw; for (const edit of edits.slice().reverse()) working = working.slice(0, edit.from) + edit.insert + working.slice(edit.to);
     await p.evaluate(edits => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, edits); }, edits); await waitForReview(p);

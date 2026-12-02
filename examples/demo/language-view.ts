@@ -139,7 +139,6 @@ export function mountDemoLanguage(
                     rename: { control: { onNotice: (message) => commands.notice(message, listeners.signal) } },
                     ...demoActionPolicy(workspace, file, language, idle),
                     linkPolicy: links,
-                    completion: { filterManualCompletions: true },
                     diagnostics: false,
                     onError: reportError,
                     hover: {

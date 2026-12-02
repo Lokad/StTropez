@@ -60,7 +60,8 @@ export function createComparisonAlignment(win: Window, panes: ComparisonPanes,
         if (!capture || !current(capture)) {
             cancel(); result = undefined; installedPitch = 0; work = 0; failure = undefined;
             capture = { state, reference: next, a: next.editor.view.folding.getSnapshot(), b: working.view.folding.getSnapshot() };
-            cursor = new ComparisonRowsCursor(state.baseline.buffer, state.working.buffer, state.hunks, capture.a.index, capture.b.index);
+            // An equal-text baseline update can retain the displayed document’s buffer.
+            cursor = new ComparisonRowsCursor(next.editor.document().buffer, state.working.buffer, state.hunks, capture.a.index, capture.b.index);
             status = "building"; schedule(); changed();
         } else if (result && (status === "waiting" || pitch(capture) !== installedPitch)) publish(capture);
     }

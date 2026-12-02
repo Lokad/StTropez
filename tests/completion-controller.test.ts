@@ -20,7 +20,7 @@ test("moving inside a completion word retires queued acceptance and overlapping 
         positions.push(caret);
         const request = positions.length;
         if (request === 2) await leftReply.promise;
-        return [{ label: "alpha" + request }];
+        return [{ label: "alpha" + request, filterText: "alpha3ha" }];
     });
     f.peer.onRequest("completionItem/resolve", async (item: { label: string }) => {
         if (item.label === "alpha1") await oldResolution.promise;

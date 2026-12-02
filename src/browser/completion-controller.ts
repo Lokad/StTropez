@@ -33,7 +33,7 @@ import type { Observable } from "../core/observable.ts";
 
 type Job = { id: number; revision: number; buffer: TextBuffer; caret: number; selections: SelectionSet; indentation: ReturnType<TextEditor["settings"]>["language"]; authority: ResourceMetadata; folding: FoldingSnapshot; lease: ResourceLease;
     call?: LspCall<LspCompletionBatch>; batch?: LspCompletionBatch;
-    filterPrefix: boolean; visible: readonly LspCompletion[]; choice: number; listStatus: "pending" | "ready" | "cancelled";
+    visible: readonly LspCompletion[]; choice: number; listStatus: "pending" | "ready" | "cancelled";
     acceptance?: Readonly<{ id: number; item: LspCompletion; mode: "insert" | "replace" }> | undefined;
     resolution?: { item: LspCompletion; revision: number; call?: LspCall<LspCompletionResolution> } | undefined };
 type AutomaticInput = { target: DocumentViewSnapshot; text: string; word: boolean; backspace: boolean };
@@ -86,8 +86,6 @@ export interface CompletionControllerOptions {
     readonly automatic?: boolean;
     /** Mount a caret-anchored list. Set false for host-rendered choices. */
     readonly control?: boolean;
-    /** Narrow explicit requests using each item's captured edit prefix, as automatic requests do. */
-    readonly filterManualCompletions?: boolean;
 }
 export interface CompletionController extends Observable<CompletionSnapshot> {
     /** Request suggestions at the current caret. */
@@ -204,8 +202,8 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
         release();
         publish(status, reason);
     };
-    function filter(captured: Job, prefix: boolean, selected = captured.visible[captured.choice]) {
-        const result = filterCompletions(captured.batch?.items ?? emptyList, captured.buffer, captured.caret, prefix, selected);
+    function filter(captured: Job, selected = captured.visible[captured.choice]) {
+        const result = filterCompletions(captured.batch?.items ?? emptyList, captured.buffer, captured.caret, selected);
         captured.visible = result.visible;
         captured.choice = result.choice;
         captured.id = workspace.allocateIdentity();
@@ -247,7 +245,6 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
                 indentation: editor.settings().language, authority: authority(), folding: currentFolding(),
                 lease: workspace.acquire(documentId), choice: display?.choice ?? 0, listStatus: "pending",
                 visible: display?.visible ?? emptyList,
-                filterPrefix: moving?.filterPrefix ?? (invocation.automatic === true || options.filterManualCompletions === true),
                 ...(previous?.batch ? { batch: previous.batch } : {}),
             };
             owned = job = captured;
@@ -271,7 +268,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
             if (!current(captured) || !choices.isCurrent()) throwStaleRequest();
             captured.batch = choices;
             captured.listStatus = "ready";
-            filter(captured, captured.filterPrefix);
+            filter(captured);
             if (!captured.visible.length) {
                 const omitted = choices.omitted;
                 release();
@@ -545,7 +542,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
                 captured.batch = rebased; captured.revision = document.revision; captured.buffer = document.buffer;
                 captured.caret = caret.head; captured.selections = selected; captured.folding = currentFolding();
                 stopListRefresh(captured);
-                filter(captured, true, rebased.items[selectedIndex]);
+                filter(captured, rebased.items[selectedIndex]);
                 publish("ready"); return;
             }
         }
@@ -668,7 +665,7 @@ export function mountCompletion(editor: TextEditor, ownerConnection: LspDocument
             register("completion." + mode, mode === "insert" ? "Insert completion" : "Replace with completion",
                 mode === "insert" ? ["Tab"] : ["Enter", "Alt+Enter"], visible, () => { if (job?.batch && !accept(mode) && job) closeList("expired"); });
         }
-        if (options.control) list = mountCompletionList(editor, cell.observable, !!options.filterManualCompletions);
+        if (options.control) list = mountCompletionList(editor, cell.observable);
     } catch (error) { dispose(); throw error; }
     return Object.freeze({ ...controllerObservable(cell, "Completion", () => disposed, notifications), request: () => request(),
         cancel: function dismiss() {

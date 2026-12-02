@@ -6,8 +6,7 @@ import type { CompletionSnapshot } from "./completion-controller.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 /** The scroll track represents every candidate. Each mounted button retains its captured choice. */
-export function mountCompletionList(editor: TextEditor, source: Observable<CompletionSnapshot>,
-    filterManual: boolean) {
+export function mountCompletionList(editor: TextEditor, source: Observable<CompletionSnapshot>) {
     const { strings } = editor;
     const doc = editor.element.ownerDocument;
     const popup = editorElement(doc, "div", "completion");
@@ -29,7 +28,7 @@ export function mountCompletionList(editor: TextEditor, source: Observable<Compl
             overlay.hide();
             return;
         }
-        count.textContent = strings.completionStatus(state, filterManual);
+        count.textContent = strings.completionStatus(state);
         count.title = strings.omittedCompletions(state);
         popup.setAttribute("aria-busy", String(state.pending));
         detail.textContent = state.resolving ? strings.text("Loading details…")

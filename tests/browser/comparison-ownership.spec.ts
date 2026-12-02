@@ -418,6 +418,14 @@ test("saved review follows canonical acknowledgements and adoptions without repl
                 return { expired: !shown.revert(), working: workspace.document(file.documentId).text() };
             },
             baseline: () => workspace.document(pane.view.documentId).text(),
+            equalBaseline(version: string) {
+                review.setRowsAligned(true);
+                review.controller.replaceBaseline({ buffer: TextBuffer.from(pane.document().text()), version });
+            },
+            aligned() {
+                const painted = pane.viewport.activity(), working = review.panes.working.viewport.activity();
+                return review.metrics().alignment.status === "ready" && painted.aligned && painted.alignmentId === working.alignmentId;
+            },
             adopt() {
                 review.controller.replaceBaseline({ buffer: TextBuffer.from("peer"), version: "2" });
                 workspace.adoptSaved(file.documentId, { expectedRevision: "latest", text: "accepted", serverVersion: "2", history: "record" });
@@ -431,7 +439,11 @@ test("saved review follows canonical acknowledgements and adoptions without repl
     await expect.poll(() => fixture.evaluate(f => f.ready())).toBe(true);
     expect(await fixture.evaluate(f => f.save())).toEqual({ expired: true, working: "draft" });
     await expect.poll(() => fixture.evaluate(f => f.baseline())).toBe("canonical");
+    await fixture.evaluate(f => f.equalBaseline("same-canonical"));
+    await expect.poll(() => fixture.evaluate(f => f.aligned())).toBe(true);
     expect(await fixture.evaluate(f => f.adopt())).toEqual({ peer: "peer", stable: true });
     await expect.poll(() => fixture.evaluate(f => f.baseline())).toBe("accepted");
+    await fixture.evaluate(f => f.equalBaseline("same-accepted"));
+    await expect.poll(() => fixture.evaluate(f => f.aligned())).toBe(true);
     expect(await fixture.evaluate(f => f.dispose())).toBe(0);
 });

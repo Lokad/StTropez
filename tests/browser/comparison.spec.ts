@@ -470,7 +470,9 @@ test("custom host controls observe captured selection, alignment, authority and 
             stable: f.review.getSnapshot() === f.review.getSnapshot() };
     });
     expect(capture).toMatchObject({ selected: 0, locked: true, rejected: true, calls: 2, frozen: true, retained: true, stable: true });
-    await controls.getByRole("button", { name: "Toggle aligned rows", exact: true }).click(); await ready(page);
+    const align = controls.getByRole("button", { name: "Toggle aligned rows", exact: true });
+    await align.click(); await expect(align).toHaveAttribute("aria-pressed", "false");
+    await align.click(); await ready(page);
     await expect(controls.locator("output")).toContainText("alignment ready");
     await expect(controls.getByRole("button", { name: "Toggle linked scrolling", exact: true })).toHaveAttribute("aria-pressed", "true");
     await controls.getByRole("button", { name: "Toggle linked scrolling", exact: true }).click();

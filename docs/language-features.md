@@ -77,7 +77,7 @@ export function completionButton(list: CompletionSnapshot, index: number) {
 }
 ```
 
-Ctrl/Cmd+Space requests suggestions. `filterManualCompletions` enables prefix filtering. Words and trigger
+Ctrl/Cmd+Space requests suggestions. Suggestions are filtered by the text before the caret. Words and trigger
 characters open automatic suggestions unless `automatic: false`. Edits filter by `filterText`. `sortText`
 orders choices and `preselect` selects the initial row. Use arrows or Page keys to move, Enter to replace
 the provider range, Tab to insert preserving the suffix and Escape to dismiss. Left and Right within a word keep

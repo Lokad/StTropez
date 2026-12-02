@@ -39,9 +39,9 @@ export function completionWordRange(buffer: TextBuffer, offset: number): LspComp
 
 /** Providers can include punctuation in their edit range. Read each distinct prefix once. */
 export function filterCompletions(items: readonly LspCompletion[], buffer: TextBuffer, caret: number,
-    prefix: boolean, selected: LspCompletion | undefined) {
+    selected: LspCompletion | undefined) {
     const prefixes = new Map<number, string>();
-    const visible = prefix ? items.filter(item => {
+    const visible = items.filter(item => {
         const from = item.primary.from;
         let content = prefixes.get(from);
         if (content === undefined) {
@@ -49,7 +49,7 @@ export function filterCompletions(items: readonly LspCompletion[], buffer: TextB
             prefixes.set(from, content);
         }
         return !content || item.filterText.toLowerCase().startsWith(content);
-    }) : items;
+    });
     const index = selected ? visible.indexOf(selected) : -1;
     const choice = index >= 0 ? index : Math.max(0, visible.findIndex(item => item.preselect));
     return { visible, choice };

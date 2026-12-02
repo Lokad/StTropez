@@ -282,7 +282,7 @@ export class LspSession {
         }
         if (diagnostics) textDocument.publishDiagnostics = { versionSupport: true, relatedInformation: true,
             tagSupport: { valueSet: [1, 2] }, codeDescriptionSupport: true, dataSupport: true };
-        const workspaceEdits = options.workspaceEdits || options.applyEdit;
+        const workspaceEdits = options.workspaceEdits !== false || options.applyEdit;
         const commands = this.#features.has(executeCommandMethod);
         return jsonSnapshot({ ...this.#initializeBase,
             capabilities: { general: { positionEncodings: ["utf-16"], ...(options.markdownDocumentation ? { markdown: { parser: "sttropez-documentation-subset", version: "1", allowedTags: [] } } : {}) }, textDocument,

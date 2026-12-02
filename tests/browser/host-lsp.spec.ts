@@ -33,7 +33,7 @@ test("numeric typing and an erased prefix leave automatic completion closed", as
             if (value.method !== "textDocument/completion") { server.send(message); return; }
             calls.push(value.params.context);
             const reply = () => client.send(JSON.stringify({ jsonrpc: "2.0", id: value.id,
-                result: ["alpha", "beta", "item2"].map(label => ({ label })) }));
+                result: ["alpha", "beta", "item2", "1250ms"].map(label => ({ label })) }));
             if (hold) { hold = false; release = reply; } else reply();
         });
     });
@@ -47,7 +47,7 @@ test("numeric typing and an erased prefix leave automatic completion closed", as
     };
     for (const digit of "1250") { await input.pressSequentially(digit); await settled(); }
     expect(calls).toHaveLength(0);
-    await input.press("Control+Space"); await expect(page.getByRole("option", { name: "alpha", exact: true })).toBeVisible();
+    await input.press("Control+Space"); await expect(page.getByRole("option")).toHaveText(["1250ms"]);
     await input.press("Escape"); await input.pressSequentially("8"); await settled();
     expect(calls).toEqual([{ triggerKind: 1 }, { triggerKind: 2, triggerCharacter: "8" }]);
     await seed(page, "item", 4); await input.pressSequentially("2");
@@ -305,7 +305,7 @@ test.describe(`plain LSP editor host`, () => {
         await button(page, "Disconnect provider").click(); await field(page).pressSequentially("x"); expect(await source(page)).toBe(original.replace("saMORE", "saMxORE"));
         await button(page, "Reconnect provider").click();
         await expect.poll(async () => (await provider(page)).connected).toBe(true);
-        await field(page).scrollIntoViewIfNeeded();
+        await field(page).press("ArrowLeft");
         await offer(page);
         await page.evaluate(() => window.hostFixture.setProviderDelay(1000)); await field(page).press("Control+Space"); await page.evaluate(() => window.hostFixture.unmount()); await page.evaluate(() => window.hostFixture.mount()); await ready(page);
         await expect(page.getByRole("option")).toHaveCount(0); expect((await snapshot(page)).bindings.language.sessions.every(session => !session.provider.pending)).toBe(true);

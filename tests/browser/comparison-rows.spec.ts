@@ -24,7 +24,7 @@ test(`plain aligned rows preserve painted correspondence, complete sets, navigat
     let working = raw; for (const edit of edits.slice().reverse()) working = working.slice(0, edit.from) + edit.insert + working.slice(edit.to);
     await p.evaluate(edits => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, edits); }, edits); await waitForReview(p);
     const at = working.indexOf("row 000400"); await sourceSet(p, [{ anchor: at + 8, head: at + 4 }, { anchor: at + 14, head: at + 14 }], 1); const before = await snapshot(p);
-    await align(p).press("Space"); await waitForReview(p); let s = await snapshot(p), c = s.bindings.comparison!;
+    await expect(align(p)).toBeChecked(); let s = await snapshot(p), c = s.bindings.comparison!;
     expect(c.work.rowsAligned).toBe(true); expect(c.work.scrollLinked).toBe(true); expect(c.workingViewport.aligned).toBe(true); expect(c.referenceViewport!.alignmentId).toBe(c.workingViewport.alignmentId);
     expect(s.history).toEqual(before.history); expect(c.selectionSet).toEqual(before.bindings.comparison!.selectionSet); expect(c.baseline).toEqual(before.bindings.comparison!.baseline); expect(c.workingViewport.visualRows).toBe(raw.split("\n").length + 5);
     await scroll(p, 405); await expect.poll(() => p.locator('.st-comparison-panes .st-viewport-row').filter({ hasText: "row 000400:" }).count()).toBe(2);
@@ -84,6 +84,7 @@ test(`plain queued row preparation cancels without partial publication and expir
     test.setTimeout(120000); const rows = Array.from({ length: 2000 }, (_, i) => `base${i.toString().padStart(6, "0")}\r\n`), raw = rows.join(""); await setup(p, "plain", raw);
     const edits = rows.flatMap((row, i) => i % 2 ? [] : [{ from: i * row.length, to: i * row.length + 4, insert: "edit" }]), working = rows.map((row, i) => i % 2 ? row : row.replace("base", "edit")).join("");
     await p.evaluate(edits => { const f = window.hostFixture; f.editSource(f.snapshot().source.revision, edits); }, edits); await waitForReview(p); await sourceSet(p, [{ anchor: 0, head: 0 }]); const before = await snapshot(p); expect(before.bindings.comparison!.hunks).toBe(1000);
+    await align(p).uncheck(); await waitForReview(p);
     const toggle = await align(p).elementHandle(); if (!toggle) throw new Error("Missing alignment control.");
     // Invalidate before yielding to the scheduler. Partial-work cancellation and bounded
     // scheduling belong to comparison-scheduling.test.ts, without a timing-dependent poll.

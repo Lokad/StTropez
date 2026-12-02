@@ -13,11 +13,11 @@ const defaults = Object.freeze({
     resultPage: (first: number, last: number, total: number) => `${first}–${last} of ${total}`,
     location: (file: string, line: number, column: number) => `${file} · ${line}:${column}`,
     truncated: (prefix: string, units: number) => `${prefix}… (${units} UTF-16 units)`,
-    completionStatus(state: CompletionSnapshot, filterManual: boolean) {
+    completionStatus(state: CompletionSnapshot) {
         return resultPosition(state.choiceIndex + 1, state.choices.length)
             + (state.completionIncomplete ? " · partial list" : "")
             + (state.omittedCompletions.length ? " · " + state.omittedCompletions.length + " unsupported" : "")
-            + (filterManual ? " · type to filter" : "");
+            + " · type to filter";
     },
     omittedCompletions: (state: CompletionSnapshot) =>
         state.omittedCompletions.map(item => item.label + ": " + item.reason).join("\n"),
@@ -32,7 +32,7 @@ export interface ControlStrings {
     readonly resultPage?: (first: number, last: number, total: number) => string;
     readonly location?: (file: string, line: number, column: number) => string;
     readonly truncated?: (prefix: string, units: number) => string;
-    readonly completionStatus?: (state: CompletionSnapshot, filterManual: boolean) => string;
+    readonly completionStatus?: (state: CompletionSnapshot) => string;
     readonly omittedCompletions?: (state: CompletionSnapshot) => string;
     readonly commandLabel?: (id: string, fallback: string) => string | undefined;
     readonly heading?: (side: "baseline" | "working", state: TextComparisonSnapshot) => string | undefined;
@@ -50,7 +50,7 @@ export interface ResolvedControlStrings extends ControlStrings {
     readonly resultPage: (first: number, last: number, total: number) => string;
     readonly location: (file: string, line: number, column: number) => string;
     readonly truncated: (prefix: string, units: number) => string;
-    readonly completionStatus: (state: CompletionSnapshot, filterManual: boolean) => string;
+    readonly completionStatus: (state: CompletionSnapshot) => string;
     readonly omittedCompletions: (state: CompletionSnapshot) => string;
 }
 

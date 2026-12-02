@@ -194,7 +194,6 @@ export class DemoLanguage {
                     clientInfo: { name: "StTropez demo" },
                     markdownDocumentation: true,
                     diagnostics: false,
-                    workspaceEdits: true,
                     applyEdit: true,
                     maxDocumentUnits: 8_000_000,
                     maxTotalUnits: 16_000_000,

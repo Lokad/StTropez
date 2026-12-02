@@ -23,7 +23,10 @@ async function fixture(page: Page, mode: "plain" | "react", template = body) {
                 }
                 const end = value.params.position, start = { line: end.line, character: end.character - 2 };
                 client.send(JSON.stringify({ jsonrpc: "2.0", id: value.id, result: { isIncomplete: false,
-                    itemDefaults: { insertTextFormat: 2, editRange: { start, end } }, items: [{ label: "Context snippet", textEditText: "provisional" }] } })); return;
+                    itemDefaults: { insertTextFormat: 2, editRange: { start, end } }, items: [
+                        { label: "Context snippet", filterText: "snippet", textEditText: "provisional" },
+                        { label: "Line snippet", filterText: "ne", textEditText: "provisional" },
+                    ] } })); return;
             }
             if (value.method === "completionItem/resolve") {
                 const entry = value.params.label === "entryName";
@@ -50,13 +53,13 @@ async function seed(page: Page, source: string, positions: readonly number[], pr
     }, { source, positions, primary });
     await field(page).focus(); await ready(page);
 }
-async function offer(page: Page) {
-    await field(page).press("Control+Space"); await expect(page.getByRole("option", { name: "Context snippet", exact: true })).toBeVisible();
+async function offer(page: Page, name = "Context snippet") {
+    await field(page).press("Control+Space"); await expect(page.getByRole("option", { name, exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.hostFixture.providerState()?.pending)).toBe(false);
 }
 
 test("dismissing and accepting completions in a linked field preserves the next field", async ({ page }) => {
-    const peer = await fixture(page, "plain", "${1:name} = ${2:value}; $1$0");
+    const peer = await fixture(page, "plain", "${1:entry} = ${2:value}; $1$0");
     const input = field(page), item = page.getByRole("option", { name: "entryName", exact: true });
     await seed(page, "  sn", [4]); await offer(page); await input.press("Tab");
     await expect.poll(() => snippet(page)).toMatchObject({ stop: 1 });
@@ -88,7 +91,7 @@ test.describe(`plain contextual completion`, () => {
         const accepted = "// shared\n" + initial.replace("    sn", "    " + expansion(4, "first")).replace("        sn", "        " + expansion(8, "first"));
         expect(await text(page)).toBe(accepted); expect((await state(page)).history.undoDepth).toBe(depth + 1);
         expect((await view(page)).selectionSet).toMatchObject({ primary: 2, ranges: [{}, {}, {}, {}] });
-        await field(page).press("ArrowRight"); await offer(page);
+        await field(page).press("ArrowRight"); await offer(page, "Line snippet");
         expect((await view(page)).selectionSet).toMatchObject({ primary: 2, ranges: [{}, {}, {}, {}] });
         await field(page).press("Escape"); expect(await text(page)).toBe(accepted);
         await field(page).press("Control+z"); await ready(page); expect(await text(page)).toBe(initial); expect((await view(page)).selectionSet).toEqual(before);

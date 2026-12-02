@@ -77,6 +77,7 @@ test("a host palette keeps Find, completion and review text legible", async ({ p
         const inactiveFill = await other.evaluate(node => getComputedStyle(node).backgroundColor);
         await expect(current).not.toHaveCSS("background-color", inactiveFill);
         await query.press("Escape");
+        await source.press("Control+Home");
         await source.press("Control+Space");
         const options = page.getByRole("option");
         await expect(options.first()).toBeVisible();

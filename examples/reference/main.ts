@@ -56,7 +56,6 @@ const file = workspace.createTextResource({
 const view = workspace.createDocumentView(file.documentId);
 const settings = { minimap: true, bracketMatching: true, language: { tabSize: 4, lineComment: "//", folds: {} } };
 const provider = new BrowserLspWorkspace(workspace, {
-    workspaceEdits: true,
     connect(signal) {
         const url = new URL("/lsp-fixture", location.href);
         url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
