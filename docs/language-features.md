@@ -36,10 +36,9 @@ Each `EditorDiagnostic` has UTF-16 offsets `from` and `to`, a message, severity,
 tags. Severity 1–4 selects `.st-diagnostic-error`, `.st-diagnostic-warning`, `.st-diagnostic-information`
 or `.st-diagnostic-hint`. A missing severity uses the error style. Tag 2 adds `.st-deprecated`.
 
-For problems, read `scope.observeDiagnostics(binding)`. During edits, `lastReport` retains provider messages,
-`status` is `pending` and `result` maps surviving ranges. Disconnect or source replacement clears both results.
+For problems, read `scope.observeDiagnostics(binding)`. During edits, pending results map surviving ranges. Disconnecting clears the result.
 
-Versioned pushes must match the synchronized version. Unversioned pushes have null version and revision.
+Versioned pushes must match the synchronized version. Unversioned pushes have a null version.
 `isPlacementCurrent()` checks offsets and `isCurrent()` checks analysis. Only fresh versioned marks enter
 code actions. Malformed or stale pushes leave the report intact. Unplaced items retain their messages.
 

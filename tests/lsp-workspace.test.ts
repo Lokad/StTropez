@@ -11,7 +11,7 @@ import { referencePeer } from "./fixtures/protocol/reference-peer.ts";
 import type { LspWorkspaceOptions, LspRequestContext, RpcScheduler } from "../src/protocol/index.ts";
 import { Workspace } from "../src/index.ts";
 import { LspWorkspace, createRpcTransportPair, createLspFoldingClient, RpcError } from "../src/protocol/index.ts";
-import { createLspCommandRunner } from "../src/protocol/lsp-command.ts";
+import { commandRunner } from "../src/protocol/lsp-command.ts";
 import { latch } from "./helpers/latch.ts";
 import { bufferReads } from "./buffer-reads.ts";
 const settled = async () => { await setImmediate(); await setImmediate(); };
@@ -470,7 +470,6 @@ test("one reconnect reopens latest shared snapshots once and invalidates old cap
     f.edit(f.companion.documentId);
     const source = f.workspace.document(f.source.documentId), other = f.workspace.document(f.companion.documentId);
     const sourceReads = bufferReads(source.buffer), otherReads = bufferReads(other.buffer);
-    companion.update({ expectedRevision: companion.getSnapshot().revision, revision: other.revision, buffer: other.buffer });
     await Promise.resolve();
     assert.equal(doc.getSnapshot().buffer, source.buffer);
     assert.equal(companion.getSnapshot().buffer, other.buffer);
@@ -590,7 +589,7 @@ test("shared diagnostic placement preserves unknown freshness and expires on rec
     assert.deepEqual(reports, [f.companion.documentId + ":0"]);
     assert.equal(f.workspace.ownership(companion.documentId).leases, 0);
     await send({ ...message, version: capture.version }); const verified = first.getSnapshot();
-    assert.equal(verified, second.getSnapshot()); assert.equal(verified.result!.freshness, "versioned"); assert.equal(verified.result!.revision, f.workspace.document(f.source.documentId).revision);
+    assert.equal(verified, second.getSnapshot()); assert.equal(verified.result!.freshness, "versioned"); assert.equal(verified.result!.snapshotRevision, f.workspace.document(f.source.documentId).revision);
     await send({ ...message, version: capture.version + 1 });
     assert.equal(first.getSnapshot(), verified);
     await send({ ...message, diagnostics: [
@@ -601,7 +600,7 @@ test("shared diagnostic placement preserves unknown freshness and expires on rec
     await send({ ...message, uri: "host+opaque:unknown" });
     assert.equal(first.getSnapshot(), verified);
     assert.deepEqual(reports, [f.companion.documentId + ":0", f.source.documentId + ":1"]);
-    await send(message); const uncertain = first.getSnapshot(); assert.equal(uncertain.result!.version, null); assert.equal(uncertain.result!.revision, null);
+    await send(message); const uncertain = first.getSnapshot(); assert.equal(uncertain.result!.version, null);
     assert.equal(uncertain.result!.snapshotRevision, capture.document.revision); assert.equal(uncertain.result!.items[0]!.from, 5); assert.equal(uncertain.isCurrent(), true);
     f.edit(); assert.equal(uncertain.isCurrent(), false); assert.equal(uncertain.isPlacementCurrent(), false);
     assert.equal(first.getSnapshot().status, "pending"); assert.equal(first.getSnapshot().result!.items[0]!.from, 5);
@@ -652,9 +651,8 @@ test("pending diagnostics map consecutive edits and undo without renewing provid
     };
     const check = (from: number, to: number) => {
         const pending = state.getSnapshot(); assert.equal(pending.status, "pending"); assert.equal(pending.isCurrent(), false); assert.equal(pending.isPlacementCurrent(), true);
-        assert.equal(pending.lastReport, initial);
         assert.equal(pending.result!.snapshotRevision, f.workspace.document(f.source.documentId).revision);
-        assert.equal(pending.result!.version, initial.version); assert.equal(pending.result!.revision, initial.revision);
+        assert.equal(pending.result!.version, initial.version);
         assert.deepEqual(pending.result!.items.map(item => [item.from, item.to]), [[from, to], [from + 2, from + 2], [null, null]]);
         assert.equal(pending.result!.items[0]!.range, initial.items[0]!.range); assert.ok(Object.isFrozen(pending.result!.items));
         return pending;
@@ -669,7 +667,6 @@ test("pending diagnostics map consecutive edits and undo without renewing provid
     await send([]);
     assert.equal(state.getSnapshot(), beforeStale);
     edit(5, 11, "replacement"); assert.deepEqual(state.getSnapshot().result!.items.map(item => item.message), ["unplaced"]);
-    assert.equal(state.getSnapshot().lastReport, initial, "Deleting a range clears its underline but keeps the provider message.");
     undo(); assert.deepEqual(state.getSnapshot().result!.items.map(item => item.message), ["unplaced"], "Undo cannot resurrect invalidated provider ranges.");
     const beforeReconnect = state.getSnapshot(); await f.provider.reconnect();
     assert.equal(beforeReconnect.isPlacementCurrent(), false); assert.equal(state.getSnapshot().status, "expired");
@@ -687,7 +684,7 @@ test("feature requests require explicit reconnect after transport loss", async t
 
 test("command reservation blocks competing preparation before sync and preserves reads during recovery", async t => {
     const f = fixture(t), a = f.provider.createScope(), b = f.provider.createScope(), doc = a.attachDocument(f.source.documentId); b.attachDocument(f.source.documentId); await a.ensureConnected();
-    const first = createLspCommandRunner(a), second = createLspCommandRunner(a), entered = latch<void>(), answer = latch<string>(); let prepared = 0;
+    const first = commandRunner(a), second = commandRunner(a), entered = latch<void>(), answer = latch<string>(); let prepared = 0;
     t.after(() => { first.dispose(); second.dispose(); });
     const scope = (insert: string) => ({ snapshots: () => [f.workspace.document(f.source.documentId)], isCurrent: () => true,
         prepare: () => { prepared++; f.edit(f.source.documentId, insert); }, review: async () => ({ applied: false }) });

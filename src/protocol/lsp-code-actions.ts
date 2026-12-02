@@ -1,8 +1,8 @@
 import { emptyList } from "../core/empty-list.ts";
 import { ProtocolDecodeError, isRecord, throwStaleRequest, jsonEqual, decodeJson } from "./wire.ts";
 import type { JsonValue } from "./wire.ts";
-import { decodeLspDiagnostics, decodeLspWorkspaceEdit, lspWorkspaceEditUris } from "./lsp-features.ts";
-import type { LspDiagnostic, LspEditTarget, LspWorkspaceEdit } from "./lsp-features.ts";
+import { decodeLspWorkspaceEdit, lspWorkspaceEditUris } from "./lsp-features.ts";
+import type { LspEditTarget, LspWorkspaceEdit } from "./lsp-features.ts";
 import type { LspDocumentCapture } from "./lsp-session.ts";
 import { decodeLspCommand } from "./lsp-command-value.ts";
 import type { LspCommand } from "./lsp-command-value.ts";
@@ -15,7 +15,6 @@ export interface LspCodeAction {
     readonly edit: LspWorkspaceEdit | null;
     readonly command: LspCommand | null;
     readonly resolve: JsonValue | null;
-    readonly diagnostics?: readonly LspDiagnostic[];
 }
 export type LspCodeActions = readonly LspCodeAction[];
 function invalid(): never { throw new ProtocolDecodeError("Malformed or unsupported LSP code action."); }
@@ -38,14 +37,10 @@ export function decodeLspCodeActions(value: unknown, origin: LspDocumentCapture,
         if (item.isPreferred !== undefined && typeof item.isPreferred !== "boolean") invalid();
         let disabled: string | null = null;
         if (item.disabled !== undefined) { if (!isRecord(item.disabled)) invalid(); disabled = text(item.disabled.reason); }
-        const diagnostics = item.diagnostics === undefined ? undefined
-            : decodeLspDiagnostics({ uri: origin.document.uri, version: origin.version, diagnostics: item.diagnostics }, origin).items;
-        if (diagnostics?.some(item => item.placement !== "placed")) invalid();
         if (item.data !== undefined) decodeJson(item.data);
         const edit = item.edit === undefined ? null : decodeLspWorkspaceEdit(item.edit, resolve), cmd = item.command === undefined ? null : decodeLspCommand(item.command);
         const deferred = canResolve && !edit && !cmd && disabled === null ? decodeJson(item) : null;
-        return Object.freeze({ title, kind, preferred: item.isPreferred === true, disabled, edit, command: cmd, resolve: deferred,
-            ...(diagnostics === undefined ? {} : { diagnostics }) });
+        return Object.freeze({ title, kind, preferred: item.isPreferred === true, disabled, edit, command: cmd, resolve: deferred });
     });
     current(origin); for (const action of actions) if (action.edit && !action.edit.isCurrent()) throwStaleRequest();
     return Object.freeze(actions);

@@ -7,7 +7,7 @@ import { retainLspDocument } from "../src/protocol/lsp-client.ts";
 import { actionClient } from "../src/protocol/lsp-actions.ts";
 import { clientFixture, protocol, settled } from "./helpers/lsp-client.ts";
 import { latch } from "./helpers/latch.ts";
-import { createLspCommandRunner } from "../src/protocol/lsp-command.ts";
+import { commandRunner } from "../src/protocol/lsp-command.ts";
 const { RpcError } = protocol;
 const stale = (error: unknown) => error instanceof RpcError && error.code === -32801;
 const scopeFor = (f: ReturnType<typeof clientFixture>): LspCommandScope => ({ snapshots: () => [f.document()], isCurrent: () => true,
@@ -22,7 +22,7 @@ const run = async (client: ReturnType<typeof actionClient>, f: ReturnType<typeof
 
 test("the direct runner snapshots command identity and arguments before host preparation", async t => {
     const f = clientFixture(t, undefined, undefined, { applyEdit: false });
-    const scope = f.provider.createScope(), runner = createLspCommandRunner(scope);
+    const scope = f.provider.createScope(), runner = commandRunner(scope);
     t.after(() => { runner.dispose(); scope.dispose(); }); await scope.ensureConnected();
     const invocation = { title: "captured", command: "host.allowed", arguments: [{ token: 1 }] };
     await runner.runAuthorized(invocation, { ...scopeFor(f), prepare: () => { invocation.command = "other"; invocation.arguments[0]!.token = 2; } }, { kind: "server" });

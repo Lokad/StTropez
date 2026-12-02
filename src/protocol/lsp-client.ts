@@ -4,7 +4,7 @@ import { disconnected, refused } from "../core/outcome.ts";
 import { NotificationScope, Store, type Observable, type ObservableListener } from "../core/observable.ts";
 import type { DocumentId, DocumentSnapshot } from "../core/workspace.ts";
 import type { JsonValue } from "./wire.ts";
-import type { LspSessionMetrics, LspCall, LspConnectContext, LspDocument, LspDocumentCapture, LspDocumentFeature, LspFeature, LspDocumentSnapshot } from "./lsp-session.ts";
+import type { LspCall, LspConnectContext, LspDocument, LspDocumentCapture, LspDocumentFeature, LspFeature, LspDocumentSnapshot } from "./lsp-session.ts";
 import { rawRequest } from "./lsp-scope-requests.ts";
 import { beginReadRequest, bindProject, sameDocument, type LspPrepare, type LspScopeAccess, type LspReadRequest, type LspWorkspace, type LspWorkspaceSnapshot } from "./lsp-workspace.ts";
 import { createLspTargets } from "./lsp-targets.ts";
@@ -17,17 +17,9 @@ export interface LspDocumentRequest {
 export type LspPositionRequest = LspDocumentRequest & Readonly<{ offset: number }>;
 export type LspProjectRequest = LspDocumentRequest & Readonly<{ project?: readonly DocumentSnapshot[] }>;
 
-export interface LspClientDiagnostics {
-    readonly connected: boolean;
-    readonly disposed: boolean;
-    readonly protocol: LspSessionMetrics;
-}
-
 type FeatureOptions = readonly Readonly<Record<string, JsonValue>>[];
 type FeatureControls<Method extends LspDocumentFeature> = Omit<LspFeatureClient<Method, never, never>, "run">;
-export interface LspFeatureClient<Method extends LspDocumentFeature, Request, Result, Diagnostics extends LspClientDiagnostics = LspClientDiagnostics> extends Observable<LspWorkspaceSnapshot> {
-    /** Read counters for this feature without changing its state. */
-    readonly metrics: () => Diagnostics;
+export interface LspFeatureClient<Method extends LspDocumentFeature, Request, Result> extends Observable<LspWorkspaceSnapshot> {
     /** Report whether a request for this feature is pending. */
     readonly isBusy: () => boolean;
     /** Cancel this client’s pending requests. */
@@ -289,7 +281,6 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
             return provider.queryFeatureOptions(method, document);
         },
         isBusy: () => (latest?.pending ?? 0) > 0,
-        metrics: () => Object.freeze({ connected: scope.getSnapshot().phase === "ready", disposed, protocol: scope.metrics() }),
         cancel: () => { if (!disposed) { invalidate(false); notify(); } },
         dispose: () => {
             if (disposed) return;
@@ -305,7 +296,7 @@ export function createLspClient<Method extends LspDocumentFeature>(owner: LspWor
 export function lspFeatureHandle<Method extends LspDocumentFeature>(client: Omit<FeatureControls<Method>, "options"> & Readonly<{
     methods: readonly [Method, ...Method[]]; options: (document: DocumentSnapshot, method: Method) => FeatureOptions;
 }>, controls: Partial<Pick<FeatureControls<Method>, "isBusy" | "cancel" | "dispose">> = {}): FeatureControls<Method> {
-    return Object.freeze({ getSnapshot: client.getSnapshot, subscribe: client.subscribe, metrics: client.metrics,
+    return Object.freeze({ getSnapshot: client.getSnapshot, subscribe: client.subscribe,
         isBusy: controls.isBusy ?? client.isBusy, cancel: controls.cancel ?? client.cancel, dispose: controls.dispose ?? client.dispose,
         options: (document: DocumentSnapshot, method: Method = client.methods[0]) => {
             if (!client.methods.includes(method)) throw new TypeError("Method is outside this LSP feature client.");

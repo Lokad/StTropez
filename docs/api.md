@@ -291,7 +291,6 @@ Declarations start at `protocol/index.d.ts` in the assets directory.
 | [`LspBindingCapture`](../src/protocol/lsp-workspace.ts) | interface |  |
 | [`LspCall`](../src/protocol/lsp-session.ts) | interface |  |
 | [`LspChangeHint`](../src/protocol/lsp-positions.ts) | interface |  |
-| [`LspClientDiagnostics`](../src/protocol/lsp-client.ts) | interface |  |
 | [`LspClientFeature`](../src/protocol/lsp-session.ts) | type |  |
 | [`LspColor`](../src/protocol/lsp-features.ts) | type |  |
 | [`LspCommand`](../src/protocol/lsp-command-value.ts) | interface |  |

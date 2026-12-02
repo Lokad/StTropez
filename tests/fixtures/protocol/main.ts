@@ -1,3 +1,4 @@
+import { changeBinding } from "../../helpers/protocol-binding.ts";
 import { RpcError } from "../../../src/protocol/index.ts";
 import { JsonRpcConnection } from "../../../src/kernels/index.ts";
 import { LspSession } from "../../../src/protocol/lsp-session.ts";
@@ -87,7 +88,7 @@ async function sessionJourney(large: boolean) {
         const from = large ? buffer.offsetAt(1500) + 10 : buffer.offsetAt(1) + 1;
         const far = large ? buffer.offsetAt(2998) : 0;
         const edits = [{ from, to: from, insert: "Q\r\n" }, ...(large ? [{ from: far, to: far, insert: "Z" }] : [])];
-        const next = buffer.apply(edits).buffer, started = performance.now(); document.update({ expectedRevision: 100, revision: 107, buffer: next, edits }); const enqueueMs = performance.now() - started;
+        const next = buffer.apply(edits).buffer, started = performance.now(); changeBinding(session, document, { expectedRevision: 100, revision: 107, buffer: next, edits }); const enqueueMs = performance.now() - started;
         await session.flush();
         const remote = await session.request("fixture/document", { uri, from: Math.max(0, from - 8), to: from + 14 }).result, syncMs = performance.now() - started;
         const tail = large ? await session.request("fixture/document", { uri, from: far + 3, to: far + 20 }).result : null;
@@ -98,7 +99,7 @@ async function sessionJourney(large: boolean) {
         const hold = session.request("fixture/hold", {}), rejected = hold.result.then(() => false, () => true);
         const disconnected = new Promise<void>(resolve => { const stop = session.subscribe(() => { if (session.getSnapshot().phase === "disconnected") { stop(); resolve(); } }); });
         session.notify("fixture/disconnect"); await rejected; await disconnected;
-        const offline = next.replace(0, 0, "offline\r\n"); document.update({ expectedRevision: 107, revision: 110, buffer: offline }); await session.connect();
+        const offline = next.replace(0, 0, "offline\r\n"); changeBinding(session, document, { expectedRevision: 107, revision: 110, buffer: offline }); await session.connect();
         const reopened = await session.request("fixture/document", { uri, from: 0, to: 20 }).result;
         const fresh = session.getSnapshot().registrations.length === 0 && !session.canRequest("textDocument/hover", document);
         await session.shutdown(); session.dispose();

@@ -146,7 +146,7 @@ references, prepare-rename, workspace text edits, code actions, authorized comma
 colors, folds and occurrences. [Feature contracts](language-features.md) · [Folding](folding.md)
 
 Registrations validate as a batch. Selectors use language, URI scheme and decoded path, with case-sensitive
-globs by default. For host URI paths use `pathForUri` and rebind or reconnect when it changes.
+globs.
 `resolveTarget` authorizes and loads out-of-project URIs. Pass its `context.signal` to a custom request to cancel a load when its source expires.
 For a server command, an edit outside the captured project needs the resolver's approval even when that file is open.
 

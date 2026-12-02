@@ -7,7 +7,7 @@ import { decodeLspApplyEdit, lspApplyEditUris } from "./lsp-features.ts";
 import { createLspTargets } from "./lsp-targets.ts";
 import type { LspApplyEdit, LspApplyEditResult } from "./lsp-features.ts";
 import type { LspCommandCall, LspDocument, LspRequestContext } from "./lsp-session.ts";
-import { beginReadRequest, type LspPrepare, type LspWorkspaceScope } from "./lsp-workspace.ts";
+import { beginReadRequest, type LspWorkspaceScope } from "./lsp-workspace.ts";
 import { commandArguments, type LspCommand } from "./lsp-command-value.ts";
 
 export type LspCommandScope = Readonly<{ snapshots: () => readonly DocumentSnapshot[]; isCurrent: () => boolean;
@@ -26,19 +26,16 @@ export type LspCommandRoute = Readonly<{ kind: "server"; isCurrent?: () => boole
 export type LspCommandPolicy = (invocation: LspCommand) => LspCommandRoute | null;
 
 export type LspCommandRunner = Readonly<{
-    sync: (scope: LspCommandScope, prepare?: LspPrepare) => Promise<void>; isCurrent: () => boolean; cancel: () => void; dispose: () => void;
+    isCurrent: () => boolean; cancel: () => void; dispose: () => void;
     run: (command: string, args: readonly JsonValue[], scope: LspCommandScope, allowEdits?: boolean) => Promise<LspCommandReceipt>;
     runAuthorized: (invocation: LspCommand, scope: LspCommandScope, route: LspCommandRoute) => Promise<LspCommandReceipt>;
-    metrics: () => Readonly<{ received: number; refused: number }>;
 }>;
 
 /** One confirmed command per session. The host owns decisions and every document mutation. */
-export const createLspCommandRunner: (session: LspWorkspaceScope, notify?: () => void) => LspCommandRunner = commandRunner;
-
 export function commandRunner(session: LspWorkspaceScope, notify: () => void = () => {},
     bind = session.setDocuments, prepare?: LspDocumentOwner["prepare"]): LspCommandRunner {
     type Active = { scope: LspCommandScope; documents: readonly LspDocument[]; route: LspCommandRoute; allowEdits: boolean; epoch: number; generation: number; call?: LspCommandCall<JsonValue>; decision?: LspApplyEditResult };
-    const invalidations = new Set<() => void>(); let disposed = false, incoming = false, active: Active | undefined, received = 0, refused = 0;
+    const invalidations = new Set<() => void>(); let disposed = false, incoming = false, active: Active | undefined;
     const current = (op: Active) => {
         const state = session.getSnapshot();
         return !disposed && active === op && state.phase === "ready" && state.epoch === op.epoch
@@ -63,7 +60,7 @@ export function commandRunner(session: LspWorkspaceScope, notify: () => void = (
             }
         });
     }
-    const synchronize = async (scope: LspCommandScope, prepare?: LspPrepare) => {
+    const synchronize = async (scope: LspCommandScope) => {
         const start = session.getSnapshot();
         const check = () => {
             const now = session.getSnapshot();
@@ -74,11 +71,10 @@ export function commandRunner(session: LspWorkspaceScope, notify: () => void = (
         const documents = Array.from(bind(scope.snapshots()).values());
         await session.flush(documents);
         check();
-        if (prepare) { await prepare(session); check(); }
         return documents;
     };
     const apply = async (op: Active, value: unknown, context: LspRequestContext): Promise<LspApplyEditResult> => {
-        received++; const no = (reason: string) => { refused++; const decision = Object.freeze({ applied: false, failureReason: reason.slice(0, 1024) });
+        const no = (reason: string) => { const decision = Object.freeze({ applied: false, failureReason: reason.slice(0, 1024) });
             if (active === op && op.decision?.applied !== false) op.decision = decision; return decision; };
         if (!op.allowEdits || incoming || !capturedProject(op)) return no("No available captured edit-review intent.");
         incoming = true;
@@ -141,11 +137,10 @@ export function commandRunner(session: LspWorkspaceScope, notify: () => void = (
             return Object.freeze({ value, decision: op.decision });
         } finally { stopCancel(); op.call?.cancel(); reservation.dispose(); if (active === op) active = undefined; changed(); }
     };
-    return Object.freeze({ sync: async (scope, prepare) => { await synchronize(scope, prepare); }, isCurrent: () => !disposed && (!active || current(active)),
+    return Object.freeze({ isCurrent: () => !disposed && (!active || current(active)),
         cancel: () => { const op = active; if (!op) return; op.call?.cancel(); if (active === op) active = undefined; changed(); },
         run: (command, args, scope, allowEdits = true) => run({ title: command, command, arguments: args }, scope,
             { kind: "server", isCurrent: () => session.commandNames().includes(command) }, allowEdits),
         runAuthorized: (invocation: LspCommand, scope: LspCommandScope, route: LspCommandRoute) => run(invocation, scope, Object.freeze({ ...route }), true),
-        metrics: () => Object.freeze({ received, refused }),
         dispose: () => { if (disposed) return; disposed = true; stopState(); active?.call?.cancel(); changed(); invalidations.clear(); } });
 }

@@ -40,7 +40,6 @@ export interface LspDiagnostic {
 export interface LspDiagnostics {
     readonly uri: string;
     readonly version: number | null;
-    readonly revision: number | null;
     readonly snapshotRevision: number;
     readonly freshness: "versioned" | "unversioned";
     readonly items: readonly LspDiagnostic[];
@@ -113,10 +112,9 @@ export interface LspApplyEditResult {
 }
 export interface LspSignature {
     readonly label: string;
-    readonly documentation: string;
     readonly content: DocumentationContent;
     readonly activeParameter: number | null;
-    readonly parameters: readonly Readonly<{ from: number; to: number; documentation: string; content: DocumentationContent }>[];
+    readonly parameters: readonly Readonly<{ from: number; to: number; content: DocumentationContent }>[];
 }
 export type LspSignatureHelp = Readonly<{ signatures: readonly LspSignature[]; activeSignature: number; wire: JsonValue }>;
 export type LspDocumentLink = Readonly<{ from: number; to: number; target: string | null; tooltip: string; resolve: JsonValue | null }>;
@@ -192,7 +190,7 @@ export function decodeLspDiagnostics(value: unknown, capture: LspDocumentCapture
             ...(relatedInformation === undefined ? {} : { relatedInformation: Object.freeze(relatedInformation) }),
             ...(item.data === undefined ? {} : { data: decodeJson(item.data) }) });
     });
-    current(capture); return Object.freeze({ uri: capture.document.uri, version, revision: version === null ? null : capture.document.revision,
+    current(capture); return Object.freeze({ uri: capture.document.uri, version,
         snapshotRevision: capture.document.revision, freshness: version === null ? "unversioned" : "versioned", items: Object.freeze(items) });
 }
 /** Preserve legacy code/Markdown fragments and explicit plaintext alongside the literal fallback. */
@@ -599,10 +597,10 @@ export function decodeLspSignatureHelp(value: unknown, capture: LspDocumentCaptu
             if (typeof at === "string") { text(at, 4096, budget); from = label.indexOf(at); to = from + at.length; if (from < 0) invalid(); }
             else { if (!Array.isArray(at) || at.length !== 2 || !isLspUint(at[0]) || !isLspUint(at[1]) || at[0] > at[1] || at[1] > label.length) invalid(); from = at[0]; to = at[1]; }
             const content = documentationContent(parameter.documentation, budget, 16384);
-            return Object.freeze({ from, to, documentation: content[0]?.value ?? "", content });
+            return Object.freeze({ from, to, content });
         });
         const active = item.activeParameter ?? value.activeParameter ?? 0;
-        return Object.freeze({ label, documentation: content[0]?.value ?? "", content, parameters: Object.freeze(parameters), activeParameter: parameters.length ? typeof active === "number" && active < parameters.length ? active : 0 : null });
+        return Object.freeze({ label, content, parameters: Object.freeze(parameters), activeParameter: parameters.length ? typeof active === "number" && active < parameters.length ? active : 0 : null });
     });
     const active = value.activeSignature as number | undefined ?? 0, wire = decodeJson(value); text(JSON.stringify(wire), wireLimits.signatureContextUnits, { units: wireLimits.signatureContextUnits }); current(capture);
     return Object.freeze({ signatures: Object.freeze(signatures), activeSignature: active < signatures.length ? active : 0, wire });

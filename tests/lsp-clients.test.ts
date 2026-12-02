@@ -103,7 +103,7 @@ test("public feature handles share read-only options, busy state and disposal", 
         const busy = f.provider.metrics(); assert.equal(client.options(f.workspace.document(f.other.documentId)).length, 1);
         assert.equal(client.isBusy(), true); assert.deepEqual(f.provider.metrics(), busy);
         answer.resolve(name === "documentColor" ? [] : null); await pending; assert.equal(client.isBusy(), false); assert.ok(notifications > 0);
-        client.cancel(); client.dispose(); client.dispose(); assert.equal(client.isBusy(), false); assert.equal(client.metrics().disposed, true);
+        client.cancel(); client.dispose(); client.dispose(); assert.equal(client.isBusy(), false);
         assert.throws(() => client.options(f.document()), /disposed/); assert.throws(() => client.subscribe(() => {}), /disposed/);
         await settled(); assert.equal(f.provider.metrics().documents, 0); assert.equal(f.workspace.metrics().leases, 0);
     });

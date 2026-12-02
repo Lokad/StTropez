@@ -20,7 +20,6 @@ import type { LspResolvedTarget, LspTargetResolver, LspTargetContext, LspTargetS
 /** Preparation can synchronize the capture and send custom requests on its behalf. */
 export interface LspWorkspaceMetrics {
     readonly disposed: boolean;
-    readonly commandPending: boolean;
     readonly commandQuarantined: boolean;
     readonly scopes: number;
     readonly documents: number;
@@ -82,8 +81,6 @@ export interface LspBindingCapture {
 export interface LspDiagnosticState {
     readonly status: "empty" | "current" | "pending" | "expired";
     readonly result: LspDiagnostics | null;
-    /** Original provider report for a problems list while display ranges are mapped across local edits. */
-    readonly lastReport: LspDiagnostics | null;
     /** Provider result still belongs to the synchronized source; always false for mapped pending results. */
     readonly isCurrent: () => boolean;
     /** Display/navigation offsets still belong to the local source, including mapped pending results. */
@@ -94,7 +91,7 @@ export interface LspWorkspaceSnapshot extends LspSessionSnapshot {
     readonly commandRequiresReconnect: boolean;
 }
 const emptyDiagnostics: LspDiagnosticState = Object.freeze({
-    status: "empty", result: null, lastReport: null, isCurrent: () => false, isPlacementCurrent: () => false
+    status: "empty", result: null, isCurrent: () => false, isPlacementCurrent: () => false
 });
 const expiredDiagnostics: LspDiagnosticState = Object.freeze({ ...emptyDiagnostics, status: "expired" });
 /** Configure the shared session, diagnostic delivery and host resolution of unopened targets. */
@@ -205,7 +202,7 @@ export class LspWorkspace {
                 if (!(error instanceof ProtocolDecodeError) && !(error instanceof RpcError && error.code === rpcCodes.contentModified)) throw error;
                 return;
             }
-            entry.diagnostics.set(Object.freeze({ status: "current", result, lastReport: result, isCurrent, isPlacementCurrent: isCurrent }), this.#changed);
+            entry.diagnostics.set(Object.freeze({ status: "current", result, isCurrent, isPlacementCurrent: isCurrent }), this.#changed);
             this.#queueDelivery();
             options.onDiagnosticReport?.(entry.documentId, result);
         }) : undefined;
@@ -293,7 +290,7 @@ export class LspWorkspace {
                 && now?.language === entry.language && now.revision === next.revision && now.buffer === next.buffer;
         };
         // Preserve provider version, original wire ranges and metadata as provenance, not fresh edit authority.
-        entry.diagnostics.set(Object.freeze({ status: "pending", lastReport: before.lastReport, result: Object.freeze({ ...result, snapshotRevision: next.revision, items: Object.freeze(items) }),
+        entry.diagnostics.set(Object.freeze({ status: "pending", result: Object.freeze({ ...result, snapshotRevision: next.revision, items: Object.freeze(items) }),
             isCurrent: () => false, isPlacementCurrent }), this.#changed); this.#queueDelivery();
     }
     /** Read the current host mapping/capabilities without acquiring document participation. */
@@ -518,13 +515,7 @@ export class LspWorkspace {
                     else this.#closeDocument(entry);
                 }
             };
-            const document: LspDocument = Object.freeze<LspDocument>({ getSnapshot: entry.binding.getSnapshot, dispose: close, update: ({ expectedRevision: expected, revision, buffer }) => {
-                writable();
-                if (!active || !entry.active) throwStaleRequest();
-                const latest = this.#workspace.document(documentId);
-                if (latest.language !== entry.language || latest.revision !== revision || latest.buffer !== buffer) throwStaleRequest();
-                this.#updateBinding(entry.binding, expected, latest);
-            } });
+            const document: LspDocument = Object.freeze({ getSnapshot: entry.binding.getSnapshot, dispose: close });
             documents.set(documentId, document); handles.set(document, entry); entry.users.add(close); return document;
         };
         const listen = (stop: () => void) => { const release = () => { stops.delete(release); stop(); }; stops.add(release); return release; };
@@ -683,7 +674,7 @@ export class LspWorkspace {
     metrics(): LspWorkspaceMetrics {
         return Object.freeze({ disposed: this.#disposed, scopes: this.#scopes.size, documents: this.#documents.size,
             documentParticipants: [...this.#documents.values()].reduce((sum, entry) => sum + entry.users.size, 0),
-            commandPending: !!this.#command, commandQuarantined: this.getSnapshot().commandRequiresReconnect, protocol: this.#session.metrics() });
+            commandQuarantined: this.getSnapshot().commandRequiresReconnect, protocol: this.#session.metrics() });
     }
     /** Release this handle and its owned resources. */
     dispose(): void {

@@ -72,7 +72,7 @@ test("signature help validates the complete literal result and normalizes active
         { label: "call(x: number, y: number)", parameters: [{ label: "x: number" }, { label: [16, 25], documentation: { kind: "markdown", value: "<b>literal</b>" } }] },
         { label: "call(value: string)", activeParameter: 0, parameters: [{ label: [5, 18] }] }] };
     const result = decodeLspSignatureHelp(value, capture)!; assert.equal(result.activeSignature, 1); assert.equal(result.signatures[0]!.activeParameter, 1); assert.equal(result.signatures[1]!.activeParameter, 0);
-    assert.equal(result.signatures[0]!.parameters[1]!.documentation, "<b>literal</b>"); assert.ok(Object.isFrozen(result.signatures[0]!.parameters)); assert.ok(Object.isFrozen(result.wire));
+    assert.equal(result.signatures[0]!.parameters[1]!.content[0]!.value, "<b>literal</b>"); assert.ok(Object.isFrozen(result.signatures[0]!.parameters)); assert.ok(Object.isFrozen(result.wire));
     assert.deepEqual(result.signatures[0]!.parameters[1]!.content, [{ kind: "markdown", value: "<b>literal</b>" }]);
     assert.equal(decodeLspSignatureHelp({ ...value, activeSignature: 999, activeParameter: 999 }, capture)!.activeSignature, 0);
     assert.equal(decodeLspSignatureHelp({ signatures: [{ label: "empty()" }] }, capture)!.signatures[0]!.activeParameter, null); assert.equal(decodeLspSignatureHelp(null, capture), null);
@@ -504,7 +504,7 @@ test("diagnostics separate provider freshness from validated snapshot placement 
         diagnostics: [{ range: range(1, 21, 25), message: "<img src=x onerror=unsafe()> TODO", severity: 2, source: "fixture",
             code: "fixture/check", codeDescription: { href: "host-help:diagnostic/check" }, tags: [1, 2],
             relatedInformation: [{ location: { uri: "host+fixture:unopened", range: range(42, 1, 3) }, message: "Related definition" }], data: { token: [1, null, "opaque"] } }] };
-    const decoded = decodeLspDiagnostics(response, capture); assert.equal(decoded.revision, 70); assert.equal(decoded.items[0]!.from, capture.index.offsetAt({ line: 1, character: 21 }));
+    const decoded = decodeLspDiagnostics(response, capture); assert.equal(decoded.snapshotRevision, 70); assert.equal(decoded.items[0]!.from, capture.index.offsetAt({ line: 1, character: 21 }));
     assert.equal(Object.isFrozen(decoded.items[0]), true); assert.deepEqual(decodeLspDiagnostics({ ...response, diagnostics: [] }, capture).items, []);
     const item = decoded.items[0]!;
     assert.equal(item.code, "fixture/check"); assert.deepEqual(item.codeDescription, response.diagnostics[0]!.codeDescription);
@@ -521,7 +521,7 @@ test("diagnostics separate provider freshness from validated snapshot placement 
         { tags: [1, "2"] }, { relatedInformation: {} }, { relatedInformation: [{ location: { uri: "host:target", range: range(0, 2, 1) }, message: "bad" }] },
         { data: { nested: Infinity } }]) assert.throws(() => decodeLspDiagnostics({ ...response, diagnostics: [...response.diagnostics, { range: range(0, 0, 1), message: "bad tail", ...bad }] }, capture));
     const { version: _version, ...unversioned } = response; const uncertain = decodeLspDiagnostics(unversioned, capture);
-    assert.equal(uncertain.revision, null); assert.equal(uncertain.version, null); assert.equal(uncertain.freshness, "unversioned"); assert.equal(uncertain.snapshotRevision, 70);
+    assert.equal(uncertain.version, null); assert.equal(uncertain.freshness, "unversioned"); assert.equal(uncertain.snapshotRevision, 70);
     assert.equal(uncertain.items[0]!.from, decoded.items[0]!.from); assert.equal(uncertain.items[0]!.placement, "placed"); assert.deepEqual(uncertain.items[0]!.range, response.diagnostics[0]!.range);
     for (const version of [undefined, 3]) { const outside = decodeLspDiagnostics({ ...response, version, diagnostics: [{ range: range(100, 0, 999), message: "unplaceable" }] }, capture);
         assert.equal(outside.items[0]!.placement, "out-of-bounds"); assert.equal(outside.items[0]!.from, null); assert.deepEqual(outside.items[0]!.range, range(100, 0, 999)); }
@@ -643,7 +643,6 @@ test("code actions preserve disabled/preferred/command choices and resolve only 
     assert.equal(Object.isFrozen(actions[3]!.resolve), true); assert.equal(Object.isFrozen(actions), true); assert.equal(decodeLspCodeActions(values, capture, resolve)[3]!.resolve, null);
     const resolved = decodeLspResolvedCodeAction({ ...values[3], data: { nested: { b: "😀", a: 1 }, token: 1 }, edit }, actions[3]!, capture, resolve); const result = capture.document.buffer.apply(resolved.edit!.documents[0]!.edits).buffer;
     assert.equal(result.slice(0, result.length), "😀\rbc\r\n// TODO\n"); assert.equal(resolved.resolve, null); assert.equal(capture.document.buffer.slice(0, 3), "abc");
-    assert.equal(resolved.diagnostics![0]!.code, "fixture/fix"); assert.deepEqual(resolved.diagnostics![0]!.data, { token: "diagnostic" });
     assert.deepEqual(decodeLspCodeActions(null, capture, resolve), []);
     for (const changed of [{ ...values[3], title: "retargeted", edit }, { ...values[3], edit, command: { title: "injected", command: "host/run" } }, { ...values[3], data: { token: 2 }, edit }, values[3]]) assert.throws(() => decodeLspResolvedCodeAction(changed, actions[3]!, capture, resolve));
     expire(); assert.equal(resolved.edit!.isCurrent(), false); assert.throws(() => decodeLspResolvedCodeAction({ ...values[3], edit }, actions[3]!, capture, resolve), error => error instanceof RpcError && error.code === -32801);
@@ -653,8 +652,7 @@ test("code actions refuse malformed final metadata/targets and incomplete lists 
     const { capture } = await captured("abc"), resolve = (uri: string) => uri === capture.document.uri ? capture : undefined, edit = { changes: { [capture.document.uri]: [{ range: range(0, 0, 0), newText: "x" }] } };
     for (const bad of [{ title: 1 }, { title: "bad", isPreferred: 1 }, { title: "bad", disabled: {} }, { title: "bad", command: { title: "run", command: "c", arguments: {} } },
         { title: "bad", data: { n: Infinity } }, { title: "bad", edit: { changes: { unknown: [] } } },
-        { title: "disabled", disabled: { reason: "Still validate its edits" }, edit: { changes: { unknown: [] } } }, { title: "bad", diagnostics: [{ range: range(99, 0, 99), message: "invalid" }] }]) assert.throws(() => decodeLspCodeActions([{ title: "valid", edit }, bad], capture, resolve, true));
-    assert.equal(decodeLspCodeActions([{ title: "clamped", diagnostics: [{ range: range(0, 0, 99), message: "line end" }] }], capture, resolve)[0]!.diagnostics![0]!.to, 3);
+        { title: "disabled", disabled: { reason: "Still validate its edits" }, edit: { changes: { unknown: [] } } }]) assert.throws(() => decodeLspCodeActions([{ title: "valid", edit }, bad], capture, resolve, true));
     assert.throws(() => decodeLspCodeActions({ partial: [] }, capture, resolve));
 });
 

@@ -71,8 +71,6 @@ export interface LspDocumentSnapshot {
 export interface LspDocument {
     /** Read the latest published state synchronously. */
     readonly getSnapshot: () => LspDocumentSnapshot;
-    /** Advance the binding from the expected revision to the supplied text. */
-    readonly update: (change: Readonly<{ expectedRevision: number; revision: number; buffer: TextBuffer; edits?: readonly TextEdit[] }>) => void;
     /** Release this handle and its owned resources. */
     readonly dispose: () => void;
 }
@@ -140,8 +138,6 @@ export interface LspSessionOptions {
     readonly workspaceEdits?: boolean;
     /** Advertise support for server-initiated workspace edit requests. */
     readonly applyEdit?: boolean;
-    /** Provide the path used when matching document selectors against a host URI. */
-    readonly pathForUri?: (uri: string) => string;
     /** Limit the number of retained language documents. */
     readonly maxDocuments?: number;
     /** Maximum UTF-16 code units per language document. */
@@ -358,7 +354,7 @@ export class LspSession {
         for (const provider of Object.values(providers)) {
             const value = capabilities[provider];
             if (value !== undefined && typeof value !== "boolean" && !isRecord(value)) throw new ProtocolDecodeError("Malformed feature capability.");
-            if (isRecord(value) && Object.hasOwn(value, "documentSelector")) this.#staticSelectors.set(provider, compileLspSelector(value.documentSelector, this.#options.pathForUri)); }
+            if (isRecord(value) && Object.hasOwn(value, "documentSelector")) this.#staticSelectors.set(provider, compileLspSelector(value.documentSelector)); }
         if (this.#features.has(executeCommandMethod) && capabilities.executeCommandProvider !== undefined) commandOptions(capabilities.executeCommandProvider);
         this.#capabilities = capabilities as Readonly<Record<string, JsonValue>>;
         this.#sync = { openClose: sync === 2 || isRecord(sync) && sync.openClose === true, change: sync === 2 || isRecord(sync) && sync.change === 2 };
@@ -399,7 +395,7 @@ export class LspSession {
             let selector: LspSelector;
             try {
                 if (item.method === executeCommandMethod) { commandOptions(item.registerOptions); if ("documentSelector" in item.registerOptions) throw new ProtocolDecodeError("Command registration cannot select documents."); selector = () => true; }
-                else selector = compileLspSelector(item.registerOptions.documentSelector, this.#options.pathForUri);
+                else selector = compileLspSelector(item.registerOptions.documentSelector);
             } catch (error) { if (!(error instanceof ProtocolDecodeError)) throw error; throw invalidParams("Invalid registration selector or command options."); }
             const value = Object.freeze({ id: item.id, method: item.method, registerOptions: jsonSnapshot(item.registerOptions) }); next.set(item.id, { value, selector });
             methods.push(item.method);
@@ -520,8 +516,6 @@ export class LspSession {
         if (this.#documents.has(uri) || this.#documents.size >= this.#maxDocuments) throw new Error("LSP URI is already bound or document limit exceeded."); this.#size(buffer.length, 0);
         const entry: Entry = { snapshot: Object.freeze({ uri, languageId, documentId, revision, buffer }) };
         const handle: LspDocument = Object.freeze<LspDocument>({ getSnapshot: () => entry.snapshot,
-            update: ({ expectedRevision, revision, buffer, edits }) => this[updateBinding](handle, expectedRevision, revision, buffer,
-                before => edits && { before, edits: edits.map(({ from, to, insert }) => ({ from, to, insert })) }),
             dispose: () => {
                 if (this.#phase === "disposed") return; this.#writable(); if (this.#documents.get(uri) !== entry) return;
                 this.#documents.delete(uri); delete entry.change; delete entry.selectors; this.#totalUnits -= entry.snapshot.buffer.length; this.#kick(uri);

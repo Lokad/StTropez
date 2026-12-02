@@ -13,7 +13,6 @@ test("text-document selectors cover glob syntax, language/scheme unions and expl
     ] as const) assert.equal(selected(pattern, path), expected, `${pattern}: ${path}`);
     assert.equal(compileLspSelector([])(document("a")), false); assert.equal(compileLspSelector(null)(document("a")), true);
     assert.equal(compileLspSelector(["other", { language: "fixture" }])(document("a")), true);
-    assert.equal(compileLspSelector([{ pattern: "/CUSTOM" }], () => "/CUSTOM")(document("a")), true);
     assert.equal(lspUriPath("opaque:custom%20path?ignored#fragment"), "custom path");
     for (const path of ["100%/b.ts", "%FF/b.ts", "%E2%82/b.ts"]) {
         assert.equal(lspUriPath(`file:///p/${path}`), `/p/${path}`);

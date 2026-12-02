@@ -6,7 +6,6 @@ export interface LspSelectorDocument {
     readonly languageId: string;
 }
 /** Stable URI-to-path policy for a binding's lifetime; rebind or reconnect after changing that policy. */
-export type LspUriPath = (uri: string) => string;
 export type LspSelector = (document: LspSelectorDocument) => boolean;
 type Token = Readonly<{ kind: "literal"; value: string } | { kind: "any" } | { kind: "star" } | { kind: "glob" } | { kind: "directory" } |
     { kind: "class"; negate: boolean; ranges: readonly (readonly [number, number])[] }>;
@@ -85,7 +84,7 @@ function matches(pattern: readonly Token[], path: string): boolean {
     }
     return !!state[path.length];
 }
-export function compileLspSelector(value: unknown, pathForUri: LspUriPath = lspUriPath): LspSelector {
+export function compileLspSelector(value: unknown): LspSelector {
     if (value === null) return () => true;
     if (!Array.isArray(value) || value.length > 32) invalid();
     const filters = value.map((input: unknown) => {
@@ -97,7 +96,7 @@ export function compileLspSelector(value: unknown, pathForUri: LspUriPath = lspU
             if (filter.language !== undefined && filter.language !== "*" && filter.language !== document.languageId) return false;
             if (filter.scheme !== undefined && filter.scheme !== "*" && String(filter.scheme).toLowerCase() !== document.uri.slice(0, document.uri.indexOf(":")).toLowerCase()) return false;
             if (!patterns) return true;
-            const path = pathForUri(document.uri); if (typeof path !== "string" || path.length > 4096) invalidRange("selector path length");
+            const path = lspUriPath(document.uri); if (path.length > 4096) invalidRange("selector path length");
             return patterns.some(pattern => matches(pattern, path));
         };
     });
