@@ -7,11 +7,12 @@ test("viewport retains valid native geometry and expires changed captures withou
     const result = await page.evaluate(async () => {
         const path = "/viewport-geometry/";
         const { Workspace } = await import(path + "core.js") as typeof import("../../src/index.ts");
-        const { mountTextViewport } = await import(path + "viewport.js") as typeof import("../../src/browser/viewport.ts");
+        const { mountTextEditor } = await import(path + "editor.js") as typeof import("../../src/browser/index.ts");
         const workspace = new Workspace(), source = workspace.createTextResource({ title: "Geometry", key: { scope: "test", resource: "geometry", variant: "text" }, text: ("x".repeat(500) + "\r\n").repeat(60) });
         const host = document.createElement("section"), style = document.createElement("style");
         host.style.cssText = "height:220px;width:800px;position:fixed;top:0;left:0"; document.body.append(host, style);
-        const viewport = mountTextViewport(host, workspace, source.documentId);
+        const editor = mountTextEditor(host, workspace, source.documentId);
+        const viewport = editor.viewport;
         viewport.decorations.addProvider({ order: 0, provide: line => [{ from: line.from, to: line.from + 250, className: "geometry-a" }, { from: line.from + 250, to: line.to, className: "geometry-b" }] });
         let allocations = 0, queries = 0;
         const createRange = document.createRange, getClientRects = Range.prototype.getClientRects;
@@ -60,12 +61,12 @@ test("viewport retains valid native geometry and expires changed captures withou
             viewport.view.folding.setRanges(viewport.view.folding.getSnapshot(), [{ id: "fold", from: 0, to: 7, collapsed: true }]);
             const staleFold = viewport.coordsAt(4) === undefined; viewport.flush();
             const folded = viewport.coordsAt(4)!, header = viewport.coordsAt(2)!;
-            viewport.dispose(); const disposed = viewport.coordsAt(0) === undefined && !originalRow.isConnected && !host.firstChild;
+            editor.dispose(); const disposed = viewport.coordsAt(0) === undefined && !originalRow.isConnected && !host.firstChild;
             return { steps, stale, retainedNodes, movedBy: initial.top - moved.top, sameWidth, removed, boundaries,
                 staleFold, folded: folded.offset === 4 && folded.left === header.left && folded.top === header.top, disposed };
         } finally {
             document.createRange = createRange; Range.prototype.getClientRects = getClientRects;
-            viewport.dispose(); workspace.release(source.documentId, { discard: true }); host.remove(); style.remove();
+            editor.dispose(); workspace.release(source.documentId, { discard: true }); host.remove(); style.remove();
         }
     });
     expect(result).toMatchObject({ stale: true, retainedNodes: true, movedBy: 12, sameWidth: true, removed: true, staleFold: true, folded: true, disposed: true });

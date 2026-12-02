@@ -13,7 +13,7 @@ test("minimap gestures preserve focus and multiple selections as the document pr
         const editor = mountTextEditor(host, workspace, resource.documentId), viewport = editor.viewport;
         window.presentationFixture = { workspace, resource: resource.documentId, host, editor };
         if (viewport.settings().minimap || host.querySelector("canvas")) throw new Error("Expected an opt-in overview.");
-        viewport.configure({ minimap: true });
+        editor.configure({ minimap: true });
         editor.decorations.addProvider({ order: 0, minimap: true,
             provide: line => [{ from: line.from, to: line.to, className: "sample-ink" }] });
         editor.view.setSelections({ expectedRevision: workspace.document(resource.documentId).revision, ranges: [{ anchor: 6, head: 2 }, { anchor: 9, head: 9 }], primary: 0 });
@@ -87,10 +87,10 @@ test("minimap gestures preserve focus and multiple selections as the document pr
     expect((await snapshot()).scrollLeft).toBeGreaterThan(0);
     const released = await page.evaluate(() => {
         const { editor, host } = window.presentationFixture, view = editor.viewport;
-        view.configure({ minimap: false }); view.flush(); editor.dispose();
-        return { nodes: host.childNodes.length, enabled: view.settings().minimap, accepted: view.configure({ minimap: true }) };
+        editor.configure({ minimap: false }); view.flush(); editor.dispose();
+        return { nodes: host.childNodes.length, enabled: view.settings().minimap, status: editor.configure({ minimap: true }).status };
     });
-    expect(released).toEqual({ nodes: 0, enabled: false, accepted: false });
+    expect(released).toEqual({ nodes: 0, enabled: false, status: "stale" });
 });
 
 test("minimap projects comparison gaps and follows linked and independent scroll in the read-only reference", async ({ page }) => {

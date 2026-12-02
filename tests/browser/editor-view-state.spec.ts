@@ -128,7 +128,7 @@ test("remounting after edits uses the retained selection, maps a fresh view or c
             workspace.edit({ documentId: id, expectedRevision: 0, origin: "host", edits: [{ from: 0, to: 5, insert: "" }] });
             editor = mountTextEditor(host, workspace, id);
             let observedTop: number | undefined;
-            const stop = editor.view.subscribe(() => { observedTop = editor.viewport.captureView().scrollTop; });
+            const stop = editor.view.subscribe(() => { observedTop = editor.captureView().scrollTop; });
             const mapped = editor.restoreView({ ...saved, scrollTop: 17 }), first = editor.view.getSnapshot().selectionSet;
             stop();
             editor.dispose();

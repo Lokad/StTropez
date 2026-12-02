@@ -11,7 +11,8 @@ test("viewport input ownership and render delivery survive removal, reentrancy a
         const workspace = new Workspace(), source = workspace.createTextResource({ title: "Input", key: { scope: "test", resource: "interaction", variant: "text" }, text: "a\nb\nc\nd\n" });
         const host = document.createElement("section");
         host.style.cssText = "height:220px;width:800px;position:fixed;top:0;left:0"; document.body.append(host);
-        const { viewport, bindInput } = mountViewport(host, workspace, source.documentId);
+        const view = workspace.createDocumentView(source.documentId);
+        const { viewport, bindInput } = mountViewport(host, workspace, source.documentId, { view });
         const root = viewport.element, input = document.createElement("textarea"); root.append(input);
         const order: string[] = []; let stopLater = () => {}, focus = 0, errors = 0, afterError = 0;
         const stopFirst = viewport.onRender(() => {
@@ -45,7 +46,7 @@ test("viewport input ownership and render delivery survive removal, reentrancy a
             const escapedFocus = document.activeElement === input && focus === 1;
             button.focus(); folding.setRanges(folding.getSnapshot(), []); viewport.flush();
             const removedFocus = document.activeElement === input && focus === 2;
-            binding.dispose(); const detached = root.tabIndex === 0 && !root.querySelector(".st-viewport-layer")!.hasAttribute("aria-hidden");
+            binding.dispose();
             const replacement = bindInput(() => viewport.dispose()); replacement.setComposing(true); binding.dispose();
             const expired = !binding.setComposing(false) && root.classList.contains("st-composing"); replacement.setComposing(false);
             folding.setRanges(folding.getSnapshot(), ranges.slice(0, 1)); viewport.flush();
@@ -57,12 +58,12 @@ test("viewport input ownership and render delivery survive removal, reentrancy a
             try { viewport.onRender(() => afterDestroy++); } catch (error) { closedRender = (error as Error).message; }
             viewport.flush();
             return { firstOrder, secondOrder, revision: workspace.document(source.documentId).revision, errors, afterError, duplicate,
-                guarded, existingEscaped, newEscaped, markersIgnored, escapedFocus, removedFocus, detached, expired, inactive, afterDestroy, closedRender,
+                guarded, existingEscaped, newEscaped, markersIgnored, escapedFocus, removedFocus, expired, inactive, afterDestroy, closedRender,
                 destroyed: { disposed: destroyed.disposed, revision: destroyed.revision, rows: destroyed.rows, pending: destroyed.pending } };
-        } finally { window.removeEventListener("error", error); viewport.dispose(); workspace.release(source.documentId, { discard: true }); host.remove(); }
+        } finally { window.removeEventListener("error", error); viewport.dispose(); view.dispose(); workspace.release(source.documentId, { discard: true }); host.remove(); }
     });
     expect(result).toEqual({ firstOrder: ["first", "last"], secondOrder: ["first", "last", "last", "later"], revision: 1,
         errors: 1, afterError: 1, duplicate: true, guarded: true, existingEscaped: true, newEscaped: true, markersIgnored: true,
-        escapedFocus: true, removedFocus: true, detached: true, expired: true, inactive: true, afterDestroy: 0, closedRender: "Viewport is disposed.",
+        escapedFocus: true, removedFocus: true, expired: true, inactive: true, afterDestroy: 0, closedRender: "Viewport is disposed.",
         destroyed: { disposed: true, revision: null, rows: 0, pending: false } });
 });

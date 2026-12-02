@@ -165,8 +165,8 @@ test("resize, font metrics and tall rows keep scaled vertical scrolling reachabl
     await page.evaluate(() => window.viewportFixture.scroll("primary", Number.MAX_SAFE_INTEGER, 0)); await ready(page);
     const end = await page.evaluate(() => window.viewportFixture.snapshot());
     expect(end.primary.physicalHeight).toBe(4_000_000); expect(end.primary.lastLine).toBe(10_001); expect(end.primary.rows).toBeLessThan(12);
-    await page.locator("#primary .st-viewport").press("PageUp");
-    await expect.poll(() => page.evaluate(() => window.viewportFixture.snapshot().primary.scrollTop)).toBeCloseTo(end.primary.scrollTop - end.primary.height * .9, 3);
+    await page.getByRole("textbox", { name: "Primary text viewport" }).press("Alt+PageUp");
+    await expect.poll(() => page.evaluate(() => window.viewportFixture.snapshot().primary.scrollTop)).toBeCloseTo(end.primary.scrollTop - end.primary.height, 3);
     await page.evaluate(() => window.viewportFixture.scroll("primary", Number.MAX_SAFE_INTEGER, 0)); await ready(page);
     const oldWidth = end.primary.columnWidth;
     await page.locator("#primary .st-viewport").evaluate(node => (node as HTMLElement).style.setProperty("--st-font-size", "20px"));

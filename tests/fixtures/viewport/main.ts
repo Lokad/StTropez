@@ -1,6 +1,6 @@
 import { Workspace } from "../../../src/index.ts";
 import type { Selection, TextEdit } from "../../../src/index.ts";
-import { mountTextViewport } from "../../../src/browser/viewport.ts";
+import { mountTextEditor } from "../../../src/browser/index.ts";
 import type { ViewState } from "../../../src/browser/index.ts";
 import { corpus, corpusIds } from "../workloads.ts";
 import type { CorpusId } from "../workloads.ts";
@@ -10,8 +10,9 @@ import "./style.css";
 const workspace = new Workspace(), source = workspace.createTextResource({ title: "Source", key: { scope: "viewport", resource: "source", variant: "working" }, text: corpus("lines-10000") });
 const progress = workspace.createTextResource({ title: "Progress", key: { scope: "viewport", resource: "progress", variant: "working" }, text: "0" });
 const pane = (name: string) => document.getElementById(name)!;
-const views = { primary: mountTextViewport(pane("primary"), workspace, source.documentId, { ariaLabel: "Primary text viewport" }),
-    secondary: mountTextViewport(pane("secondary"), workspace, source.documentId, { ariaLabel: "Secondary text viewport" }) };
+const editors = { primary: mountTextEditor(pane("primary"), workspace, source.documentId, { ariaLabel: "Primary text viewport" }),
+    secondary: mountTextEditor(pane("secondary"), workspace, source.documentId, { ariaLabel: "Secondary text viewport" }) };
+const views = { primary: editors.primary.viewport, secondary: editors.secondary.viewport };
 let ticks = 0, timer: ReturnType<typeof setInterval> | undefined, disposed = false;
 const listeners = new AbortController();
 function edit(expectedRevision: number, edits: readonly TextEdit[]) {
@@ -49,9 +50,9 @@ const fixture = { ready: true, load, edit, background,
     get settled() { return !disposed && viewportSettled(views.primary) && viewportSettled(views.secondary); },
     reload: (value: string) => workspace.adoptSaved(source.documentId, { text: value, serverVersion: null, expectedRevision: "latest", history: "reset" }).status === "done",
     select: (which: "primary" | "secondary", ranges: readonly Selection[], primary = 0) => views[which].view.setSelections({ expectedRevision: workspace.document(source.documentId).revision, ranges, primary }),
-    capture: (which: "primary" | "secondary") => views[which].captureView(),
-    restore: (which: "primary" | "secondary", state: ViewState) => views[which].restoreView(state),
-    closePrimary: views.primary.dispose,
+    capture: (which: "primary" | "secondary") => editors[which].captureView(),
+    restore: (which: "primary" | "secondary", state: ViewState) => editors[which].restoreView(state),
+    closePrimary: editors.primary.dispose,
     scroll: (which: "primary" | "secondary", top: number, left: number) => views[which].scrollTo({ top, left }),
     reveal: (which: "primary" | "secondary", offset: number) => views[which].revealOffset(offset),
     resize: (width: number, height: number, lineHeight = "1.6") => {
@@ -66,7 +67,7 @@ const fixture = { ready: true, load, edit, background,
     },
     dispose: () => {
         if (disposed) return; disposed = true; background(false); unsubscribe(); listeners.abort();
-        Object.values(views).forEach(view => view.dispose());
+        Object.values(editors).forEach(editor => editor.dispose());
         workspace.release(source.documentId, { discard: true }); workspace.release(progress.documentId, { discard: true });
     } };
 window.viewportFixture = fixture;

@@ -22,7 +22,8 @@ for (const shadow of [false, true]) test(`${shadow ? "shadow" : "document"} care
         const tree = shadow ? container.attachShadow({ mode: "closed" }) : container;
         const style = document.createElement("style"); style.textContent = css; tree.append(style, host);
         host.style.cssText = "height:220px;width:800px;position:fixed;top:10px;left:10px";
-        const { viewport, bindInput } = mountViewport(host, workspace, source.documentId);
+        const view = workspace.createDocumentView(source.documentId);
+        const { viewport, bindInput } = mountViewport(host, workspace, source.documentId, { view });
         const root = viewport.element, input = document.createElement("textarea");
         root.classList.add("st-editor"); input.className = "st-input-context"; root.append(input);
         const binding = bindInput(() => input.focus({ preventScroll: true }));
@@ -98,7 +99,7 @@ for (const shadow of [false, true]) test(`${shadow ? "shadow" : "document"} care
             const offscreen = { hidden: primary.hidden, height: parseFloat(input.style.height), expectedHeight: viewport.getSnapshot().lineHeight, reveals };
             layer.dispose(); layer.schedule();
             return { work, composition, beforeResize, revealed, blurred, offscreen, disposed: !root.contains(primary) };
-        } finally { layer.dispose(); viewport.dispose(); workspace.release(source.documentId, { discard: true }); container.remove(); }
+        } finally { layer.dispose(); viewport.dispose(); view.dispose(); workspace.release(source.documentId, { discard: true }); container.remove(); }
     }, { shadow, css: await readFile("src/browser/editor.css", "utf8") });
     await testInfo.attach("caret-placement", { body: JSON.stringify(result), contentType: "application/json" });
     for (const work of result.work) {

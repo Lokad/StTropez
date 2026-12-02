@@ -127,14 +127,8 @@ export interface TextViewport extends Observable<ViewportSnapshot> {
     readonly decorations: DecorationLayers;
     /** Observe completed paints and consumed scheduled renders, including unchanged paints. */
     readonly onRender: (listener: () => void) => () => void;
-    /** One input owner controls composition and source-focus recovery. */
+    /** Read the display settings currently applied to this pane. */
     readonly settings: () => ViewportSettings;
-    /** Apply display changes and report whether the settings were accepted. */
-    readonly configure: (changes: Partial<ViewportSettings>) => boolean;
-    /** Capture selection, folds and scroll anchors for later restoration. */
-    readonly captureView: () => ViewState;
-    /** Restore the captured pane state against the current document. */
-    readonly restoreView: (state: ViewState, options?: ViewRestoreOptions) => ViewRestoreResult | null;
     /** Set the viewport’s scroll offsets in CSS pixels. */
     readonly scrollTo: (position: Readonly<{ top?: number; left?: number }>) => void;
     /** Read the caret rectangle for a document offset in viewport coordinates. */
@@ -155,7 +149,14 @@ export interface TextViewport extends Observable<ViewportSnapshot> {
     readonly revealRange: (from: number, to: number, align?: RevealAlignment) => void;
     /** Read diagnostic counters on demand. */
     readonly metrics: () => ViewportDiagnostics;
-    /** Release this handle and its owned resources. */
+}
+interface EditorViewport extends TextViewport {
+    /** Apply display changes and report whether the settings were accepted. */
+    readonly configure: (changes: Partial<ViewportSettings>) => boolean;
+    /** Capture selection, folds and scroll anchors for later restoration. */
+    readonly captureView: () => ViewState;
+    /** Restore the captured pane state against the current document. */
+    readonly restoreView: (state: ViewState, options?: ViewRestoreOptions) => ViewRestoreResult | null;
     readonly dispose: () => void;
 }
 type Row = Readonly<{ line: number; start: number; end: number; breakEnd: number; from: number; to: number; text: string; left: number; complete: boolean; endsLine: boolean }>;
@@ -273,7 +274,7 @@ export interface ViewportSettings {
     readonly minimapLabel: (line: number | null) => string;
     readonly foldLabels: FoldLabels;
 }
-export type TextViewportOptions = Readonly<{ ariaLabel?: string; view?: DocumentView; settings?: Partial<ViewportSettings> }>;
+type TextViewportOptions = Readonly<{ ariaLabel?: string; view: DocumentView; settings?: Partial<ViewportSettings> }>;
 export type ComparisonPresentation = Readonly<{
     foldContainsChange: (buffer: TextBuffer, firstHiddenLine: number, lineTo: number) => boolean;
     gutterLineCount: () => number;
@@ -317,25 +318,19 @@ function viewportSettings(previous: ViewportSettings, changes?: Partial<Viewport
     return settingKeys.every(key => next[key] === previous[key]) ? previous : Object.freeze(next);
 }
 
-/** Bounded DOM view layer with local native text geometry. Native-device qualification remains separate. */
-export function mountTextViewport(host: HTMLElement, workspace: Workspace, documentId: DocumentId,
-    options: TextViewportOptions = {}): TextViewport {
-    return mountViewport(host, workspace, documentId, options).viewport;
-}
-
 /** Internal mount: navigation and comparison publication share the viewport lifetime. */
 export type MountedViewport = Readonly<{
     bindInput: (focus: () => void) => ViewportInputBinding;
-    viewport: TextViewport; navigation: ViewportNavigation; setComparisonRows: (rows: ViewportComparisonRows | undefined) => boolean;
+    viewport: EditorViewport; navigation: ViewportNavigation; setComparisonRows: (rows: ViewportComparisonRows | undefined) => boolean;
 }>;
 
 export function mountViewport(host: HTMLElement, workspace: Workspace, documentId: DocumentId,
-    options: TextViewportOptions = {}, comparison?: ComparisonPresentation): MountedViewport {
+    options: TextViewportOptions, comparison?: ComparisonPresentation): MountedViewport {
     requireEmptyMount(host);
     let settings = viewportSettings(defaultSettings, options.settings);
     const resource = workspace.resource(documentId);
-    const view = options.view ?? workspace.createDocumentView(documentId), owner = host.ownerDocument, browserWindow = owner.defaultView;
-    if (!browserWindow) { if (!options.view) view.dispose(); throwError("Viewport requires an attached browser document."); }
+    const view = options.view, owner = host.ownerDocument, browserWindow = owner.defaultView;
+    if (!browserWindow) throwError("Viewport requires an attached browser document.");
     const win = browserWindow;
     const source = workspace.observeDocument(documentId);
     const currentDocument = source.getSnapshot;
@@ -353,7 +348,8 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
     const foldLayer = editorElement(owner, "div", "fold-controls");
     const lineNumbers = new Map<number, HTMLSpanElement>();
     const foldButtons = new Map<string, HTMLButtonElement>();
-    root.tabIndex = 0;
+    root.tabIndex = -1;
+    layer.setAttribute("aria-hidden", "true");
     root.setAttribute("role", "region");
     root.setAttribute("aria-label", options.ariaLabel ?? workspace.document(documentId).title);
     root.style.fontVariantLigatures = settings.fontLigatures ? "normal" : "none";
@@ -1035,13 +1031,13 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         const pressed = pressedSummary; pressedSummary = undefined;
         if (!pressed || event.target !== pressed.marker) return;
         event.stopPropagation();
-        if (activateFold(pressed.version, pressed.id, false, true) && !inputOwner && !disposed) root.focus({ preventScroll: true });
+        activateFold(pressed.version, pressed.id, false, true);
     });
     listen(foldLayer, "pointerdown", event => {
         if (!foldButton(event.target)) return;
         event.stopPropagation();
         if (event.button !== 0) return;
-        if (inputOwner) event.preventDefault();
+        event.preventDefault();
         if (frame !== undefined) flush();
     });
     listen(foldLayer, "dblclick", event => { if (foldButton(event.target)) event.stopPropagation(); });
@@ -1055,7 +1051,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
     } });
     // A native scrollbar press can focus the scroll container despite its negative tab index.
     // Moving focus during a native selection drag cancels dragstart in Chromium.
-    listen(root, "focus", () => { if (inputOwner && !root.draggable) notify("focus"); });
+    listen(root, "focus", () => { if (!root.draggable) notify("focus"); });
     listen(root, "pointerdown", event => {
         releaseScrollbar();
         if (event.target !== root || event.button !== 0) return;
@@ -1064,7 +1060,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
     }, { capture: true });
     listen(root, "mousedown", event => {
         // The native track scrolls independently of mousedown's focus default.
-        if (inputOwner && scrollbarPressed && event.target === root && event.button === 0) event.preventDefault();
+        if (scrollbarPressed && event.target === root && event.button === 0) event.preventDefault();
     });
     listen(root, "scroll", () => {
         if (revealSettling !== undefined) {
@@ -1096,12 +1092,6 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         const nextTop = position(y, top + (event.shiftKey ? 0 : event.deltaY) * factor), nextLeft = position(x, left + (event.shiftKey ? event.deltaY : event.deltaX) * factor);
         if (nextTop !== top || nextLeft !== left) { event.preventDefault(); top = nextTop; left = nextLeft; anchor = undefined; horizontalAnchor = undefined; fragmentPlacement = undefined; schedule(); }
     }, { passive: false });
-    listen(root, "keydown", event => {
-        if (event.target !== root || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-        const delta = { ArrowUp: [0, -lineHeight], ArrowDown: [0, lineHeight], ArrowLeft: [-columnWidth, 0], ArrowRight: [columnWidth, 0],
-            PageUp: [0, -height * .9], PageDown: [0, height * .9] }[event.key];
-        if (delta) { event.preventDefault(); setScroll({ left: position(x, left + delta[0]!), top: position(y, top + delta[1]!) }); }
-    });
     function fontKey(style: CSSStyleDeclaration) {
         return [style.fontFamily, style.fontSize, style.fontWeight, style.fontStyle, style.fontStretch, style.letterSpacing,
             style.wordSpacing, style.tabSize, style.fontVariant, style.fontVariantLigatures, style.fontKerning, style.lineHeight,
@@ -1145,7 +1135,7 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
     function bindInput(focus: () => void): ViewportInputBinding {
         if (disposed || !live() || inputOwner) throwError("Viewport requires one current input owner.");
         const binding = { composing: false, detach: observe("focus", focus) };
-        inputOwner = binding; root.tabIndex = -1; layer.setAttribute("aria-hidden", "true");
+        inputOwner = binding;
         const setComposing = (value: boolean): boolean => {
             if (disposed || inputOwner !== binding || !live() || binding.composing === value) return false;
             binding.composing = value;
@@ -1156,12 +1146,12 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
         return Object.freeze({ setComposing,
             dispose: () => {
                 if (inputOwner !== binding) return; binding.detach(); inputOwner = undefined;
-                root.classList.remove("st-composing"); root.tabIndex = 0; layer.removeAttribute("aria-hidden");
+                root.classList.remove("st-composing");
                 for (const button of foldButtons.values()) button.disabled = false;
                 if (!disposed) invalidate();
             } });
     }
-    const viewport: TextViewport = Object.freeze<TextViewport>({
+    const viewport: EditorViewport = Object.freeze<EditorViewport>({
         decorations: decorations.handle,
         element: root,
         view,
@@ -1310,7 +1300,6 @@ export function mountViewport(host: HTMLElement, workspace: Workspace, documentI
             host.removeAttribute("data-st-mounted");
             publishGeometry(emptyViewport);
             for (const stop of observationStops) stop();
-            if (!options.view) view.dispose();
         }
     });
     function clearPresentation(): void {

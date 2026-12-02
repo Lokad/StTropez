@@ -28,9 +28,8 @@ export function showPreview(host: HTMLElement, workspace: Workspace, documentId:
 
 ### Mounting and presentation
 
-Mount by document ID and dispose the viewport when its pane closes. `ariaLabel` defaults to the
-title. Pass a retained `DocumentView` as the source to keep its selection, folds and scroll across mounts.
-The viewport disposes views it creates.
+The editor owns its viewport. Mount by document ID or pass a retained `DocumentView` to keep
+selection, folds and scroll across mounts. `ariaLabel` defaults to the document title.
 
 ### Theme the editor
 
