@@ -17,7 +17,7 @@ export interface HoverPopupAction {
 }
 export interface HoverPopupOptions {
     /** Allow the host to decline a pointer or keyboard hover. */
-    readonly beforeInspect?: (trigger: "pointer" | "keyboard") => boolean;
+    readonly beforeOpen?: () => boolean | void;
 }
 
 export type HoverActions = (point: OverlayPosition, state: HoverSnapshot) => readonly HoverPopupAction[];
@@ -89,7 +89,7 @@ export function mountHoverPopup(editor: TextEditor, hover: HoverController, opti
         hover.cancel();
     }
     async function inspect(point?: OverlayPosition, mode?: "refresh" | "reuse", byPointer = false) {
-        if (signal.aborted || options.beforeInspect?.(byPointer ? "pointer" : "keyboard") === false) return viewUnavailable;
+        if (signal.aborted || options.beforeOpen?.() === false) return viewUnavailable;
         if (!surface.claim(byPointer ? "hover" : "explicit")) return viewUnavailable;
         const selected = view.getSnapshot();
         const target = point ?? { revision: selected.revision, offset: selected.selection.head, affinity: selected.selection.headAffinity ?? "after" };

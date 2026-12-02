@@ -161,7 +161,7 @@ export class ViewBindings {
             if (result.status === "failed") controller.reportError(result.error);
         }); };
         this.language = new HostLanguageTools(controller.workspace, { providerFactory: lsp.provider });
-        this.hover = new HostHoverTools(kind => { if (kind === "pointer") return !this.signature?.state.getSnapshot().visible; this.signature?.dismiss(); return true; }, { ...lsp.hover, canCapture });
+        this.hover = new HostHoverTools({ ...lsp.hover, canCapture });
         const present = (document: DocumentId) => this.presentNavigationDocument(document);
         const languageHost = createNavigationHost({ workspace: controller.workspace, canCapture, present, reconnect: reconnectProvider,
             restorePane: view => this.selections.get("secondary")?.get(view.documentId) === view

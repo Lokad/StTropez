@@ -220,7 +220,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | [`mountTextEditor`](../src/browser/text-editor.ts) | function | Text editor with bounded native input and virtualized rendering. |
 | [`NavigationChoice`](../src/browser/navigation-controller.ts) | interface |  |
 | [`NavigationController`](../src/browser/navigation-controller.ts) | interface |  |
-| [`NavigationControllerOptions`](../src/browser/navigation-controller.ts) | interface |  |
+| [`NavigationControllerOptions`](../src/browser/navigation-controller.ts) | type |  |
 | [`NavigationDepths`](../src/browser/navigation-history.ts) | interface |  |
 | [`NavigationDestination`](../src/browser/navigation-controller.ts) | interface |  |
 | [`NavigationHistory`](../src/browser/navigation-history.ts) | interface |  |

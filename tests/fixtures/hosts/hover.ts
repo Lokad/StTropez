@@ -12,10 +12,8 @@ export type HoverHostOptions = Readonly<{
 export class HostHoverTools {
     private readonly sessions = new Map<string, Session>();
     private current?: Session;
-    private readonly allowInspect: (kind: "pointer" | "keyboard") => boolean;
     private readonly options: HoverHostOptions;
-    constructor(allowInspect: (kind: "pointer" | "keyboard") => boolean, options: HoverHostOptions) {
-        this.allowInspect = allowInspect;
+    constructor(options: HoverHostOptions) {
         this.options = options;
     }
 
@@ -29,8 +27,8 @@ export class HostHoverTools {
     controllerOptions(editor: TextEditor): HoverControllerOptions {
         const { canCapture } = this.options;
         return {
-            control: { beforeInspect: kind => {
-                if (canCapture?.(editor.view.documentId) === false || !this.allowInspect(kind)) return false;
+            control: { beforeOpen: () => {
+                if (canCapture?.(editor.view.documentId) === false) return false;
                 const session = [...this.sessions.values()].find(item => item.editor === editor);
                 if (!session) return false;
                 if (session !== this.current) this.dismiss();

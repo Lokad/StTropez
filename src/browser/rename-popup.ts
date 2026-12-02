@@ -18,7 +18,7 @@ export interface RenamePopupOptions {
     /** Present a rename proposal before applying it. */
     readonly review?: boolean;
     /** Allow the host to decline opening the control. */
-    readonly beforeOpen?: () => void;
+    readonly beforeOpen?: () => boolean | void;
     /** Display a notice when the control has no result to present. */
     readonly onNotice?: (message: string) => void;
 }
@@ -135,8 +135,8 @@ export function mountRenamePopup(editor: TextEditor, owner: LspDocumentOwner, re
         });
     }
     function open() {
+        if (options.beforeOpen?.() === false) return false;
         close(false);
-        options.beforeOpen?.();
         const target = capture();
         if (!target) return false;
         source = target;

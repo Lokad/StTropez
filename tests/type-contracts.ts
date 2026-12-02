@@ -51,6 +51,8 @@ export function protocolScopeContract(scope: LspWorkspaceScope): void {
 
 export function languageAttachment(editor: TextEditor, provider: LspWorkspace, options: EditorLanguageOptions): void {
     attachEditorLanguage(editor, provider).hover.cancel();
+    // @ts-expect-error Opening a destination through the chooser requires an enabled control.
+    attachEditorLanguage(editor, provider, { navigation: { control: false, openDocument: () => "presented" } });
     const scoped = attachEditorLanguage(editor, provider, { completion: false });
     scoped.hover.cancel();
     attachEditorLanguage(editor, provider, { hover: {} }).hover.cancel();

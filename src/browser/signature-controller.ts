@@ -23,7 +23,7 @@ import { acceptedTypedText, typedTextEvent } from "./input-events.ts";
 
 export interface SignatureControllerOptions {
     /** Allow the host to suppress a signature lookup. */
-    readonly beforeRequest?: () => void;
+    readonly beforeOpen?: () => boolean | void;
     /** Show the built-in control. */
     readonly control?: boolean;
 }
@@ -140,8 +140,7 @@ export function mountSignature(editor: TextEditor, owner: LspDocumentOwner, opti
         if (refusal) return refusal;
         let current: Request | undefined;
         try {
-            if (!available()) return viewUnavailable;
-            options.beforeRequest?.();
+            if (!available() || options.beforeOpen?.() === false) return viewUnavailable;
             stopTimer();
             const retained = context.isRetrigger && job && !job.call && job.capture.isCurrent() ? job : undefined;
             if (!retained) release();

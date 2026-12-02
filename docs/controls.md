@@ -47,10 +47,9 @@ The location chooser jumps in the issuing pane. For another file, return the des
 One result opens directly. For several, the chooser shows file, line and excerpt. Use arrows or Page Up/Down,
 Enter to open and Escape to dismiss. Results expire on focus or selection changes.
 
-Use `codeActions.control.beforeOpen` to decline a request by returning false. Rename calls
-`rename.control.beforeOpen` before capturing the source. To display an empty rename result in your own status
-area, supply `rename.control.onNotice(message)`. The hover popup calls `beforeInspect("pointer" | "keyboard")`
-before starting a lookup. Return false to suppress it.
+Return false from `beforeOpen()` to decline a quick fix, rename, hover or signature lookup. Set the hook
+on `codeActions.control`, `rename.control`, `hover.control` or `signature`. Use `rename.control.onNotice(message)`
+to display an empty rename result in a host status area.
 
 ## Labels and messages
 

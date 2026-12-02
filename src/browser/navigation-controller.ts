@@ -50,16 +50,17 @@ export interface NavigationPointerLink {
     /** Follow this captured pointer target. */
     readonly open: () => void;
 }
-export interface NavigationControllerOptions {
-    /** Show the built-in control. */
-    readonly control?: boolean;
-    /** Return a pane to reveal in, or "presented" when the host handles the jump itself. */
-    readonly openDocument?: (target: NavigationDestination) => NavigationPresentation | Promise<NavigationPresentation>;
-    /** Capture the issuing position for Back before looking up the destination. */
-    readonly history?: Pick<NavigationHistory, "capture">;
+export type NavigationControllerOptions = Readonly<{
     /** A document link at this UTF-16 offset takes precedence over a symbol under the pointer. */
-    readonly linkAt?: (offset: number) => NavigationPointerLink | undefined;
-}
+    linkAt?: (offset: number) => NavigationPointerLink | undefined;
+}> & (Readonly<{
+    /** Show the built-in chooser. Enabled by default. */
+    control?: true;
+    /** Return a pane to reveal in, or "presented" when the host handles the jump itself. */
+    openDocument?: (target: NavigationDestination) => NavigationPresentation | Promise<NavigationPresentation>;
+    /** Capture the issuing position for Back before looking up the destination. */
+    history?: Pick<NavigationHistory, "capture">;
+}> | Readonly<{ control: false; openDocument?: never; history?: never }>);
 export interface NavigationSnapshot {
     readonly status: "idle" | "pending" | "ready" | "empty" | "expired" | "failed" | "disposed";
     readonly result: NavigationResult | null;

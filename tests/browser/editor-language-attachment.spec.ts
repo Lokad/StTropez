@@ -266,13 +266,19 @@ test("signature help can release focus to a host field and recover from a refuse
         const caret = text.indexOf(")"); editor.view.setSelection({ expectedRevision: 0, selection: { anchor: caret, head: caret } }); editor.focus();
         const connect = (signal: AbortSignal) => openWebSocketTransport("ws://" + location.host + "/lsp-fixture", { signal });
         const provider = new BrowserLspWorkspace(workspace, { connect, maxScopes: 1 });
-        const mount = () => attachEditorLanguage(editor, provider, { ...disabled, signature: { control: false }, hover: { control: false } });
+        let allowOpen = false;
+        const beforeOpen = () => allowOpen;
+        const mount = () => attachEditorLanguage(editor, provider, { ...disabled,
+            signature: { control: false, beforeOpen }, rename: { control: { beforeOpen } }, hover: { control: false } });
         let tools = mount();
         const offline = [(await tools.signature.request()).status, (await tools.hover.request()).status,
             provider.getSnapshot().phase];
         await provider.connect();
+        const blocked = await tools.signature.request();
+        const renameOpened = editor.commands.run("rename.start");
+        allowOpen = true;
         tools.signature.subscribe(() => { if (tools.signature.getSnapshot().status === "ready") field.focus(); });
-        return { offline, status: () => tools.signature.getSnapshot().status,
+        return { offline, blocked, renameOpened, status: () => tools.signature.getSnapshot().status,
             tryRetired() {
                 tools.dispose();
                 const retired = new BrowserLspWorkspace(workspace, { connect }); retired.dispose();
@@ -295,6 +301,7 @@ test("signature help can release focus to a host field and recover from a refuse
             owners() { const { views, subscriptions, leases } = workspace.metrics(); return { views, subscriptions, leases }; } };
     }, disabledLanguageFeatures);
     const source = page.getByRole("textbox", { name: "Source" }), field = page.getByRole("textbox", { name: "Host field" });
+    expect(await fixture.evaluate(f => [f.blocked, f.renameOpened])).toEqual([{ status: "refused", reason: "view-unavailable" }, false]);
     expect(await fixture.evaluate(f => f.offline)).toEqual(["refused", "refused", "disconnected"]);
     await source.press("Control+Shift+Space");
     await expect(field).toBeFocused();

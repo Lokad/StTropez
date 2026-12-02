@@ -72,7 +72,7 @@ export class HostSignatureTools {
             const language = attachEditorLanguage(editor, this.options.provider, { ...disabledLanguageFeatures,
                 prepare: (_, access) => this.options.prepare?.(this.fixture.take())(access),
                 signature: { control: true,
-                    beforeRequest: () => { this.active = session; this.hover.dismiss(); } },
+                    beforeOpen: () => { this.active = session; this.hover.dismiss(); } },
             });
             release = language.dispose;
             session.controller = language.signature;
