@@ -1319,6 +1319,51 @@ function regexFixture(text: string, supplied = true) {
     };
 }
 
+test("selection-scoped matches follow edits and Replace All shares one undo across captured ranges", async () => {
+    for (const regularExpression of [false, true]) {
+        const f = regexFixture("cat cat cat cat");
+        try {
+            f.find.setInSelection(true);
+            assert.equal(f.find.getSnapshot().inSelection, false);
+            f.view.setSelections({
+                expectedRevision: 0,
+                ranges: [
+                    { anchor: 7, head: 4 },
+                    { anchor: 12, head: 15 }
+                ]
+            });
+            f.find.setInSelection(true);
+            f.find.setFlags({ regularExpression });
+            f.find.setQuery(regularExpression ? "(c)at" : "cat");
+            f.workspace.edit({
+                documentId: f.source.documentId,
+                expectedRevision: 0,
+                origin: "human",
+                edits: [{ from: 0, to: 0, insert: "x " }]
+            });
+            await f.drain();
+            assert.equal(f.find.getSnapshot().count, 2);
+            assert.deepEqual(f.find.matchesIn(0, 17), [
+                { from: 6, to: 9 },
+                { from: 14, to: 17 }
+            ]);
+            f.view.setSelection({ expectedRevision: 1, selection: { anchor: 2, head: 5 } });
+            f.find.replaceCurrent("outside");
+            assert.equal(f.text(), "x cat cat cat cat");
+            f.find.replaceAll(regularExpression ? "$1ow" : "cow");
+            await f.drain();
+            assert.equal(f.text(), "x cat cow cat cow");
+            f.workspace.undo({ documentId: f.source.documentId, expectedRevision: 2 });
+            assert.equal(f.text(), "x cat cat cat cat");
+            f.find.setInSelection(false);
+            await f.drain();
+            assert.equal(f.find.getSnapshot().count, 4);
+        } finally {
+            f.finish();
+        }
+    }
+});
+
 test("regex navigation waits for its search and drops the command if the selection changes", async () => {
     const f = regexFixture("cat dog cat");
     try {

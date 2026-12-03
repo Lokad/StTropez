@@ -112,6 +112,7 @@ const fixture = {
         return !disposed && editorSettled(editors.primary) && editorSettled(editors.secondary);
     },
     editors,
+    find,
     prepareCommandCorpus(tabs: boolean, reserveBytes: number, symbols = false) {
         const editor = editors.primary;
         setText(commandCorpus(tabs, reserveBytes, symbols));

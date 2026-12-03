@@ -6,6 +6,7 @@ export type FindCommandOptions = Readonly<{
     open: (replace: boolean) => void;
     navigate: (direction: 1 | -1) => boolean | void;
     queryFocused: () => boolean;
+    inSelection?: Action;
     replaceCurrent?: Action;
     replaceAll?: Action;
     insertLineBreak?: Action;
@@ -40,6 +41,7 @@ export function bindFindCommands(editor: TextEditor, options: FindCommandOptions
             );
     }
     try {
+        bind("in-selection", "Find in selection", "Alt+l", options.inSelection, keys.field);
         bind("open", "Find", "Mod+f", { run: () => options.open(false) }, keys.editor, true);
         bind("replace", "Find and replace", "Mod+h", { run: () => options.open(true) }, keys.editor, true);
         for (const [id, direction, shortcut, enter, label] of [

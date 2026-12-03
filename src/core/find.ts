@@ -28,11 +28,18 @@ const planStepEdits = 1024;
 
 /** Assemble one captured plan. The owner supplies steps, cancels failed/stale work and commits
  * only a complete result. Accepted edits are copied before the producer can reuse its buffers. */
-export function createFindReplacementPlan(positions: FindIndex, total: number, range?: SearchMatch, allowMiss = false) {
+export function createFindReplacementPlan(
+    positions: FindIndex,
+    total: number,
+    range?: SearchMatch,
+    allowMiss = false,
+    include?: (edit: SearchMatch) => boolean
+) {
     const edits: TextEdit[] = [];
     return (result: FindPlanStep) => {
         if (result.edits.length > planStepEdits) throw new Error("Invalid replacement plan step.");
         for (const edit of result.edits) {
+            if (include && !include(edit)) continue;
             const index = edits.length;
             if (index >= total) throw new Error("Invalid replacement plan.");
             const at = range ?? positions.at(index);

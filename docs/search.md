@@ -33,6 +33,8 @@ Use `targetLabel` to name the document being searched. For a floating bar, use `
 
 The bar starts in case-insensitive literal mode. Typing previews a match while preserving the selection. Next and Previous select the match and reveal any folded text. A pending regex search remembers the latest direction.
 
+Select one or more ranges, then turn on **In selection** (Alt+L in the bar). Find shades the captured ranges and searches and replaces only complete matches inside them. The ranges follow edits until you turn the toggle off, close Find or switch panes. An empty selection leaves the toggle off.
+
 Read `bar.getSnapshot()` or subscribe for the count, zero-based `current` match and wrap direction. While a search is attached, `bar.metrics()` reports its scan and replacement timings.
 
 Use `reason` for decisions, `message` for display and `status` for progress.

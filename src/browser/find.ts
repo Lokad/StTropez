@@ -15,6 +15,9 @@ import type { FindBackend, FindQueryCapture, FindSearchCursor, FindPlanCursor, F
 import type { Observable } from "../core/observable.ts";
 import type { SearchMatch, SearchStep } from "../core/search.ts";
 import type { SelectionSet } from "../core/selections.ts";
+import { selectionBounds } from "../core/selections.ts";
+import { partitionPoint } from "../core/bound-search.ts";
+import type { DecorationLayer } from "./decoration-layers.ts";
 import { Store } from "../core/observable.ts";
 import { createCooperativeRunner } from "./cooperative-runner.ts";
 import { indexedSelection, matchesRange, replacementRange, nextIndexedMatch } from "./find-navigation.ts";
@@ -43,6 +46,7 @@ export type FindReason =
 type FindNotice = Readonly<{ reason: FindReason | null; message: string; replacedCount: number }>;
 /** Current query, revision, match count and replacement notice. */
 export interface FindSnapshot {
+    readonly inSelection: boolean;
     readonly reason: FindReason | null;
     readonly message: string;
     readonly replacedCount: number;
@@ -81,6 +85,7 @@ export type FindController = Observable<FindSnapshot> &
         matchesIn: (from: number, to: number, capture?: FindSnapshot) => readonly SearchMatch[];
         setQuery: (query: string, options?: Readonly<{ preview?: boolean }>) => void;
         setFlags: (flags: FindFlags) => void;
+        setInSelection: (enabled: boolean) => void;
         setHighlightMatches: (visible: boolean) => void;
         acceptPreview: () => FindAction;
         next: (direction?: 1 | -1, options?: Readonly<{ whenReady?: boolean }>) => FindAction;
@@ -120,6 +125,7 @@ export function createFindController(editor: TextEditor, options: FindController
     const cancelledReplacement = notice("cancelled", "Replacement cancelled.");
     const store = new Store<FindSnapshot>(
         Object.freeze({
+            inSelection: false,
             highlightMatches: options.highlightMatches !== false,
             query: "",
             wholeWord: false,
@@ -139,6 +145,20 @@ export function createFindController(editor: TextEditor, options: FindController
         scope
     );
     const runner = createCooperativeRunner(win);
+    let searchRanges: readonly SearchMatch[] | undefined;
+    let rangeLayer: DecorationLayer | undefined;
+    function paintScope(revision: number) {
+        rangeLayer?.set(
+            revision,
+            (searchRanges ?? []).map((range) => ({ ...range, className: "st-search-scope" }))
+        );
+    }
+    function includesRange({ from, to }: SearchMatch) {
+        const ranges = searchRanges;
+        if (!ranges) return true;
+        const index = partitionPoint(ranges.length, (i) => ranges[i]!.from <= from) - 1;
+        return index >= 0 && to <= ranges[index]!.to;
+    }
     let disposed = false,
         cursor: FindSearchCursor | undefined,
         planCursor: FindPlanCursor | undefined,
@@ -351,6 +371,7 @@ export function createFindController(editor: TextEditor, options: FindController
             token = generation;
         const patch = {
             query,
+            inSelection: !!searchRanges,
             wholeWord,
             matchCase,
             regularExpression,
@@ -362,6 +383,7 @@ export function createFindController(editor: TextEditor, options: FindController
         let repair: LiteralFindRepair | undefined;
         if (
             retain &&
+            !searchRanges &&
             literal &&
             !regularExpression &&
             literal.query === query &&
@@ -492,7 +514,7 @@ export function createFindController(editor: TextEditor, options: FindController
                     ) {
                         throw new Error("Invalid search range.");
                     }
-                    matches.append(match);
+                    if (includesRange(match)) matches.append(match);
                     previous = match;
                 }
                 if (repair) {
@@ -594,7 +616,8 @@ export function createFindController(editor: TextEditor, options: FindController
     const currentRange = (): SearchMatch | undefined => {
         const state = store.get();
         if (!valid() || !hasResults(state) || state.revision !== readDocument().revision) return;
-        return replacementRange(matches, state, readDocument().buffer, viewSnapshot().selection, replacedHere());
+        const range = replacementRange(matches, state, readDocument().buffer, viewSnapshot().selection, replacedHere());
+        return range && includesRange(range) ? range : undefined;
     };
     function nextMatch(direction: 1 | -1) {
         const state = store.get();
@@ -834,7 +857,7 @@ export function createFindController(editor: TextEditor, options: FindController
             }
         }
         const unindexed = !!range && !matchesRange(matches, matches.lowerBound(range.from), range.from, range.to);
-        const acceptPlan = createFindReplacementPlan(positions, total, range, unindexed);
+        const acceptPlan = createFindReplacementPlan(positions, total, range, unindexed, searchRanges && includesRange);
         const input = workspace.beginInput(editor.view);
         if (!input) return refuseReplacement("input-pending", true);
         if (token !== generation) {
@@ -983,6 +1006,19 @@ export function createFindController(editor: TextEditor, options: FindController
             )
                 return;
             const state = store.get();
+            if (searchRanges && current) {
+                const change = current.change;
+                const map = change?.previousRevision === observed.revision ? change.mapping.createMapper() : undefined;
+                searchRanges = map
+                    ? searchRanges
+                          .map(({ from, to }) => ({
+                              from: map(from, "before").offset,
+                              to: map(to, "after").offset
+                          }))
+                          .filter((r) => r.from < r.to)
+                    : [];
+                paintScope(current.revision);
+            }
             restart(state.query, state, true);
         })
     ];
@@ -997,6 +1033,7 @@ export function createFindController(editor: TextEditor, options: FindController
             backend?.dispose();
             subscriptions.forEach((unsubscribe) => unsubscribe());
             layer?.dispose();
+            rangeLayer?.dispose();
             lease.dispose();
             reset({ status: "disposed", query: "", length: 0, ...notice });
         });
@@ -1006,6 +1043,24 @@ export function createFindController(editor: TextEditor, options: FindController
         ...store.observable,
         metrics: () => Object.freeze({ maxScanStepMs: scanMaximum, replaceTransactionMs }),
         matchesIn,
+        setInSelection(enabled) {
+            scope.assertWritable();
+            if (!valid() || enabled === !!searchRanges) return;
+            if (enabled) {
+                const ranges = currentSelection()
+                    .ranges.map(selectionBounds)
+                    .filter((r) => r.from < r.to);
+                if (!ranges.length) return;
+                searchRanges = ranges;
+                rangeLayer = editor.decorations.add({ order: 55, minimap: false });
+                paintScope(readDocument().revision);
+            } else {
+                searchRanges = undefined;
+                rangeLayer?.dispose();
+                rangeLayer = undefined;
+            }
+            restart(store.get().query);
+        },
         setQuery: (query, queryOptions) => {
             scope.assertWritable();
             if (disposed) return;

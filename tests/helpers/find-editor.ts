@@ -70,7 +70,10 @@ export function findController(workspace: Workspace, pane: FindTestPane, options
         settings: () => ({}),
         getSnapshot: () => ({ gutterWidth: 0 })
     };
-    const decorations = { addProvider: () => ({ invalidate() {}, dispose() {} }) };
+    const decorations = {
+        addProvider: () => ({ invalidate() {}, dispose() {} }),
+        add: () => ({ set() {}, dispose() {} })
+    };
     return createFindController(
         editorDouble({
             ...pane,

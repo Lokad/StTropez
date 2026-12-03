@@ -387,6 +387,7 @@ install their bindings when attached. Popup commands act while their control is 
 | Editing | `undo` | `Ctrl+Z` | `Cmd+Z` |
 | Editing | `undo-caret` | `Ctrl+U` | `Cmd+U` |
 | Find | `find.close` | `Escape` | `Escape` |
+| Find | `find.in-selection` | `Alt+L` | `Alt+L` |
 | Find | `find.insert-line-break` | `Ctrl+Enter` | `Cmd+Enter` |
 | Find | `find.next` | `F3` | `F3` |
 | Find | `find.open` | `Ctrl+F` | `Cmd+F` |

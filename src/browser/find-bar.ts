@@ -114,6 +114,10 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
     const matchCase = toggle("find-case", "Aa", "Match case");
     const wholeWord = toggle("find-word", "Word", "Match whole word");
     const regex = toggle("find-regex", ".*", "Use regular expression");
+    const selection = button(flags, "find-selection", "In selection", toggleSelection);
+    function toggleSelection() {
+        find?.setInSelection(!find.getSnapshot().inSelection);
+    }
     regex.disabled = !options.createWorker;
     const pressed = (control: HTMLButtonElement) => control.getAttribute("aria-pressed") === "true";
     function searchFlags() {
@@ -196,6 +200,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
     }
     function render() {
         const state = find?.getSnapshot();
+        selection.setAttribute("aria-pressed", String(!!state?.inSelection));
         const readOnly = target?.getSnapshot().readOnly ?? false;
         const label = target && (options.targetLabel?.(target) ?? target.document().title);
         name.textContent = readOnly ? label + " · " + "read-only" : "";
@@ -281,6 +286,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
     }
     function close() {
         if (find?.acceptPreview().status !== "done") revealCaret();
+        find?.setInSelection(false);
         bar.hidden = true;
         placeOverlay();
         if (find?.getSnapshot().status === "ready") {
@@ -357,6 +363,7 @@ export function mountFindBar(host: HTMLElement, options: FindBarOptions = {}): F
                     return true;
                 },
                 queryFocused: () => owns() && focused() === query,
+                inSelection: { enabled: () => owns() && bar.matches(":focus-within"), run: toggleSelection },
                 replaceCurrent: {
                     enabled: (from) => owns() && (from === "button" ? !replace.disabled : focused() === replacement),
                     run() {

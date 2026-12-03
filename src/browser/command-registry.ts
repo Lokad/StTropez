@@ -36,6 +36,7 @@ export type BuiltinCommandId =
     | "diagnostics.next"
     | "diagnostics.previous"
     | "find.close"
+    | "find.in-selection"
     | "find.insert-line-break"
     | "find.next"
     | "find.open"

@@ -20,6 +20,33 @@ test.beforeEach(async ({ page }) => {
     await ready(page);
 });
 
+test("Alt+L scopes the Find bar, paints captured text and releases it on close or pane switch", async ({ page }) => {
+    await page.evaluate(() => {
+        window.editingFixture.setText("abc abc abc");
+        window.editingFixture.find.attach(window.editingFixture.editors.secondary);
+        window.editingFixture.selections([
+            { anchor: 3, head: 0 },
+            { anchor: 8, head: 11 }
+        ]);
+    });
+    const query = await openFind(page);
+    const toggle = page.getByRole("button", { name: "In selection" });
+    await query.press("Alt+l");
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await found(page, 2);
+    await expect(page.locator("#primary .st-search-scope")).toHaveCount(2);
+    await query.press("Enter");
+    await query.press("Escape");
+    await expect(page.locator("#primary .st-search-scope")).toHaveCount(0);
+    await openFind(page);
+    await found(page, 3);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("textbox", { name: "Secondary source" }).focus();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await found(page, 3);
+});
+
 test("Find keeps visible results stationary and reveals distant, folded and wrapped matches", async ({ page }) => {
     await page.evaluate(() => {
         const lines = Array<string>(100000).fill("text");
