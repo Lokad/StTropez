@@ -50,6 +50,7 @@ export class BrowserLanguageService {
     private completions = new Map<number, CompletionReference>();
     private previousCompletions = new Map<number, CompletionReference>();
     private readonly service: ts.LanguageService;
+    private readonly reported = new Map<string, readonly ts.Diagnostic[]>();
     private version = 0;
     private serial = 0;
     private disposed = false;
@@ -162,6 +163,17 @@ export class BrowserLanguageService {
             })
         };
     }
+    private diagnostics(file: OpenFile, kind: "syntactic" | "semantic") {
+        const key = file.path + ":" + kind;
+        const previous = this.reported.get(key);
+        if (previous) return previous;
+        const diagnostics =
+            kind === "syntactic"
+                ? this.service.getSyntacticDiagnostics(file.path)
+                : this.service.getSemanticDiagnostics(file.path);
+        this.reported.set(key, diagnostics);
+        return diagnostics;
+    }
     notify(method: string, params: unknown): void {
         if (this.disposed) return;
         if (method === "exit") {
@@ -176,7 +188,6 @@ export class BrowserLanguageService {
             if (!path || this.files.has(uri) || !fitsDocument(text))
                 throw new RpcError(-32602, "Invalid demo document.");
             this.files.set(uri, { path, document: TextDocument.create(uri, "typescript", integer(doc.version), text) });
-            this.version++;
         } else if (method === "textDocument/didChange") {
             const p = object(params),
                 identity = object(p.textDocument),
@@ -193,13 +204,13 @@ export class BrowserLanguageService {
                 path: file.path,
                 document: changeDemoDocument(file.document, version, changes)
             });
-            this.version++;
         } else if (method === "textDocument/didClose") {
             const file = this.file(object(object(params).textDocument).uri);
             this.files.delete(file.document.uri);
             this.snapshots.delete(file.path);
-            this.version++;
-        }
+        } else return;
+        this.version++;
+        this.reported.clear();
     }
     request(method: string, params: unknown): unknown {
         if (this.disposed) throw new RpcError(-32097, "Browser provider is closed.");
@@ -231,10 +242,7 @@ export class BrowserLanguageService {
             const p = object(params),
                 file = this.file(p.uri);
             if (p.kind !== "syntactic" && p.kind !== "semantic") throw new RpcError(-32602, "Unknown diagnostic kind.");
-            const diagnostics =
-                p.kind === "syntactic"
-                    ? this.service.getSyntacticDiagnostics(file.path)
-                    : this.service.getSemanticDiagnostics(file.path);
+            const diagnostics = this.diagnostics(file, p.kind);
             const body = diagnostics.map((d) => ({
                 range: this.span(file, { start: d.start ?? 0, length: d.length ?? 0 }),
                 code: d.code,
@@ -310,10 +318,7 @@ export class BrowserLanguageService {
             if (actions) return actions;
             const from = file.document.offsetAt(at.start),
                 to = file.document.offsetAt(at.end);
-            const codes = [
-                ...this.service.getSyntacticDiagnostics(file.path),
-                ...this.service.getSemanticDiagnostics(file.path)
-            ]
+            const codes = [...this.diagnostics(file, "syntactic"), ...this.diagnostics(file, "semantic")]
                 .filter((d) => (d.start ?? 0) <= to && (d.start ?? 0) + (d.length ?? 0) >= from)
                 .map((d) => d.code);
             if (!codes.length) return [];
@@ -483,6 +488,7 @@ export class BrowserLanguageService {
         this.backing.clear();
         this.libraries.clear();
         this.snapshots.clear();
+        this.reported.clear();
         this.completions.clear();
         this.previousCompletions.clear();
     }

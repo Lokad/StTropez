@@ -3,7 +3,7 @@ import type { DocumentLanguage, Observable, Workspace } from "sttropez";
 import { BrowserLspWorkspace } from "sttropez/browser";
 import { ProtocolDecodeError, decodeLspDiagnostics, createLspFoldingClient, lspRangeOffsets } from "sttropez/protocol";
 import type { LspFoldingClient, LspWorkspace } from "sttropez/protocol";
-import type { LspWorkspaceScope, LspScopeAccess, LspTargetResolver } from "sttropez/protocol";
+import type { LspWorkspaceScope, LspTargetResolver } from "sttropez/protocol";
 import { HostCell } from "../shared/observable.ts";
 import type { DemoFile } from "./project.ts";
 import type { DemoProvider, DemoProviderFactory } from "./provider-contract.ts";
@@ -247,22 +247,6 @@ export class DemoLanguage {
             this.timer = undefined;
             void this.check();
         }, 180);
-    }
-    async prepareActions(session: LspScopeAccess, file: DemoFile): Promise<void> {
-        const config = this.config,
-            lifecycle = this.lifecycle;
-        if (!config || !this.valid(lifecycle) || !this.files.includes(file))
-            throw new Error("The language service is unavailable.");
-        const uri = this.workspace.document(file.resource.documentId).language!.uri;
-        for (const kind of ["syntactic", "semantic"] as const) {
-            const reply = await session.request("sttropez/diagnostics", { uri, kind });
-            if (reply.status === "failed") throw reply.error;
-            if (reply.status !== "done") throw new Error("The quick-fix context expired.");
-            const value = reply.value;
-            if (!this.valid(lifecycle) || this.config !== config) throw new Error("The quick-fix context changed.");
-            if (!object(value) || value.success !== true || !Array.isArray(value.body))
-                throw new Error("Current diagnostics are unavailable.");
-        }
     }
     private async check(): Promise<void> {
         const scope = this.scope;

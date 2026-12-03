@@ -3,14 +3,11 @@ import type { CodeActionChoice, CodeActionController, EditorLanguageOptions, Tex
 import { demoCommandPolicy } from "./action-commands.ts";
 import { projectReviewNote } from "./action-fixture.ts";
 import type { DemoFile } from "./project.ts";
-import type { DemoLanguage } from "./language.ts";
 import type { CleanupScope } from "../shared/cleanup-scope.ts";
 
-export function demoActionPolicy(workspace: Workspace, file: DemoFile, language: DemoLanguage, valid: () => boolean) {
+export function demoActionPolicy(workspace: Workspace, file: DemoFile, valid: () => boolean) {
     return {
         documents: () => workspace.getSnapshot().documents.filter((doc) => doc.language !== null),
-        prepare: (method, session) =>
-            method === "textDocument/codeAction" ? language.prepareActions(session, file) : undefined,
         codeActions: {
             control: {
                 beforeOpen: valid,

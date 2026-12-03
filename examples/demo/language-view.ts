@@ -137,7 +137,7 @@ export function mountDemoLanguage(
                 const tools = attachEditorLanguage(editor, provider, {
                     navigation: { history: project.navigation, openDocument },
                     rename: { control: { onNotice: (message) => commands.notice(message, listeners.signal) } },
-                    ...demoActionPolicy(workspace, file, language, idle),
+                    ...demoActionPolicy(workspace, file, idle),
                     linkPolicy: links,
                     diagnostics: false,
                     onError: reportError,

@@ -27,7 +27,7 @@ async function typo(page: Page, selectProblem = true) {
 
 test("selecting a real spelling fix applies once and shares undo/redo with actual typing", async ({ page }) => {
     const requests = new Set<number>(),
-        replies: number[] = [];
+        replies = new Map<number, number>();
     await routeLanguageWorker(page, (client, worker) => {
         client.onMessage((payload) => {
             const message = JSON.parse(payload);
@@ -36,7 +36,8 @@ test("selecting a real spelling fix applies once and shares undo/redo with actua
         });
         worker.onMessage((payload) => {
             const message = JSON.parse(payload);
-            if (requests.has(message.id) && Array.isArray(message.result)) replies.push(message.result.length);
+            if (requests.has(message.id) && Array.isArray(message.result))
+                replies.set(message.id, message.result.length);
             client.send(payload);
         });
     });
@@ -45,12 +46,12 @@ test("selecting a real spelling fix applies once and shares undo/redo with actua
     await page.locator('[data-file="pricing.ts"]').click();
     const problem = page.locator(".demo-problem").filter({ hasText: /main\.ts:\d+:\d+ · TS2552:/ });
     const popup = page.getByRole("region", { name: "Quick fixes", exact: true });
-    expect(requests.size).toBe(0);
     await problem.getByRole("button", { name: /TS2552:/ }).click();
     const review = problem.getByRole("button", { name: /Review fix: Change spelling to 'calculateTotal'/ });
     await expect(review).toBeVisible();
     await expect(source).toBeFocused();
     await expect(popup).toBeHidden();
+    const listed = requests.size;
     await review.click();
     await expect(source).toBeFocused();
     await expect(popup.getByRole("button", { name: "Change spelling to 'calculateTotal'", exact: true })).toBeVisible();
@@ -63,6 +64,7 @@ test("selecting a real spelling fix applies once and shares undo/redo with actua
         .toBeLessThan(80);
     await expect(popup.locator("del")).toHaveText("calculateTotl");
     await expect(popup.locator("ins")).toHaveText("calculateTotal");
+    expect(requests.size).toBe(listed);
     await expect(page.locator("#editor")).toContainText("calculateTotl(cart, 0.1)");
     await popup.getByRole("button", { name: "Change spelling to 'calculateTotal'", exact: true }).click();
     await expect(popup).toBeHidden();
@@ -77,9 +79,9 @@ test("selecting a real spelling fix applies once and shares undo/redo with actua
     await page.keyboard.insertText("\nconst broken = ;");
     const syntax = page.getByRole("button", { name: /main\.ts:\d+:\d+ · TS1109:/ });
     await expect(syntax).toBeEnabled();
-    expect(replies).toEqual([1]);
+    const beforeSyntax = new Set(requests);
     await syntax.click();
-    await expect.poll(() => replies).toEqual([1, 0]);
+    await expect.poll(() => [...replies].some(([id, count]) => !beforeSyntax.has(id) && count === 0)).toBe(true);
     await expect(page.locator(".problem-metadata button")).toHaveCount(0);
     await expect(popup).toBeHidden();
     await expect(source).toBeFocused();
@@ -97,7 +99,7 @@ test("held real fixes cannot replace newer text or follow later file focus", asy
         });
         server.onMessage((message) => {
             const value = JSON.parse(message);
-            if (!held && ids.has(value.id)) {
+            if (!held && ids.has(value.id) && value.result?.length) {
                 held = true;
                 release = () => client.send(message);
             } else client.send(message);
@@ -145,7 +147,7 @@ test("explicit lazy fix activation applies once after resolution and expires wit
                 method = requests.get(value.id);
             if (method === "initialize" && value.result)
                 value.result.capabilities.codeActionProvider = { resolveProvider: true };
-            if (method === "textDocument/codeAction" && Array.isArray(value.result)) {
+            if (method === "textDocument/codeAction" && value.result?.length) {
                 edit = value.result.find((action: { edit?: unknown }) => action.edit)?.edit;
                 value.result = [
                     { title: "Resolve spelling fix", kind: "quickfix", data: { fixture: "lazy-spelling" } }
@@ -212,7 +214,7 @@ test("after a provider restart, holding Enter applies the fresh fix once", async
         });
         server.onMessage((message) => {
             const value = JSON.parse(message);
-            if (!held && ids.has(value.id)) {
+            if (!held && ids.has(value.id) && value.result?.length) {
                 held = true;
                 disconnect = () => client.close("Provider restart");
             } else client.send(message);
