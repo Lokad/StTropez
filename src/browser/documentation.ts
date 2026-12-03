@@ -1,5 +1,9 @@
 import { parseDocumentation } from "../core/documentation.ts";
 import type { DocumentationContent, DocumentationInline } from "../core/documentation.ts";
+import { TextBuffer } from "../core/text-buffer.ts";
+import { applyDecorationProperties, decorationParts } from "./decoration-parts.ts";
+import { checkedState, type LineTokenizer, type TokenizerState } from "./line-tokenizer.ts";
+import type { TextEditor } from "./text-editor.ts";
 
 export interface DocumentationOptions {
     /** Opaque destinations are inert unless the host explicitly supplies an opening policy. */
@@ -15,7 +19,11 @@ export type DocumentationView = Readonly<{
 }>;
 
 /** Small documentation presentation, not a general Markdown engine. No HTML or automatic URLs. */
-export function mountDocumentation(host: HTMLElement, options: DocumentationOptions = {}): DocumentationView {
+export function mountDocumentation(
+    host: HTMLElement,
+    options: DocumentationOptions = {},
+    editor?: TextEditor
+): DocumentationView {
     const owner = host.ownerDocument,
         element = owner.createElement("div"),
         events = new AbortController();
@@ -23,6 +31,8 @@ export function mountDocumentation(host: HTMLElement, options: DocumentationOpti
     host.append(element);
     let disposed = false,
         current: DocumentationContent | undefined,
+        tokenizer: LineTokenizer<TokenizerState> | undefined,
+        languageId: string | undefined,
         links = new WeakMap<HTMLButtonElement, string>();
     const node = (tag: string, parent: Node, text?: string) => {
         const child = owner.createElement(tag);
@@ -31,8 +41,41 @@ export function mountDocumentation(host: HTMLElement, options: DocumentationOpti
         return child;
     };
     const code = (parent: Node, value: string, language: string) => {
-        const body = node("code", node("pre", parent), value);
+        const body = node("code", node("pre", parent));
         if (language) body.dataset.language = language;
+        if (language && language === languageId && tokenizer) {
+            try {
+                const buffer = TextBuffer.from(value);
+                let state = checkedState(tokenizer.initialState());
+                let end = 0;
+                for (let i = 0; i < buffer.lineCount; i++) {
+                    const line = buffer.line(i);
+                    if (line.from > end) body.append(value.slice(end, line.from));
+                    const tokens = tokenizer.tokenize(line, state);
+                    state = checkedState(tokens.endState);
+                    for (const part of decorationParts(
+                        line.text,
+                        line.from,
+                        line.to,
+                        value.length,
+                        tokens.decorations,
+                        []
+                    )) {
+                        if (!part.text) continue;
+                        if (part.className) {
+                            const span = node("span", body, part.text);
+                            span.className = part.className;
+                            applyDecorationProperties(span, part.properties);
+                        } else body.append(part.text);
+                    }
+                    end = line.to;
+                }
+                return;
+            } catch (error) {
+                editor!.workspace.createNotificationScope().report(error);
+            }
+        }
+        body.textContent = value;
     };
     const inline = (parent: Node, content: readonly DocumentationInline[]) => {
         for (const part of content) {
@@ -71,7 +114,12 @@ export function mountDocumentation(host: HTMLElement, options: DocumentationOpti
     return Object.freeze({
         element,
         setContent: (content: DocumentationContent) => {
-            if (disposed || content === current) return;
+            if (disposed) return;
+            const nextTokenizer = content.length ? editor?.settings().language.tokenizer : undefined;
+            const nextLanguage = nextTokenizer && editor?.document().language?.languageId;
+            if (content === current && tokenizer === nextTokenizer && languageId === nextLanguage) return;
+            tokenizer = nextTokenizer;
+            languageId = nextLanguage;
             const fragment = owner.createDocumentFragment();
             links = new WeakMap();
             for (const part of parseDocumentation(content)) {

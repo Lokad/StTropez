@@ -43,7 +43,7 @@ for (const feature of ["hover", "signature"] as const) {
                                                       label: "value: string",
                                                       documentation: {
                                                           kind: "markdown",
-                                                          value: "The **active argument**."
+                                                          value: "The **active argument**.\n\n~~~fixture\nvalue\n~~~"
                                                       }
                                                   }
                                               ]
@@ -80,14 +80,28 @@ for (const feature of ["hover", "signature"] as const) {
             if (feature === "hover") {
                 await field.press("Control+k");
                 await field.press("Control+i");
-            } else await field.press("Control+Shift+Space");
+            } else {
+                await page.evaluate(() =>
+                    window.hostFixture.configureSource("primary", {
+                        tokenizer: {
+                            initialState: () => null,
+                            tokenize: (line) => ({
+                                endState: null,
+                                decorations: [{ from: line.from, to: line.to, className: "parameter-token" }]
+                            })
+                        }
+                    })
+                );
+                await field.press("Control+Shift+Space");
+            }
             await expect(popup.locator(".st-documentation strong").first()).toHaveText("Provider documentation");
-            await expect(popup.locator("code")).toHaveText("code");
+            await expect(popup.locator("p > code")).toHaveText("code");
             if (feature === "signature") {
                 await expect(popup.getByLabel("Active signature parameter", { exact: true })).toHaveText(
                     "value: string"
                 );
                 await expect(popup.locator(".st-documentation strong").last()).toHaveText("active argument");
+                await expect(popup.locator("pre code .parameter-token")).toHaveText("value");
             }
             await expect(popup.locator(".st-documentation-link")).toHaveText("Host destination");
             await expect(popup.locator("img,script,a,button")).toHaveCount(0);

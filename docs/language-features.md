@@ -108,6 +108,8 @@ Markdown supports paragraphs, emphasis, code spans and fences, flat lists, and i
 Use one to six hashes followed by a space for a heading. A line of three or more matching hyphens,
 asterisks or underscores renders a horizontal rule, even directly below text. Prefix each quoted line
 with `>` and use an empty `>` line between quoted paragraphs.
+Tag a code block with the document’s exact `languageId` to use the pane’s
+[line tokenizer](viewport.md#color-lines-with-a-stateful-lexer) in hover and signature help.
 
 ### Signature help
 

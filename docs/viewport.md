@@ -69,6 +69,9 @@ order. Later layers can override custom properties. CSS determines class precede
 Set `settings.language.tokenizer` to color every pane using the language. Return a string, number,
 boolean or null as the next line’s state. Equal states let the editor reuse unchanged tokens.
 The editor advances toward a distant viewport or minimap in small tasks. Each lexer call is synchronous.
+Hover and signature help use the same tokenizer for code blocks tagged with the document’s `languageId`.
+Each block starts at `initialState()` and its UTF-16 offsets start at zero. Only token classes and CSS
+custom properties apply. If the tokenizer throws, the whole block displays as plain code.
 
 This lexer marks mismatched closing brackets. It carries the expected closers across lines as a string.
 Reading `([` produces the key `)]`. A later `]` pops the stack back to `)`.

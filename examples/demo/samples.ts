@@ -161,7 +161,7 @@ for (const quote of shippingQuotes(parcel, "local")) {
             id,
             title: "Host integrations",
             description:
-                "Reorder starts folded. Use Code → Fold group to expand both blocks. Click the Inventory source note to open its CSV, then Code → Back to return. Notes follow edits and folds. Code → Paste format selects literal text or table-to-CSV conversion; Insert example table uses the same path without your clipboard. Ctrl+Alt+V changes paste mode; Ctrl+Alt+M adds a note.",
+                "Hover over dataset for a worked example. Reorder starts folded. Use Code → Fold group to expand both blocks. Click the Inventory source note to open its CSV, then Code → Back to return. Notes follow edits and folds. Code → Paste format selects literal text or table-to-CSV conversion; Insert example table uses the same path without your clipboard. Ctrl+Alt+V changes paste mode; Ctrl+Alt+M adds a note.",
             files: { "workflow.rules": workflow, "inventory.csv": '"sku","quantity"\r\n"C-300","5"\r\n' },
             initialFolds: {
                 "workflow.rules": [

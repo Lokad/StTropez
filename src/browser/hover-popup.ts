@@ -35,7 +35,7 @@ export function mountHoverPopup(
     const popup = editorElement(doc, "div", "hover");
     popup.tabIndex = -1;
     popup.setAttribute("role", "tooltip");
-    const content = mountDocumentation(popup, options);
+    const content = mountDocumentation(popup, options, editor);
     const hint = doc.createElement("small");
     hint.textContent = "Esc to close";
     const actions = doc.createElement("footer");

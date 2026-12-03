@@ -14,7 +14,7 @@ export interface LineTokens<State> {
 type CachedRow<State> = LineTokens<State> & { from: number; incoming: State };
 type RowEntry<State> = CachedRow<State> | { incoming: State };
 
-function checkedState<T extends TokenizerState>(state: T): T {
+export function checkedState<T extends TokenizerState>(state: T): T {
     if (state !== null && typeof state !== "string" && typeof state !== "number" && typeof state !== "boolean") {
         invalidType("tokenizer state");
     }

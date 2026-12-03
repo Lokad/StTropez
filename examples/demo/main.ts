@@ -342,7 +342,7 @@ function renderLanguage(): void {
     renderCodeMenu();
     if (plain) {
         element("language-status").textContent =
-            project.sample.id === "host" ? "Host language · no language server" : "Host outline · no language server";
+            project.sample.id === "host" ? "Host language · local help" : "Host outline · no language server";
         element("language-retry").hidden = true;
         document.querySelector<HTMLButtonElement>('[data-panel="problems"]')!.textContent = "Problems";
         diagnosticsLayer?.clear();

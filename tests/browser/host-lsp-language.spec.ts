@@ -109,6 +109,24 @@ test.describe("selected LSP features", () => {
         await page.goto(`/hosts/plain/?language=lsp`);
         await expect(field(page)).toBeVisible();
     });
+    test("hover uses the issuing pane's tokenizer for a provider code block", async ({ page }) => {
+        await seed(page, "const value", 2);
+        await page.evaluate(() =>
+            window.hostFixture.configureSource("primary", {
+                tokenizer: {
+                    initialState: () => null,
+                    tokenize: (line) => ({
+                        endState: null,
+                        decorations: [{ from: line.from, to: line.to, className: "host-symbol" }]
+                    })
+                }
+            })
+        );
+        await field(page).press("Control+k");
+        await field(page).press("Control+i");
+        await expect(page.getByRole("tooltip").locator("code[data-language=fixture] .host-symbol")).toHaveText("const");
+    });
+
     test("problem shortcuts select by position, wrap in both directions and display the message", async ({ page }) => {
         await seed(page, "// TODO\n// TODO", 8);
         const marks = page.getByLabel("Source diagnostics").getByRole("button");

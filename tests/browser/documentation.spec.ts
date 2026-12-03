@@ -1,5 +1,6 @@
 import { test, expect } from "./fixtures.ts";
 import type { DocumentationView } from "../../src/browser/documentation.ts";
+import { editorModules } from "../helpers/fixture-modules.ts";
 declare global {
     interface Window {
         documentationTest: { view: DocumentationView; opened: string[]; allowed: boolean; retired?: HTMLButtonElement };
@@ -67,6 +68,89 @@ test("documentation preserves format, renders the focused subset and leaves HTML
         return { opened: state.opened, children: document.getElementById("documentation-test")!.childElementCount };
     });
     expect(result).toEqual({ opened: ["help:topic(one)"], children: 0 });
+});
+
+test("documentation colors matching blocks with independent lexer states and preserves the text on failure", async ({
+    page
+}) => {
+    await editorModules(page, "/doc-test/");
+    await page.goto("/protocol/");
+    const result = await page.evaluate(async () => {
+        const path = "/doc-test/";
+        const { Workspace } = (await import(path + "core.js")) as typeof import("../../src/index.ts");
+        const { mountTextEditor } = (await import(path + "browser.js")) as typeof import("../../src/browser/index.ts");
+        const errors: string[] = [];
+        const workspace = new Workspace({ onListenerError: (error) => errors.push(String(error)) });
+        const file = workspace.createTextResource({
+            title: "Source",
+            text: "",
+            uri: "example:doc",
+            languageId: "rules"
+        });
+        const editor = mountTextEditor(document.body, workspace, file.documentId);
+        const view = window.protocolFixture.mountDocumentation(editor.element, {}, editor);
+        const content = [
+            { kind: "code", language: "rules", value: "begin\r\nα <x>" },
+            { kind: "markdown", value: "~~~rules\nfresh\n~~~\n~~~other\nother\n~~~\n~~~\nuntagged\n~~~" },
+            { kind: "code", language: "rules", value: "begin\nfail" }
+        ] as const;
+        const spans = () =>
+            [...view.element.querySelectorAll("code")].map((code) => ({
+                text: code.textContent,
+                tokens: [...code.querySelectorAll("span")].map((span) => [
+                    span.className,
+                    span.textContent,
+                    span.style.getPropertyValue("--ink")
+                ])
+            }));
+        view.setContent(content);
+        const plain = spans().every((block) => !block.tokens.length);
+        editor.configure<boolean>({
+            language: {
+                tokenizer: {
+                    initialState: () => false,
+                    tokenize(line, inside) {
+                        if (line.text === "fail") throw new Error("Example tokenizer failed");
+                        return {
+                            endState: true,
+                            decorations: [
+                                {
+                                    from: line.from + (inside ? 2 : 0),
+                                    to: line.to,
+                                    className: inside ? "inside" : "first",
+                                    properties: { "--ink": "blue" },
+                                    before: "ornament",
+                                    afterLine: "hint"
+                                }
+                            ]
+                        };
+                    }
+                }
+            }
+        });
+        view.setContent(content);
+        const blocks = spans();
+        view.dispose();
+        editor.dispose();
+        return { plain, blocks, errors };
+    });
+    expect(result).toEqual({
+        plain: true,
+        errors: ["Error: Example tokenizer failed"],
+        blocks: [
+            {
+                text: "begin\r\nα <x>",
+                tokens: [
+                    ["first", "begin", "blue"],
+                    ["inside", "<x>", "blue"]
+                ]
+            },
+            { text: "fresh", tokens: [["first", "fresh", "blue"]] },
+            { text: "other", tokens: [] },
+            { text: "untagged", tokens: [] },
+            { text: "begin\nfail", tokens: [] }
+        ]
+    });
 });
 
 test("documentation renders large unmatched punctuation without losing text or expanding DOM", async ({ page }) => {

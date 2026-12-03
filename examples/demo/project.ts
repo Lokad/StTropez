@@ -167,7 +167,9 @@ export class DemoProject {
                 text: value,
                 serverVersion: this.token,
                 capabilities: readOnly ? { edit: [], save: false } : undefined,
-                ...(this.languageService?.languageFor(name) ?? null)
+                ...(this.sample.id === "host" && name === "workflow.rules"
+                    ? { uri: "demo:workflow.rules", languageId: "rules" }
+                    : this.languageService?.languageFor(name))
             });
             owners.defer(() => {
                 this.workspace.release(resource.documentId, { discard: true });

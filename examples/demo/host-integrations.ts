@@ -1,5 +1,6 @@
-import { isEditorIdle, type TextEditor } from "sttropez/browser";
+import { attachEditorLanguage, BrowserLspWorkspace, isEditorIdle, type TextEditor } from "sttropez/browser";
 import type { LanguageConfiguration, LineTokenizer } from "sttropez/browser";
+import { createRpcTransportPair, JsonRpcConnection, type LspPosition } from "sttropez/protocol";
 import type { DemoFile, DemoProject } from "./project.ts";
 import { CleanupScope } from "../shared/cleanup-scope.ts";
 import { HostTablePaste } from "../shared/table-paste.ts";
@@ -48,6 +49,58 @@ export function hostConfiguration(tabSize: number, insertSpaces: boolean): Langu
                 : 0
         })
     };
+}
+
+function attachDatasetHelp(scope: CleanupScope, editor: TextEditor, status: HTMLElement) {
+    const wire = createRpcTransportPair(queueMicrotask);
+    const peer = new JsonRpcConnection(wire.server, {
+        schedule(delay, callback) {
+            const timer = setTimeout(callback, delay);
+            return () => clearTimeout(timer);
+        }
+    });
+    scope.defer(() => peer.dispose());
+    peer.onRequest("initialize", () => ({ capabilities: { hoverProvider: true, textDocumentSync: 2 } }));
+    peer.onRequest("textDocument/hover", (params) => {
+        const { position } = params as { position: LspPosition };
+        const buffer = editor.document().buffer;
+        if (position.line >= buffer.lineCount) return null;
+        const line = buffer.line(position.line).text;
+        const keyword = /^(\s*)dataset\b/.exec(line);
+        if (!keyword) return null;
+        const end = keyword[0].length;
+        const start = keyword[1]!.length;
+        if (position.character < start || position.character > end) return null;
+        return {
+            range: { start: { line: position.line, character: start }, end: { line: position.line, character: end } },
+            contents: {
+                kind: "markdown",
+                value: 'A **dataset** names a table and declares its columns.\n\n~~~rules\ndataset Inventory:\n  columns sku, quantity\n  row "A-100", 12\n~~~'
+            }
+        };
+    });
+    const provider = new BrowserLspWorkspace(editor.workspace, {
+        connect: async () => wire.client,
+        features: ["textDocument/hover"],
+        markdownDocumentation: true
+    });
+    scope.defer(() => provider.dispose());
+    const language = attachEditorLanguage(editor, provider, {
+        completion: false,
+        signature: false,
+        navigation: false,
+        colors: false,
+        codeActions: false,
+        rename: false,
+        diagnostics: false,
+        serverCommands: false,
+        occurrences: false,
+        links: false
+    });
+    scope.defer(language.dispose);
+    void provider.connect().catch(() => {
+        if (provider.getSnapshot().phase !== "disposed") status.textContent = "Dataset help is unavailable.";
+    });
 }
 
 function mountNotes(
@@ -193,6 +246,7 @@ export function mountHostIntegrations(
             controls.status.textContent = "";
         });
         scope.defer(mountNotes(model, project, file, editor, open));
+        if (file.name === "workflow.rules") attachDatasetHelp(scope, editor, controls.status);
         scope.defer(table.attach("source", editor));
         scope.defer(table.state.subscribe(renderStatus));
         scope.defer(() => events.abort());

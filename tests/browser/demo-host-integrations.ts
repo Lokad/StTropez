@@ -26,7 +26,7 @@ export async function runDemoHostIntegrations(page: Page, url = "/") {
             // the previous sample. Attribute activity to the mounted sample, not that intent.
             if (
                 capturedHost ||
-                document.querySelector("#language-status")?.textContent === "Host language · no language server"
+                document.querySelector("#language-status")?.textContent === "Host language · local help"
             )
                 attempts.push(kind);
         };
@@ -78,10 +78,15 @@ export async function runDemoHostIntegrations(page: Page, url = "/") {
             /^(Source|Your changes|Saved copy) · \d+ folds? · \d+ collapsed$/
         );
     const inventoryFold = (surface: Locator) => surface.getByRole("button", { name: /^(Collapse|Expand) lines 3–/ });
-    await expect(page.locator("#language-status")).toHaveText("Host language · no language server");
+    await expect(page.locator("#language-status")).toHaveText("Host language · local help");
     await expect(page.locator("#editor .demo-token-keyword").first()).toHaveText("dataset");
     expect(await source.evaluate((node) => node.getRootNode() instanceof ShadowRoot)).toBe(true);
     await expect(page.locator("#editor .demo-token-keyword").first()).toHaveCSS("color", "rgb(196, 167, 250)");
+    await page.locator("#editor .demo-token-keyword").first().hover();
+    const example = page.getByRole("tooltip").locator("code[data-language=rules]");
+    await expect(example.locator(".demo-token-keyword")).toHaveText(["dataset", "columns", "row"]);
+    await expect(example.locator(".demo-token-number")).toHaveCSS("color", "rgb(237, 197, 140)");
+    await source.press("Escape");
     for (const [name, value] of Object.entries(typography))
         await expect(page.locator("#editor .st-viewport-row").first()).toHaveCSS(name, value);
     await expect(notes).toHaveCount(2);

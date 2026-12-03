@@ -23,8 +23,8 @@ export function mountSignaturePopup(
     popup.setAttribute("aria-label", "Signature help");
     parameter.setAttribute("aria-label", "Active signature parameter");
     popup.onpointerdown = (event) => event.preventDefault();
-    const documentation = mountDocumentation(popup, options);
-    const detail = mountDocumentation(popup, options);
+    const documentation = mountDocumentation(popup, options, editor);
+    const detail = mountDocumentation(popup, options, editor);
     const controls = owner.createElement("div");
     popup.append(controls);
     const missing = [

@@ -22,7 +22,7 @@ test("a direct sample link can retry a failed first mount", async ({ page, brows
     await page.unroute(styles);
     await page.locator("#sample").selectOption("host");
     await expect(page.getByRole("textbox", { name: "workflow.rules", exact: true })).toBeVisible();
-    await expect(page.locator("#language-status")).toHaveText("Host language · no language server");
+    await expect(page.locator("#language-status")).toHaveText("Host language · local help");
 });
 
 test("failed and late shadow styles leave the current editor usable and allow retry", async ({
