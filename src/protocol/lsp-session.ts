@@ -175,7 +175,7 @@ export interface LspSessionOptions {
     readonly features?: readonly LspFeature[];
     /** Enable receiving diagnostics from the server. */
     readonly diagnostics?: boolean;
-    /** Advertise transactional text workspace edits. Defaults to false unless applyEdit is enabled. */
+    /** Advertise transactional text workspace edits. Defaults to true. */
     readonly workspaceEdits?: boolean;
     /** Advertise support for server-initiated workspace edit requests. */
     readonly applyEdit?: boolean;

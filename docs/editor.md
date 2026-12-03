@@ -326,6 +326,8 @@ install their bindings when attached. Popup commands act while their control is 
 | Completion | `snippet.choice-previous` | `Alt+↑`, `Alt+Shift+↑` | `Alt+↑`, `Alt+Shift+↑` |
 | Completion | `snippet.next` | `Tab` | `Tab` |
 | Completion | `snippet.previous` | `Shift+Tab` | `Shift+Tab` |
+| Diagnostics | `diagnostics.next` | `F8` | `F8` |
+| Diagnostics | `diagnostics.previous` | `Shift+F8` | `Shift+F8` |
 | Editing | `add-caret-above` | `Ctrl+Alt+↑` | `Cmd+Alt+↑` |
 | Editing | `add-caret-below` | `Ctrl+Alt+↓` | `Cmd+Alt+↓` |
 | Editing | `add-line-comment` | `Ctrl+K Ctrl+C` | `Cmd+K Cmd+C` |

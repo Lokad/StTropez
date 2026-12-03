@@ -7,6 +7,8 @@ import type { Observable } from "../core/observable.ts";
 import type { LspDiagnostic, LspDiagnostics } from "../protocol/index.ts";
 import type { InlineDecoration } from "./viewport.ts";
 import type { TextEditor } from "./text-editor.ts";
+import { builtinKeyPriority } from "./command-registry.ts";
+import { showControlNotice } from "./control-notice.ts";
 
 export interface EditorDiagnostic extends Pick<LspDiagnostic, "message" | "severity" | "source" | "code" | "tags"> {
     /** Inclusive start in UTF-16 document offsets. */
@@ -63,12 +65,15 @@ export function mountDiagnostic(
     const layer = options.paint ? editor.decorations.add({ order: 40 }) : undefined;
     const notifications = workspace.createNotificationScope(options.onError);
     const cell = new Store<DiagnosticSnapshot>(empty, notifications);
+    const commands = new AbortController();
+    let last: EditorDiagnostic | undefined;
     let displayed: LspDiagnostics | null = null,
         disposed = false,
         stop: (() => void) | undefined;
     const available = () => !disposed && isMountedEditor(editor);
     const clear = () => {
         displayed = null;
+        last = undefined;
         if (cell.get() !== empty) {
             layer?.clear();
             notifications.publish(cell, empty);
@@ -83,6 +88,7 @@ export function mountDiagnostic(
         }
         if (result === displayed) return;
         displayed = result;
+        last = undefined;
         const diagnostics: EditorDiagnostic[] = [],
             messages: string[] = [];
         for (const item of result.items) {
@@ -137,6 +143,7 @@ export function mountDiagnostic(
         if (disposed || notifications.deferCleanup(dispose)) return;
         cell.close("Diagnostic controller", () => {
             disposed = true;
+            commands.abort();
             stop?.();
             clear();
             layer?.dispose();
@@ -144,6 +151,38 @@ export function mountDiagnostic(
     };
     try {
         stop = source.subscribe(update);
+        for (const forward of [true, false]) {
+            editor.commands.register(
+                {
+                    id: forward ? "diagnostics.next" : "diagnostics.previous",
+                    label: forward ? "Next problem" : "Previous problem",
+                    owner: "editor",
+                    category: "Diagnostics",
+                    enabled: () => !!cell.get().diagnostics.length && isEditorIdle(editor),
+                    run: () => {
+                        const diagnostics = [...cell.get().diagnostics].sort((a, b) => a.from - b.from);
+                        const { anchor, head } = editor.view.getSnapshot().selection;
+                        const index = last && anchor === last.from && head === last.to ? diagnostics.indexOf(last) : -1;
+                        let item: EditorDiagnostic | undefined;
+                        if (index >= 0) item = diagnostics.at((index + (forward ? 1 : -1)) % diagnostics.length);
+                        else if (forward) item = diagnostics.find((mark) => mark.from > head) ?? diagnostics[0];
+                        else {
+                            const next = diagnostics.findIndex((mark) => mark.from >= head);
+                            item = diagnostics.at(next > 0 ? next - 1 : -1);
+                        }
+                        if (!item?.select()) return false;
+                        last = item;
+                        if (
+                            !editor.commands.get("hover.inspect")?.enabled ||
+                            !editor.commands.run("hover.inspect", item.from)
+                        )
+                            showControlNotice(editor, item.message);
+                        return true;
+                    }
+                },
+                { keys: [forward ? "F8" : "Shift+F8"], priority: builtinKeyPriority.editor, signal: commands.signal }
+            );
+        }
         update();
     } catch (error) {
         dispose();

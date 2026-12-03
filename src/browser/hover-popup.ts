@@ -159,8 +159,10 @@ export function mountHoverPopup(
                     owner: "editor",
                     category: "Hover",
                     enabled: canInspect,
-                    run: () => {
-                        void inspect();
+                    run: (offset) => {
+                        void inspect(
+                            typeof offset === "number" ? { revision: view.getSnapshot().revision, offset } : undefined
+                        );
                     }
                 },
                 { keys: ["Mod+k Mod+i"], priority: builtinKeyPriority.editor }

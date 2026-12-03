@@ -33,6 +33,8 @@ export type BuiltinCommandId =
     | "delete-lines"
     | "delete-word-backward"
     | "delete-word-forward"
+    | "diagnostics.next"
+    | "diagnostics.previous"
     | "find.close"
     | "find.insert-line-break"
     | "find.next"

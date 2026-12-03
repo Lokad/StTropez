@@ -109,6 +109,23 @@ test.describe("selected LSP features", () => {
         await page.goto(`/hosts/plain/?language=lsp`);
         await expect(field(page)).toBeVisible();
     });
+    test("problem shortcuts select by position, wrap in both directions and display the message", async ({ page }) => {
+        await seed(page, "// TODO\n// TODO", 8);
+        const marks = page.getByLabel("Source diagnostics").getByRole("button");
+        await expect(marks).toHaveCount(2);
+        const message = (await marks.last().innerText()).replace(/^\d+: /, "");
+        for (const [key, from] of [
+            ["F8", 11],
+            ["F8", 3],
+            ["Shift+F8", 11]
+        ] as const) {
+            await field(page).press(key);
+            expect((await snapshot(page)).bindings.views[0]!.selection).toMatchObject({ anchor: from, head: from + 4 });
+            await expect(
+                field(page).locator("..").locator(".st-hover, .st-control-notice").filter({ hasText: message }).first()
+            ).toBeVisible();
+        }
+    });
     test("a failed color preview can be retried from another pane", async ({ page }) => {
         const raw = 'const a = "#abc";\r\nconst b = "#f008";';
         await seed(page, raw, 2);

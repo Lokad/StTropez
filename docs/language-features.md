@@ -32,6 +32,7 @@ lines, positions or reversed ranges fail validation.
 ### Diagnostics
 
 The editor paints diagnostics sent by the server. `item.select()` reveals a diagnostic in this pane.
+F8 and Shift+F8 select the next or previous problem, show its message and wrap at either end of the report.
 Each `EditorDiagnostic` has UTF-16 offsets `from` and `to`, a message, severity, source and optional code and
 tags. Severity 1–4 selects `.st-diagnostic-error`, `.st-diagnostic-warning`, `.st-diagnostic-information`
 or `.st-diagnostic-hint`. A missing severity uses the error style. Tag 2 adds `.st-deprecated`.
