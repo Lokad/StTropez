@@ -1,6 +1,8 @@
 import { selectionBounds } from "../core/selections.ts";
 import type { LanguageRefusal, LanguageServices } from "./editor-language.ts";
 import { codeActionMethod } from "../protocol/lsp-methods.ts";
+import { isEditorIdle } from "./captured-view.ts";
+import { onAbort } from "./listen.ts";
 import { emptyList } from "../core/empty-list.ts";
 import { languageReview } from "./language-review.ts";
 import type { Observable } from "../core/observable.ts";
@@ -77,6 +79,8 @@ export interface CodeActionSnapshot {
     readonly changes: readonly ChangedDocument[];
 }
 export interface CodeActionControllerOptions {
+    /** Request actions when the caret rests. Enabled with the built-in control by default. */
+    readonly hint?: boolean;
     /** Enable the built-in control or configure its behavior. */
     readonly control?: boolean | CodeActionPopupOptions;
     /** Decide which server commands this attachment may execute. */
@@ -84,6 +88,7 @@ export interface CodeActionControllerOptions {
 }
 
 type Job = {
+    hint?: ReturnType<CodeActionController["request"]>;
     capture: CapturedCommand;
     timer?: number;
     invalid: boolean;
@@ -429,7 +434,37 @@ export function mountCodeActions(
         client.dispose();
     });
     const controller = Object.freeze({ ...observable, request, cancel, dispose });
+    const canRequest = () => canList() && !owner.refusal(codeActionMethod);
     try {
+        if (options.hint ?? options.control) {
+            const metadata = editor.workspace.resource(view.documentId).metadata;
+            let timer: number | undefined;
+            let position: ReturnType<typeof view.getSnapshot> | undefined;
+            function schedule() {
+                const eligible = isEditorIdle(editor) && !metadata.getSnapshot().inputPending && canRequest();
+                const next = eligible ? view.getSnapshot() : undefined;
+                if (position === next && (timer === undefined || editor.getSnapshot().focused)) return;
+                win.clearTimeout(timer);
+                timer = undefined;
+                if (active.job?.hint && position !== next) expire(active.job);
+                position = undefined;
+                if (next && editor.getSnapshot().focused) {
+                    position = next;
+                    timer = win.setTimeout(() => {
+                        timer = undefined;
+                        if (next !== position || signal.aborted || active.job || !canRequest()) return;
+                        startHint();
+                    }, 150);
+                }
+            }
+            for (const source of [view, editor, metadata, owner.provider]) onAbort(signal, source.subscribe(schedule));
+            onAbort(signal, () => win.clearTimeout(timer));
+            schedule();
+        }
+        function startHint() {
+            const reply = request();
+            if (active.job) active.job.hint = reply;
+        }
         if (options.control)
             mountCodeActionPopup(
                 editor,
@@ -437,7 +472,16 @@ export function mountCodeActions(
                 controller,
                 signal,
                 options.control === true ? {} : options.control,
-                () => canList() && !owner.refusal(codeActionMethod)
+                canRequest,
+                options.hint === false
+                    ? undefined
+                    : (adopt) => {
+                          const job = active.job;
+                          if (!job || job.invalid) return;
+                          const reply = job.hint;
+                          if (adopt) delete job.hint;
+                          return reply;
+                      }
             );
         return controller;
     } catch (error) {

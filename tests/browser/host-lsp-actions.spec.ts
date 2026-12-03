@@ -112,6 +112,42 @@ async function preview(page: Page) {
 async function exact(page: Page, text: string) {
     expect(await hostTextEquals(page, text)).toBe(true);
 }
+test("resting quick fixes open the captured list by marker or shortcut", async ({ page }) => {
+    let requests = 0;
+    await page.routeWebSocket("**/lsp-fixture", (client) => {
+        const server = client.connectToServer();
+        client.onMessage((packet) => {
+            const message = JSON.parse(packet.toString());
+            if (message.method === "textDocument/codeAction") {
+                requests++;
+                client.send(
+                    JSON.stringify({ jsonrpc: "2.0", id: message.id, result: [{ title: "Fix " + requests, data: 1 }] })
+                );
+            } else server.send(packet);
+        });
+    });
+    await page.goto("/controls/");
+    const field = page.getByRole("textbox", { name: "colors.ts" });
+    await field.focus();
+    const bulb = page.getByRole("button", { name: "Show code actions", exact: true });
+    const panel = page.getByRole("region", { name: "Quick fixes" });
+    for (const click of [true, false]) {
+        await expect(bulb).toBeVisible();
+        const captured = requests;
+        if (click) {
+            await field.blur();
+            await expect(bulb).toBeHidden();
+            await field.focus();
+            await expect(bulb).toBeVisible();
+        }
+        if (click) await bulb.click();
+        else await field.press("ControlOrMeta+.");
+        await expect(panel.getByRole("button", { name: "Fix " + captured, exact: true })).toBeVisible();
+        expect(requests).toBe(captured);
+        await field.press("Escape");
+        await field.press("ArrowRight");
+    }
+});
 test.describe(`LSP code actions`, () => {
     test.beforeEach(async ({ page }) => {
         await page.addInitScript(() => {

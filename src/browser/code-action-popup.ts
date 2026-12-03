@@ -8,6 +8,7 @@ import { revealSelectionHead } from "./input-caret.ts";
 import { listenUntil, onAbort } from "./listen.ts";
 import { reviewPanel } from "./review-controls.ts";
 import type { TextEditor } from "./text-editor.ts";
+import { cssZoom } from "./dom-coordinates.ts";
 
 export interface CodeActionPopupOptions {
     /** Allow the host to decline opening the control. */
@@ -24,7 +25,8 @@ export function mountCodeActionPopup(
     actions: CodeActionController,
     signal: AbortSignal,
     options: CodeActionPopupOptions,
-    canList: () => boolean
+    canList: () => boolean,
+    hint: ((adopt?: boolean) => ReturnType<CodeActionController["request"]> | undefined) | undefined
 ) {
     const {
         panel,
@@ -58,6 +60,34 @@ export function mountCodeActionPopup(
         start = 0;
     let shown: CodeActionPreview | null = null;
     let list: readonly CodeActionChoice[] | undefined;
+    const surfaceElement = editor.element.querySelector<HTMLElement>(".st-viewport-surface")!;
+    const marker = hint ? button(surfaceElement, "💡", () => show(actions.getSnapshot().choices)) : undefined;
+    if (marker) {
+        marker.className = "st-code-action-hint";
+        marker.title = marker.ariaLabel = "Show code actions";
+        marker.tabIndex = -1;
+        marker.hidden = true;
+        marker.onpointerdown = (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+        };
+        onAbort(signal, () => marker.remove());
+        onAbort(signal, editor.viewport.onRender(renderHint));
+        onAbort(signal, editor.subscribe(renderHint));
+    }
+    function renderHint() {
+        if (!marker) return;
+        const state = actions.getSnapshot();
+        const row =
+            !open && editor.getSnapshot().focused && hint?.() && state.status === "ready" && state.choices.length
+                ? editor.viewport.rowBounds(editor.document().buffer.lineAt(editor.view.getSnapshot().selection.head))
+                : undefined;
+        marker.hidden = !row;
+        if (row) {
+            marker.style.top = (row.top - surfaceElement.getBoundingClientRect().top) / cssZoom(surfaceElement) + "px";
+            marker.style.height = editor.viewport.getSnapshot().lineHeight + "px";
+        }
+    }
     const surface = transientSurface(editor, () => {
         open = false;
         overlay.hide();
@@ -105,6 +135,7 @@ export function mountCodeActionPopup(
         }
     }
     function render() {
+        renderHint();
         if (!open) return;
         const { status: phase, message, preview, choice, choices: items } = actions.getSnapshot();
         const finished =
@@ -149,13 +180,14 @@ export function mountCodeActionPopup(
         if (items !== undefined && (state.status !== "ready" || items !== state.choices)) return false;
         if (options.beforeOpen?.() === false || (items !== undefined && actions.getSnapshot() !== state)) return false;
         if (!surface.claim()) return false;
+        const resting = hint?.(true);
         editor.focus();
         revealSelectionHead(editor);
         command = false;
         if (items === undefined) {
             // A refresh replaces its capture. Keep the open popover in place during the reset.
             open = false;
-            void actions.request().then((reply) => {
+            void (resting ?? actions.request()).then((reply) => {
                 if (reply.status === "done") selectFirst(reply.value);
             });
         }

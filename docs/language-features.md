@@ -192,6 +192,9 @@ changed file reverts all.
 
 ### Code actions and commands
 
+When the caret rests in an editable pane, a lightbulb marks a line with available code actions.
+Click it or press Ctrl+. (Cmd+. on Apple) to open the same list. Set `codeActions: { hint: false }` to request fixes only on demand.
+
 A read-only pane refuses server commands and code-action requests.
 
 The quick-fix control lists actions for the selection. Arrows choose, Enter previews or

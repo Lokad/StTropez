@@ -11,12 +11,12 @@ import { LSPErrorCodes, ResponseError } from "vscode-languageserver-protocol/nod
 
 const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } };
 
-async function fixture(t: TestContext, options?: Parameters<typeof clientFixture>[3]) {
+async function fixture(t: TestContext, options?: Parameters<typeof clientFixture>[3], focused = false) {
     const f = clientFixture(t, undefined, undefined, options);
     const { workspace, provider } = f;
     const scope = provider.createScope();
     const binding = scope.attachDocument(f.source.documentId);
-    const { editor, view, dispose } = controllerEditor(workspace, f.source.documentId, { focused: false });
+    const { editor, view, dispose, timers } = controllerEditor(workspace, f.source.documentId, { focused });
     t.after(() => {
         dispose();
         scope.dispose();
@@ -26,6 +26,7 @@ async function fixture(t: TestContext, options?: Parameters<typeof clientFixture
     return {
         ...f,
         editor,
+        timers,
         flush: () => requireDone(scope.request("test/barrier")),
         synchronizedVersion: async () => {
             await scope.flush();
@@ -37,6 +38,33 @@ async function fixture(t: TestContext, options?: Parameters<typeof clientFixture
 }
 
 type Fixture = Awaited<ReturnType<typeof fixture>>;
+test("resting code actions coalesce movement and expire on pending input", async (t) => {
+    const f = await fixture(t, undefined, true);
+    const method = "textDocument/codeAction";
+    const actions = attachEditorLanguage(f.editor, f.provider, {
+        ...disabledLanguageFeatures,
+        codeActions: { control: false, hint: true }
+    }).codeActions;
+    await f.flush();
+    f.select();
+    const other = f.workspace.createDocumentView(f.source.documentId);
+    t.after(() => other.dispose());
+    const pending = f.workspace.beginInput(other)!;
+    assert.equal(f.timers.size, 0);
+    pending.dispose();
+    const scheduled = [...f.timers.values()];
+    assert.equal(scheduled.length, 1);
+    assert.equal(scheduled[0]!.delay, 150);
+    const held = holdReply(f, method, []);
+    scheduled[0]!.run();
+    await held.received;
+    const next = f.workspace.beginInput(other)!;
+    held.send();
+    await f.flush();
+    assert.equal(actions.getSnapshot().status, "expired");
+    next.dispose();
+    assert.equal(f.sent(method).length, 1);
+});
 function holdReply(f: Fixture, method: string, reply: unknown) {
     const received = latch<void>();
     const release = latch<void>();
