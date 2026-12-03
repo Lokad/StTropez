@@ -46,15 +46,20 @@ export function filterCompletions(
     selected: LspCompletion | undefined
 ) {
     const prefixes = new Map<number, string>();
-    const visible = items.filter((item) => {
+    const leading: LspCompletion[] = [];
+    const containing: LspCompletion[] = [];
+    for (const item of items) {
         const from = item.primary.from;
         let content = prefixes.get(from);
         if (content === undefined) {
             content = caret >= from && caret - from <= 2048 ? buffer.slice(from, caret).toLowerCase() : "";
             prefixes.set(from, content);
         }
-        return !content || item.filterText.toLowerCase().startsWith(content);
-    });
+        const match = content ? item.filterText.toLowerCase().indexOf(content) : 0;
+        if (match === 0) leading.push(item);
+        else if (match > 0) containing.push(item);
+    }
+    const visible = containing.length ? leading.concat(containing) : leading;
     const index = selected ? visible.indexOf(selected) : -1;
     const choice =
         index >= 0

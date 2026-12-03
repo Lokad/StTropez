@@ -127,6 +127,16 @@ test.describe("selected LSP features", () => {
         await expect(page.getByRole("tooltip").locator("code[data-language=fixture] .host-symbol")).toHaveText("const");
     });
 
+    test("a middle fragment offers an LSP completion and Enter replaces the fragment", async ({ page }) => {
+        await seed(page, "const x = MpL");
+        const input = field(page);
+        await input.press("Control+Space");
+        const first = page.getByRole("option", { name: "sample", exact: true });
+        await expect(first).toHaveAttribute("aria-selected", "true");
+        await input.press("Enter");
+        await expect.poll(() => hostTextEquals(page, "const x = sample")).toBe(true);
+    });
+
     test("problem shortcuts select by position, wrap in both directions and display the message", async ({ page }) => {
         await seed(page, "// TODO\n// TODO", 8);
         const marks = page.getByLabel("Source diagnostics").getByRole("button");

@@ -80,9 +80,11 @@ export function completionButton(list: CompletionSnapshot, index: number) {
 }
 ```
 
-Ctrl/Cmd+Space requests suggestions. Suggestions are filtered by the text before the caret. Words and trigger
-characters open automatic suggestions unless `automatic: false`. Edits filter by `filterText`. `sortText`
-orders choices and `preselect` selects the initial row. Use arrows or Page keys to move, Enter to replace
+Ctrl/Cmd+Space requests suggestions. Words and trigger characters open them automatically unless
+`automatic: false`. Completion compares the text before the caret with each item’s `filterText`,
+ignoring case. Prefix matches appear first, followed by matches anywhere else in the name.
+Each group keeps its `sortText` order. An empty query shows all items. The first row is selected
+unless the provider sets `preselect`. Use arrows or Page keys to move, Enter to replace
 the provider range, Tab to insert preserving the suffix and Escape to dismiss. Left and Right within a word keep
 the list visible and request choices at the new caret. Old rows cannot edit while that request is pending.
 Custom controls can render feedback from `status`, `reason` and `omittedCompletions`.

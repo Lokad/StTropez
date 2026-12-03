@@ -6,6 +6,38 @@ import { controllerEditor } from "./helpers/editor-state.ts";
 import { latch } from "./helpers/latch.ts";
 import { clientFixture, settled } from "./helpers/lsp-client.ts";
 
+test("completion groups prefix and substring matches without disturbing provider order", async (t) => {
+    const f = clientFixture(t);
+    const { editor, dispose } = controllerEditor(f.workspace, f.source.documentId);
+    t.after(dispose);
+    const { completion } = attachEditorLanguage(editor, f.provider, {
+        ...disabledLanguageFeatures,
+        completion: { control: false, automatic: false }
+    });
+    const items = ["xALPHA", "Alpine", "finalAlpha", "ALPHA", "axl"].map((filterText, index) => ({
+        filterText,
+        label: "Choice " + index,
+        sortText: String(index)
+    }));
+    f.peer.onRequest("textDocument/completion", () => items);
+    f.peer.onRequest("completionItem/resolve", (item: object) => item);
+    await f.provider.connect();
+    for (const [head, indices] of [
+        [2, [1, 3, 0, 2]],
+        [5, [3, 0, 2]],
+        [0, [0, 1, 2, 3, 4]]
+    ] as const) {
+        editor.view.setSelection({ expectedRevision: f.document().revision, selection: { anchor: head, head } });
+        await completion.request();
+        const state = completion.getSnapshot();
+        assert.deepEqual(
+            state.choices,
+            indices.map((i) => items[i]!.label)
+        );
+        assert.equal(state.choiceIndex, 0);
+    }
+});
+
 test(
     "moving inside a completion word retires queued acceptance and overlapping requests",
     { timeout: 5000 },
