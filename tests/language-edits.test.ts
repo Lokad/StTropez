@@ -54,6 +54,37 @@ function plan(
 }
 const selection = (anchor: number, head = anchor) => [{ anchor, head }];
 
+test("typing the end of a multi-character opener inserts its closer at eligible carets", () => {
+    const config: EditingRules = {
+        pairs: [
+            { open: "*", close: "]" },
+            { open: "/*", close: "*/" },
+            { open: "//*", close: "end" }
+        ]
+    };
+    const key = { character: "*" };
+    assert.equal(plan("// ", selection(2), key, config).text, "//*end ");
+    assert.equal(plan("/)", selection(1), key, config).text, "/**/)");
+    assert.equal(plan("/name", selection(1), key, config).text, "/*name");
+    const comment = { pairs: [{ open: "/*", close: "*/" }] };
+    assert.equal(plan("/name", selection(1, 5), key, comment).text, "/*");
+    assert.equal(plan("/", selection(1), key, { ...comment, allowPair: () => false }).text, "/*");
+    const result = plan(
+        "/ /",
+        [
+            { anchor: 1, head: 1 },
+            { anchor: 3, head: 3 }
+        ],
+        key,
+        comment
+    );
+    assert.equal(result.text, "/**/ /**/");
+    assert.deepEqual(result.ranges, [
+        [2, 2],
+        [7, 7]
+    ]);
+});
+
 test("a new line after a collapsed block inherits the visible header's indentation", () => {
     const body = "  steps:\r\n    prepare:\r\n      validate";
     for (const tail of ["", "\r\nafter"]) {

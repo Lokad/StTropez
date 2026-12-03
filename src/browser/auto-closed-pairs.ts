@@ -59,7 +59,8 @@ export function autoClosedPairs() {
             edits: readonly TextEdit[],
             selections: SelectionSet,
             pair: EditingPair | undefined,
-            overtyped: readonly number[]
+            overtyped: readonly number[],
+            longOpeners?: ReadonlySet<number>
         ): void {
             sync(document);
             const change = document.revision === before ? null : document.change;
@@ -78,7 +79,8 @@ export function autoClosedPairs() {
                 for (const edit of edits) {
                     const at = edit.from + delta;
                     if (edit.from === edit.to) {
-                        if (edit.insert === pair.open + pair.close) next.set(at + 1, at);
+                        if (edit.insert === pair.open + pair.close && !longOpeners?.has(edit.from))
+                            next.set(at + 1, at);
                         else if (edit.from === until && edit.insert === pair.close) {
                             next.set(at, open);
                             until = -1;

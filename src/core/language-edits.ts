@@ -42,7 +42,11 @@ export type {
     EditingRules,
     ResolvedLanguageConfiguration
 } from "./language-configuration.ts";
-type TypedCharacter = Readonly<{ character: string; canOvertype?: (offset: number) => boolean }>;
+type TypedCharacter = Readonly<{
+    character: string;
+    canOvertype?: (offset: number) => boolean;
+    insertedLongPair?: (offset: number) => void;
+}>;
 
 function whitespace(buffer: TextBuffer, from: number, to: number): number {
     while (from < to) {
@@ -670,8 +674,15 @@ export function planLanguageEdit(
             const key = command.character,
                 next = buffer.slice(to, Math.min(buffer.length, to + 1));
 
-            const closing = config.pairs.find((pair) => pair.close === key),
-                opening = config.pairs.find((pair) => pair.open === key);
+            const closing = config.pairs.find((pair) => pair.open.length === 1 && pair.close === key);
+            let opening = config.pairs.find((pair) => pair.open.length === 1 && pair.open === key);
+            if (from === to) {
+                for (const pair of config.pairs) {
+                    if (pair.open.length <= (opening?.open.length ?? 1) || !pair.open.endsWith(key)) continue;
+                    const start = from - pair.open.length + key.length;
+                    if (start >= 0 && buffer.slice(start, from) === pair.open.slice(0, -key.length)) opening = pair;
+                }
+            }
             const allowed = (pair: EditingPair, operation: PairingContext["operation"]) =>
                 config.allowPair?.({ ...context, pair, operation }) ?? true;
             if (from === to && closing && closing.open !== key) {
@@ -695,8 +706,11 @@ export function planLanguageEdit(
                     !atCloser &&
                     opening &&
                     (!next || /[\s)\]}"'`]/.test(next)) &&
-                    allowed(opening, "open");
-                const insert = pair ? key + opening.close : key;
+                    allowed(opening, "open")
+                        ? opening
+                        : undefined;
+                const insert = pair ? key + pair.close : key;
+                if (pair && pair.open.length > 1) command.insertedLongPair?.(from);
                 edits.push(textEdit(from, to, insert));
                 anchor = head = from + delta + key.length;
                 delta += insert.length - (to - from);

@@ -196,13 +196,16 @@ export function attachConvertedPaste(
 | --- | --- |
 | `tabSize`, `insertSpaces` | Width 1–256. Defaults to four spaces. Tab uses the next stop. Multiline indentation skips blank rows and includes folded text. |
 | `lineComment`, `blockComment` | Supply a single-line marker or `{ open, close }`. Toggle removes one marker if every nonblank line has one, otherwise it inserts at common indentation. |
-| `pairs`, `allowPair` | Default pairs are parentheses, brackets and braces. Supply distinct single-unit openings, or `[]` to disable. `allowPair` controls opening and surrounding text. Typing a tracked closer moves the caret past it. |
+| `pairs`, `allowPair` | Default pairs are parentheses, brackets and braces. Supply distinct openers, or `[]` to disable. `allowPair` controls opening and surrounding text. |
 | `enter` | Omit for a plain newline, use `"keep"` to copy indentation or supply a rule to add, remove or split indentation. The ending follows the local line, then the preceding line at EOF, then LF. |
 | `tokenizer` | Color each line and carry a primitive state to the next. [Line tokenizer](viewport.md#color-lines-with-a-stateful-lexer) |
 | `folds` | Discover folding ranges for this language. [Fold discovery](folding.md) |
 
-An opener surrounds a selection or inserts its closer. Typing the tracked closer steps over it
-once. Backspace between untouched delimiters removes both. Composition inserts literal text.
+A single-unit opener surrounds a selection or inserts its closer. Typing the tracked closer steps over it
+once. Backspace between untouched delimiters removes both. For longer openers such as
+`{ open: "/*", close: "*/" }`, typing the last character at a caret inserts the closer
+when the next character permits pairing. The longest matching opener wins. Longer pairs support insertion only.
+Composition inserts literal text.
 
 ### Running and binding commands
 

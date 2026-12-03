@@ -48,6 +48,29 @@ test.beforeEach(async ({ page }) => {
     await ready(page);
 });
 
+test("a typed multi-character opener leaves its closer as ordinary editable text", async ({ page }) => {
+    await page.evaluate(() => {
+        const f = window.editingFixture;
+        f.setText("");
+        f.configure({
+            language: {
+                pairs: [
+                    { open: "*", close: "]" },
+                    { open: "/*", close: "]" }
+                ]
+            }
+        });
+        f.focus("primary");
+    });
+    const source = page.locator("#primary textarea");
+    await source.pressSequentially("/*");
+    await expect(source).toHaveValue("/*]");
+    await source.press("Backspace");
+    await expect(source).toHaveValue("/]");
+    await source.press("ControlOrMeta+z");
+    await source.pressSequentially("]");
+    await expect(source).toHaveValue("/*]]");
+});
 test("closing a host dialog restores the selection for typing and immediate commands", async ({ page }) => {
     const source = page.locator("#primary textarea");
     await page.evaluate(() => window.editingFixture.setText("old source"));

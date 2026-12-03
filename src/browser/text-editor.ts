@@ -1440,8 +1440,17 @@ export function mountEditor(
                 : undefined;
         const opening =
             typeof command === "object" ? language.pairs.find((pair) => pair.open === command.character) : undefined;
+        let longOpeners: Set<number> | undefined;
         const acceptPairs = (edits: readonly TextEdit[]) =>
-            paired.accept(currentDocument(), capture.revision, edits, capture.selectionSet, opening, overtyped);
+            paired.accept(
+                currentDocument(),
+                capture.revision,
+                edits,
+                capture.selectionSet,
+                opening,
+                overtyped,
+                longOpeners
+            );
         const configuration = language;
         group = undefined;
         commandTurn(
@@ -1453,6 +1462,9 @@ export function mountEditor(
                         ? command
                         : {
                               character: command.character,
+                              insertedLongPair: (at) => {
+                                  if (opening) (longOpeners ??= new Set()).add(at);
+                              },
                               canOvertype: (at) => {
                                   if (!paired.has(at)) return false;
                                   overtyped.push(at);
@@ -1648,7 +1660,8 @@ export function mountEditor(
         }
     }
     const pairKey = (key: string) =>
-        key.length === 1 && language.pairs.some((pair) => pair.open === key || pair.close === key);
+        (key.length === 1 || (key.length === 2 && key.codePointAt(0)! > 0xffff)) &&
+        language.pairs.some((pair) => pair.open.endsWith(key) || (pair.open.length === 1 && pair.close === key));
     function configuredInput(type: string, text: string | null): boolean {
         if (type === "insertLineBreak") return languageCommand("newline");
         return type === "insertText" && text !== null && pairKey(text) && languageCommand({ character: text });

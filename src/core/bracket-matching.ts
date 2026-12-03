@@ -102,7 +102,7 @@ function bracketTokens(configuration: ResolvedLanguageConfiguration) {
         tokens = new Map();
         for (const pair of configuration.pairs) {
             // Symmetric quote pairs need lexical direction; they remain insertion/surrounding rules.
-            if (pair.open === pair.close) continue;
+            if (pair.open === pair.close || pair.open.length !== 1) continue;
             for (const char of [pair.open, pair.close]) if (!tokens.has(char)) tokens.set(char, { close: new Set() });
             tokens.get(pair.open)!.open = pair;
             tokens.get(pair.close)!.close.add(pair);

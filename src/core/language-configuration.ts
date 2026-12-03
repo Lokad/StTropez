@@ -45,7 +45,7 @@ export function resolveLanguageConfiguration(value: EditingRules = {}): Resolved
             !value.open ||
             !value.close ||
             /[\r\n]/.test(value.open + value.close) ||
-            (single && (value.open.length !== 1 || value.close.length !== 1))
+            (single && value.open.length === 1 && value.close.length !== 1)
         )
             invalidRange("editing delimiter");
         return Object.freeze({ open: value.open, close: value.close });
