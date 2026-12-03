@@ -24,11 +24,7 @@ export function mountDocumentation(host: HTMLElement, options: DocumentationOpti
     let disposed = false,
         current: DocumentationContent | undefined,
         links = new WeakMap<HTMLButtonElement, string>();
-    const node = <K extends keyof HTMLElementTagNameMap>(
-        tag: K,
-        parent: Node,
-        text?: string
-    ): HTMLElementTagNameMap[K] => {
+    const node = (tag: string, parent: Node, text?: string) => {
         const child = owner.createElement(tag);
         if (text !== undefined) child.textContent = text;
         parent.appendChild(child);
@@ -81,7 +77,12 @@ export function mountDocumentation(host: HTMLElement, options: DocumentationOpti
             for (const part of parseDocumentation(content)) {
                 if (part.kind === "code") code(fragment, part.value, part.language);
                 else if (part.kind === "paragraph") inline(node("p", fragment), part.children);
-                else if (part.kind === "list") {
+                else if (part.kind === "rule") node("hr", fragment);
+                else if (part.kind === "heading") inline(node("h" + part.level, fragment), part.children);
+                else if (part.kind === "quote") {
+                    const quote = node("blockquote", fragment);
+                    for (const paragraph of part.paragraphs) inline(node("p", quote), paragraph);
+                } else if (part.kind === "list") {
                     const list = node(part.start === null ? "ul" : "ol", fragment);
                     if (part.start !== null) (list as HTMLOListElement).start = part.start;
                     for (const item of part.items) inline(node("li", list), item);

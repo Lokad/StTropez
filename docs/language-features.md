@@ -104,6 +104,11 @@ recheck”.
 
 Completion, hover and signatures default to plaintext. Hover and signatures accept `markdownDocumentation: true`. Supply `linkPolicy: { canOpenLink, openLink }` to authorize a destination before activation.
 
+Markdown supports paragraphs, emphasis, code spans and fences, flat lists, and inline links.
+Use one to six hashes followed by a space for a heading. A line of three or more matching hyphens,
+asterisks or underscores renders a horizontal rule, even directly below text. Prefix each quoted line
+with `>` and use an empty `>` line between quoted paragraphs.
+
 ### Signature help
 
 The signature control opens in either pane. Triggers use the caret after

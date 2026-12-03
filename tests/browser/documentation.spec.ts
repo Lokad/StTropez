@@ -25,6 +25,10 @@ test("documentation preserves format, renders the focused subset and leaves HTML
             {
                 kind: "markdown",
                 value: "A **strong** and *emphasized* paragraph with `code` and an_under_score.\n\n- First **item**\n- Second\n\n3. Ordered\n4. Again\n\n~~~ts\n<script>alert(1)</script>\n~~~\n\n[Help](help:topic(one)) [Rejected](javascript:alert(1)) ![image](https://invalid.example/image.png)"
+            },
+            {
+                kind: "markdown",
+                value: "Cost → total · net\n---\n## Rate ##\n> First\n>\n> Second\n###### Notes"
             }
         ]);
     });
@@ -36,6 +40,11 @@ test("documentation preserves format, renders the focused subset and leaves HTML
     await expect(root.locator("ol")).toHaveAttribute("start", "3");
     await expect(root.locator("pre code")).toHaveText("<script>alert(1)</script>");
     await expect(root.locator("pre code")).toHaveAttribute("data-language", "ts");
+    await expect(root.locator("p:has(+ hr)")).toHaveText("Cost → total · net");
+    await expect(root.getByRole("separator")).toBeVisible();
+    await expect(root.getByRole("heading", { name: "Rate", level: 2 })).toBeVisible();
+    await expect(root.getByRole("heading", { name: "Notes", level: 6 })).toBeVisible();
+    await expect(root.locator("blockquote > p")).toHaveText(["First", "Second"]);
     await expect(root.locator("img,script,iframe,a[href]")).toHaveCount(0);
     await expect(root.getByRole("button")).toHaveCount(1);
     await expect(root.getByRole("button", { name: "Help", exact: true })).toHaveAttribute("title", "help:topic(one)");

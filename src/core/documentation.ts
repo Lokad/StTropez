@@ -15,6 +15,9 @@ export type DocumentationInline = Readonly<
 type DocumentationBlock = Readonly<
     | { kind: "plaintext"; value: string }
     | { kind: "paragraph"; children: readonly DocumentationInline[] }
+    | { kind: "rule" }
+    | { kind: "heading"; level: number; children: readonly DocumentationInline[] }
+    | { kind: "quote"; paragraphs: readonly (readonly DocumentationInline[])[] }
     | { kind: "code"; value: string; language: string }
     | { kind: "list"; start: number | null; items: readonly (readonly DocumentationInline[])[] }
 >;
@@ -23,6 +26,11 @@ const escape = /\\([\\`*_[\]{}()#+.!<>~\-])/g;
 const unescape = (value: string) => value.replace(escape, "$1");
 const fence = (line: string) => /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
 const listItem = (line: string) => /^ {0,3}([-+*]|[0-9]{1,9}[.)])[ \t]+(.*)$/.exec(line);
+const rule = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
+const heading = /^ {0,3}(#{1,6})(?=[ \t])/;
+const quote = /^ {0,3}>[ \t]?/;
+const startsBlock = (line: string) =>
+    rule.test(line) || heading.test(line) || quote.test(line) || fence(line) || listItem(line);
 const word = (value: string) => /[\p{L}\p{N}]/u.test(value);
 const maxLinkDestinationUnits = 8192;
 
@@ -159,11 +167,12 @@ function parseMarkdown(text: string): readonly DocumentationBlock[] {
     const lines = text.split(/\r\n?|\n/);
     let i = 0;
     while (i < lines.length) {
-        if (!lines[i]!.trim()) {
+        const line = lines[i]!;
+        if (!line.trim()) {
             i++;
             continue;
         }
-        const opening = fence(lines[i]!);
+        const opening = fence(line);
         if (opening) {
             const delimiter = opening[1]!,
                 language = opening[2]!.trim().split(/\s/)[0] ?? "",
@@ -180,22 +189,55 @@ function parseMarkdown(text: string): readonly DocumentationBlock[] {
             blocks.push(Object.freeze({ kind: "code", value: body.join("\n"), language }));
             continue;
         }
-        const first = listItem(lines[i]!);
+        if (rule.test(line)) {
+            blocks.push(Object.freeze({ kind: "rule" }));
+            i++;
+            continue;
+        }
+        const title = heading.exec(line);
+        if (title) {
+            const value = line
+                .slice(title[0].length)
+                .trimEnd()
+                .replace(/[ \t]#+$/, "")
+                .trim();
+            blocks.push(Object.freeze({ kind: "heading", level: title[1]!.length, children: parseInline(value) }));
+            i++;
+            continue;
+        }
+        if (quote.test(line)) {
+            const paragraphs: string[][] = [];
+            let body: string[] | undefined;
+            do {
+                const value = lines[i++]!.replace(quote, "");
+                if (!value.trim()) body = undefined;
+                else {
+                    if (!body) {
+                        body = [];
+                        paragraphs.push(body);
+                    }
+                    body.push(value);
+                }
+            } while (i < lines.length && quote.test(lines[i]!));
+            blocks.push(
+                Object.freeze({
+                    kind: "quote",
+                    paragraphs: Object.freeze(paragraphs.map((p) => parseInline(p.join("\n"))))
+                })
+            );
+            continue;
+        }
+        const first = listItem(line);
         if (first) {
             const ordered = /^[0-9]/.test(first[1]!),
                 start = ordered ? Number.parseInt(first[1]!, 10) : null;
             const items: (readonly DocumentationInline[])[] = [];
             while (i < lines.length) {
                 const item = listItem(lines[i]!);
-                if (!item || /^[0-9]/.test(item[1]!) !== ordered) break;
+                if (!item || /^[0-9]/.test(item[1]!) !== ordered || rule.test(lines[i]!)) break;
                 const body = [item[2]!];
                 i++;
-                while (
-                    i < lines.length &&
-                    /^(?: {2,}|\t)\S/.test(lines[i]!) &&
-                    !listItem(lines[i]!) &&
-                    !fence(lines[i]!)
-                )
+                while (i < lines.length && /^(?: {2,}|\t)\S/.test(lines[i]!) && !startsBlock(lines[i]!))
                     body.push(lines[i++]!.trimStart());
                 items.push(parseInline(body.join("\n")));
             }
@@ -203,8 +245,7 @@ function parseMarkdown(text: string): readonly DocumentationBlock[] {
             continue;
         }
         const body = [lines[i++]!];
-        while (i < lines.length && lines[i]!.trim() && !fence(lines[i]!) && !listItem(lines[i]!))
-            body.push(lines[i++]!);
+        while (i < lines.length && lines[i]!.trim() && !startsBlock(lines[i]!)) body.push(lines[i++]!);
         blocks.push(Object.freeze({ kind: "paragraph", children: parseInline(body.join("\n")) }));
     }
     return Object.freeze(blocks);

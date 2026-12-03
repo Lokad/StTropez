@@ -1,12 +1,15 @@
 .st-documentation { min-width: 0; overflow-wrap: anywhere; }
 .st-documentation p { margin: 0 0 .65em; }
+.st-documentation hr { margin: .65em 0; border: 0; border-block-start: 1px solid var(--_st-control-border, currentColor); }
+.st-documentation :is(h1, h2, h3, h4, h5, h6) { margin: 0 0 .4em; font-size: 1em; font-weight: bold; }
+.st-documentation blockquote { margin: 0 0 .65em .25em; padding-inline-start: .75em; border-inline-start: 3px solid var(--_st-control-border, currentColor); }
 .st-documentation-plain { white-space: pre-wrap; }
 .st-documentation pre { margin: 0 0 .65em; padding: .5em; overflow: auto; background: var(--_st-control-hover, color-mix(in srgb, currentColor 10%, transparent)); white-space: pre-wrap; }
 .st-documentation code { font-family: ui-monospace, Consolas, monospace; }
 .st-documentation ul, .st-documentation ol { margin: 0 0 .65em; padding-left: 1.6em; }
 .st-documentation .st-documentation-link { color: inherit; text-decoration: underline; }
 .st-documentation button.st-documentation-link { display: inline; border: 0; border-radius: 0; background: none; padding: 0; font: inherit; cursor: pointer; }
-.st-documentation > :last-child { margin-bottom: 0; }
+.st-documentation > :last-child, .st-documentation blockquote > :last-child { margin-bottom: 0; }
 .st-viewport, .st-comparison,
 :is(.st-hover, .st-signature, .st-find-bar, .st-completion, .st-navigation, .st-rename, .st-code-actions, .st-color-picker) {
     --_st-paper: var(--st-background, #131b27);

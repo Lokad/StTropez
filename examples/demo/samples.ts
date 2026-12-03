@@ -228,8 +228,9 @@ for (const quote of shippingQuotes(parcel, "local")) {
                 "documentation.ts": [
                     "/**",
                     " * Apply a **percentage discount** to a price.",
-                    " *",
-                    " * Use a fraction such as `0.1` for *ten percent*.",
+                    " * ---",
+                    " * ## Discount rate",
+                    " * > Use a fraction such as `0.1` for *ten percent*.",
                     " *",
                     " * - Keeps {@linkcode price} unchanged.",
                     " * - Returns a new discounted value.",
