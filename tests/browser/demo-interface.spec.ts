@@ -1562,11 +1562,15 @@ test("completion holds its prefix and side while filtering", async ({ page, base
     await expect(list).toBeVisible();
     await expect.poll(placement).toMatchObject({ above: true });
     const opening = await placement();
+    const total = list.getByRole("option", { name: "calculateTotal", exact: true });
+    const cart = list.getByRole("option", { name: "cart", exact: true });
     await source.pressSequentially("al");
-    await expect(list.locator(".st-completion-count")).toContainText("1 of 1 ·");
+    await expect(total).toHaveAttribute("aria-selected", "true");
+    await expect(cart).toBeHidden();
     await expect.poll(placement).toEqual(opening);
     await source.press("Backspace");
-    await expect(list.locator(".st-completion-count")).not.toContainText("1 of 1 ·");
+    await expect(cart).toBeVisible();
+    await expect(total).toHaveAttribute("aria-selected", "true");
     await expect.poll(placement).toEqual(opening);
     await page.setViewportSize({ width: 1280, height: 1400 });
     await expect.poll(placement).toMatchObject({ above: false });
