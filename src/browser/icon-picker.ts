@@ -19,6 +19,14 @@ export interface IconChoice {
     readonly text: string;
 }
 
+/** One independently selectable part of a complete icon. */
+export interface IconPart {
+    /** Name of the part selector. */
+    readonly label: string;
+    /** Valid complete choices given the selected preview key, or undefined for a missing value. */
+    readonly choices: (selected: string | undefined) => readonly IconChoice[];
+}
+
 export interface IconTarget {
     /** Absolute UTF-16 replacement offsets, including an empty range for a missing value. */
     readonly from: number;
@@ -26,7 +34,7 @@ export interface IconTarget {
     /** Preview key of the current value. Omit for partial or unknown values. */
     readonly current?: string | undefined;
     /** Resolve valid alternatives for this snapshot only when the picker opens. */
-    readonly choices: () => readonly IconChoice[];
+    readonly choices: () => readonly IconChoice[] | { readonly parts: readonly IconPart[] };
 }
 
 export interface IconProvider {
@@ -89,12 +97,15 @@ export function attachIconPicker(editor: TextEditor, provider: IconProvider): Ic
         const { document, selectionSet } = capture;
         try {
             const target = clicked ?? at(document, offset);
-            const choices = target?.choices();
-            if (!target || !choices || !capture.isCurrent()) {
+            const catalog = target?.choices();
+            if (!target || !catalog || !capture.isCurrent()) {
                 capture.cancel();
                 return false;
             }
-            const { from, to } = target;
+            const { from, to, current } = target;
+            const parts = "parts" in catalog ? catalog.parts : [];
+            const choices = "parts" in catalog ? (parts[0]?.choices(current) ?? []) : catalog;
+            if (!capture.isCurrent()) return false;
             const panel = editorElement(owner, "div", "icon-picker");
             const overlay = mountAnchoredOverlay(editor, panel, {
                 transient: true,
@@ -140,7 +151,15 @@ export function attachIconPicker(editor: TextEditor, provider: IconProvider): Ic
                 } else capture.cancel();
                 if (!editor.signal.aborted) editor.focus();
             };
-            const grid = iconGrid(panel, choices, target.current, editor.getSnapshot().readOnly, preview, finish);
+            const grid = iconGrid(panel, {
+                choices,
+                parts,
+                current,
+                readOnly: editor.getSnapshot().readOnly,
+                preview,
+                finish,
+                report: (error) => scope.report(error)
+            });
             close = capture.cancel;
             onAbort(capture.signal, () => {
                 if (close === capture.cancel) close = undefined;

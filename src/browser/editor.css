@@ -325,6 +325,9 @@
 .st-icon-picker :is(input, button) { font: inherit; border: 1px solid; padding: 5px 10px; border-radius: 5px; }
 .st-icon-picker input { min-width: 0; }
 .st-icon-picker button { cursor: pointer; }
+.st-icon-parts { display: flex; flex-wrap: wrap; gap: 5px; }
+.st-icon-parts button { flex: 1; }
+.st-icon-picker .st-icon-parts button[aria-pressed="true"] { background: var(--_st-control-selected); border-color: currentColor; }
 .st-icon-grid { overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; min-height: 56px; }
 .st-icon-grid > div { position: relative; }
 .st-icon-picker .st-icon-grid button {

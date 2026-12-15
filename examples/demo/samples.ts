@@ -79,10 +79,10 @@ export function demoSample(id: SampleId): DemoSample {
             id,
             title: "Map markers",
             description:
-                "Click a preview next to a shape or symbol. Try a new combination, then open Changes to compare the markers.",
+                "Press Alt+I inside the empty marker to choose a shape and symbol. Click an inline preview to change one part.",
             files: {
-                "markers.ts": `// Click a marker or press Alt+I inside a value.
-// Try Alt+I between the empty quotes on the last stop.
+                "markers.ts": `// Pick a fallback for stops without a marker.
+const marker = ""; // Press Alt+I between the quotes.
 
 const route = [
     { shape: "circle", symbol: "bicycle", stop: "Bike rental" },
@@ -91,11 +91,11 @@ const route = [
     { shape: "hexagon", symbol: "boat", stop: "Ferry" },
     { shape: "shield", symbol: "mountain", stop: "Lookout" },
     { shape: "diamond", symbol: "tent", stop: "Campsite" },
-    { shape: "circle", symbol: "", stop: "Your next stop" },
+    { shape: "", symbol: "", stop: "Your next stop" },
 ];
 
 for (const { stop, shape, symbol } of route) {
-    if (symbol) console.log(stop, shape, symbol);
+    console.log(stop, shape && symbol ? shape + "/" + symbol : marker);
 }
 `
             }

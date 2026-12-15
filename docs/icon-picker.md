@@ -54,10 +54,20 @@ Give each choice a unique, stable key for the **whole preview**. For a bicycle o
 marker, the key can be `circle:bicycle` and the replacement text just `bicycle`. Compute
 `choices()` from the captured companion value when the picker opens. Only list valid pairs.
 
+If one value stores the whole marker, return `{ parts }` from `choices()`. Give each
+`IconPart` a label and a `choices(selected)` function. The picker asks for the first part
+when it opens, then for each part the author switches to. Tab to a part button and press
+Space to switch from the keyboard.
+
+`selected` is the complete preview key. When it’s undefined, supply a valid starting
+combination. For example, the [map sample](../examples/demo/markers.ts) starts with stars
+on several shapes. After the author picks a bicycle, the Shape button lists only shapes
+that fit the bicycle. Each choice supplies the full replacement text, such as
+`square/bicycle`. Only confirmation writes it.
+
 Draw into the supplied 64 × 64 canvas. Share paths or a sprite across panes. For asynchronous
 drawing, check the signal after loading and release per-preview resources on abort. The same
 artwork may be in use elsewhere.
 
-Call `refresh()` on each attachment if
-the catalog changes independently. Disposing the editor removes its picker. To remove it
-earlier, call the attachment’s `dispose()`.
+Call `refresh()` on each attachment if the catalog changes independently. Disposing the
+editor removes its picker. To remove it earlier, call the attachment’s `dispose()`.

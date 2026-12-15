@@ -134,6 +134,7 @@ export {
     attachIconPicker,
     type IconPicker,
     type IconChoice,
+    type IconPart,
     type IconProvider,
     type IconTarget
 } from "./icon-picker.ts";

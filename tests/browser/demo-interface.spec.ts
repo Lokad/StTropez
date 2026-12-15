@@ -18,6 +18,59 @@ async function openRows(page: Page, url: string) {
     return page.getByRole("textbox", { name: "large.ts", exact: true });
 }
 
+test("Map markers builds a valid combination from empty strings in one edit", async ({ page, baseURL }) => {
+    await page.goto(new URL("/?sample=icons", baseURL).href);
+    const rows = page.locator("#editor .st-viewport-row");
+    const fallback = rows.filter({ hasText: "const marker =" });
+    const pair = rows.filter({ hasText: "Your next stop" });
+    const picker = page.locator(".st-icon-picker");
+    const search = picker.getByRole("searchbox");
+    const button = (name: string) => picker.getByRole("button", { name, exact: true });
+    const selected = picker.locator(".st-icon-grid [aria-pressed=true]");
+    async function openEmpty(row: Locator, prefix: string) {
+        const point = await paintedCharacter(row, prefix + '""', prefix.length + 1);
+        await page.mouse.click(point.x - 2, point.y);
+        await page.keyboard.press("Alt+i");
+        await expect(search).toBeFocused();
+    }
+    await expect(fallback).toContainText('marker = ""');
+    await openEmpty(fallback, "marker = ");
+    await button("Circle").click();
+    await search.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(button("Symbol")).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(selected).toHaveAccessibleName("Star");
+    await search.fill("bicy");
+    await expect(selected).toHaveAccessibleName("Bicycle");
+    await button("Shape").click();
+    await expect(selected).toHaveAccessibleName("Circle");
+    await expect(button("Diamond")).toHaveCount(0);
+    await button("Square").click();
+    await search.press("Escape");
+    await expect(fallback).toContainText('marker = ""');
+    await page.keyboard.press("Alt+i");
+    await button("Symbol").click();
+    await button("Bicycle").click();
+    await button("Shape").click();
+    await button("Square").click();
+    await expect(fallback).toContainText('marker = ""');
+    await search.press("Enter");
+    await expect(fallback).toContainText('marker = "square/bicycle"');
+    await page.keyboard.press("Control+z");
+    await expect(fallback).toContainText('marker = ""');
+
+    await openEmpty(pair, "symbol: ");
+    await button("Diamond").click();
+    await button("Symbol").click();
+    await expect(button("Bicycle")).toHaveCount(0);
+    await button("Tent").click();
+    await button("Apply").click();
+    await expect(pair).toContainText('shape: "diamond", symbol: "tent"');
+    await page.keyboard.press("Control+z");
+    await expect(pair).toContainText('shape: "", symbol: ""');
+});
+
 test("dragging across emitted JavaScript copies both lines and preserves the selection on re-emit", async ({
     page,
     baseURL

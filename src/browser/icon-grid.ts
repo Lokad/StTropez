@@ -1,19 +1,24 @@
 import { controlButton, editorElement } from "./editor-element.ts";
-import type { IconChoice } from "./icon-picker.ts";
+import type { IconChoice, IconPart } from "./icon-picker.ts";
 
 const size = 56;
 type Preview = { canvas: HTMLCanvasElement; dispose: () => void };
 type Tile = { button: HTMLButtonElement; dispose: () => void };
 
+interface GridOptions {
+    choices: readonly IconChoice[];
+    parts: readonly IconPart[];
+    current: string | undefined;
+    readOnly: boolean;
+    preview: (key: string) => Preview;
+    finish: (choice?: IconChoice) => void;
+    report: (error: unknown) => void;
+}
+
 /** Keep the search field focused while the author browses a window of fixed-size tiles. */
-export function iconGrid(
-    panel: HTMLElement,
-    choices: readonly IconChoice[],
-    current: string | undefined,
-    readOnly: boolean,
-    preview: (key: string) => Preview,
-    finish: (choice?: IconChoice) => void
-) {
+export function iconGrid(panel: HTMLElement, options: GridOptions) {
+    const { parts, current, readOnly, preview, finish, report } = options;
+    let choices = options.choices;
     const doc = panel.ownerDocument;
     const input = doc.createElement("input");
     input.type = "search";
@@ -32,17 +37,50 @@ export function iconGrid(
     panel.append(input, list, footer);
 
     const tiles = new Map<string, Tile>();
+    let selectedKey = current;
     let filtered = choices;
-    let selected = Math.max(
-        0,
-        choices.findIndex((item) => item.key === current)
-    );
+    const selectedIndex = () =>
+        Math.max(
+            0,
+            choices.findIndex((item) => item.key === selectedKey)
+        );
+    let selected = selectedIndex();
     let columns = 6;
     function fitRows() {
         list.style.height = Math.min(4, Math.max(1, Math.ceil(choices.length / columns))) * size + "px";
     }
     fitRows();
     let closed = false;
+
+    if (parts.length > 1) {
+        const bar = editorElement(doc, "div", "icon-parts");
+        panel.insertBefore(bar, list);
+        let active = parts[0]!;
+        const buttons = parts.map((part) => {
+            const button = controlButton(bar, part.label, () => {
+                if (closed) return;
+                if (part !== active) {
+                    try {
+                        choices = part.choices(selectedKey);
+                    } catch (error) {
+                        report(error);
+                        return;
+                    }
+                    if (closed) return;
+                    active = part;
+                    buttons.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+                    input.value = "";
+                    filtered = choices;
+                    selected = selectedIndex();
+                    list.scrollTop = 0;
+                    layout();
+                }
+                input.focus({ preventScroll: true });
+            });
+            button.setAttribute("aria-pressed", String(part === active));
+            return button;
+        });
+    }
 
     function confirm() {
         const item = filtered[selected];
@@ -52,8 +90,6 @@ export function iconGrid(
         const { canvas, dispose } = preview(item.key);
         const button = controlButton(track, "");
         button.tabIndex = -1;
-        button.title = item.label;
-        button.setAttribute("aria-label", item.label);
         if (item.key === current) button.setAttribute("aria-current", "true");
         button.append(canvas);
         button.onmousedown = (event) => event.preventDefault();
@@ -77,6 +113,11 @@ export function iconGrid(
             const cell = tiles.get(item.key) ?? tile(item);
             tiles.set(item.key, cell);
             const { button } = cell;
+            // The same whole icon can have a different name under another part.
+            if (button.title !== item.label) {
+                button.title = item.label;
+                button.setAttribute("aria-label", item.label);
+            }
             button.dataset.index = String(i);
             button.setAttribute("aria-pressed", String(i === selected));
             button.style.top = Math.floor(i / columns) * size + "px";
@@ -94,6 +135,7 @@ export function iconGrid(
     function select(index: number) {
         selected = Math.max(0, Math.min(filtered.length - 1, index));
         const active = filtered[selected];
+        if (active) selectedKey = active.key;
         selection.textContent = active
             ? active.label + " · " + (selected + 1) + " of " + filtered.length
             : "No matching icons";
