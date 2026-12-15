@@ -88,7 +88,7 @@ test("map markers share lazy artwork across both sides of Changes", async ({ pag
     await page.goto(baseURL!);
     await expect(page.getByRole("textbox", { name: "main.ts", exact: true })).toBeVisible();
     expect(requests).toBe(0);
-    const value = page.locator("#editor .st-icon-value").first();
+    const value = page.locator("#editor .st-value").first();
     const left = () => value.evaluate((node) => node.getBoundingClientRect().left);
     let reserved: number;
     try {
@@ -110,16 +110,16 @@ test("map markers share lazy artwork across both sides of Changes", async ({ pag
                         (node) => (node as HTMLCanvasElement).getContext("2d")!.getImageData(32, 32, 1, 1).data[3]
                     ).length
             );
-    await expect.poll(() => painted("#editor .st-icon-mark canvas")).toBe(12);
+    await expect.poll(() => painted("#editor .st-value-mark canvas")).toBe(12);
     expect(await left()).toBe(reserved);
-    await page.locator("#editor .st-icon-mark").first().click();
-    await expect.poll(() => painted(".st-icon-grid canvas")).toBe(5);
+    await page.locator("#editor .st-value-mark").first().click();
+    await expect.poll(() => painted(".icon-grid canvas")).toBe(5);
     await expect(page.getByRole("button", { name: "Diamond" })).toHaveCount(0);
     await page.getByRole("button", { name: "Square" }).click();
     await page.getByRole("button", { name: "Apply", exact: true }).click();
     await expect(value).toHaveText("square");
     await page.locator('[data-panel="changes"]').click();
-    await expect.poll(() => painted("#panel-content .st-icon-mark canvas")).toBe(24);
+    await expect.poll(() => painted("#panel-content .st-value-mark canvas")).toBe(24);
     expect(requests).toBe(1);
 });
 

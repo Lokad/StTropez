@@ -268,7 +268,7 @@ function matchesRowChildren(element: HTMLElement, parts: readonly RowChild[]): b
             }
             return part.ornament
                 ? !span.childNodes.length ||
-                      (part.className === "st-icon-mark" &&
+                      (part.className === "st-value-mark" &&
                           span.childNodes.length === 1 &&
                           !!span.firstElementChild?.shadowRoot)
                 : span.childNodes.length === 1 && span.firstChild?.nodeType === Node.TEXT_NODE;

@@ -1,5 +1,13 @@
-import { controlButton, editorElement } from "./editor-element.ts";
-import type { IconChoice, IconPart } from "./icon-picker.ts";
+import type { IconChoice, IconPart } from "./index.js";
+
+function controlButton(parent: HTMLElement, label: string, action?: () => void) {
+    const button = parent.ownerDocument.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    if (action) button.onclick = action;
+    parent.append(button);
+    return button;
+}
 
 const size = 56;
 type Preview = { canvas: HTMLCanvasElement; dispose: () => void };
@@ -12,23 +20,24 @@ interface GridOptions {
     readOnly: boolean;
     preview: (key: string) => Preview;
     finish: (choice?: IconChoice) => void;
-    report: (error: unknown) => void;
 }
 
 /** Keep the search field focused while the author browses a window of fixed-size tiles. */
 export function iconGrid(panel: HTMLElement, options: GridOptions) {
-    const { parts, current, readOnly, preview, finish, report } = options;
+    const { parts, current, readOnly, preview, finish } = options;
     let choices = options.choices;
     const doc = panel.ownerDocument;
     const input = doc.createElement("input");
     input.type = "search";
     input.placeholder = "Search icons";
     input.setAttribute("aria-label", input.placeholder);
-    const list = editorElement(doc, "div", "icon-grid");
+    const list = doc.createElement("div");
+    list.className = "icon-grid";
     const track = doc.createElement("div");
     list.append(track);
     list.tabIndex = -1;
-    const footer = editorElement(doc, "div", "icon-actions");
+    const footer = doc.createElement("div");
+    footer.className = "icon-actions";
     const selection = doc.createElement("span");
     selection.setAttribute("aria-live", "polite");
     footer.append(selection);
@@ -53,7 +62,8 @@ export function iconGrid(panel: HTMLElement, options: GridOptions) {
     let closed = false;
 
     if (parts.length > 1) {
-        const bar = editorElement(doc, "div", "icon-parts");
+        const bar = doc.createElement("div");
+        bar.className = "icon-parts";
         panel.insertBefore(bar, list);
         let active = parts[0]!;
         const buttons = parts.map((part) => {
@@ -63,7 +73,7 @@ export function iconGrid(panel: HTMLElement, options: GridOptions) {
                     try {
                         choices = part.choices(selectedKey);
                     } catch (error) {
-                        report(error);
+                        reportError(error);
                         return;
                     }
                     if (closed) return;
@@ -175,9 +185,8 @@ export function iconGrid(panel: HTMLElement, options: GridOptions) {
         )
             return;
         const { key } = event;
-        if (key === "Escape") finish();
-        else if (event.target !== input) return;
-        else if (key === "Enter") confirm();
+        if (event.target !== input) return;
+        if (key === "Enter") confirm();
         else {
             const page = Math.max(1, Math.floor(list.clientHeight / size)) * columns;
             const moves: Record<string, number> = {

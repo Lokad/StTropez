@@ -23,7 +23,7 @@ Declarations start at `browser/index.d.ts` in the assets directory.
 | Export | Handbook |
 | --- | --- |
 | `attachEditorLanguage` | [Language features](language-features.md) |
-| `attachIconPicker` | [Icon picker](icon-picker.md) |
+| `attachValueEditor` | [Inline value editors](value-editor.md) |
 | `BrowserLspWorkspace` | [Language server](language-server.md) |
 | `captureViewRequest` | [Workspace](workspace.md) |
 | `createNavigationHistory` | [Language features](language-features.md) |

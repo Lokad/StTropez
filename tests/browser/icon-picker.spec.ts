@@ -16,7 +16,7 @@ async function setup(page: Page, text = "circle:i0", count = 500, readOnly = fal
 
 test("a marker preview changes just one field on confirmation and returns focus", async ({ page }) => {
     const fixture = await setup(page);
-    const marks = page.locator("#first .st-icon-mark");
+    const marks = page.locator("#first .st-value-mark");
     await expect(marks).toHaveCount(2);
     await expect(marks.first().locator("canvas")).toHaveAttribute("data-key", "circle:i0");
     expect(await page.locator("#first .st-viewport-row").first().textContent()).toBe("circle:i0");
@@ -27,7 +27,7 @@ test("a marker preview changes just one field on confirmation and returns focus"
     await expectPanelKeyReserved(search, "Enter");
     const square = page.getByRole("button", { name: "square" });
     await expect(square.locator("canvas")).toHaveAttribute("data-key", "square:i0");
-    const grid = page.locator(".st-icon-grid");
+    const grid = page.locator(".icon-grid");
     expect(
         await grid.evaluate((node) => {
             const last = node.querySelector<HTMLButtonElement>("button:last-child")!;
@@ -40,14 +40,14 @@ test("a marker preview changes just one field on confirmation and returns focus"
     await page.getByRole("button", { name: "Apply" }).click();
     await expect(page.getByRole("textbox", { name: "first" })).toBeFocused();
     expect(await fixture.evaluate((f) => f.text())).toBe("square:i0");
-    await expect(page.locator("#second .st-icon-mark canvas").last()).toHaveAttribute("data-key", "square:i0");
+    await expect(page.locator("#second .st-value-mark canvas").last()).toHaveAttribute("data-key", "square:i0");
     await page.keyboard.press("Control+z");
     expect(await fixture.evaluate((f) => f.text())).toBe("circle:i0");
     await marks.last().click();
     await expect(grid.locator("button").first()).toBeVisible();
     expect(await grid.evaluate((node) => node.clientHeight % node.querySelector("button")!.offsetHeight)).toBe(0);
     await search.fill("I42");
-    await expect(page.locator(".st-icon-grid canvas").first()).toHaveAttribute("data-key", "circle:i42");
+    await expect(page.locator(".icon-grid canvas").first()).toHaveAttribute("data-key", "circle:i42");
     await search.press("Escape");
     await expect(page.getByRole("textbox", { name: "first" })).toBeFocused();
     expect(await fixture.evaluate((f) => f.text())).toBe("circle:i0");
@@ -55,7 +55,7 @@ test("a marker preview changes just one field on confirmation and returns focus"
 
 test("keyboard lookup handles missing, partial and unrecognized values without previews", async ({ page }) => {
     const fixture = await setup(page, "circle:\ncircle:i\ncircle:missing");
-    await expect(page.locator(".st-icon-mark")).toHaveCount(0);
+    await expect(page.locator(".st-value-mark")).toHaveCount(0);
     for (const line of [0, 1, 2]) {
         await fixture.evaluate(({ first }, line) => {
             first.editor.reveal({ line, column: 7 }, { focus: true, select: true });
@@ -78,7 +78,7 @@ test("keyboard lookup handles missing, partial and unrecognized values without p
 
 test("a companion edit in a split, catalog refresh or disposal retires an outstanding choice", async ({ page }) => {
     const fixture = await setup(page);
-    const mark = page.locator("#first .st-icon-mark").last();
+    const mark = page.locator("#first .st-value-mark").last();
     for (const action of ["replace", "refresh", "dispose"]) {
         await mark.click();
         await page.getByRole("searchbox").fill("i4");
@@ -95,7 +95,7 @@ test("a companion edit in a split, catalog refresh or disposal retires an outsta
                 if (action === "refresh") first.picker.refresh();
                 else first.editor.dispose();
             }, action);
-        await expect(page.locator(".st-icon-picker")).toHaveCount(0);
+        await expect(page.locator(".icon-picker")).toHaveCount(0);
         await apply!.evaluate((button) => (button as HTMLButtonElement).click());
         expect(await fixture.evaluate((f) => f.text())).toBe("square:i0");
     }
@@ -108,7 +108,7 @@ test("a pending insertion in another pane leaves the chosen icon available for r
     const capture = () => f.evaluateHandle(({ second }) => second.editor.captureInsertion()!);
     for (const early of [true, false]) {
         let pending = early ? await capture() : undefined;
-        await page.locator("#first .st-icon-mark").last().click();
+        await page.locator("#first .st-value-mark").last().click();
         await search.fill("i42");
         await search.press("ArrowRight");
         pending ??= await capture();
@@ -116,10 +116,10 @@ test("a pending insertion in another pane leaves the chosen icon available for r
         if (early) await apply.click();
         else await search.press("Enter");
         expect(await f.evaluate((f) => f.text())).toBe("circle:i0");
-        await expect(page.locator(".st-icon-picker [role=status]")).toContainText("another pane");
-        await expect(page.locator(".st-icon-grid [aria-pressed=true]")).toHaveAccessibleName("i420");
+        await expect(page.locator(".icon-picker [role=status]")).toContainText("another pane");
+        await expect(page.locator(".icon-grid [aria-pressed=true]")).toHaveAccessibleName("i420");
         await pending.evaluate((input) => input.cancel());
-        await expect(page.locator(".st-icon-picker [role=status]")).toBeHidden();
+        await expect(page.locator(".icon-picker [role=status]")).toBeHidden();
         if (early) await page.keyboard.press("Enter");
         else await apply.click();
         expect(await f.evaluate((f) => f.text())).toBe("circle:i420");
@@ -130,8 +130,8 @@ test("a pending insertion in another pane leaves the chosen icon available for r
 
 test("read-only panes allow inspection but never apply", async ({ page }) => {
     const f = await setup(page, "circle:i1", 500, true);
-    await page.locator("#first .st-icon-mark").last().click();
-    await expect(page.locator(".st-icon-grid [aria-current=true]")).toHaveAccessibleName("i1");
+    await page.locator("#first .st-value-mark").last().click();
+    await expect(page.locator(".icon-grid [aria-current=true]")).toHaveAccessibleName("i1");
     await expect(page.getByRole("button", { name: "Apply" })).toHaveCount(0);
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
@@ -141,16 +141,16 @@ test("read-only panes allow inspection but never apply", async ({ page }) => {
 
 test("preview work follows the visible grid and mounted lines, including late paints", async ({ page }) => {
     const samples = [];
-    for (const count of [100, 1000]) {
+    for (const count of [100, 1000, 10000]) {
         const fixture = await setup(page, "circle:i0\n".repeat(10000), count);
         const stats = () => fixture.evaluate((f) => f.stats);
-        const mark = page.locator("#first .st-icon-mark").nth(1);
+        const mark = page.locator("#first .st-value-mark").nth(1);
         await expect(mark).toBeVisible();
         const source = await stats();
         expect(source.live).toBeLessThan(250);
         await mark.click();
         const search = page.getByRole("searchbox");
-        const grid = page.locator(".st-icon-grid");
+        const grid = page.locator(".icon-grid");
         await expect(grid.locator("button").first()).toBeVisible();
         const open = await stats();
         samples.push([open.draws - source.draws, open.live - source.live]);
@@ -179,6 +179,7 @@ test("preview work follows the visible grid and mounted lines, including late pa
         ).toBe(0);
     }
     expect(samples[0]).toEqual(samples[1]);
+    expect(samples[0]).toEqual(samples[2]);
 });
 
 test("wide rows draw only nearby previews and keep hits aligned across horizontal scroll", async ({ page }) => {
@@ -195,7 +196,7 @@ test("wide rows draw only nearby previews and keep hits aligned across horizonta
                     v.scrollTo({ left });
                     v.flush();
                     const bounds = v.element.querySelector(".st-viewport-layer")!.getBoundingClientRect();
-                    for (const mark of v.element.querySelectorAll(".st-icon-mark")) {
+                    for (const mark of v.element.querySelectorAll(".st-value-mark")) {
                         const box = mark.getBoundingClientRect();
                         if (
                             box.right <= bounds.left ||
@@ -213,7 +214,7 @@ test("wide rows draw only nearby previews and keep hits aligned across horizonta
                     missing,
                     live: stats.live,
                     draws: stats.draws,
-                    previews: document.querySelectorAll(".st-icon-mark > span").length
+                    previews: document.querySelectorAll(".st-value-mark > span").length
                 };
             }, left);
             expect(result.visible).toBeGreaterThan(0);
@@ -223,17 +224,17 @@ test("wide rows draw only nearby previews and keep hits aligned across horizonta
             expect(result.previews).toBe(result.live);
             const symbol = await first.evaluate((node) => {
                 const clip = node.closest(".st-viewport-layer")!.getBoundingClientRect();
-                const values = Array.from(node.querySelectorAll<HTMLElement>(".st-icon-value")).filter((el) => {
+                const values = Array.from(node.querySelectorAll<HTMLElement>(".st-value")).filter((el) => {
                     const rect = el.getBoundingClientRect();
                     return el.textContent!.startsWith("i") && rect.left > clip.left + 24 && rect.right < clip.right;
                 });
                 return values.at(-1)!.textContent!;
             });
             const offset = row.indexOf(symbol);
-            const value = first.locator(".st-icon-value").filter({ hasText: symbol });
-            const mark = first.locator(`.st-icon-mark:has(canvas[data-key="circle:${symbol}"])`).last();
+            const value = first.locator(".st-value").filter({ hasText: symbol });
+            const mark = first.locator(`.st-value-mark:has(canvas[data-key="circle:${symbol}"])`).last();
             await mark.click();
-            await expect(page.locator(".st-icon-grid [aria-current]")).toHaveAccessibleName(symbol);
+            await expect(page.locator(".icon-grid [aria-current]")).toHaveAccessibleName(symbol);
             await page.keyboard.press("Escape");
             await value.click({ position: { x: 1, y: 5 } });
             expect(await f.evaluate((f) => f.first.editor.view.getSnapshot().selection.head)).toBe(offset);

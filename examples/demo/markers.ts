@@ -1,4 +1,4 @@
-import type { IconChoice, IconProvider, IconTarget } from "sttropez/browser";
+import type { IconChoice, IconCatalog, IconTarget } from "../icon-picker/index.ts";
 
 const shapes = ["circle", "square", "diamond", "hexagon", "shield", "pin"];
 const symbols = [
@@ -61,7 +61,7 @@ function combination(from: number, to: number, current: string | undefined, spel
     return {
         from,
         to,
-        current,
+        previewKey: current,
         choices: () => ({
             parts: [
                 { label: "Shape", choices: (selected) => options("shape", selected?.split(":")[1] ?? "star", spell) },
@@ -74,7 +74,7 @@ function combination(from: number, to: number, current: string | undefined, spel
     };
 }
 
-export const markerIcons: IconProvider = {
+export const markerIcons: IconCatalog = {
     targets({ buffer }, start, end) {
         const line = buffer.line(buffer.lineAt(start));
         const text = line.text;
@@ -105,14 +105,14 @@ export const markerIcons: IconProvider = {
             targets.push({
                 from: shapeStart,
                 to: shapeEnd,
-                current,
+                previewKey: current,
                 choices: () => options("shape", symbol, (shape) => shape)
             });
         if (shapes.includes(shape))
             targets.push({
                 from: symbolStart,
                 to: symbolEnd,
-                current,
+                previewKey: current,
                 choices: () => options("symbol", shape, (_, symbol) => symbol)
             });
         return targets;

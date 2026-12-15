@@ -23,10 +23,10 @@ test("Map markers builds a valid combination from empty strings in one edit", as
     const rows = page.locator("#editor .st-viewport-row");
     const fallback = rows.filter({ hasText: "const marker =" });
     const pair = rows.filter({ hasText: "Your next stop" });
-    const picker = page.locator(".st-icon-picker");
+    const picker = page.locator(".icon-picker");
     const search = picker.getByRole("searchbox");
     const button = (name: string) => picker.getByRole("button", { name, exact: true });
-    const selected = picker.locator(".st-icon-grid [aria-pressed=true]");
+    const selected = picker.locator(".icon-grid [aria-pressed=true]");
     async function openEmpty(row: Locator, prefix: string) {
         const point = await paintedCharacter(row, prefix + '""', prefix.length + 1);
         await page.mouse.click(point.x - 2, point.y);

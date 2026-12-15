@@ -13,7 +13,7 @@ const handbook = new Map(
         "Character warnings": ["unicode", "characterWarningLabel"],
         Editor: ["editor", "mountTextEditor", "editRefusedEvent", "inputConflictEvent", "isEditorIdle"],
         Find: ["search", "mountFindBar"],
-        "Icon picker": ["icon-picker", "attachIconPicker"],
+        "Inline value editors": ["value-editor", "attachValueEditor"],
         Comparison: ["comparison", "mountTextComparison"],
         "Language features": [
             "language-features",

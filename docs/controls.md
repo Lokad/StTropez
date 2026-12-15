@@ -1,8 +1,8 @@
 # Built-in controls
 
 StTropez includes a Find bar, suggestions, hover cards, signature help, rename, quick fixes, a
-location chooser, a color picker and a [local icon picker](icon-picker.md). You can [replace or disable individual language controls](language-features.md)
-and [mount Find separately](search.md).
+location chooser and a color picker. You can [replace or disable individual language controls](language-features.md)
+and [mount Find separately](search.md). For application-specific fields, [supply a value editor](value-editor.md).
 
 ## Mount controls
 
@@ -74,7 +74,6 @@ toggle use the system highlight and an outline.
 | Signature help | `.st-signature`, `mark` | `--st-signature-background`, `--st-signature-parameter-background`, `--st-signature-parameter-text` |
 | Rename | `.st-rename`, `del`, `ins` | `--st-rename-removed`, `--st-rename-added` |
 | Quick fixes | `.st-code-actions`, `[data-chosen="true"]` | `--st-code-actions-background`, `--st-code-actions-selected`, rename excerpt colors |
-| Icon picker | `.st-icon-picker`, `.st-icon-grid [aria-pressed="true"]`, `.st-icon-mark` | Selection color and focus ring |
 | Color picker | `.st-color-picker`, `del`, `ins` | `--st-code-actions-background`, rename excerpt colors |
 | Find matches | `.st-search-match`, `.st-search-current` | `--st-search-match`, `--st-search-border`, `--st-search-current`, `--st-search-current-border` |
 | Comparison | `.st-comparison`, `.st-comparison-removed`, `.st-comparison-added` | `--st-comparison-baseline-line`, `--st-comparison-working-line`, `--st-comparison-baseline-bar`, `--st-comparison-working-bar`, `--st-comparison-removed`, `--st-comparison-added`, `--st-padding-mark` |

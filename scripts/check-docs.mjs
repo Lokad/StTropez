@@ -53,7 +53,8 @@ export async function compileDocumentation(examples, built = false) {
                     (other) =>
                         other.path === example.path && other.file !== undefined && specifier.value === "./" + other.file
                 );
-            if (!sibling && !Object.hasOwn(entries, specifier.value)) {
+            const reactHost = example.language === "tsx" && specifier.value === "react-dom/client";
+            if (!sibling && !reactHost && !Object.hasOwn(entries, specifier.value)) {
                 const line = example.line + example.code.slice(0, specifier.from).split("\n").length - 1;
                 throw new Error(
                     `${example.path}:${line}: Import ${JSON.stringify(specifier.value)} must use a public entry point.`

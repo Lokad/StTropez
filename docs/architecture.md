@@ -55,8 +55,11 @@ workspace builds its inventory on demand. Schedule writes after notification del
 
 ## DOM and framework ownership
 
-Give the editor an empty container. Keep host controls outside it. In React, mount with a stable ref, run
-commands in handlers and use effects for listeners.
+Give the editor an empty container. Keep host controls outside it except at explicit mount points.
+An [inline value editor](value-editor.md) gives the host a popup root and, optionally, a separate
+shadow root per preview. Only change their contents. Release each mount on its own abort signal.
+
+In React, mount with a stable ref, run commands in handlers and use effects for listeners.
 [React example](getting-started.md#mount-an-editor-in-react)
 
 ## What costs time and memory?

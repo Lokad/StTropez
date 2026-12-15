@@ -131,13 +131,12 @@ export { captureViewRequest, isEditorIdle } from "./captured-view.ts";
 export type { CapturedViewRequest, CapturedViewOptions } from "./captured-view.ts";
 
 export {
-    attachIconPicker,
-    type IconPicker,
-    type IconChoice,
-    type IconPart,
-    type IconProvider,
-    type IconTarget
-} from "./icon-picker.ts";
+    attachValueEditor,
+    type ValueEditor,
+    type ValueEditorOptions,
+    type ValueEditorSession,
+    type ValueTarget
+} from "./value-editor.ts";
 export { mountFindBar, type FindBarOptions, type FindBar } from "./find-bar.ts";
 export type { FindSnapshot, FindMetrics, FindReason } from "./find.ts";
 

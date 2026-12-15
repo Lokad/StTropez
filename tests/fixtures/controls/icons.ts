@@ -1,6 +1,7 @@
 import { Workspace } from "sttropez";
-import { attachIconPicker, mountTextEditor } from "sttropez/browser";
-import type { IconProvider, IconTarget } from "sttropez/browser";
+import { mountTextEditor } from "sttropez/browser";
+import { mountIconPicker } from "../../../examples/icon-picker/index.ts";
+import type { IconCatalog, IconTarget } from "../../../examples/icon-picker/index.ts";
 
 /** A shared catalog with ten possible backgrounds per symbol. */
 export function mountCatalog(text: string, count: number, readOnly = false) {
@@ -12,7 +13,7 @@ export function mountCatalog(text: string, count: number, readOnly = false) {
     });
     const stats = { draws: 0, live: 0, lists: 0 };
     const shapes = ["circle", "square", "pin", "star", "flag", "heart", "shield", "hex", "triangle", "ring"];
-    const provider: IconProvider = {
+    const provider: IconCatalog = {
         targets({ buffer }, start) {
             const line = buffer.line(buffer.lineAt(start));
             const targets: IconTarget[] = [];
@@ -25,7 +26,7 @@ export function mountCatalog(text: string, count: number, readOnly = false) {
                     return {
                         from,
                         to: from + value.length,
-                        current: /^i\d+$/.test(symbol) ? key(value) : undefined,
+                        previewKey: /^i\d+$/.test(symbol) ? key(value) : undefined,
                         choices() {
                             stats.lists++;
                             const names = shapeField ? shapes : Array.from({ length: count }, (_, i) => "i" + i);
@@ -55,7 +56,7 @@ export function mountCatalog(text: string, count: number, readOnly = false) {
         host.style.cssText = "width:48vw;height:420px;display:inline-block";
         document.body.append(host);
         const editor = mountTextEditor(host, workspace, file.documentId, { readOnly: locked, ariaLabel: name });
-        return { editor, picker: attachIconPicker(editor, provider) };
+        return { editor, picker: mountIconPicker(editor, provider) };
     }
     const first = pane("first", readOnly),
         second = pane("second", false);
