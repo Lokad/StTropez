@@ -1,18 +1,24 @@
 # Getting started
 
-Build a two-pane checklist editor with shared text and Undo, a saved baseline and a separate caret in each
-pane.
+To try an existing app, [run the reference host](#try-the-reference-host).
+To embed StTropez yourself, [build a checklist editor](#open-the-first-editor).
+The two examples are independent. If you use React, see [Mount an editor in React](#mount-an-editor-in-react).
 
 ## Try the reference host
 
-Try the [reference host](http://127.0.0.1:4173/reference/) with `npm run demo`. Edit `quote.ts`, open
-**Changes**, choose **Save** and reload. **Connect language server** enables completion and
-fixes in the working pane.
+[Start the demo server](../README.md#try-the-demo) and open the
+[reference app](http://127.0.0.1:4173/reference/). Edit `quote.ts` and open **Changes**.
+Choose **Save** and reload to check that your edit survived. Choose **Connect language server**
+to try completion and quick fixes.
 
-### Open the first editor
+## Open the first editor
 
-Start `site/app.js` with the working document. This session-storage example uses the saved text itself as a version
-so a later save can detect a competing write. A backend can supply a version or ETag instead.
+Create a directory called `site`. Copy the contents of the [NuGet package’s](packaging.md)
+`assets/` directory into `site/sttropez/`. If you’re working from source, run `npm ci` and
+`npm run build` in the repository root and copy the contents of `dist/` instead.
+
+Save the following as `site/app.js`. The workspace holds the text of `tasks.md`.
+The editor displays it inside the page’s `<main>` element.
 
 ```js file=app.js
 import { Workspace } from "sttropez";
@@ -36,8 +42,8 @@ const editor = mountTextEditor(primary, workspace, file.documentId, { ariaLabel:
 editor.focus();
 ```
 
-Copy the package’s `assets/` contents (or `dist/` after `npm ci` and `npm run build`) to `site/sttropez/`.
-Save this as `site/index.html`.
+Save the page as `site/index.html`. The import map tells the browser where to find the modules.
+Give the editor a height so it has room to scroll.
 
 ```html
 <!doctype html>
@@ -64,11 +70,19 @@ Save this as `site/index.html`.
 <script type="module" src="./app.js"></script>
 ```
 
-From `site/`, run `python -m http.server 8000` and open `http://localhost:8000/`.
+From `site/`, run `python3 -m http.server 8000 --bind 127.0.0.1` and open
+[the checklist](http://127.0.0.1:8000/). Type a task and undo it. Reloading discards edits until
+you [add Save](#save-the-working-text).
 
-### Add features to a browser IDE
+<a id="add-features-to-a-browser-ide"></a>
 
-Append the following blocks to `app.js` in order, except for the tokenizer marked `checklist.js`.
+## Open a second document
+
+Append the following JavaScript blocks to `site/app.js` in order. The tokenizer goes in its own file,
+`site/checklist.js`. Reload the page after each step.
+
+First, add a helper for toolbar buttons. Before closing a pane, check that the editor has finished
+handling input. For example, the user may be partway through typing an accented letter.
 
 ```js file=app.js
 const controls = new AbortController();
@@ -92,9 +106,10 @@ const canLeave = pane => {
 };
 ```
 
-#### Switch and move tabs
+### Switch and move tabs
 
-**Notes** and **Checklist** switch panes. **Dock notes** displays both.
+Create `notes.md` in the same workspace. It has its own text and Undo history.
+Mount its editor the first time someone chooses **Notes**.
 
 ```js file=app.js
 const notes = workspace.createTextResource({
@@ -109,6 +124,9 @@ const openNotes = () => {
 /** @type {ReturnType<typeof openNotes> | undefined} */
 let notesTab;
 ```
+
+Choose **Notes**, type a reminder and switch back to **Checklist**. Choose **Dock notes** to see both
+files side by side. Moving Notes keeps its editor and selection.
 
 ```js file=app.js
 const showChecklist = () => {
@@ -130,10 +148,13 @@ button("Dock notes", () => {
 });
 ```
 
-#### Close a tab and keep its draft
+### Close a tab and keep its draft
 
-**Review close** targets the Notes tab. Moving the tab preserves the prompt. An edit or replacement expires
-it. Reopen Notes to recover its draft and history.
+Choose **Review close**, then **Close notes**. Reopen **Notes** and undo your last edit.
+Closing the tab disposes its editor but leaves the document in the workspace.
+
+Try editing Notes between the two clicks. The confirmation applies only to the tab and revision
+you reviewed, so you’ll be asked to review the change again.
 
 ```js file=app.js
 /** @type {{ tab: ReturnType<typeof openNotes>, revision: number } | undefined} */
@@ -149,7 +170,10 @@ button("Close notes", () => {
     if (!closing || !canLeave(closing.tab.editor)) return;
     const current = closing.tab === notesTab && closing.revision === notes.getSnapshot()?.revision;
     closing = undefined;
-    if (!current) { output.textContent = "Notes changed. Review close again."; return; }
+    if (!current) {
+        output.textContent = "Notes changed. Review close again.";
+        return;
+    }
     notesTab?.editor.dispose();
     notesTab = undefined;
     showChecklist();
@@ -157,9 +181,25 @@ button("Close notes", () => {
 });
 ```
 
-#### Propose an edit, apply it later, and undo
+## Show the checklist in two panes
 
-**Apply task** checks the revision captured by **Propose task**.
+Mount another editor with the same document ID. Place the caret on different lines in each pane.
+Type in one and undo in the other. The edit appears in both panes, and each keeps its own caret.
+
+```js file=app.js
+const second = document.createElement("section");
+second.id = "split";
+document.getElementById("panes")?.after(second);
+const split = mountTextEditor(second, workspace, file.documentId, {
+    ariaLabel: "Checklist split", settings: { minimap: true }
+});
+```
+
+### Check an edit before applying it
+
+Choose **Propose task**, edit the checklist, then choose **Apply task**. The proposal refers to a
+position in an older revision, so the workspace rejects it. Propose the task again and apply it
+without editing. **Undo** removes the new task.
 
 ```js file=app.js
 /** @type {(() => import("sttropez").EditResult) | undefined} */
@@ -183,15 +223,21 @@ button("Apply task", () => {
     proposal = undefined;
 });
 button("Undo", () => {
-    const result = workspace.undo({ documentId: file.documentId, expectedRevision: workspace.document(file.documentId).revision });
-    if (result.status === "refused" && result.reason === "input-pending") output.textContent = "Finish typing and try again.";
+    const result = workspace.undo({
+        documentId: file.documentId,
+        expectedRevision: workspace.document(file.documentId).revision
+    });
+    if (result.status === "refused" && result.reason === "input-pending") {
+        output.textContent = "Finish typing and try again.";
+    }
 });
 ```
 
-#### Plug in a standalone tokenizer
+## Plug in a standalone tokenizer
 
-Save the line tokenizer as `site/checklist.js`. It colors the first five UTF-16 units of a checklist row.
-The spans start at the line’s document offset. Each row can be tokenized independently.
+Save this block as `site/checklist.js`. The tokenizer colors the marker at the beginning of each task.
+It uses `line.from` because decoration offsets count from the start of the document. Each line is
+independent, so this tokenizer can return `null` for its state.
 
 ```js file=checklist.js
 /** @type {import("sttropez/browser").LineTokenizer<null>} */
@@ -205,7 +251,9 @@ export const checklist = {
 };
 ```
 
-Use the same language settings in both panes.
+Back in `site/app.js`, apply the same language settings to both panes. Change `- [ ]` to `- [x]`.
+The marker changes color in both views. For syntax that spans lines, see the
+[stateful tokenizer](viewport.md#color-lines-with-a-stateful-lexer).
 
 ```js file=app.js
 import { checklist } from "./checklist.js";
@@ -214,17 +262,13 @@ const settings = { language: {
     tokenizer: checklist, tabSize: 2, insertSpaces: true, blockComment: { open: "<!--", close: "-->" }
 } };
 editor.configure(settings);
-const second = document.createElement("section");
-second.id = "split";
-document.getElementById("panes")?.after(second);
-const split = mountTextEditor(second, workspace, file.documentId, {
-    ariaLabel: "Checklist split", settings: { ...settings, minimap: true }
-});
+split.configure(settings);
 ```
 
-#### Paste a list
+### Paste a list
 
-Paste tab-separated cells into either pane to insert checklist rows in one Undo step.
+Paste tab-separated cells into either checklist pane. Each cell becomes a task.
+One Undo removes the whole list.
 
 ```js file=app.js
 for (const pane of [editor, split]) {
@@ -238,19 +282,21 @@ for (const pane of [editor, split]) {
 }
 ```
 
-#### Save the working text
+## Save the working text
 
-Show unsaved changes in the title.
+Show “unsaved” in the page title when the checklist differs from the last saved copy.
+Save writes only the checklist. Closing the workspace or reloading the page discards the notes.
 
 ```js file=app.js
-const showDirty = () => { document.title = file.metadata.getSnapshot().dirty ? name + " (unsaved)" : name; };
+const showDirty = () => {
+    document.title = file.metadata.getSnapshot().dirty ? name + " (unsaved)" : name;
+};
 const stopDirty = file.metadata.subscribe(showDirty);
 showDirty();
 ```
 
-The example uses the stored text as its version. If that text changes before you save, **Compare saved**
-shows the competing copy. Each browser tab has separate `sessionStorage`. To try competing saves across
-tabs, use the [reference host](examples.md#host-workflows).
+Choose **Save** and reload. Your edit should reappear. This example uses the text in
+`sessionStorage` as its version. A backend can supply a version number or ETag instead.
 [Save and conflicts](workspace.md#save-and-conflicts)
 
 ```js file=app.js
@@ -289,9 +335,9 @@ button("Save", async () => {
 });
 ```
 
-#### Run a check on the draft
+### Count open tasks
 
-**Run** counts unchecked tasks starting with the checklist marker.
+Add a line starting with `- [ ] ` and choose **Run**. The count includes edits you haven’t saved.
 
 ```js file=app.js
 const marker = "- [ ] ";
@@ -303,9 +349,14 @@ button("Run", () => {
 });
 ```
 
-#### Compare saved and working text
+### Compare saved and working text
 
-Keep the review mounted when Save refreshes the baseline.
+Edit a task and choose **Compare saved**. The saved version appears on the left and your draft on
+the right. Choose **Save** again. The comparison updates in place.
+
+If the stored text changed before your save, the left pane shows the competing copy. Each browser
+tab has separate `sessionStorage`. To try competing saves across tabs, use the
+[reference app](examples.md#host-workflows).
 
 ```js file=app.js
 import { mountTextComparison } from "sttropez/browser";
@@ -320,25 +371,24 @@ button("Compare saved", () => {
 });
 ```
 
-#### Connect a language server
+## Connect a language server
 
-For a local provider, start `npm run demo` in the repository and set `endpoint` below to
-`new URL("ws://127.0.0.1:4173/lsp-fixture")` when serving the tutorial over HTTP. The fixture offers
-completion for the open file. For an application server, use its WebSocket URL and UTF-16 positions.
-[Protocol](language-server.md)
+Run `npm run demo` in the repository while the checklist server is running. The demo server provides
+a small language server for testing. For your own server, replace the URL with its WebSocket endpoint
+and [configure UTF-16 positions](language-server.md).
 
 ```js file=app.js
 import { BrowserLspWorkspace, attachEditorLanguage, openWebSocketTransport } from "sttropez/browser";
 
-const endpoint = new URL("/lsp", location.href);
-endpoint.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+const endpoint = "ws://127.0.0.1:4173/lsp-fixture";
 const provider = new BrowserLspWorkspace(workspace, {
-    connect: signal => openWebSocketTransport(endpoint.href, { signal })
+    connect: signal => openWebSocketTransport(endpoint, { signal })
 });
 ```
 
-Choose **Connect**, focus the first pane and press Ctrl+Space. Use the arrows and Enter to accept a
-suggestion.
+Attach language features to the first checklist pane. Choose **Connect**, put the caret on a blank
+line in that pane and press Ctrl+Space. The test server offers `sample` and `sampleWithImport`.
+Use the arrow keys to select a suggestion and Enter to accept it.
 
 ```js file=app.js
 const language = attachEditorLanguage(editor, provider);
@@ -359,8 +409,8 @@ button("Connect", async () => {
 
 ## Close the workspace
 
-Before closing, check both documents for pending input and confirm whether to discard unsaved text.
-Close the separately mounted review and editors, then release the documents.
+Choose **Close** with unsaved edits. Cancel the prompt to keep working, or confirm to discard them.
+Check for unfinished input first, stop listeners and close the editors before releasing the documents.
 
 ```js file=app.js
 button("Close", () => {
@@ -385,7 +435,8 @@ button("Close", () => {
 
 ## Mount an editor in React
 
-Create one callback ref per host pane.
+This example stands on its own. Create one callback ref per pane. React supplies the container when
+it mounts the pane and passes `null` when it removes it.
 
 ```tsx
 import type { DocumentView, Workspace } from "sttropez";
@@ -404,8 +455,8 @@ export function EditorPane({ bind }: { bind: ReturnType<typeof createEditorRef> 
 }
 ```
 
-Create the view with `workspace.createDocumentView(file.documentId)`. Pass the same ref to `EditorPane`
-across renders and dispose the view when retiring the pane.
+Create the view with `workspace.createDocumentView(file.documentId)`. Reuse the same ref across renders
+so React keeps the editor mounted. Dispose the view when you can discard its selection and folds.
 [React fixture](../tests/fixtures/hosts/react-main.tsx)
 
 [Runnable examples](examples.md#development-routes) · [Device support](README.md#support-matrix)

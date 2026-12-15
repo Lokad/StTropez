@@ -1,13 +1,15 @@
 # StTropez documentation
 
-[Build a two-file editor](getting-started.md) or [find an import](api.md).
+[Build a checklist editor](getting-started.md) or [look up an export](api.md).
+The [reference app](examples.md#host-workflows) shows how to review a save conflict in two browser tabs.
 
-## Choose a task
+## Common tasks
 
-- [Switch files and keep a draft](getting-started.md#switch-and-move-tabs)
+- [Open the same file in two panes](getting-started.md#show-the-checklist-in-two-panes)
+- [Close a tab without losing its draft](getting-started.md#close-a-tab-and-keep-its-draft)
 - [Mount an editor in React](getting-started.md#mount-an-editor-in-react)
-- [Add a tokenizer](getting-started.md#plug-in-a-standalone-tokenizer)
-- [Find a keyboard shortcut](editor.md#keyboard-editing)
+- [Highlight syntax with a tokenizer](getting-started.md#plug-in-a-standalone-tokenizer)
+- [Find a keyboard shortcut](editor.md#default-key-bindings)
 - [Save while typing continues](workspace.md#save-and-conflicts)
 - [Connect a language server](language-server.md#use)
 
@@ -23,30 +25,30 @@
 
 ## Support matrix
 
-The supported document size is **512,000 UTF-8 bytes**. Typing and scrolling are measured up to this size. Larger files may open with slower editing.
+StTropez supports documents up to **512,000 UTF-8 bytes**. We measure typing and scrolling up to this
+size. Larger files may open, but editing can be slower.
 
 | Area | Supported | Outside scope | Requires host or device checks |
 | --- | --- | --- | --- |
-| Editing | UTF-16 edits, multiple selections, shared Undo, host language rules, bounded input and rows | Word wrap, rich-text editing | Touch selection, native Undo/Redo menus |
+| Editing | UTF-16 edits, multiple selections, shared Undo, host language rules, a small input window around the caret | Word wrap, rich-text editing | Touch selection, native Undo/Redo menus |
 | Keyboard | French AZERTY, US QWERTY, US International, keyboard navigation and focus traversal | Other layouts, multi-character IMEs | Host shortcuts and device-specific keys |
-| Clipboard and drag | Plain-text events, host conversion, captured transfers | General rich-document import | OS clipboard formats and permissions, cross-app drag images and tokens |
+| Clipboard and drag | Plain-text events, custom paste handlers, drag and drop | General rich-document import | OS clipboard formats and permissions, cross-app drag images and tokens |
 | Search and review | Literal and regex replacement, immutable baselines, editable comparisons, pane-local folds and aligned rows | General merge UI | Host review and retention policies |
-| Recovery | Explicit teardown, cached-page retention, save conflicts and host-managed drafts | Persistent Undo across sessions, crash durability | Native app termination, back/forward cache across devices and browsers, host storage |
-| Language | [LSP 3.17 subset](language-server.md#capabilities-and-supported-subset), JSON-RPC 2.0 over WebSocket, UTF-16 positions, prepare-rename, host URIs and custom messages | Full-text sync, save notifications, file operations and watching, change annotations, notebooks, formatting, semantic tokens, code lens, inlay hints, completion follow-up commands | Consuming server and deployment |
-| Documentation display | Plaintext, code, host-approved links and a [Markdown subset](language-features.md#hover-and-documentation) with hash headings, horizontal rules and block quotes | Underlined headings, nested lists or quotes, tables, entities, reference or automatic links, provider HTML and embedded media | — |
-| Presentation | English built-in controls, virtualized rows, minimap, decorations, grapheme navigation, local text geometry | Localized built-in controls, RTL caret and selection geometry, sticky scroll, bracket-pair coloring | Physical display latency, target fonts and constrained hardware |
+| Recovery | Save conflicts, drafts stored by your app, page restoration from the browser cache | Persistent Undo across sessions, crash durability | Native app termination, back/forward cache across devices and browsers, host storage |
+| Language | [LSP 3.17 subset](language-server.md#capabilities-and-supported-subset), JSON-RPC 2.0 over WebSocket, UTF-16 positions, prepare-rename, host URIs and custom messages | Full-text sync, save notifications, file operations and watching, change annotations, notebooks, formatting, semantic tokens, code lens, inlay hints, completion follow-up commands | Your server and transport |
+| Documentation display | Plain text, code, host-approved links and a [Markdown subset](language-features.md#hover-and-documentation) with hash headings, horizontal rules and block quotes | Underlined headings, nested lists or quotes, tables, entities, reference or automatic links, provider HTML and embedded media | — |
+| Presentation | English built-in controls, virtualized rows, minimap, decorations, grapheme navigation, local text geometry | Localized built-in controls, RTL caret and selection geometry, sticky scroll, bracket-pair coloring | Display latency, your fonts and slower devices |
 | Distribution | Compiled modules, declarations, CSS and worker in an assets-only NuGet package | Managed editor runtime, consumer-time compilation | Production toolchain and deployed asset URLs |
 
 Browsers decide whether Back restores a cached page. Check restoration on the devices your application supports.
 
-## Glossary
+## API conventions
 
-### API conventions
+Text offsets count UTF-16 code units. A range `[from, to)` includes `from` and ends just before `to`.
+See [Text coordinates](text-model.md#buffers-and-coordinates).
 
-Text ranges are half-open UTF-16 offsets. `[from, to)` includes `from` and ends just before `to`.
-Read immutable state with `getSnapshot()`. In a `subscribe()` callback, read again. The returned
-function unsubscribes. `dispose()` releases a mount. Its document can outlive it.
-[Text coordinates](text-model.md#buffers-and-coordinates) · [Observables](workspace.md#observables)
+Call `getSnapshot()` to read immutable state. When `subscribe()` calls your listener, read the snapshot
+again. Call the function returned by `subscribe()` to stop listening. See [Observables](workspace.md#observables).
 
 Versioned edits, Reveal, Find and language actions return an `Outcome`. Branch on its `status`.
 
@@ -59,19 +61,22 @@ Versioned edits, Reveal, Find and language actions return an `Outcome`. Branch o
 
 Malformed arguments can throw before a command starts. [Versioned edits](workspace.md#transactions-and-history) · [Find actions](search.md)
 
-### Editing
+## Glossary
+
+The **host** is the application that embeds StTropez. For example, your app can open two panes for
+one file. The panes share a document and its Undo history. Each pane has its own view.
+Calling `editor.dispose()` removes the editor from a pane. You can keep the document open.
 
 | Term | Meaning |
 | --- | --- |
-| Resource | The host’s scope, resource and variant identify a file or value. Its workspace handle survives a label change. |
-| Document | Panes with the same document ID share text and Undo. A revision identifies its text version. Storage has a separate version. |
-| Tab | A host UI element that selects a document or panel. The host owns its identity and lifetime. |
+| Resource | A file or other editable value. A [resource key](workspace.md#identities-and-snapshots) lets your app identify it even if its title changes. |
+| Document | The text and edit history held in the workspace. A local revision tracks edits. A separate storage version identifies the saved copy. |
+| Tab | A control in your app that selects a document or panel. Closing a tab can leave the document open. |
 | View | One set of selections, folds and scroll offsets for a document. |
-| Capture | The target and inputs retained when an operation starts, including the checks needed to use its result. |
-| Lease | Keeps the resource in the workspace until release. |
+| Capture | The target and inputs recorded when an operation starts. A delayed reply can be discarded if its target has changed. |
+| Lease | A temporary hold on a resource. Release the lease when you finish using it. |
 | Save ticket | A captured revision and its place in the document’s save queue. Settling the ticket lets the next write proceed. |
 | Provider scope | A group of documents and requests that a host can release together. |
 | Binding | The connection between a local document and the URI synchronized with a language server. |
 | Connection epoch | Identifies one connection to the server. Reconnecting invalidates replies from the previous connection. |
-| Generation | A counter identifying one version of a view, fold set or other owned state. |
-| Command reservation | Associates incoming server edits with the host’s approval for one command until it finishes. |
+| Generation | A counter that changes when a view, set of folds or other state changes. |

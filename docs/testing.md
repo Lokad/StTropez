@@ -14,7 +14,20 @@ node --test tests/input-context.test.ts tests/input-target.test.ts
 npm run test:browsers -- --project=chromium --project=firefox --project=webkit tests/browser/input-target.spec.ts
 ```
 
-Use a separate server for browser tests. Set `STTROPEZ_DEMO_URL` to run the static suite against a deployment. [Commands and ports](../README.md#commands)
+The browser tests start their own server. Leave the interactive demo on a separate port.
+Set `STTROPEZ_DEMO_URL` to run the static suite against a deployment.
+
+### Checks by task
+
+| To check | Run |
+| --- | --- |
+| Formatting, types, model and integration tests, library build and examples | `npm run check` |
+| Handbook links, public exports and examples | `npm run check:docs` |
+| Source in Chromium, Firefox and WebKit | `npm run test:browsers` |
+| [Static playground](examples.md#static-build-and-deployment) | `npm run build:demo` then `npm run test:demo` |
+| Demo and reference app screenshots | `npm run inspect` |
+| [Typing and editing times](#measuring-an-interaction) | `npm run bench` |
+| [Restored NuGet package](#package-qualification) | `npm run test:package` with the .NET 10 SDK |
 
 ### What the documentation check catches
 

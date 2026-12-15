@@ -1,13 +1,29 @@
-# Packaging
+# Use StTropez from NuGet
 
-`StTropez.Assets` supplies compiled ES modules, declarations, CSS and the regex worker through NuGet.
+`StTropez.Assets` contains compiled ES modules, TypeScript declarations, CSS and a worker for regex
+search. Reference it directly from the project that builds your frontend. Your application can use
+the files straight from the NuGet cache or copy them into a build directory.
 
-## Use
+If you already have the package, [point your build at the restored assets](#use-the-restored-files).
+To try a local build, follow the example below.
 
-[Build the local package](#building-the-nuget-package) first. Create a directory named `Consumer`
-next to the StTropez checkout and save this project as `Consumer/Consumer.csproj`.
-The example restores version `0.0.0-local` from the checkout’s `artifacts/nuget/feed/` directory
-and copies the assets to a subdirectory of `Consumer/obj/sttropez/`.
+## Build a local package
+
+From the repository root, use Node.js 24 or later and the .NET 10 SDK.
+
+```sh
+npm ci
+npm run pack:nuget
+```
+
+This creates `artifacts/nuget/feed/StTropez.Assets.0.0.0-local.nupkg`. You only need Node.js for this
+build step. Restoring the package requires no npm install or TypeScript compilation.
+
+## Restore and stage the assets
+
+Create a directory named `Consumer` next to the StTropez checkout and save this project as
+`Consumer/Consumer.csproj`. It pins the local package version and defines a target that writes
+the path of the staged files to `assets-root.txt`.
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -33,8 +49,26 @@ dotnet restore Consumer.csproj --source ../sttropez/artifacts/nuget/feed --packa
 dotnet msbuild Consumer.csproj -target:PrepareFrontend
 ```
 
-Pass the directory from `assets-root.txt` to your bundler. Resolve imports via its `package.json` or give
-TypeScript and the bundler matching aliases.
+Open `assets-root.txt`. It should point to a directory under `obj/sttropez/` containing
+`index.js`, `editor.css`, `manifest.json` and the rest of the package.
+NuGet caches packages by version. If you rebuild the same local version, use a fresh packages
+directory for the next restore.
+
+## Use the restored files
+
+A direct package reference [imports the MSBuild properties and targets](https://learn.microsoft.com/en-us/nuget/concepts/msbuild-props-and-targets).
+Choose the path that fits your build.
+
+| Where your build reads the files | MSBuild property |
+| --- | --- |
+| NuGet cache | `$(StTropezAssetRoot)` is available after restore. |
+| A generated directory | Set `StTropezStageDirectory`, run `StTropezPrepareAssets`, then read `$(StTropezPreparedRoot)`. |
+
+The staging target works offline, skips unchanged files and names the directory after the manifest’s
+SHA-256 hash. Your build can remove old directories once nothing uses them.
+
+Point TypeScript and your bundler at the same directory. Use its `package.json` exports map or configure
+matching aliases for the public imports.
 
 ```ts
 export * as model from "sttropez";
@@ -42,20 +76,19 @@ export * as browser from "sttropez/browser";
 export * as protocol from "sttropez/protocol";
 ```
 
-Serve or bundle the matching stylesheet.
+Load the stylesheet on every page that mounts an editor. This example serves the asset directory at
+`./sttropez/` relative to the page.
 
 ```html
 <link rel="stylesheet" href="./sttropez/editor.css">
 ```
 
-For [regex search](search.md#regular-expressions-and-worker-limits), deploy `browser/regex-worker.js` and
-pass its URL to the worker factory.
+To enable [regex search](search.md#regular-expressions-and-worker-limits), also serve
+`browser/regex-worker.js` and pass a `createWorker` function to `mountFindBar`.
 
-## Contract
+## Package contents and entry points
 
-### Package contents and entry points
-
-Staged assets have the restored `assets/` layout.
+The restored `assets/` directory and the staged copy have the same layout.
 
 | Public import | Asset | Manifest key |
 | --- | --- | --- |
@@ -65,40 +98,25 @@ Staged assets have the restored `assets/` layout.
 | `sttropez/editor.css` | `editor.css` | `css` |
 | `sttropez/regex-worker.js` | `browser/regex-worker.js` | `regexWorker` |
 
-Each module has a sibling `index.d.ts` with relative `.js` imports. Preserve ES2022 shared-chunk paths. The
-regex worker is standalone. Import through the exports map. [API index](api.md)
+Each module entry has a matching `index.d.ts` with relative `.js` imports. Keep the relative paths of
+shared ES2022 modules intact. The regex worker is a standalone module. See the [API index](api.md).
 
-### Manifest and versions
+## Deploy a matching set of files
 
-`manifest.json` records the package version, Git commit, public entries and asset hashes. Builds from source archives without Git metadata use `commit: null`. `entries.types` is
-`index.d.ts`. Other files, including both notices, have a relative path, byte count and SHA-256. NuGet
-restore selects the version.
+Pin the package version and use a trusted feed. Ship `LICENSE.txt` and `UNICODE-LICENSE.txt` with the
+assets. Check that the JavaScript, stylesheet and worker load from the intended URLs after deployment.
 
-### MSBuild preparation
+`manifest.json` identifies the package version, Git commit and public entry paths.
+Builds from source archives without Git metadata use `commit: null`. The `entries.types` field points
+to `index.d.ts`. To verify a file, compare its size and SHA-256 hash with its entry in `assets`.
 
-Read `StTropezAssetRoot` directly or set `StTropezStageDirectory` and invoke `StTropezPrepareAssets`. Direct
-references import the package’s `build/` props and targets.
-[NuGet build imports](https://learn.microsoft.com/en-us/nuget/concepts/msbuild-props-and-targets)
-
-Preparation copies offline and skips unchanged files. `StTropezPreparedRoot` names the staged directory by
-the manifest’s SHA-256. Verify individual file hashes against their entries. The host cleans old stages.
-
-### Building the NuGet package
-
-With Node.js 24+, locked dev packages and a `net10.0` SDK, run `npm run pack:nuget`. It builds modules and
-declarations and creates an archive in `artifacts/nuget/feed/`. `npm run test:package` restores it in a
-[reference consumer](testing.md#package-qualification).
-
-### Troubleshooting a restored build
+## Troubleshooting
 
 | Symptom | Check |
 | --- | --- |
-| Types resolve, module fails to load | TypeScript and bundler aliases, shared-chunk URL |
-| Staging fails | Is `StTropezStageDirectory` reserved for generated output? |
-| Host loads an older version | Read `StTropezPreparedRoot` after preparation |
-| Regex fails after deploy | Worker URL and client package version |
+| TypeScript finds the types but the browser can’t load a module | Check the bundler aliases and URLs of imported modules. |
+| Staging fails | Set `StTropezStageDirectory` to a directory reserved for generated files. |
+| The app loads an older build | Check the restored package version, the path in `StTropezPreparedRoot` and your browser cache. |
+| Regex Find fails after deployment | Check the worker URL and confirm that the worker and editor came from the same package. |
 
-## Host responsibilities
-
-Pin a trusted feed and version. Ship `LICENSE.txt` and `UNICODE-LICENSE.txt`. Own URLs and caching. Test
-imports, CSS and worker at the deployed path.
+Run `npm run test:package` in the repository to [test a fresh consumer](testing.md#package-qualification).

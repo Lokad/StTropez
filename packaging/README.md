@@ -1,10 +1,14 @@
 # StTropez browser assets
 
-This assets-only NuGet package contains compiled ES modules, declarations, the editor stylesheet and a regex worker.
+Reference `StTropez.Assets` directly from your frontend project. The package supplies compiled
+JavaScript, TypeScript declarations, CSS and a regex worker. You can use these files without running
+npm or compiling TypeScript.
 
-Reference `StTropez.Assets` from the frontend project. After restore, point your frontend resolver at
-`StTropezAssetRoot`. To stage a copy, set `StTropezStageDirectory` to a generated directory and invoke
-`StTropezPrepareAssets`. Read the resulting folder from `StTropezPreparedRoot`.
+After restore, the MSBuild property `$(StTropezAssetRoot)` points to the asset directory in the
+NuGet cache. To copy the files into your build, set `StTropezStageDirectory` to a generated directory,
+run the `StTropezPrepareAssets` target and read `$(StTropezPreparedRoot)` instead.
+
+Point TypeScript and your bundler at the same directory. Its `package.json` maps the following imports.
 
 | Import | Asset | Purpose |
 | --- | --- | --- |
@@ -14,5 +18,6 @@ Reference `StTropez.Assets` from the frontend project. After restore, point your
 | `sttropez/editor.css` | `editor.css` | Scoped editor styles |
 | `sttropez/regex-worker.js` | `browser/regex-worker.js` | Standalone module worker for regex find |
 
-Load the stylesheet and supply a worker factory if you enable regex Find. Include `LICENSE.txt` and
-`UNICODE-LICENSE.txt` with deployed assets.
+Load `editor.css` on every page that mounts an editor. To enable regex Find, also serve
+`browser/regex-worker.js` and pass a `createWorker` function to `mountFindBar`.
+Include `LICENSE.txt` and `UNICODE-LICENSE.txt` with deployed assets.

@@ -1,7 +1,7 @@
 # Architecture
 
-Closing a pane can leave its document, Undo history and retained view ready to reopen.
-[Reference host](../examples/reference/main.ts)
+The editor runs in the browser. The workspace and language protocol can also run without a DOM.
+The [reference app](../examples/reference/main.ts) brings the three layers together.
 
 ## Dependency direction
 
@@ -14,6 +14,11 @@ flowchart TD
     Browser --> Core
     Protocol --> Core
 ```
+
+The arrows show imports. The three library directories are [`src/browser`](../src/browser),
+[`src/protocol`](../src/protocol) and [`src/core`](../src/core). The [playground](../examples/demo)
+and [reference app](../examples/reference) use the public API. The [test hosts](../tests/fixtures)
+exercise specific features and framework integrations.
 
 ## What each layer can import
 
