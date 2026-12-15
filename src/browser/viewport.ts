@@ -1055,18 +1055,31 @@ export function mountViewport(
             commandMeasure.remove();
         }
     }
+    function setHorizontalExtent(extent: number, mapWidth: number): void {
+        x = scrollAxis(extent, width);
+        // Keep the spacer inside fractional viewports even when clientWidth rounds up.
+        const nextWidth = Math.min(x.extent, x.physicalExtent) + mapWidth + gutterWidth;
+        if (nextWidth !== spacerWidth) {
+            spacerWidth = nextWidth;
+            spacer.style.width = `${spacerWidth}px`;
+        }
+    }
     // Measure the contents: a full-row background can be wider than its source text.
-    function measureRowWidths(elements: Iterable<HTMLElement>, zoom: number): void {
-        const extent = owner.createRange();
+    function measureRowWidths(elements: Iterable<HTMLElement>, zoom: number, mapWidth: number): void {
+        const range = owner.createRange();
         let widest = measuredWidth;
         for (const element of elements) {
             if (element.dataset.complete !== "true") continue;
-            extent.selectNodeContents(element);
-            widest = Math.max(widest, extent.getBoundingClientRect().width / zoom);
+            range.selectNodeContents(element);
+            widest = Math.max(widest, range.getBoundingClientRect().width / zoom);
         }
         if (widest <= measuredWidth + 0.01) return;
         measuredWidth = widest;
-        if (widest + padding * 2 > x.extent + 0.01) schedule();
+        const extent = widest + padding * 2;
+        if (extent <= x.extent + 0.01) return;
+        // Tabs and inline previews can widen a row without changing the horizontal scroll range.
+        if (extent <= width) setHorizontalExtent(extent, mapWidth);
+        else schedule();
     }
     function render(scheduled: boolean): void {
         frame = undefined;
@@ -1199,7 +1212,7 @@ export function mountViewport(
         reveal = undefined;
         const documentWidth = () =>
             Math.max(document.buffer.longestLineLength * columnWidth, measuredWidth) + padding * 2;
-        x = scrollAxis(documentWidth(), width);
+        setHorizontalExtent(documentWidth(), mapWidth);
         // A lone visible row is already at the top. Do not inflate it to rounded clientHeight:
         // fractional fitting viewports would acquire mutually triggering classic scrollbars.
         const trailingSpace =
@@ -1207,13 +1220,6 @@ export function mountViewport(
                 ? Math.max(0, height - lineHeight - padding * 2)
                 : 0;
         y = scrollAxis(index.visibleLineCount * lineHeight + padding * 2 + trailingSpace, height);
-        // A measured label can widen the spacer without introducing a scrollbar. Only a
-        // change in scroll range or viewport size affects which source fragments to paint.
-        const nextWidth = Math.min(x.extent, x.physicalExtent) + mapWidth + gutterWidth;
-        if (nextWidth !== spacerWidth) {
-            spacerWidth = nextWidth;
-            spacer.style.width = `${spacerWidth}px`;
-        }
         top = position(y, top);
         left = position(x, left);
         minimap?.paint(
@@ -1299,7 +1305,7 @@ export function mountViewport(
                         }
                     }
                 dirtyRows.clear();
-                measureRowWidths(changed, zoom);
+                measureRowWidths(changed, zoom, mapWidth);
                 renders++;
                 lastRenderMs = win.performance.now() - started;
             }
@@ -1529,7 +1535,8 @@ export function mountViewport(
                 foldLayer.insertBefore(button, foldLayer.children.item(index));
         });
         gutter.hidden = !settings.gutter;
-        measureRowWidths(measureAll ? rows.values() : changedWidths, zoom);
+        measureRowWidths(measureAll ? rows.values() : changedWidths, zoom, mapWidth);
+        paintedGeometry.horizontalExtent = x.extent;
         const requestedRow =
             requested?.revision === document.revision ? rows.get(document.buffer.lineAt(requested.offset)) : undefined;
         const rangeLeft =

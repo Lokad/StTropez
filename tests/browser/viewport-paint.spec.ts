@@ -202,7 +202,19 @@ test("viewport skips unchanged row work while consuming scheduled notifications 
             workspace.edit({
                 documentId: source.documentId,
                 expectedRevision: 1,
-                edits: [{ from: 0, to: buffer.length, insert: "\t".repeat(100) }],
+                edits: [{ from: 0, to: buffer.length, insert: "\t\t" }],
+                origin: "host"
+            });
+            viewport.scrollTo({ top: 0, left: 0 });
+            viewport.flush();
+            const fitting = viewport.getSnapshot(),
+                fittingPending = viewport.activity().pending,
+                fittingWidth =
+                    host.querySelector<HTMLElement>(".st-viewport-row")!.getBoundingClientRect().width / 1.25;
+            workspace.edit({
+                documentId: source.documentId,
+                expectedRevision: 2,
+                edits: [{ from: 0, to: 2, insert: "\t".repeat(100) }],
                 origin: "host"
             });
             viewport.scrollTo({ top: 0, left: 0 });
@@ -215,7 +227,7 @@ test("viewport skips unchanged row work while consuming scheduled notifications 
             const idleAfterCorrection = work("idle after width correction");
             workspace.edit({
                 documentId: source.documentId,
-                expectedRevision: 2,
+                expectedRevision: 3,
                 edits: [{ from: 0, to: 100, insert: "\t".repeat(4096) }],
                 origin: "host"
             });
@@ -257,6 +269,8 @@ test("viewport skips unchanged row work while consuming scheduled notifications 
                 stableGeometry,
                 resizePublished,
                 released,
+                fittingPending,
+                fittingError: Math.abs(fitting.horizontalExtent - fittingWidth - 24),
                 correcting,
                 correctionPaints: corrected.renders - beforeCorrection,
                 extentError: Math.abs(corrected.horizontalExtent - measured - 24),
@@ -307,6 +321,7 @@ test("viewport skips unchanged row work while consuming scheduled notifications 
         wider: true,
         resized: true,
         disabledFold: true,
+        fittingPending: false,
         correcting: true,
         partialAnchor: true,
         exactBounds: true,
@@ -315,6 +330,7 @@ test("viewport skips unchanged row work while consuming scheduled notifications 
         released: true
     });
     expect(result.correctionPaints).toBeGreaterThan(0);
+    expect(result.fittingError).toBeLessThan(0.1);
     expect(result.extentError).toBeLessThan(0.1);
     expect(result.restoredError).toBeLessThan(1.5);
 });
