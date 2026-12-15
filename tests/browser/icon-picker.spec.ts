@@ -18,6 +18,8 @@ test("a marker preview changes just one field on confirmation and returns focus"
     const fixture = await setup(page);
     const marks = page.locator("#first .st-icon-mark");
     await expect(marks).toHaveCount(2);
+    await expect(marks.first().locator("canvas")).toHaveAttribute("data-key", "circle:i0");
+    expect(await page.locator("#first .st-viewport-row").first().textContent()).toBe("circle:i0");
     expect(await fixture.evaluate((f) => f.stats.lists)).toBe(0);
     await marks.first().click();
     const search = page.getByRole("searchbox");
@@ -211,14 +213,14 @@ test("wide rows draw only nearby previews and keep hits aligned across horizonta
                     missing,
                     live: stats.live,
                     draws: stats.draws,
-                    canvases: document.querySelectorAll(".st-icon-mark canvas").length
+                    previews: document.querySelectorAll(".st-icon-mark > span").length
                 };
             }, left);
             expect(result.visible).toBeGreaterThan(0);
             expect(result.missing).toBe(0);
             expect(result.live).toBeLessThan(result.visible * 1.7);
             if (index === 0) expect(result.draws).toBe(result.live);
-            expect(result.canvases).toBe(result.live);
+            expect(result.previews).toBe(result.live);
             const symbol = await first.evaluate((node) => {
                 const clip = node.closest(".st-viewport-layer")!.getBoundingClientRect();
                 const values = Array.from(node.querySelectorAll<HTMLElement>(".st-icon-value")).filter((el) => {

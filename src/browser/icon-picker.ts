@@ -221,7 +221,22 @@ export function attachIconPicker(editor: TextEditor, provider: IconProvider): Ic
 
     // A row can be rebuilt for a selection or move to another offset after an edit.
     // Reconcile by picture and occurrence so neither change reloads its artwork.
-    type Preview = ReturnType<typeof preview>;
+    function inlinePreview(key: string) {
+        const item = preview(key);
+        // Fallback text and SVG titles must never enter the row’s source text or its caret ranges.
+        const host = owner.createElement("span");
+        host.inert = true;
+        item.canvas.style.cssText = "display:block;width:100%;height:100%";
+        host.attachShadow({ mode: "open" }).append(item.canvas);
+        return {
+            host,
+            dispose() {
+                item.dispose();
+                host.remove();
+            }
+        };
+    }
+    type Preview = ReturnType<typeof inlinePreview>;
     let live = new Map<string, Preview[]>();
     const rows = viewport.element.querySelector<HTMLElement>(".st-viewport-layer")!;
     const position = (mark: HTMLElement) =>
@@ -247,10 +262,10 @@ export function attachIconPicker(editor: TextEditor, provider: IconProvider): Ic
         }
         for (const [mark, key] of nearby) {
             const group = next.get(key) ?? [];
-            const item = live.get(key)?.[group.length] ?? preview(key);
+            const item = live.get(key)?.[group.length] ?? inlinePreview(key);
             group.push(item);
             next.set(key, group);
-            if (mark.firstChild !== item.canvas) mark.replaceChildren(item.canvas);
+            if (mark.firstChild !== item.host) mark.replaceChildren(item.host);
         }
         for (const [key, items] of live) {
             for (let i = next.get(key)?.length ?? 0; i < items.length; i++) items[i]!.dispose();

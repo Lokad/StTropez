@@ -270,7 +270,7 @@ function matchesRowChildren(element: HTMLElement, parts: readonly RowChild[]): b
                 ? !span.childNodes.length ||
                       (part.className === "st-icon-mark" &&
                           span.childNodes.length === 1 &&
-                          span.firstChild?.nodeName === "CANVAS")
+                          !!span.firstElementChild?.shadowRoot)
                 : span.childNodes.length === 1 && span.firstChild?.nodeType === Node.TEXT_NODE;
         })
     );

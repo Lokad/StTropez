@@ -314,7 +314,7 @@
 .st-viewport-row .st-icon-mark[data-ornament] {
     width: 1.1em; height: 1.1em; overflow: hidden; vertical-align: -.2em; margin-inline-end: .25em; pointer-events: auto; cursor: pointer;
 }
-.st-icon-mark canvas, .st-icon-grid canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+.st-icon-mark > span, .st-icon-grid canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
 .st-icon-error { background: linear-gradient(45deg, transparent 47%, currentColor 48% 52%, transparent 53%); }
 .st-icon-picker {
     width: min(390px, calc(100vw - 16px)); padding: 10px; border: 1px solid var(--_st-control-border);

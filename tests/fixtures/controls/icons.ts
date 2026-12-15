@@ -44,6 +44,7 @@ export function mountCatalog(text: string, count: number, readOnly = false) {
             // Intentionally finish after cancellation to catch stale paints on recycled canvases.
             await new Promise((resolve) => setTimeout(resolve, 10));
             canvas.dataset.key = key;
+            canvas.textContent = key; // Fallback text must stay out of the editor’s source offsets.
             const context = canvas.getContext("2d")!;
             context.fillRect(4, 4, 56, 56);
         }
