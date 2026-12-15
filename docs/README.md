@@ -11,7 +11,7 @@ The [reference app](examples.md#host-workflows) shows how to review a save confl
 - [Highlight syntax with a tokenizer](getting-started.md#plug-in-a-standalone-tokenizer)
 - [Find a keyboard shortcut](editor.md#default-key-bindings)
 - [Save while typing continues](workspace.md#save-and-conflicts)
-- [Connect a language server](language-server.md#use)
+- [Connect a language server](language-server.md#connect-a-workspace)
 
 ## Subjects
 

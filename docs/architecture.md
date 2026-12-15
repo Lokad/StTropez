@@ -32,17 +32,20 @@ exercise specific features and framework integrations.
 Core and protocol compile against ES2022 without DOM, Node or ambient package types. Only `src/` contributes
 to the runtime. [Public entries](api.md)
 
-### Mutable state and lifetime
+## What survives when a pane closes?
 
-The resource owns revisions, permissions and history. Each document view keeps its selections and folds when
-detached. The mounted editor owns native input, layout and the caret. A provider owns its
-connection and synchronized documents. The host owns state shared across mounts.
+Disposing an editor releases its DOM, input handlers and layout. If you kept the document view, it
+retains its selection and folds. The workspace keeps the document’s revisions, permissions and Undo
+history until you release the resource. A shared language provider can keep the document synchronized
+even when all its panes are closed.
 [Input and recovery](editor.md) · [Transactions](workspace.md#transactions-and-history)
 
 ### Identity and asynchronous work
 
-Capture a resource and server version for Save and a document revision for an edit. A pane request belongs
-to the issuing editor. Dispose the editor when the host replaces its pane. [Handle a delayed reply](workspace.md#keep-a-delayed-reply-on-its-original-editor)
+A save needs the resource and its storage version. An edit needs the document ID and revision.
+A reply for a particular pane also needs the original editor. If the user switches tabs while waiting,
+a reply must never target whichever pane happens to have focus.
+[Handle a delayed reply](workspace.md#keep-a-delayed-reply-on-its-original-editor)
 
 ### Snapshots and notification delivery
 
@@ -50,16 +53,19 @@ to the issuing editor. Dispose the editor when the host replaces its pane. [Hand
 workspace builds its inventory on demand. Schedule writes after notification delivery.
 `workspace.onDocumentChange` reports individual edits. [Observables](workspace.md#observables)
 
-### DOM and framework ownership
+## DOM and framework ownership
 
 Give the editor an empty container. Keep host controls outside it. In React, mount with a stable ref, run
 commands in handlers and use effects for listeners.
 [React example](getting-started.md#mount-an-editor-in-react)
 
-### What costs time and memory?
+## What costs time and memory?
 
-Typing and scrolling bound the input context and rendered fragments. An edit near the start can invalidate
-syntax through EOF. Large edit batches, full-text exports, resource listings, search and diff can visit the
-full input. Retained text, caches and history cost memory. Measure startup, handler time and visible
-completion separately. Check text, syntax, selection and gutter together.
+The editor keeps a small window of text around the caret and draws only the visible rows plus a
+margin. An edit near the top can change syntax all the way to the end of the file.
+Large edit batches, full-text exports, search and comparison can visit the whole document.
+Listing resources can visit the whole workspace. Caches, Undo history and retained text take memory.
+
+Measure startup, input handling and visible updates separately. When checking a frame, look at the
+text, syntax colors, selection and gutter together.
 [Interaction clocks](testing.md#measuring-an-interaction) · [Testing](testing.md)

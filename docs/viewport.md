@@ -1,9 +1,9 @@
 # Text viewport
 
-The editor viewport draws visible rows and exposes their geometry. A [read-only editor](editor.md#use)
+The editor viewport draws visible rows and exposes their geometry. A [read-only editor](editor.md#mount-an-editor)
 supports keyboard selection and copying across virtualized rows.
 
-## Use
+## Mount a read-only preview
 
 Give the preview a height and load the editor stylesheet. [Mounting an editor](editor.md#mounting-and-presentation)
 
@@ -22,16 +22,14 @@ export function showPreview(host: HTMLElement, workspace: Workspace, documentId:
 }
 ```
 
-## Contract
-
-### Style changes
+## Refresh the layout after a style change
 
 Set the theme on the host. A comparison inherits it in both panes. [Theme properties](controls.md#theme)
 
 Changing a class, inline style or `data-theme` on the editor or an ancestor refreshes its measurements
-and minimap. Call `invalidate()` when editing stylesheet rules directly.
+and minimap. If you change stylesheet rules directly, call `editor.viewport.invalidate()`.
 
-### Decoration layers
+## Decoration layers
 
 Use absolute UTF-16 offsets from the inspected revision.
 
@@ -51,20 +49,25 @@ a label. Set `afterLineColumn` to align labels at a zero-based column, leaving r
 `afterLineTitle` supplies a native tooltip. Clipboard text contains only the source. Inline classes accept tokens up to 64
 characters each, 256 total.
 
-`set(revision, ranges)` copies ranges, throws on invalid offsets or CSS class names and returns `false` for a stale revision or
-retired view. Edits map marks. A deletion removes points inside it and preserves boundary points. Republish
-removed marks after Undo. `clear()` empties the layer, `dispose()` retires it.
+Call `layer.set(revision, ranges)` to replace the marks. It copies your ranges, throws on invalid
+offsets or class names and returns `false` if the revision changed or the view closed.
+Marks follow edits. Deleting text removes point marks inside it but preserves points on its boundaries.
+Republish removed marks after Undo. Call `layer.clear()` to remove all marks or `layer.dispose()` to
+remove the layer.
 
-For syntax, `addProvider({ order, provide, lineClass })` receives mounted fragments with absolute offsets.
-`lineClass` styles the row. `invalidate(fromLine, toLine)` refreshes a zero-based half-open interval. Omit
-bounds for all lines. The workspace reports provider and tokenizer exceptions to `onListenerError`. Other layers
+To decorate text as it comes into view, use `editor.decorations.addProvider({ order, provide, lineClass })`.
+The provider receives visible fragments with absolute offsets. `lineClass` styles a whole row.
+When your data changes, call `provider.invalidate(fromLine, toLine)` on the returned provider.
+Line numbers start at zero and exclude `toLine`. Omit both bounds to refresh all lines.
+
+The workspace reports provider and tokenizer exceptions to `onListenerError`. Other layers
 continue painting. A failed token row passes its incoming state to the next line.
 
 Paint order is comparison (10), occurrences (20), snippets (25), links (30), swatches (35), diagnostics
 (40), Find (60), brackets (100), and character warnings and definition links (110). Ties follow registration
 order. Later layers can override custom properties. CSS determines class precedence.
 
-### Color lines with a stateful lexer
+## Color lines with a stateful lexer
 
 Set `settings.language.tokenizer` to color every pane using the language. Return a string, number,
 boolean or null as the next line’s state. Equal states let the editor reuse unchanged tokens.
@@ -102,7 +105,7 @@ export const brackets: LanguageConfiguration<string> = {
 };
 ```
 
-### Keep an annotation on its text
+## Keep an annotation on its text
 
 Map an annotation through each document change. This example hides it if its text is deleted or a reload
 replaces the revision it refers to. A host that keeps deleted notes can restore them on Undo.
@@ -123,9 +126,9 @@ export function trackNote(workspace: Workspace, documentId: DocumentId, from: nu
 }
 ```
 
-### Viewport settings
+## Viewport settings
 
-Read `settings()` and apply changes together with `configure({ columnRulers: [80], minimap: true })`.
+Read `editor.settings()` and apply changes together with `editor.configure({ columnRulers: [80], minimap: true })`.
 Invalid input preserves prior settings.
 
 | Setting | Default and effect |
@@ -134,27 +137,29 @@ Invalid input preserves prior settings.
 | `gutter` | Gutter on. Hiding it keeps folds. |
 | `highlightCurrentLine` | Off. Marks selection heads in the gutter and the collapsed primary caret’s row. |
 | `fontLigatures`, `scrollBeyondLastLine` | Off. Enable contextual/common ligatures or let the last row scroll to the top. |
-| `minimap` | Map off. The preview identifies a line or an alignment gap. |
+| `minimap` | Off. Hover over the map to identify a line or a gap between aligned rows. |
 
-Click outside the minimap marker to center a line, drag it to scroll, or hover to preview. Focus, horizontal
-position and selection stay put. Long files sample line prefixes. Folds disappear and alignment gaps stay
-blank. The old image stays during redraw. Opt a decoration layer out with `minimap: false`.
+The minimap marker shows the visible rows. Click outside it to center a line or drag the marker to
+scroll. Both actions preserve focus, horizontal scroll and selection. The map skips folded rows and
+leaves alignment gaps blank. For long files it samples the start of each line and keeps the previous
+image visible while redrawing. Set `minimap: false` on a decoration layer to omit its marks.
 
 Theme the marker with `--st-minimap-marker` and `--st-minimap-border`, rulers with `--st-column-ruler`, and
 the active row with `--st-current-line` and `--st-current-line-border`.
 
-### Scrolling and saved views
+## Scrolling and saved views
 
-`scrollTo({ top, left })` uses logical CSS pixels and keeps omitted axes. Scrollbars preserve focus. Typing
-reveals the edited caret.
+Use `editor.viewport.scrollTo({ top, left })` with logical CSS pixels. Omit an axis to keep its
+position. Scrolling preserves focus. Typing brings the caret back into view.
 
-`revealOffset(offset, options)` unfolds the target. Both axes default to `"center"` and accept `"nearest"`.
+`editor.viewport.revealOffset(offset, options)` unfolds the target. Both axes default to `"center"` and accept `"nearest"`.
 Vertical `"center-if-outside"` centers a clipped row. Default affinity is `"after"`.
-`revealRange(from, to, align?)` unfolds a half-open range without moving selection. Default
+`editor.viewport.revealRange(from, to, align?)` unfolds a half-open range without moving selection. Default
 `"center-if-outside"` preserves visible rows or shows the start of an oversized range. Multiline ranges use
 the starting column. Other alignments are `"start"`, `"center"` and `"nearest"`.
 
-Save `captureView()` per document and view. `restoreView(state)` cancels pending reveal and restores
+Keep the result of `editor.captureView()` for each pane and document.
+`editor.restoreView(state)` cancels a pending reveal and restores
 selection and scroll together. A closed mount or other document returns `stale`. On success, `value.selection` is
 `"captured"` for saved ranges, `"current"` for retained edits or an explicit current selection, `"mapped"`
 for a fresh view after one edit, or `"clamped"` for older endpoints brought into bounds.
@@ -163,10 +168,10 @@ If the primary caret is visible at capture, a narrower pane keeps it in view. Ch
 `verticalAnchorRestored` and `foldsRestored` to see which anchors and folds survived.
 [Aligned panes](comparison.md#linked-scrolling-and-aligned-rows)
 
-### Geometry and readiness
+## Geometry and readiness
 
-`coordsAt(offset, affinity?)`, `rowBounds(line)` and `hitTest(clientX, clientY)` use client coordinates
-including CSS zoom. Check the revision and handle `undefined` for unmounted text. Affinity chooses a
+Call these methods on `editor.viewport`. The methods `coordsAt(offset, affinity?)`, `rowBounds(line)`
+and `hitTest(clientX, clientY)` use client coordinates including CSS zoom. Check the revision and handle `undefined` for unmounted text. Affinity chooses a
 grapheme edge. Text hit tests exclude the minimap.
 
 `getSnapshot()` reports painted geometry in local CSS pixels. `[lineFrom, lineTo)` includes partial rows,
@@ -181,7 +186,7 @@ idle flush sends no notification. `metrics()` reports rows, buffer reads and ren
 
 ### Rendering limits
 
-Paint covers visible rows plus four at each edge. Lines up to 512 UTF-16 units keep full shaping context.
+The editor draws the visible rows plus four above and below them. Lines up to 512 UTF-16 units keep full shaping context.
 Longer lines use horizontal fragments with 32 extra units per edge and surrogate-boundary adjustments. Tabs,
 combining marks and contextual shaping can shift horizontal estimates. Reveal can pin the caret until manual
 scroll.

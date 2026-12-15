@@ -2,9 +2,10 @@
 
 Editors on the same document share text and Undo. Each view has its own carets, folds and scroll.
 
-## Use
+## Mount an editor
 
-Load the stylesheet, size the container and pass a document id or a retained view. The view keeps its selection, folds and scroll when remounted.
+Load the stylesheet and give the container a height. Pass a document ID to start with a fresh view.
+To reopen a pane with its selection, folds and scroll position, pass the same `DocumentView` again.
 [First editor](getting-started.md#open-the-first-editor)
 
 ```ts
@@ -34,25 +35,29 @@ export function attachSource(
 }
 ```
 
-On detach, store `captureView()` by document and view. Dispose the view when its owner closes.
+When the pane closes or switches files, call `editor.dispose()`. This cancels pending input and removes
+the editor’s attachments. If you passed a document ID, the editor also disposes the view it created.
+If you passed your own view, dispose it when you finish using it. See [Mount an editor in React](getting-started.md#mount-an-editor-in-react).
 
-## Contract
+To restore a pane with a fresh view, save `editor.captureView()` before disposal. Keep the saved state
+with the document and pane it came from.
 
 ### Mounting and presentation
 
-Mount by document ID. The editor owns the view it creates. Dispose the editor when its pane closes or
-switches documents. Disposing an editor expires pending input and releases everything attached to that editor. `ariaLabel` defaults to the document title.
+`ariaLabel` defaults to the document title. Set `readOnly: true` when mounting a preview. Users can
+navigate, copy and search it. Other panes can edit the same document. To prevent all edits, revoke the
+[resource’s edit permissions](workspace.md#transactions-and-history).
 
-Set `readOnly: true` at mount for navigation, copy and Find. This protects one pane, including a review baseline. Revoke the resource’s edit capability to protect every pane and host edit. Remount to change the pane option. Use `configure()`
-and `settings()` for display and editing options.
+Remount the pane to change `readOnly`. For display and editing options, call `editor.configure()`
+and read `editor.settings()`.
 [Viewport settings](viewport.md#viewport-settings) · [Character warnings](unicode.md#character-warnings)
 
-`getSnapshot()` and `subscribe()` report focus, composition, disabled state and `readOnly`.
+`editor.getSnapshot()` and `editor.subscribe()` report focus, composition, disabled state and `readOnly`.
 `editor.focus()` resumes typing without scrolling. Disabled input cannot take focus.
 
-### Reveal a destination
+## Reveal a destination
 
-`reveal` takes zero-based `{ line, column }`, directed `{ start, end }` or ordered `{ revision, from, to }`
+`editor.reveal()` takes zero-based `{ line, column }`, directed `{ start, end }` or ordered `{ revision, from, to }`
 UTF-16 coordinates. Omit `to` to reveal a single offset. It clamps integers, opens folds and scrolls.
 
 ```ts
@@ -63,18 +68,24 @@ export function openProblem(editor: TextEditor, revision: number, from: number, 
 }
 ```
 
-Select and focus are opt-in, including in read-only panes. `align` accepts `"nearest"`,
-`"center-if-outside"`, `"start"` or `"center"`. A `done` outcome carries the clamped range. A changed revision or closed view returns `stale`. During composition or another active input operation, the view returns `refused` with reason `view-unavailable`.
+By default, revealing a range leaves focus and selection alone. The example changes both, even in a
+read-only pane. Use `align` to choose `"nearest"`, `"center-if-outside"`, `"start"` or `"center"`.
 
-### Input and host commands
+On success, `value` contains the range after clamping. A changed revision or closed view returns
+`stale`. Composition or another active input operation returns `refused` with reason `view-unavailable`.
 
-Keyboard moves and column selections finish before the next input. A following paste has its own Undo step.
-While a pane holds composition, a captured insertion or Replace All, it owns input for the document.
-Typing in that pane can interrupt its own replacement. Forward user edits and Undo directly to
-the workspace and handle `input-pending` on refusal.
-Save capture checks the same hold. Use `isEditorIdle(editor)` for a command on one pane.
-Listen for `inputConflictEvent` to recover text rejected by an edit or host transform.
-[Host example](getting-started.md#add-features-to-a-browser-ide)
+## Input and host commands
+
+Keyboard navigation and column selection finish before the next input. A following paste gets its
+own Undo step.
+
+While a pane is composing a character, handling a captured insertion or running Replace All, only that
+pane’s own input can edit the document. Typing there can interrupt its replacement. Forward user edits
+and Undo to the workspace and handle `input-pending` if it refuses them. The same restriction applies to
+Save. Use `isEditorIdle(editor)` to check a single pane.
+
+Listen for [input conflicts](#edit-intent-and-input-recovery) to recover text rejected by an edit or
+transform. See the [checklist toolbar](getting-started.md#add-features-to-a-browser-ide).
 
 ### Selections and history
 
@@ -82,8 +93,8 @@ Typing replaces every selection. Native input mirrors the primary range. Shift e
 Vertical moves retain preferred columns across short lines.
 [Selection sets](text-model.md#selection-sets)
 
-Undo from either editable pane. Typing groups by word across pauses. One space joins the next word,
-longer runs get their own step. Moving the caret, blur, commands, newline, paste, composition and
+Undo from either editable pane. Typing a word creates one Undo step, even if you pause. A single space joins
+the next word. Longer runs of spaces get their own step. Moving the caret, blur, commands, newline, paste, composition and
 other edit origins break the group. One Undo removes a committed dead key. Undo/Redo reveal the caret.
 [Shared history](workspace.md#transactions-and-history)
 
@@ -92,10 +103,14 @@ other edit origins break the group. One Undo removes a committed dead key. Undo/
 Click a number to select the line, ending and folded body. Drag for whole lines, Shift+click to extend.
 Each comparison pane numbers its own lines and leaves alignment gaps blank.
 
-### Keyboard editing
+## Keyboard editing
 
 `Mod` is Cmd on Apple and Ctrl elsewhere. The word modifier is Option on Apple and Ctrl elsewhere.
-`editor.keymap.getShortcuts(id)` returns platform-specific display labels for the active shortcuts, including host bindings.
+On French AZERTY, `Ctrl+:` toggles line comments and `Ctrl+;` opens quick fixes.
+[Keyboard support](README.md#support-matrix)
+
+`editor.keymap.getShortcuts(id)` returns the labels for active shortcuts on this platform,
+including any bindings your app added.
 
 The [default bindings](#default-key-bindings) list the keys installed by each control. In a writable pane,
 Tab indents selected lines and Backspace in indentation removes a tab stop. In a read-only pane Tab moves
@@ -114,18 +129,19 @@ indentation. The language’s Enter rule can indent the new line inside a block 
 
 ### Go to Line
 
-Go to Line passes `requestLine` one-based `currentLine`, `lineCount` and an abort signal.
-Return a line or `undefined`, directly or in a promise. Selection, revision or mount changes expire it. On French AZERTY, `Ctrl+:` toggles line comments and `Ctrl+;` opens fixes.
-[Keyboard support](README.md#support-matrix)
+Go to Line calls `requestLine` with the current line number (starting at 1), the line count and an
+abort signal. Return a line number or `undefined`, directly or in a promise. The editor ignores a late
+reply if the selection, revision or mounted editor has changed.
 
 ### Pointer selection
 
 Shift+click extends the primary selection. Alt+click toggles a caret and Alt+drag adds a range.
 Double-click selects a word, triple-click a line, four clicks the document. Shift+Alt+click
 selects a column from the caret. Further Shift+Alt+clicks move the opposite corner.
-Shift+Alt+drag or middle-drag starts at the press. The editor includes each visible row that reaches the start of the rectangle. If every row is shorter, it places a caret at each line ending.
+Shift+Alt+drag or a middle-button drag starts a rectangle where you press. The editor includes each
+visible row that reaches the starting column. If every row is shorter, it places a caret at each line ending.
 
-### Clipboard and text drag
+## Clipboard and text drag
 
 Copy joins selections in order with LF. Carets alone copy distinct whole lines, including folded bodies
 and endings. Cut takes one Undo. Paste editor-marked lines at a caret to insert above and keep its column.
@@ -139,7 +155,7 @@ token, views and revisions. A drop selects the inserted text.
 
 ### Convert a structured paste
 
-`registerPasteHandler` prepares a conversion without editing. A read-only pane refuses paste.
+`editor.registerPasteHandler` prepares a conversion without editing. A read-only pane refuses paste.
 Literal paste uses the current selection. Removing the handler cancels conversion.
 
 `editor.captureInsertion()` returns `undefined` while busy, composing or read-only. Typing, selection
@@ -187,10 +203,11 @@ export function attachConvertedPaste(
 }
 ```
 
-### Language configuration
+## Language configuration
 
-`configure({ language })` changes the supplied rules on one pane. Other language settings carry over. During composition it returns `refused` with reason
-`input-pending`. A disposed editor returns `stale`. Read resolved rules from `editor.settings().language`.
+Call `editor.configure({ language })` to change rules in one pane. Settings you omit keep their values.
+During composition the call returns `refused` with reason `input-pending`. A disposed editor returns
+`stale`. Read the resulting rules from `editor.settings().language`.
 
 | Setting | Behavior |
 | --- | --- |
@@ -207,10 +224,11 @@ once. Backspace between untouched delimiters removes both. For longer openers su
 when the next character permits pairing. The longest matching opener wins. Longer pairs support insertion only.
 Composition inserts literal text.
 
-### Running and binding commands
+## Running and binding commands
 
-Bind menu items to their pane and argument. `commands.run` rechecks availability and throws for an
-unknown id on a live editor. Use `commands.get(id)` when a command belongs to an optional attachment.
+Bind a menu item to the pane that opened the menu. `editor.commands.run` checks availability again
+when the user clicks. An unknown ID throws on a live editor, so use `editor.commands.get(id)` first
+for commands that an optional feature installs.
 
 ```ts
 import type { TextEditor } from "sttropez/browser";
@@ -222,28 +240,30 @@ export function undoMenuItem(editor: TextEditor) {
 }
 ```
 
-`commands.register(command, { keys, priority })` returns a function that removes the command and its shortcuts. Pass `signal` in the same options to remove them when a host feature closes.
+Call `editor.commands.register(command, { keys, priority })` to add a command. Call the returned
+function to remove it and its shortcuts, or pass an abort `signal` in the options.
 For a host chord, choose a free sequence such as `editor.keymap.bind("Mod+k Mod+y", id)`.
-`keymap.unbind(keys)` clears those keys. Join modifiers with `+` and separate chord strokes with a space.
+`editor.keymap.unbind(keys)` clears those keys. Join modifiers with `+` and separate chord strokes with a space.
 Use a character, a named editing or function key, or `Code:` followed by a physical key code.
 
 - The keymap checks the normalized character first, then the physical binding such as `Code:BracketLeft`.
   Ctrl and Command punctuation use the key's layout mapping. For a symbol produced with Shift, an explicit
   physical binding takes precedence over dropping Shift. `Space` and `Plus` are literals.
-- Host priority defaults to 0, above built-ins. Highest wins, newest wins ties, so a host can override one shortcut without removing its fallback. Disabled or declined
-  commands (`false`) fall through.
+- Your bindings default to priority 0, above built-in shortcuts. The highest priority wins. Ties go
+  to the newest binding. If a command is disabled or returns `false`, the next binding gets a chance.
 - Duplicate IDs and single-key/chord-prefix conflicts throw. Both strokes need the same control,
   selection and revision within 1.5 seconds.
 - A host shortcut runs once per press. Set `repeat: true` to run it while the key is held. To share a shortcut with a toolbar, set
   `shared: true` and forward its event to that pane's `keymap.handle`.
 
-
-### Edit intent and input recovery
+## Edit intent and input recovery
 
 `editor.onEditIntent(listener, signal?)` reports `beforeinput`, `compositionstart`, `paste` and `cut` before
-handling. Use it to dismiss previews. A gesture may emit several events or make no edit. Call the returned function or abort its signal.
+handling. Use it to dismiss previews. A gesture may emit several events or make no edit.
+To stop listening, call the returned function or abort the signal.
 
-The editor reports refused edits and input conflicts on `editor.element`. Keep the listener through disposal to capture unfinished input. Both events bubble within the DOM root.
+The editor reports refused edits and input conflicts on `editor.element`. Both events bubble within
+the DOM root. Keep the listener until `editor.dispose()` returns so you can recover unfinished input.
 
 ```ts
 import { inputConflictEvent, type TextEditor } from "sttropez/browser";
@@ -273,7 +293,7 @@ on recovery.
 
 ### Edit transforms
 
-`registerEditTransform` installs one synchronous transform and returns its removal function.
+`editor.registerEditTransform` installs one synchronous transform and returns its removal function.
 Return `undefined` to keep the proposed edit or replace it in original coordinates. An occupied
 slot throws. `complete(applied)` runs after the commit attempt and notifications. Undo, Redo,
 external writes and drops bypass the transform. [Snippet mirroring](language-features.md#completion)
@@ -291,18 +311,24 @@ the primary caret and call `refresh()` when lexical rules change.
 `editor.document()` reads the current document. `editor.caret()` returns the primary caret’s zero-based
 line and column, UTF-16 offset and revision.
 
-Restoring a retained view keeps its live selection. Pass `{ selection: "captured" }` to return to a selection saved at the current revision. Subscribe to the editor and read `getSnapshot().input`. It is `"composing"` during native composition and `"host-insertion"` while a host owns a captured insertion. `disabled` becomes true when the input loses its view or the pane closes. Use `isEditorIdle(editor)` before switching panes.
-[View restoration](viewport.md#scrolling-and-saved-views) · [Interaction clocks](testing.md#measuring-an-interaction)
+Restoring a retained view keeps its live selection. Pass `{ selection: "captured" }` to return to a
+selection saved at the current revision. [View restoration](viewport.md#scrolling-and-saved-views)
+
+Read `editor.getSnapshot().input` when the editor changes. During native composition it is
+`"composing"`. While the app holds a captured insertion it is `"host-insertion"`. If the pane closes
+or the input loses its view, `disabled` becomes true. Check `isEditorIdle(editor)` before switching
+panes. [Interaction clocks](testing.md#measuring-an-interaction)
 
 | Operation | Bound |
 | --- | --- |
 | Settled input window | 256 UTF-16 units per side and 2,048 selected units. Composition and noncancellable input can exceed it until commit. |
 | Bracket scan | Defaults to 100,000 work units and 1,024 nesting levels. Both limits take positive safe integers. |
 
-### Default key bindings
+## Default key bindings
 
-Each command below has the registry owner `editor`. A space between strokes denotes a chord. Features
-install their bindings when attached. Popup commands act while their control is active. Hosts can rebind them.
+A space separates the two strokes of a chord. Features install their shortcuts when attached.
+Popup shortcuts apply while the control is active. The registry lists `editor` as the owner of
+these commands. Your app can [rebind them](#running-and-binding-commands).
 
 <!-- default shortcuts -->
 
@@ -423,8 +449,3 @@ install their bindings when attached. Popup commands act while their control is 
 | Signature help | `signature.request` | `Ctrl+Shift+Space` | `Cmd+Shift+Space` |
 
 <!-- end default shortcuts -->
-
-## Host responsibilities
-
-Bind commands to their pane. Submit revision-checked edits after notifications. Dispose the editor
-on detach. [React mounting](getting-started.md#mount-an-editor-in-react)

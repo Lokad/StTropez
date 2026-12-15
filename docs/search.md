@@ -1,11 +1,13 @@
 # Find and replace
 
-Find searches one pane. Replacements share its Undo history. Literal search runs on the main thread, regex
-in an optional worker.
+Find searches one pane at a time. Replacements go into the document’s Undo history.
+Literal search runs on the main thread. Regular expressions run in an optional worker.
 
-## Use
+## Attach a Find bar
 
-Attach searchable panes to the bar. Ctrl/Cmd+F opens Find, Ctrl/Cmd+H opens Replace and F3 repeats.
+Attach the bar to each editor you want to search. Focusing a pane makes it the search target.
+To support regular expressions, pass the URL of the [packaged worker](packaging.md#package-contents-and-entry-points)
+to the example below. For literal search alone, omit the `createWorker` option.
 
 ```ts
 import { mountFindBar, type TextEditor } from "sttropez/browser";
@@ -19,47 +21,61 @@ export function mountSearch(toolbar: HTMLElement, pane: TextEditor, workerUrl: U
 }
 ```
 
-Use `bar.setTarget(editor)` when opening Find from a menu. `bar.open()` focuses Find and `bar.open({ replace: true })` opens Replace.
-`bar.close()` returns focus to the target. `bar.element` is the toolbar root. Focusing an attached editor also selects it. Ctrl+Alt+Enter replaces all and keeps Replace focused.
-Find starts with a single-line selection or the identifier at the caret, including a leading `$`. A multiline selection keeps the last query.
-Paste multiline text or use Ctrl/Cmd+Enter to insert a line break. In Replace, Tab moves from the query to
-the replacement. Ctrl/Cmd+F returns to the query and keeps both fields open.
+From a menu, call `bar.setTarget(editor)`, then `bar.open()` for Find or `bar.open({ replace: true })`
+for Replace. `bar.close()` returns focus to the target. Set `targetLabel` to identify the file.
 
-Use `targetLabel` to name the document being searched. For a floating bar, use `placement: "overlay"` and set `position: relative` on a common ancestor of the bar and panes. The bar reserves room above the text so the current match stays visible. Supply the compiled `entries.regexWorker` from the matching package to enable regex.
+For a floating bar, use `placement: "overlay"` and set `position: relative` on a common ancestor of
+`bar.element` and the panes. The bar reserves space above the text to keep the current match visible.
 
-## Contract
+## Search from the keyboard
 
-### Options, matches and commands
+- **Ctrl/Cmd+F** opens Find with the selected text or the identifier at the caret, including a leading
+  `$`. A multiline selection keeps the last query. Paste multiline text or press **Ctrl/Cmd+Enter**
+  to add a line break.
+- **F3** repeats the search. Next and Previous select a match and unfold it if necessary.
+- **Ctrl/Cmd+H** opens Replace. Tab moves to the replacement field. Ctrl/Cmd+F returns to the query
+  with both fields open. Ctrl+Alt+Enter replaces all matches and keeps Replace focused.
 
-The bar starts in case-insensitive literal mode. Typing previews a match while preserving the selection. Next and Previous select the match and reveal any folded text. A pending regex search remembers the latest direction.
+Search starts in case-insensitive literal mode. Typing previews the match without moving the selection.
+If a regex search is pending, Find remembers the last direction you chose.
 
-Select one or more ranges, then turn on **In selection** (Alt+L in the bar). Find shades the captured ranges and searches and replaces only complete matches inside them. The ranges follow edits until you turn the toggle off, close Find or switch panes. An empty selection leaves the toggle off.
+To search part of a file, select one or more ranges and turn on **In selection** (Alt+L in the bar).
+Find shades those ranges and accepts only matches that fit entirely inside them. The ranges follow edits
+until you turn the option off, close Find or switch panes. The option needs a nonempty selection.
 
-Read `bar.getSnapshot()` or subscribe for the count, zero-based `current` match and wrap direction. While a search is attached, `bar.metrics()` reports its scan and replacement timings.
+## Display the search results
 
-Use `reason` for decisions, `message` for display and `status` for progress.
-`replacedCount` includes accepted no-ops. `count` counts current matches. Refusals distinguish permissions,
-composition, unavailable pane or backend, cancellation, invalid regex syntax and other search or replacement failures. Rejected
-transactions forward the workspace reason. Progress can retain an earlier notice.
+Call `bar.getSnapshot()` when `bar.subscribe()` notifies you. If no search is attached, the snapshot
+is `null`. Otherwise it gives the number of matches, the zero-based index of the current match and
+the wrap direction. Use `bar.metrics()` for [timings](testing.md#measuring-an-interaction).
 
-### Literal matching and scheduling
+Use `status` for progress, `reason` to decide what to do and `message` for display.
+An earlier message can stay visible during a progress update. A refusal can indicate pending input,
+missing permissions, an unavailable pane or worker, cancellation, invalid syntax or a failed operation.
+If the workspace rejects an edit, Find passes on its reason. The `replacedCount` field includes
+replacements that left the text unchanged.
 
-Literal matches occupy nonoverlapping UTF-16 ranges. LF and CRLF match across line endings. Bare CR stays literal. Whole-word search considers adjacent letters, numbers, connectors, combining marks and join controls.
+### What counts as a literal match
 
-### When a match can be replaced
+Literal matches use nonoverlapping UTF-16 ranges. LF and CRLF match each other. A lone CR matches
+only itself. Whole-word search checks the surrounding letters, numbers, connector punctuation,
+combining marks and join controls.
 
-Enable Replace All when editable, `status === "ready"` and `count > 0`. Observe `readOnly`. The saved
-comparison pane allows navigation only.
+## Replace one match or all matches
 
-Replace replaces a selected or previewed match, otherwise it navigates. Confirmed literal
-matches remain replaceable during repair. Literal replacement inserts verbatim. Find advances while view,
-selection, focus and folds remain current.
+For a custom **Replace All** button, check that `editor.getSnapshot().readOnly` is false.
+The Find snapshot must also have `status === "ready"` and `count > 0`.
+Users can search the saved side of a comparison but can’t replace text there.
 
-Replace All commits indexed literal matches before returning. Regex waits for the worker and cancels
-on composition or a change of revision, selection, permissions, query or target. Both use one Undo entry.
+If a match is selected or previewed, **Replace** changes it. Otherwise it selects the next match.
+After an edit you can replace a literal match as soon as Find has rechecked it. Find inserts the
+replacement text verbatim and advances if the view, selection, focus and folds haven’t changed.
 
+**Replace All** makes one Undo entry. Literal replacements finish before the call returns.
+Regex replacements wait for the worker. Starting composition or changing the revision, selection,
+permissions, query or target cancels a pending regex replacement.
 
-### Regular expressions and worker limits
+## Regular expressions and worker limits
 
 Enter a pattern without slashes. Matching is global, Unicode and multiline, with `i` when ignoring case. Row
 anchors recognize LF and CRLF. Bare CR, U+2028 and U+2029 stay within rows. `(?:)` matches empty positions.
@@ -74,12 +90,10 @@ decodes `\n` and `\\` in regex replacements.
 | Output | Total insertion is limited to the source length plus 512,000 UTF-16 units. Worker offsets and insertion lengths fit unsigned 32-bit integers. |
 | Timing | The bar waits 80 ms after a query change. A worker request times out after 5 seconds. |
 
-The worker caches by document, revision and buffer. Timeout or cancellation during matching terminates it.
-Invalid ranges, excess output or failure discard the plan. For a manually selected overlap, replace only an entire selection matching
+The worker caches results by document, revision and buffer. Cancelling a search during matching or
+hitting the timeout terminates the worker. Find discards the replacement plan on failure, invalid ranges
+or excess output. If you select overlapping text by hand, the whole selection must match the pattern
 in context.
 
-## Host responsibilities
-
-Supply a worker factory for regex. Dispose the bar and its subscriptions when its host closes.
-
-The host collects project-wide results. [Support matrix](README.md#support-matrix)
+Call `bar.dispose()` and unsubscribe your listeners when the toolbar closes. For project-wide search,
+your application collects results across files. [Support matrix](README.md#support-matrix)

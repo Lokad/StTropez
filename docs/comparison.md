@@ -3,11 +3,10 @@
 The baseline is the version you compare your draft against. **Revert** copies a change from the
 baseline into the draft. Your application decides when to accept or save a version.
 
-Give the host a definite height to constrain scrolling. In an auto-height host the panes share an initial height of half the viewport.
+## Mount a comparison
 
-## Use
-
-Size the container, load the [stylesheet](getting-started.md#open-the-first-editor) and supply a baseline.
+Load the [stylesheet](getting-started.md#open-the-first-editor) and give the container a height so
+both panes can scroll. In an auto-height container the comparison starts at half the viewport height.
 
 ```ts
 import type { ComparisonBaseline, DocumentId, DocumentView, Workspace } from "sttropez";
@@ -26,59 +25,65 @@ selection and folds. The comparison disposes only the views it creates. Use `set
 or call `comparison.panes.working.configure(...)` to change just the working pane. Set `controls: false` for a
 [custom toolbar](../tests/fixtures/comparison/controls.ts).
 
-## Contract
+## Choose the baseline
 
-### Identity and comparison state
+| Pass as `baseline` | What appears on the left |
+| --- | --- |
+| `"saved"` | The last version the workspace loaded, saved or adopted. A conflict leaves this baseline intact. |
+| `{ text, version }` | A private, read-only copy of a string or `TextBuffer`. |
+| A `DocumentId` | A live workspace document. Its revision, written as a decimal string, identifies the version. |
 
-Dispose the comparison when its host pane closes or switches documents. Pass `{ text, version }` with a string or a `TextBuffer` to create a private read-only document. A `DocumentId` baseline
-follows that workspace document and uses its decimal revision as version. Use `baseline: "saved"` to follow
-what the workspace last loaded, saved or adopted. A pending storage conflict keeps the last acknowledged baseline.
-Call `comparison.controller.replaceBaseline(peerCopy)` to review a competing version.
+To review a save conflict, call `comparison.controller.replaceBaseline(peerCopy)` after checking that
+the reply belongs to this review. This preserves the draft and Undo history.
 Call `comparison.controller.replaceBaseline("saved")` to follow saves again.
 
-Read `getSnapshot()` or `subscribe()`. A `ready` result has exact hunks for its `generation`. During a new
-diff, both panes show mapped provisional markers when history permits. A new baseline clears them.
+## How changes are identified
 
-The mount reports `selectedHunk`, `canNavigate` and `canRevert`. The last focused caret selects a changed
-line or exact point offset. An unchanged line or pending diff yields `null`. Run toolbar commands after
-notification delivery. Disposal publishes a final snapshot with actions disabled.
+Each group of changed lines is a *hunk*. StTropez compares lines including their endings, then trims
+matching UTF-16 units from each end. Text and line ranges exclude their end. Check `whitespaceOnly`
+and `lineEndingOnly` to distinguish changes in spacing and line endings.
 
-### Exact text and scheduling
+Only changed source rows get a tint. Paired rows up to 4,096 units also highlight the changed characters.
+Insertions and deletions mark a point on the empty side. [Comparison palette](controls.md#theme)
 
-The comparison compares lines including endings, then trims equal UTF-16 edges. Hunk text and line bounds are
-half-open. `whitespaceOnly` and `lineEndingOnly` classify changes. Paired rows up to 4,096 units highlight
-changed characters. Uneven or longer rows use line tints. Revert restores whole hunks.
+Read `comparison.getSnapshot()` when `comparison.subscribe()` calls your listener.
+When `snapshot.comparison.status` is `"ready"`, its hunks are exact for that generation.
+While StTropez recalculates the diff, it can use edit history to place temporary markers.
+Changing the baseline clears those markers.
 
-Mount the comparison in a container with a definite height so both panes have a scroll area.
+## Revert a change
 
-### Revert a change
+F7 and Shift+F7 move between changes, wrap at either end and reveal both sides.
+The last focused caret determines `snapshot.selectedHunk`. It is `null` on an unchanged line or
+while the diff is pending. Use `canNavigate` and `canRevert` to enable toolbar buttons.
 
-F7 and Shift+F7 wrap from the active caret and reveal both ranges.
-Capture the snapshot on press. `revertSelectedHunk(shown)` on release focuses the working pane and refuses a
-changed selection or result.
+For a Revert button, save the snapshot on press and pass it to `comparison.revertSelectedHunk(shown)`
+on release. The command focuses the working pane and refuses to act if the selection or result changed.
+Run commands after listeners finish.
 
-Bind a row to `hunkAt(index)`. `revert()` restores one hunk in one Undo and
-places the working caret at its start. Invalid indices and pending diffs yield no handle. Editing either
-side or closing expires it. Commands check composition, and revert requires write access.
+For a list of changes, get each row’s hunk with `comparison.hunkAt(index)`. Invalid indices and pending
+diffs give no handle. Call `hunk.revert()` to restore the whole change in one Undo step and move the
+working caret to its start. Editing either side or closing the comparison invalidates the handle.
+Revert requires write access and can’t run during composition.
 
-When an asynchronous baseline arrives, check that it belongs to the intended review before calling `comparison.controller.replaceBaseline`. Replacing the baseline preserves working text and history.
+## Restore a review after remounting
 
-### Baseline views and decoration
-
-Pass language settings to the comparison for coloring and folds on both sides. Use `find.attach(comparison)` to search either pane. Disposing either pane closes the review. Refresh
-preserves the baseline editor, reruns Find and maps surviving folds.
+Pass language settings to the comparison for coloring and folding on both sides.
+Call `find.attach(comparison)` to search either pane. Refreshing the baseline keeps its editor,
+reruns Find and updates the positions of surviving folds.
 
 Call `comparison.captureView()` before unmounting. After remounting, `comparison.restoreView(saved)` restores
 the alignment, scroll linking and working view. It returns `stale` for a different working resource and
 `refused` with reason `view-unavailable` when there is no state to restore. The baseline
 selection, folds and scroll anchors apply only to the captured baseline identity, buffer and version.
-When the working pane uses the same retained view, its current scroll, folds and selection survive. A fresh working view uses the captured state. [Decorations](viewport.md#decoration-layers)
+A retained working view keeps its current scroll position, folds and selection.
+A fresh working view uses the captured state. [Decorations](viewport.md#decoration-layers)
 
-Only changed source rows get tinted. Insertions and deletions mark a point on the empty side. [Comparison palette](controls.md#theme)
+## Choose which pane receives a command
 
-`activePane()` tracks focus and starts on working. Register a shared command once. Shortcuts pass the
-originating editor. Toolbar `commands.run` uses the active pane. Each pane has a keymap. Refresh expires
-unfinished chords.
+`comparison.activePane()` tracks focus and starts on the working pane. Each pane has a keymap.
+Register a shared command once. A shortcut passes the editor where the user pressed it.
+`comparison.commands.run` from a toolbar uses the active pane. Refresh cancels unfinished chords.
 
 ```ts
 import type { TextComparison, TextEditor } from "sttropez/browser";
@@ -90,7 +95,7 @@ export function bindReviewNote(comparison: TextComparison, addNote: (pane: TextE
 }
 ```
 
-### Linked scrolling and aligned rows
+## Linked scrolling and aligned rows
 
 Rows align and scroll together by default. Pass `rowsAligned: false` to start with independent rows and scrolling.
 `scrollLinked: false` keeps alignment alone. `setRowsAligned(true)` enables linking again. Disable with
@@ -101,12 +106,14 @@ both sides disappear. Navigating to a hidden change unfolds it. Padding contribu
 skip it, Page keys follow the grid and clicks select an adjacent source boundary. Each
 [minimap](viewport.md#viewport-settings) follows its pane.
 
-Linking maps through the diff and folds. Edits preserving visible line structure retain the grid during
-recompute. Alignment waits for input and gestures to settle. A ready diff can precede settled panes.
-`metrics()` reports pending scroll and alignment.
+Linked scrolling accounts for folds and changed lines. If an edit preserves the visible rows, the panes
+keep their alignment while StTropez updates the diff. A diff can be ready before scrolling and alignment
+finish. Check `comparison.metrics()` for pending work.
 
-## Host responsibilities
+## Save and close the review
 
-Retain the baseline. Target Save and Run at the working resource regardless of focus. Dispose the comparison before releasing retained views.
+Always send Save and Run to the working document, even when the baseline has focus.
+Your app handles conflicts and three-way merges. [Review support](README.md#support-matrix)
 
-The host supplies three-way merging and conflict resolution. [Review support](README.md#support-matrix)
+Call `comparison.dispose()` before releasing views you retained. Disposing either editor also closes
+the comparison. The final snapshot disables all actions.

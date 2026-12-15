@@ -7,7 +7,7 @@ and open [the reference app](http://127.0.0.1:4173/reference/).
 ## Development routes
 
 The development server listens on `http://127.0.0.1:4173/`. Set `STTROPEZ_PORT` to change the port.
-Only the playground ships with the static site.
+The static site includes the playground and the keyboard check. The other routes run locally.
 
 | Route | Purpose |
 | --- | --- |
@@ -22,9 +22,15 @@ Only the playground ships with the static site.
 
 ## TypeScript demo
 
-1. In **Shopping cart**, change a quantity. **JavaScript** shows emitted code without executing it. **Changes** compares against saved text. Ctrl/Cmd+S saves locally.
-2. In **Fix a type error**, select the misspelled property in **Problems** and apply **Change spelling to 'quantity'**. Inspect **Changes**. In **Unopened files & navigation**, try F12 for definition or F2 for rename.
-3. In **Large file**, enable **View → Minimap**, drag to the middle, edit and Undo. In **Host outline**, fold a nested rule. [Sample catalogue](../examples/demo/samples.ts)
+Choose a [sample](../examples/demo/samples.ts) to try a particular feature.
+
+- **Shopping cart**. Change a quantity. **JavaScript** shows the compiler output. **Changes** compares
+  the draft with the saved text. Press Ctrl/Cmd+S to save locally.
+- **Fix a type error**. Select the misspelled property in **Problems** and apply
+  **Change spelling to 'quantity'**. Inspect the edit in **Changes**.
+- **Unopened files & navigation**. Press F12 to find a definition or F2 to rename a symbol.
+- **Large file**. Enable **View → Minimap**, drag the marker to the middle, edit a line and undo it.
+- **Host outline**. Fold a nested rule and check which lines the editor hides.
 
 For regex replacement in Shopping cart, press the **.\*** regex toggle, find `quantity:\s*(\d+)` and
 replace all with `quantity: $1 + 1`. One Undo restores both quantities.

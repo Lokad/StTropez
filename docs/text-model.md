@@ -3,7 +3,7 @@
 `TextBuffer` holds immutable UTF-16 text. A position map follows offsets through an edit. The
 [workspace](workspace.md) supplies document identity and revision.
 
-## Use
+## Follow a word through an edit
 
 Capture the range and buffer together. Replacing `one` with `first` moves `two` two units right.
 
@@ -18,14 +18,14 @@ export const secondLine = change.buffer.line(1).text;
 // secondLine is "two"; original contains "one\r\ntwo".
 ```
 
-## Contract
+## Buffers and coordinates
 
-### Buffers and coordinates
+Lengths and offsets use UTF-16. `TextBuffer.from(text)` preserves every code unit, including a byte order
+mark and unpaired surrogates. An offset may fall inside a [grapheme](unicode.md#graphemes-and-word-movement).
 
-`TextBuffer.from(text)` preserves all code units, including a BOM and unpaired surrogates. Half-open offsets
-may split a [grapheme](unicode.md#graphemes-and-word-movement). Lines start at zero. Each LF starts a line,
-even at EOF. An empty buffer has one line. Lone CR is content. In `"one\r\ntwo"`, offsets 3 and 4 both map
-to line 0, column 3, which maps back to offset 3.
+Line numbers start at zero. An empty buffer has one line. Every LF starts a new line, even at the
+end of the file. A lone CR counts as content. In `"one\r\ntwo"`, both offset 3 and offset 4 map
+to line 0, column 3. Converting that position back to an offset gives 3.
 
 `length`, `lineCount` and `longestLineLength` are cached. Longest line includes CR and excludes LF.
 `lineAt(offset)` counts preceding LFs. `positionAt(offset)` adds the UTF-16 column. `offsetAt(line)` returns
@@ -37,10 +37,10 @@ coordinates throw a `RangeError`. For example, an out-of-bounds slice carries th
 `invalid-utf-16-range`. Use safe integer offsets in `[0, length]`, ordered endpoints, existing lines and
 nonnegative columns. Versions share unchanged storage. `equals` can scan all unshared text.
 
-### Edits
+## Edits
 
-`{ from, to, insert }` edits use starting-buffer coordinates. Sort by position, use disjoint ranges and
-string insertions. Same-offset insertions follow array order.
+For each edit, supply `{ from, to, insert }` with offsets in the original buffer and a string to insert.
+Sort edits by position and keep ranges disjoint. Insertions at the same offset follow array order.
 
 `apply(edits)` returns `{ buffer, mapping, changedUnits }`. Equal replacements drop out. A no-op returns the
 original buffer, identity map and zero changed units. Otherwise it counts removed plus inserted units.
@@ -50,21 +50,23 @@ Invalid batches throw. `replace(from, to, insert)` returns just the buffer. Both
 It skips shared buffer storage and compares other text in bounded slices. Use
 [comparison](comparison.md) for review hunks.
 
-### Position maps and anchors
+## Position maps and anchors
 
-`mapping.map(offset, affinity)` returns `{ offset, deleted }`. At insertion, `"after"` (default) follows the
-new text, `"before"` stays. Inside a replacement, affinity selects start or end and `deleted` is true. The
-old end maps past the replacement, subject to another edit there.
+Call `mapping.map(offset, affinity)` to get `{ offset, deleted }`. Affinity decides where an offset
+lands when you type exactly there. If you insert `abc` at offset 5, `"before"` keeps it at 5 and
+`"after"` (the default) moves it to 8. Inside a replacement, affinity chooses its start or end and
+`deleted` is true. The old end maps past the replacement unless another edit starts there.
 
 `anchoredRange(length, from, to)` excludes insertions at either edge. `mapRange` shrinks partly deleted
 ranges and keeps endpoints ordered. `onDelete: "invalidate"` yields `undefined` when all original content
 disappears or a point position is deleted.
 
-The map from `apply` describes effective edits. `composePositionMaps(...maps)` joins maps produced by edits or inversion in revision order with matching lengths. `invert()`
-maps surviving positions back. Optional `createMapper()` reuses traversal for ordered lookups and restarts
-on backward ones.
+The map from `buffer.apply` describes edits that changed text. Use `composePositionMaps(...maps)` to
+follow a position through several revisions. The output length of each map must match the input length
+of the next. `mapping.invert()` maps surviving positions back. For many ordered lookups,
+`mapping.createMapper?.()` reuses its place until you ask for an earlier offset.
 
-### Selection sets
+## Selection sets
 
 Pass each selection as `{ anchor, head }`. The anchor is where the selection starts and the head is the
 moving end. To select two words and make the second selection primary, pass its zero-based index.
@@ -89,12 +91,17 @@ and affinities, otherwise the first supplied member’s.
 Carets default to `"after"`. Nonempty ranges exclude edge insertions. The view maps its carets and selections
 through every document edit. [Document views](workspace.md#document-views)
 
-### Buffer diagnostics
+## Keep asynchronous edits on the right document
 
-`sharedEdge(other, "start" | "end", range?)` reports how many units it has proved equal from the chosen end. A step may report the same count while it examines another tree node. An empty range produces no steps. Close the iterator if you stop early. `metrics()` walks a tree and
-`TextBuffer.retained(versions)` counts shared storage. Run both outside handlers.
+When you send text for analysis, keep its document ID and revision. Before using the result, check
+both values and the edit permission. [Delayed replies](workspace.md#keep-a-delayed-reply-on-its-original-editor)
 
-## Host responsibilities
+## Buffer diagnostics
 
-Keep document ID and revision with captured text. Check both and edit permission before applying a result.
-Bound edit batches and release unused versions.
+Use `buffer.sharedEdge(other, "start", range)` to measure a common prefix or `"end"` for a suffix.
+Each step reports the number of equal units confirmed so far. The count can stay the same while the
+iterator examines another tree node. The range is optional. An empty range produces no steps.
+Close the iterator if you stop early.
+
+`buffer.metrics()` walks the buffer tree. `TextBuffer.retained(versions)` counts shared storage.
+Run both outside input handlers. Limit edit batches and release unused versions.

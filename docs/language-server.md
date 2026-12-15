@@ -5,7 +5,7 @@ messages, incremental sync and UTF-16 positions.
 [LSP](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/) ·
 [JSON-RPC](https://www.jsonrpc.org/specification)
 
-## Use
+## Connect a workspace
 
 Create one provider per workspace and server configuration. Set each document’s URI and language ID. Fetch
 credentials on each connection.
@@ -35,7 +35,8 @@ export function createLanguageProvider(
 }
 ```
 
-Attach features per pane and connect the provider when the host is ready. The host disposes the shared provider when its workspace closes.
+Attach features to each pane separately. You can call `provider.connect()` from more than one pane.
+The calls share initialization and document synchronization. Dispose the provider when the workspace closes.
 [Feature controls](language-features.md)
 
 ```ts
@@ -54,11 +55,15 @@ export function attachLanguage(
 }
 ```
 
-### Run a local provider
+## Test with an in-memory server
 
-Create one transport pair per connection attempt. Pass the client endpoint to the workspace and register
-the responses your test needs on the server. Use `queueMicrotask` for ordered delivery, or supply a queue
-your test advances explicitly. The scheduler takes `(delayMs, callback)` and returns a cancellation function. Advertise open/close and incremental changes so the client can open the document before hover. Disposing either endpoint closes both.
+Create a transport pair for each connection attempt. Give the client endpoint to the provider.
+On the server endpoint, register the replies your test needs. Advertise open/close notifications and
+incremental changes so the client opens the document before asking for hover information.
+
+Use `queueMicrotask` for ordered delivery, or supply a queue your test advances explicitly.
+The scheduler accepts `(delayMs, callback)` and returns a cancellation function.
+Disposing either endpoint closes both.
 
 ```ts
 import { JsonRpcConnection, createRpcTransportPair, type RpcScheduler } from "sttropez/protocol";
@@ -76,16 +81,12 @@ export function localProvider(schedule: RpcScheduler) {
 }
 ```
 
-## Contract
-
-### Open the connection
+## Connection settings and timeouts
 
 Pass the factory’s `AbortSignal` to credential lookup and transport opening. Disconnect, disposal or
 deadline cancels the attempt. The workspace closes late transports. Each WebSocket text message carries one
 JSON value. For authentication before initialization, set `preProtocolMessage` and handle the reply in the
 factory.
-
-Concurrent `connect()` calls share initialization, UTF-16 negotiation and synchronization.
 
 Headless clients supply transport and a cancellable scheduler that defers zero-delay callbacks.
 Set `rpc.timeoutMs` to change the feature request deadline (15 seconds by default). It includes host
@@ -106,20 +107,27 @@ Call `provider.queryFeatureOptions(method, workspace.document(id))` to check wha
 for a particular document. This includes matching dynamic registrations. For example, the server must
 advertise `prepareProvider: true` to support a separate check before renaming a symbol.
 
-### Attach documents and synchronize edits
+## Attach documents and synchronize edits
 
-`scope.attachDocument(id)` retains one document. `setDocuments(snapshots)` retains a project, including
-files with closed panes. Owners share one binding and lease per document. The last release closes it.
-Pass an abort signal to cancel one custom request. Disposing the scope releases its documents and handlers.
+Create a scope with `provider.createScope()` to keep files synchronized independently of the visible panes.
+Call `scope.attachDocument(id)` for one document or `scope.setDocuments(snapshots)` for a project.
+Scopes share one binding and lease per document. The last release closes the binding.
+Dispose a scope to release all its documents and handlers. Pass an abort signal to cancel just one request.
 
-Set `onDiagnosticReport(id, report)` on the provider for a project problems list. It follows workspace
-documents with a language URI, including files without an editor. Each accepted report supplies `uri`, `freshness`, version and revision information, and `items`. Each item has a message, severity, wire range and placement. Use `from` and `to` only for placed items.
-Edits and reconnects can change decoration placement without producing a new report.
+For a project-wide Problems list, set `onDiagnosticReport(id, report)` on the provider. It follows
+workspace documents with a language URI, including files without an editor. Each accepted report
+includes the URI, freshness, version, revision and diagnostic items. Each item gives the message,
+severity and server range. Use `from` and `to` only if StTropez could place the item in the document.
+Edits and reconnects can move marks without producing another report.
 
-Changing the URI or language ID expires replies. Reattach to open the new identity. Wire versions advance
-across URI reuse on one connection and are distinct from local revisions. Loss of open/close or
-incremental-change coverage closes the remote copy. Regaining coverage sends current text. An edit expires outstanding requests before synchronization. For sparse changes the client sends the ranges
-from the end of the previous revision toward the start. For dense changes it can send a single replacement.
+Changing the URI or language ID invalidates outstanding replies. Reattach the document under its
+new identity. Local revisions and server versions are separate. Reusing a URI on the same connection
+continues the sequence of server versions.
+
+If the server stops supporting open/close or incremental changes for a document, the client closes
+the remote copy. When support returns, it sends the current text. An edit invalidates pending requests
+before synchronization. For a few scattered edits the client sends the ranges in reverse order.
+For dense changes it can send one replacement.
 
 | Call | Guarantee |
 | --- | --- |
@@ -130,8 +138,7 @@ from the end of the previous revision toward the start. For dense changes it can
 `LspLineIndex` preserves LF, CRLF and bare CR. `at` rejects a position inside CRLF. `offsetAt` clamps
 columns to line end and lines to EOF.
 
-### Capabilities and supported subset
-
+## Capabilities and supported subset
 
 The client supports initialization, capability negotiation and dynamic registration, incremental sync,
 cancellation and reconnect. Features include pushed diagnostics, completion and resolve, hover, definitions,
@@ -148,7 +155,7 @@ notifications with `scope.onNotification`. The subscription follows reconnects u
 is disposed. The handler receives the server payload and connection epoch. Validate the payload
 before acting on it.
 
-### Commands and edit decisions
+## Commands and edit decisions
 
 Offer the commands in `provider.commandNames()` when `provider.getSnapshot().commandAvailable` is true.
 Refresh the menu if the connection closes, commands become unavailable or the snapshot’s
@@ -164,7 +171,7 @@ edits lack a command ID. StTropez declines them until the matching reply arrives
 `commandRequiresReconnect` is true, wait or call `provider.reconnect()` for a fresh command. Earlier edits
 remain undoable.
 
-### Disconnect, reconnect or shut down
+## Disconnect, reconnect or shut down
 
 Keep the project’s scope open for as long as you want the server to track its files.
 Call `scope.attachDocument(id)` before the first connection. Dispose the scope when the project closes.
@@ -187,7 +194,7 @@ export async function reconnectProject(provider: LspWorkspace) {
 
 Dispose the provider when the workspace closes. This releases its connection, calls, scopes and bindings.
 
-### Limits and failures
+## Limits and failures
 
 Limits use UTF-16 units unless marked otherwise. Account for JSON escaping. The
 [editor document limit](README.md#support-matrix) applies separately.
@@ -204,10 +211,6 @@ Limits use UTF-16 units unless marked otherwise. Account for JSON escaping. The
 | Commands | 128 names/provider or registration, 256 distinct combined, 256 units/name, 8,192 units of JSON arguments |
 | Sync | Yields after 4 ms or 32 checkpoints across files. Encoding and sending one message are synchronous. |
 
-Encoding or selector failures close the affected remote copy and call `onError`. Correct the revision,
-change capabilities or reconnect to resync. Delivery is uncertain after transport failure.
-
-## Host responsibilities
-
-Supply credentials, transport settings and limits. Authorize URIs and commands, validate custom messages and
-review edits. Retain request targets across awaits. Release scopes, handlers and leases on detach.
+If encoding or selector matching fails, the client closes the affected remote copy and calls
+`onError`. Correct the document or server capabilities, or reconnect to synchronize again.
+If the transport fails, check whether the server received the request before retrying.

@@ -39,13 +39,15 @@ After changing a default binding, run `node scripts/editor-shortcuts.mjs --write
 registries on a mounted editor and comparison in headless Chromium with each platform setting.
 Omit `--write` to compare the handbook with the current bindings. [Keyboard reference](editor.md#default-key-bindings)
 
-### Where to put a regression test
+## Where to put a regression test
 
-Extend the case that already reaches the failure. Model tests own text, history, fold mapping, permissions
-and revision checks. Browser tests own native-event routing, focus, geometry and paint. The plain host owns
-shared workflows, React owns attachment and render isolation, and a shadow root exercises event retargeting.
+Extend the test that already reaches the failure. Use a model test for text, history, fold mapping,
+permissions or revision checks. Use a browser test for events, focus, geometry or paint.
 
-| Feature | Model owner | Browser owner |
+Test workflows shared by several hosts in the plain JavaScript app. Use React for mounting and render
+isolation, and a shadow root for event retargeting.
+
+| Feature | Model tests | Browser tests |
 | --- | --- | --- |
 | Typing and Undo | [Input targets](../tests/input-target.test.ts), [history](../tests/history.test.ts) | [Input events](../tests/browser/input-target.spec.ts), [editing](../tests/browser/editing.spec.ts) |
 | Find and replace | [Find controller](../tests/find-controller.test.ts) | [Search in an editor](../tests/browser/language-find.spec.ts) |
@@ -95,22 +97,25 @@ decoration or baseline. During a thumb drag or middle edit, sample visible text 
 syntax on each pane. A final screenshot misses transient blanks and color flashes. Poll activity during
 timing. Read retention diagnostics afterward.
 
-### Workloads
+## Workloads
 
-Replay [seeded workloads](../tests/fixtures/workloads.ts) with the same draw order, range mapping and
-oracle. Vary rows, line length and token density within the [document limit](README.md#support-matrix).
-`normal` supplies small source, `lines-100` and `lines-10000` repeat 24-unit lines, and `unicode` mixes
-tabs, graphemes and line endings. Vary open views and background updates for workspace tests.
+When replaying [seeded workloads](../tests/fixtures/workloads.ts), draw random values in the same order,
+map them to ranges the same way and compare with the same expected result. Vary line count, line length
+and token density within the [document limit](README.md#support-matrix). `normal` supplies short source
+text, `lines-100` and `lines-10000` repeat 24-unit lines, and `unicode` mixes tabs, graphemes and line
+endings. For workspace tests, vary the number of open views and the rate of background updates.
 
-At milestones, run `node scripts/benchmark-editing.mjs` to record commands and typing before checking the budgets. Each command gets five fresh Chromium pages with syntax, 40 collapsed folds
-and the minimap. Sources stay within 512,000 UTF-8 bytes. The three vertical commands include accented words and symbols.
-Growing edits start with shorter comments so their results also fit the limit. Whole-document indentation,
-comment toggles, Undo/Redo, line movement, multi-caret word deletion and vertical navigation
-must reach the model within 25 ms and the first matching editor render within 33 ms, using the best of five for each clock. The report
-keeps individual samples in `artifacts/bench/editing/commands.json`. Capture-to-bubble dispatch also includes
-other listeners.
+Run `node scripts/benchmark-editing.mjs` to measure commands and typing. Each command runs on five
+fresh Chromium pages with syntax highlighting, 40 collapsed folds and the minimap. Vertical navigation
+cases include accented words and symbols. For edits that add text, start with shorter comments so the
+result fits the document limit.
 
-### Unicode regeneration
+For whole-document indentation, comment toggles, Undo/Redo, line movement, multi-caret word deletion
+and vertical navigation, check two times. The model must update within 25 ms and the first matching
+editor render must occur within 33 ms. Use the best of five runs for each clock.
+`artifacts/bench/editing/commands.json` records every sample.
+
+## Unicode regeneration
 
 Verify `<name>.txt` and `license.txt` against the [pinned inputs](../scripts/unicode-inputs.json).
 
@@ -121,11 +126,15 @@ node scripts/generate-unicode-fixtures.mjs /path/to/reviewed/grapheme --check
 Omit `--check` to regenerate the character-warning ranges and compressed test fixtures. Builds use the checked-in
 output.
 
-### Measuring an interaction
+## Measuring an interaction
 
-Start at keydown capture for a handled Enter and at beforeinput capture for native `insertText`.
-Report handler duration separately from the time until the expected text, syntax, selection and
-gutter are visible. State which frames satisfy readiness. Physical display latency requires a device measurement. [Visible readiness](#when-is-the-editor-ready-for-an-assertion)
+For Enter handled by the editor, start at the capture phase of `keydown`. For native `insertText`,
+start at the capture phase of `beforeinput`. Report the time spent in the handler separately from
+the wait for the expected text, syntax colors, selection and gutter to appear together.
+
+Say which frame checks you used to [confirm the editor was ready](#when-is-the-editor-ready-for-an-assertion).
+A browser frame check can tell you when the editor updated. Measuring when the display showed that
+frame requires a physical device.
 
 | Clock | Start and finish |
 | --- | --- |
@@ -158,17 +167,18 @@ Record the warm baseline, owners disposed and retained, and sampling time. Count
 subscriptions and leases immediately and after a frame. A detached pane can leave a document alive. To
 measure bytes, sample heap, DOM, native buffers or process memory and record GC.
 
-### Package qualification
+## Package qualification
 
-The .NET 10/Chromium smoke restores a local package, stages assets with MSBuild, checks hashes and exports,
-and compiles the reference host. The consumer loads CSS and a font, types and runs the packaged regex
-worker. [Package setup](packaging.md)
+Run `npm run test:package` with the .NET 10 SDK and Chromium installed. The test restores a
+[local NuGet package](packaging.md), stages the assets with MSBuild, checks hashes and exports,
+and compiles the reference app against the restored declarations. In Chromium it loads CSS and a font,
+types into the editor and runs the packaged regex worker.
 
 The source and deployed demos use the same browser language worker. The static walkthrough checks asset
 paths, editing, review and worker retry. A separate integration test starts the Node language server and
 exercises its WebSocket bridge. [Bridge interop](../tests/integration/demo-provider.test.ts)
 
-### Native-device checklist
+## Native-device checklist
 
 Open the [keyboard check](https://lokad.github.io/StTropez/keyboard.html) on the Windows session being tested.
 Select its active layout and input source. Use the focus buttons to switch fields without moving their carets.

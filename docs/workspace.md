@@ -1,11 +1,12 @@
 # Workspace
 
-`Workspace` owns text documents, revisions and Undo. Each pane can keep its own selection and folds.
+A workspace keeps the text and Undo history of your open documents. Two panes can show the same
+document with different selections and folds. Closing a pane can leave its document open.
 
-## Use
+## Open a file
 
-Create a text resource and pass its document ID to the [editor](getting-started.md#open-the-first-editor).
-The host owns its panes and tab list. Retain the document view to restore a pane after remounting.
+Call `workspace.createTextResource` with a string or an immutable `TextBuffer`. To [mount an editor](getting-started.md#open-the-first-editor),
+pass the document ID for a fresh view or keep a view like the one below to reuse when the pane reopens.
 
 ```ts
 import { Workspace } from "sttropez";
@@ -24,31 +25,33 @@ export function openFile() {
 }
 ```
 
-## Contract
+## Identities and snapshots
 
-### Identities and snapshots
+In this example, the key identifies the working copy of `source.ts` in a project. Without a key,
+each call creates a distinct resource, even when two files have the same title.
 
-A resource key groups scope, resource and variant. Reopening a released key gives it a new `DocumentId`.
-Use the handle’s `documentId` to edit, read metadata, acquire a lease or release the resource.
-Across awaits, keep the issuing document id and revision. Views of one document share text and history.
-Local revision tracks edits. Server version identifies the saved baseline.
+| To identify | Keep | When it changes |
+| --- | --- | --- |
+| A file across sessions | The resource key with its `scope`, `resource` and `variant` | Your app chooses the key independently of the display title. |
+| An open document | `source.documentId` | Releasing and reopening a resource gives it a new ID. |
+| The text you edited | The document revision | A change to the text advances the revision. |
+| The saved copy | The server version | Storage supplies a version when you load or save. |
 
-Pass a string or an immutable `TextBuffer` as `text`.
-An omitted key allocates a distinct resource even when two documents have the same title.
+Keep both the document ID and revision when starting asynchronous work. If the reply belongs to
+a particular pane, [check the original editor](#keep-a-delayed-reply-on-its-original-editor) as well.
+`workspace.ownsDocumentView(view)` checks whether a view belongs to this workspace.
 
-`ownsDocumentView(view)` checks that the view belongs to this workspace. To target one mount,
-capture its editor and check `editor.signal`. Disposing the editor aborts the signal even if the host keeps the view.
+Read `workspace.document(id)` when the document is ready. If it may have closed, use
+`workspace.observeDocument(id).getSnapshot()` and handle `undefined`. A snapshot keeps its text after
+release. Read part of it through `snapshot.buffer`.
 
-Read `getSnapshot()` or subscribe to `metadata`. `document(id)` requires ready text.
-`observeDocument(id).getSnapshot()` can return `undefined`. Read ranges through `buffer`.
-
-Snapshots retain their captured text after release. `setDocumentLanguage(id, pair)` binds a URI and language ID, `null` removes
-it. `documentForUri(uri)` requires one exact, ready, visible match.
+Use `workspace.setDocumentLanguage(id, pair)` to assign a URI and language ID. Pass `null` to remove them.
+`workspace.documentForUri(uri)` requires exactly one ready, visible document with that URI.
 
 ### Inventory visibility
 
-`"internal"` hides a resource from public inventory. Captures, leases, lookup and diagnostics
-can reach it. Its creator owns cleanup.
+Set `visibility: "internal"` to keep a temporary resource out of the public document list.
+Captures, leases, direct lookups and diagnostics can use it. Release it when you finish the review.
 
 ```ts
 import { TextBuffer } from "sttropez";
@@ -71,23 +74,30 @@ export function createReference(workspace: Workspace, buffer: TextBuffer) {
 unavailable view. Pass the initiating view when an edit specifies selections. Undo restores surviving views
 and maps newer selections. [View state](viewport.md#scrolling-and-saved-views)
 
-### Transactions and history
+## Transactions and history
 
-`edit` takes sorted, disjoint UTF-16 ranges in one revision. `editDocuments` commits one request per
-document with a shared origin and history policy. `replaceText` accepts a string or `TextBuffer` and
-`"record"` or `"reset"`. `transact` addresses the staged buffer at each step and rolls back on error.
+Choose the operation by how you calculated the edits.
 
-Read `result.status` after an edit. On `done`, `value` holds the resulting revision for a single edit,
-or a list of document IDs and revisions for a batch. `replaceText` returns `{ revision, changed }` in
-`value` so a host can skip work for an identical replacement. A changed revision returns `stale`. A refusal leaves the text unchanged and
-includes one of the following reasons.
+| Operation | Coordinates and effect |
+| --- | --- |
+| `workspace.edit` | Pass sorted, disjoint UTF-16 ranges from one revision. |
+| `workspace.transact` | Each step uses the text produced by the preceding step. An error rolls back all steps. |
+| `workspace.editDocuments` | Submit one request per document with the same origin and history policy. Undo covers the whole batch. |
+| `workspace.replaceText` | Replace the whole document with a string or `TextBuffer`. Choose `"record"` or `"reset"` for history. |
+
+Check `result.status`. On `done`, `value` holds the new revision for a single edit or a list of document
+IDs and revisions for a batch. For `replaceText`, read `value.changed` and `value.revision` to see
+whether the text changed.
+
+If `expectedRevision` differs from the current revision, the workspace returns `stale` and leaves the
+text alone. On `refused`, check `result.reason` before retrying.
 
 | Reason | When it occurs |
 | --- | --- |
 | `missing-document` | The edit or save targets an unknown document. Direct accessors require a live ID and throw for an unknown one. |
 | `not-ready` | A pending save prevents adopting saved text. |
 | `read-only` | The resource denies the requested edit origin. |
-| `input-pending` | A pane owns an unfinished input operation. Edits, transactions, replacements and history requests from every origin can retry after it settles. |
+| `input-pending` | A pane is finishing input. Wait before retrying edits, replacements, Undo or Redo, even for edits made on the user’s behalf. |
 | `history-empty` | There is no entry in the requested Undo or Redo direction. |
 | `history-blocked` | A participating document has a different history entry or buffer. |
 
@@ -103,21 +113,26 @@ export function applyPeerBatches(
 }
 ```
 
-For replacements and saved-version adoption, pass the captured `expectedRevision`. Use `"latest"` for an intentional overwrite of the current text. `capabilities.edit` lists the allowed origins. Use `"human"` for
+For replacements and [adopting saved text](#install-an-existing-saved-version), pass the revision you
+reviewed as `expectedRevision`. Use `"latest"` only if you intend to overwrite the current text.
+
+`capabilities.edit` lists the allowed origins. Use `"human"` for
 user input, `"agent"` for automated edits and `"host"` for application writes. A pane becomes read-only when
 `"human"` is absent. `capabilities.save` controls persistence separately. On refusal, inspect the reason
 before retrying. Equal text keeps its buffer and revision but can move the initiating selection.
 
-#### Selections across replacements
+### Selections across replacements
 
-Unchanged text carries its endpoints through a whole-text replacement. Inside a replacement, clamp the
-relative UTF-16 offset and back up at a split surrogate or CRLF. Range edits follow affinity. Map stored
-positions with `change.mapSelections` or `change.mapViewOffset`.
+When you replace a whole file, selections follow unchanged text. Inside changed text, the workspace
+clamps each endpoint to the new length and backs up if it would split a surrogate pair or CRLF.
+Range edits use [affinity](text-model.md#position-maps-and-anchors). To update positions stored by your
+app, use `change.mapSelections` or `change.mapViewOffset`.
 
-#### Linked Undo
+### Linked Undo
 
-Shared Undo and Redo check permissions and history order in every participating file. `observeHistory`
-includes blocked units. Closing a tab preserves history.
+Suppose a rename edits two files. You can undo the rename from either file. If you type in the
+second file afterwards, undo that typing first. Undo and Redo check history order and permissions
+in both files. `workspace.observeHistory` includes blocked entries.
 
 ```ts
 import type { DocumentId, Workspace } from "sttropez";
@@ -143,10 +158,10 @@ export function undoFrom(workspace: Workspace, documentId: DocumentId) {
 Consecutive edits can share a group when origin, kind, group and views match. Selection or visible-fold
 changes, Undo, Redo, save capture and acceptance seal it.
 
-#### Reset a draft
+### Reset a draft
 
-Confirmed reset clears both stacks throughout linked history. Only targeted text changes. Empty edits can
-reset at the same revision.
+Reset clears Undo and Redo in every document linked by shared edits. Only the documents you target
+change text. Even an empty edit can clear history without changing the revision.
 
 ```ts
 import { textDifference, type DocumentId, type Workspace } from "sttropez";
@@ -169,16 +184,19 @@ The saved baseline survives reset. To replace it,
 Each document retains up to 8,388,608 changed UTF-16 units and 1,000,000 selection ranges in history.
 An oversized edit applies at an Undo boundary. Evicting a shared edit removes history through it in every participant.
 
-### Loading and resource lifetime
+## Loading and resource lifetime
 
-The host owns the loading screen and reads the text before calling `createTextResource`.
-If the user leaves the tab during the read, discard the reply. A live resource handle observes the same
-document snapshot as `observeDocument(id)`. Subscribe to `resource.metadata` for changes to capabilities
-or save state. Views and leases acquired with `workspace.acquire(id)` retain the resource.
+Load the text before calling `workspace.createTextResource`. If the user closes the tab while the read
+is pending, discard its reply. A live resource handle and `workspace.observeDocument(id)` return the
+same document snapshot. Subscribe to `resource.metadata` for changes to permissions and save state.
 
-Call `workspace.release(id)` after last use. The workspace releases the document when its final view or lease closes. A dirty edit cancels release when discard is forbidden.
-Pass `{ releaseLanguageUri: true }` to free the URI while existing views finish closing. Add `discard: true`
-only when the host has decided to discard unsaved work. If a lease delays release, later unsaved edits keep the document alive.
+A view keeps the document open. If a background operation needs the file after the last pane closes,
+take a lease with `workspace.acquire(id)` and call `lease.dispose()` when the work finishes.
+
+Call `workspace.release(id)` when your app has finished with the document. The workspace waits for
+the last view and lease to close. Use `releaseLanguageUri: true` to free the URI immediately.
+Set `discard: true` only after deciding to discard unsaved changes. New edits made while a lease
+delays release can keep the document open.
 
 ### Keep a delayed reply on its original editor
 
@@ -211,10 +229,14 @@ the capture. Disposing its editor aborts it even if another mount reuses the vie
 Cancel on dismissal. Release outside notification delivery. For a delayed close prompt, check the pane and
 revision again when the user confirms.
 
-### Save and conflicts
+## Save and conflicts
 
-Capture on each press. The workspace writes each document in capture order, using the last acknowledged
-storage version. A store with compare-and-swap can atomically reject a stale version.
+Suppose you press Save at revision 12 and type another line before storage replies. When the save
+succeeds, revision 12 becomes the saved baseline. The new line stays in the editor as an unsaved change.
+
+Call `workspace.captureSave(id)` each time the user presses Save. A `done` result gives you a ticket.
+Call `ticket.run(write)` to write the captured text. The workspace calls your `write` function in
+save order for each document, using the last acknowledged storage version.
 
 ```ts
 import type { DocumentId, SaveResponse, SaveReview, SaveSubmission, Workspace } from "sttropez";
@@ -227,18 +249,40 @@ export async function save(workspace: Workspace, id: DocumentId,
 }
 ```
 
-Capture returns `missing-document`, `save-denied` or `input-pending` when the document cannot be saved.
-For pending input, retry after `metadata.inputPending` clears. This flag covers all panes on the document.
-Submission rechecks save permission. Each press gets its own result.
-If a reply is lost, read the stored copy and return `{ kind: "unknown", serverVersion, storedValue }`.
-Compare the stored text with the submission as the store would normalize it. A match acknowledges that
-save even if the user has typed since. With different text, a new storage version opens conflict review.
-If the version is the same, the write is unconfirmed. Report a failed read to the caller.
+If the capture is refused, check for `missing-document`, `save-denied` or `input-pending`. In the last
+case, wait for `resource.metadata.getSnapshot().inputPending` to clear across all panes of the document.
+The workspace checks permission again before calling `write`.
 
-With last-write-wins storage, read the version immediately before each queued write and observe peer writes.
-Another writer can intervene between the read and the write. Use an atomic version check when overwriting
-a concurrent save would be unacceptable.
-Failure or conflict leaves both draft and baseline intact. `ticket.run` releases the ticket on every outcome and rethrows storage errors.
+### Handle the storage reply
+
+Write `submission.text`. Have storage compare `submission.expectedServerVersion` with its current
+version as part of the write. A separate read before the write leaves time for another writer to
+intervene. If storage accepts every write, read the version immediately before each write and watch
+for changes from other clients.
+
+| What happened | What to return from `write` |
+| --- | --- |
+| Storage accepted the text | `{ kind: "saved", serverVersion }` with the new version. |
+| Someone else saved first | `{ kind: "conflict", serverVersion }` with the competing version. [Review both copies](#retry-after-review) before retrying. |
+| The reply was lost | Read the file again and return `{ kind: "unknown", serverVersion, storedValue }`. If the read fails, throw the error. |
+
+For a lost reply, StTropez compares `storedValue` with the submitted text. An exact match confirms
+the save, even if the user has typed since. Different text at a new storage version means a conflict.
+Different text at the expected version leaves the write unconfirmed and `ticket.run` throws.
+
+`ticket.run` returns a saved receipt or a conflict, releases the ticket in either case and rethrows
+storage errors. A failure or conflict leaves the draft and baseline intact.
+
+### When storage reformats the file
+
+If storage changes the submitted text, include the saved text as `canonical` in the saved response.
+StTropez updates the baseline and applies the formatted text in one Undo step if the revision
+matches, the host has edit permission and input has finished. Set `applyCanonical: false` to update
+only the baseline. The draft stays dirty until it matches the saved text.
+
+The receipt gives you the submission, saved value, version and `canonicalApplied` flag.
+
+### Save several files together
 
 For a fixed set of files, call `captureSaves(ids)`. It reserves all files together or returns a refusal.
 Pass those tickets to `runSaveBatch(tickets, write)`. It waits for their predecessors and calls storage once,
@@ -260,28 +304,25 @@ export function saveProject(tickets: readonly SaveTicket[], put: (files: readonl
 }
 ```
 
-#### Retry after review
+### Retry after review
 
-Show the competing and working copies. Keep the document ID, current revision and remote version from
-that review. Pass `{ revision, serverVersion }` to `captureSave(id, review)` on approval. A changed revision
-or an outstanding capture returns `stale`. Another conflict requires a fresh review.
+[Compare the competing copy with the draft](comparison.md#choose-the-baseline). Keep the document ID,
+local revision and storage version you showed the user. If they approve overwriting that copy, pass
+`{ revision, serverVersion }` to `workspace.captureSave(id, review)`. A new edit or an outstanding
+save ticket makes the review stale. If someone else saves again, repeat the review.
 
-Success advances the baseline. The receipt records the submission, saved value, version and canonical-text
-adoption. Canonical text applies as one Undo step at the captured revision when the host can edit and input
-has settled. Set `applyCanonical: false` on a saved response to preserve working text. Later edits stay dirty
-until they match the saved value.
+### Install an existing saved version
 
-#### Install an existing saved version
+If the user chooses the saved copy, call `workspace.adoptSaved` for one document or
+`workspace.adoptSavedDocuments` to update several together. Supply the saved text, storage version and
+history policy. After a delayed read, pass the revision you reviewed. An unfinished save or load
+or a stale revision blocks the update. Replacing unsaved text requires host edit permission.
 
-`adoptSaved` and atomic `adoptSavedDocuments` take text, server version and history policy. After a delayed
-read, pass the reviewed revision. A pending save or load or a stale revision blocks adoption. Dirty
-text requires host edit permission.
+Listeners see the updated baseline, text, views and clean state together. Choose `"record"` to let
+Undo restore the draft against the new baseline. Identical text keeps its buffer and revision.
+Choose `"reset"` to clear [linked history](#linked-undo) even if the text is identical.
 
-Observers see the baseline, text, clean state and mapped views together. `"record"` preserves equal text’s
-buffer and revision. Undo restores changed drafts against the new baselines. `"reset"` clears linked history
-even for equal text.
-
-### Draft recovery
+## Draft recovery
 
 Record the persistent resource key and captured revision with each draft. On write or discard, compare the
 previous storage token so a peer’s newer draft survives. Notify open tabs after storage commits.
@@ -291,7 +332,7 @@ and permission again. Restore in one Undo step against the saved baseline. Befor
 edits, pending input, composition and unfinished requests. Store rejected input separately.
 [Input recovery](editor.md#edit-intent-and-input-recovery)
 
-### Observables
+## Observables
 
 A subscription added during delivery starts with the next publication. A closed controller rejects new subscriptions.
 Changed snapshots are readable before delivery. Unchanged snapshots retain identity. `onDocumentChange`
@@ -334,9 +375,8 @@ export function restrictPair(workspace: Workspace, first: DocumentId, second: Do
 }
 ```
 
-## Host responsibilities
+## Close a workspace
 
-Validate schemas, enforce permissions and storage preconditions, and confirm draft discard. Release
-subscriptions, views and leases on close.
-
-Undo lasts for the workspace session. [Durability limits](README.md#support-matrix)
+Check permissions and storage versions before writing. Validate recovered data and confirm before
+discarding a draft. Release subscriptions, views and leases on close.
+Undo history lasts for the workspace session. [Durability limits](README.md#support-matrix)
