@@ -1,5 +1,6 @@
 import { isSaveKey, isUnmodifiedShortcut, usesAppleShortcuts } from "../shared/host-shortcuts.ts";
 import {
+    attachIconPicker,
     isEditorIdle,
     mountTextEditor,
     mountTextComparison,
@@ -22,6 +23,7 @@ import { linePrompt } from "../shared/line-prompt.ts";
 import type { DemoProviderFactory } from "./provider-contract.ts";
 import type { DemoFile } from "./project.ts";
 import { DemoPresentation } from "./presentation.ts";
+import { markerIcons } from "./markers.ts";
 import { sampleChoices } from "./samples.ts";
 import type { SampleId } from "./samples.ts";
 import { mountDemoLanguage } from "./language-view.ts";
@@ -649,6 +651,10 @@ function mountFile(file: DemoFile, focus?: "working" | "reference"): void {
             requestLine: linePrompt(document)
         });
         renderProblems();
+    }
+    if (project.sample.id === "icons") {
+        attachIconPicker(editor, markerIcons);
+        if (comparison) attachIconPicker(comparison.panes.baseline, markerIcons);
     }
     if (!hostLanguage()) syntaxLayer = editor.decorations.addProvider({ order: 0, provide: presentation.decorate });
     diagnosticsLayer = editor.decorations.add({ order: 40 });

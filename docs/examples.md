@@ -28,6 +28,8 @@ Choose a [sample](../examples/demo/samples.ts) to try a particular feature.
   the draft with the saved text. Press Ctrl/Cmd+S to save locally.
 - **Fix a type error**. Select the misspelled property in **Problems** and apply
   **Change spelling to 'quantity'**. Inspect the edit in **Changes**.
+- **Map markers**. Click the preview beside `circle` and choose **Square**. Open **Changes** to
+  compare the two markers. The [local provider](../examples/demo/markers.ts) supplies valid combinations.
 - **Unopened files & navigation**. Press F12 to find a definition or F2 to rename a symbol.
 - **Large file**. Enable **View → Minimap**, drag the marker to the middle, edit a line and undo it.
 - **Host outline**. Fold a nested rule and check which lines the editor hides.

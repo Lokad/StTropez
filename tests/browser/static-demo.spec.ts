@@ -77,6 +77,52 @@ test("browser-only demo completes the real editing and review walkthrough below 
     ).toBe(true);
 });
 
+test("map markers share lazy artwork across both sides of Changes", async ({ page, baseURL }) => {
+    const load = latch<void>();
+    let requests = 0;
+    await page.route("**/marker-art-*.js", async (route) => {
+        requests++;
+        await load.promise;
+        await route.continue();
+    });
+    await page.goto(baseURL!);
+    await expect(page.getByRole("textbox", { name: "main.ts", exact: true })).toBeVisible();
+    expect(requests).toBe(0);
+    const value = page.locator("#editor .st-icon-value").first();
+    const left = () => value.evaluate((node) => node.getBoundingClientRect().left);
+    let reserved: number;
+    try {
+        await page.locator("#sample").selectOption("icons");
+        await expect(value).toHaveText("circle");
+        await page.evaluate(async () => {
+            await document.fonts.ready;
+        });
+        reserved = await left();
+    } finally {
+        load.resolve();
+    }
+    const painted = (selector: string) =>
+        page
+            .locator(selector)
+            .evaluateAll(
+                (nodes) =>
+                    nodes.filter(
+                        (node) => (node as HTMLCanvasElement).getContext("2d")!.getImageData(32, 32, 1, 1).data[3]
+                    ).length
+            );
+    await expect.poll(() => painted("#editor .st-icon-mark canvas")).toBe(12);
+    expect(await left()).toBe(reserved);
+    await page.locator("#editor .st-icon-mark").first().click();
+    await expect.poll(() => painted(".st-icon-grid canvas")).toBe(5);
+    await expect(page.getByRole("button", { name: "Diamond" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Square" }).click();
+    await page.getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(value).toHaveText("square");
+    await page.locator('[data-panel="changes"]').click();
+    await expect.poll(() => painted("#panel-content .st-icon-mark canvas")).toBe(24);
+    expect(requests).toBe(1);
+});
+
 test("browser worker failure leaves typing/save usable and Retry synchronizes the latest code", async ({
     page,
     baseURL

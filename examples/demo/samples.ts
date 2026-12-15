@@ -2,6 +2,7 @@ import type { FoldRange } from "sttropez";
 
 export type SampleId =
     | "pricing"
+    | "icons"
     | "shipping"
     | "errors"
     | "unicode"
@@ -56,6 +57,7 @@ console.log(\`Your total is €\${total.toFixed(2)}.\`);
 export const sampleChoices: readonly Readonly<{ id: SampleId; title: string }>[] = Object.freeze([
     { id: "pricing", title: "Shopping cart" },
     { id: "shipping", title: "Shipping quotes" },
+    { id: "icons", title: "Map markers · icon picker" },
     { id: "errors", title: "Fix a type error" },
     { id: "unicode", title: "Languages & Unicode" },
     { id: "large", title: "Large file · 10,000 lines" },
@@ -72,6 +74,32 @@ export const sampleChoices: readonly Readonly<{ id: SampleId; title: string }>[]
 
 /** Large fixtures are built only on explicit selection. */
 export function demoSample(id: SampleId): DemoSample {
+    if (id === "icons")
+        return {
+            id,
+            title: "Map markers",
+            description:
+                "Click a preview next to a shape or symbol. Try a new combination, then open Changes to compare the markers.",
+            files: {
+                "markers.ts": `// Click a marker or press Alt+I inside a value.
+// Try Alt+I between the empty quotes on the last stop.
+
+const route = [
+    { shape: "circle", symbol: "bicycle", stop: "Bike rental" },
+    { shape: "square", symbol: "cafe", stop: "Breakfast" },
+    { shape: "pin", symbol: "museum", stop: "Art museum" },
+    { shape: "hexagon", symbol: "boat", stop: "Ferry" },
+    { shape: "shield", symbol: "mountain", stop: "Lookout" },
+    { shape: "diamond", symbol: "tent", stop: "Campsite" },
+    { shape: "circle", symbol: "", stop: "Your next stop" },
+];
+
+for (const { stop, shape, symbol } of route) {
+    if (symbol) console.log(stop, shape, symbol);
+}
+`
+            }
+        };
     if (id === "shipping")
         return {
             id,

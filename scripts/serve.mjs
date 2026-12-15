@@ -34,6 +34,7 @@ export async function startServer(port, { watch = true } = {}) {
         ...demoBundle,
         entryPoints: {
             ...demoBundle.entryPoints,
+            "marker-art": "examples/demo/marker-art.ts",
             index: "examples/demo/index.html",
             keyboard: "examples/demo/keyboard.html",
             "reference/index": "examples/reference/index.html",
@@ -55,6 +56,8 @@ export async function startServer(port, { watch = true } = {}) {
             "reference/app": "examples/reference/main.ts",
             "reference/style": "examples/reference/style.css"
         },
+        // Keep marker artwork lazy without splitting the independent fixture bundles.
+        external: ["./marker-art.js"],
         outdir: site,
         loader: { ".html": "copy" },
         write: false,
