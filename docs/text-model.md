@@ -66,8 +66,23 @@ on backward ones.
 
 ### Selection sets
 
-`view.setSelections(revision, ranges, primary?)` takes directed `{ anchor, head }` ranges. Read sorted
-ranges and primary index from `view.getSnapshot().selectionSet`. Overlaps, duplicate carets and carets
+Pass each selection as `{ anchor, head }`. The anchor is where the selection starts and the head is the
+moving end. To select two words and make the second selection primary, pass its zero-based index.
+
+```ts
+import type { DocumentView } from "sttropez";
+
+export function selectWords(view: DocumentView, revision: number) {
+    // Offsets in "one two" at the supplied revision.
+    return view.setSelections({
+        expectedRevision: revision,
+        ranges: [{ anchor: 0, head: 3 }, { anchor: 4, head: 7 }],
+        primary: 1
+    });
+}
+```
+
+Read the sorted ranges and primary index from `view.getSnapshot().selectionSet`. Overlaps, duplicate carets and carets
 touching a range merge. Adjacent nonempty ranges stay separate. Merging keeps the primary member’s direction
 and affinities, otherwise the first supplied member’s.
 

@@ -248,7 +248,9 @@ const stopDirty = file.metadata.subscribe(showDirty);
 showDirty();
 ```
 
-Use the text stored in this tab as its version. On conflict, **Compare saved** shows the competing text. The workspace runs writes for each document in capture order.
+The example uses the stored text as its version. If that text changes before you save, **Compare saved**
+shows the competing copy. Each browser tab has separate `sessionStorage`. To try competing saves across
+tabs, use the [reference host](examples.md#host-workflows).
 [Save and conflicts](workspace.md#save-and-conflicts)
 
 ```js file=app.js
@@ -275,7 +277,7 @@ button("Save", async () => {
         if (result.kind === "conflict") {
             baseline = { text: result.serverVersion, version: result.serverVersion };
             review?.controller.replaceBaseline(baseline);
-            output.textContent = "Another view saved first. See Compare saved.";
+            output.textContent = "The saved checklist changed. Choose Compare saved to review it.";
         } else {
             baseline = "saved";
             review?.controller.replaceBaseline(baseline);

@@ -52,7 +52,9 @@ test("the tutorial saves a split edit and detects a conflicting save", async ({ 
     await expect(page).toHaveTitle("tasks.md");
     await page.evaluate(() => sessionStorage.setItem("tasks.md", "Another saved checklist"));
     await save.click();
-    await expect(page.locator("body > output")).toHaveText("Another view saved first. See Compare saved.");
+    await expect(page.locator("body > output")).toHaveText(
+        "The saved checklist changed. Choose Compare saved to review it."
+    );
     const compare = page.getByRole("button", { name: "Compare saved" });
     await compare.click();
     const baseline = page.getByRole("textbox", { name: "Comparison baseline source" });

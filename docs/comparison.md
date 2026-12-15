@@ -1,7 +1,7 @@
 # Text comparison
 
-`mountTextComparison` shows a baseline beside a working document. Revert restores baseline text in the
-draft. Accept advances the baseline.
+The baseline is the version you compare your draft against. **Revert** copies a change from the
+baseline into the draft. Your application decides when to accept or save a version.
 
 Give the host a definite height to constrain scrolling. In an auto-height host the panes share an initial height of half the viewport.
 
@@ -10,28 +10,31 @@ Give the host a definite height to constrain scrolling. In an auto-height host t
 Size the container, load the [stylesheet](getting-started.md#open-the-first-editor) and supply a baseline.
 
 ```ts
-import type { ComparisonBaseline, DocumentId, Workspace } from "sttropez";
+import type { ComparisonBaseline, DocumentId, DocumentView, Workspace } from "sttropez";
 import { mountTextComparison } from "sttropez/browser";
 
 export function showChanges(
-    host: HTMLElement, workspace: Workspace, documentId: DocumentId, baseline: ComparisonBaseline
+    host: HTMLElement, workspace: Workspace, working: DocumentId | DocumentView,
+    baseline: ComparisonBaseline | DocumentId | "saved" = "saved"
 ) {
-    return mountTextComparison(host, workspace, { working: documentId, baseline });
+    return mountTextComparison(host, workspace, { working, baseline });
 }
 ```
 
-Pass the working `DocumentView` as `view` to retain selection and folds. The mount disposes views it
-creates. `settings` applies to both panes. Use `configure` on one. Use `controls: false` for a
+Pass a document ID as `working` to create a fresh view, or pass an existing `DocumentView` to keep its
+selection and folds. The comparison disposes only the views it creates. Use `settings` for both panes,
+or call `comparison.panes.working.configure(...)` to change just the working pane. Set `controls: false` for a
 [custom toolbar](../tests/fixtures/comparison/controls.ts).
 
 ## Contract
 
 ### Identity and comparison state
 
-Mount by working document ID. Dispose the comparison when its host pane closes or switches documents. Pass `{ text, version }` with a string or a `TextBuffer` to create a private read-only document. A `DocumentId` baseline
+Dispose the comparison when its host pane closes or switches documents. Pass `{ text, version }` with a string or a `TextBuffer` to create a private read-only document. A `DocumentId` baseline
 follows that workspace document and uses its decimal revision as version. Use `baseline: "saved"` to follow
 what the workspace last loaded, saved or adopted. A pending storage conflict keeps the last acknowledged baseline.
-Use `replaceBaseline(peerCopy)` to review competing text and `replaceBaseline("saved")` to resume following saves.
+Call `comparison.controller.replaceBaseline(peerCopy)` to review a competing version.
+Call `comparison.controller.replaceBaseline("saved")` to follow saves again.
 
 Read `getSnapshot()` or `subscribe()`. A `ready` result has exact hunks for its `generation`. During a new
 diff, both panes show mapped provisional markers when history permits. A new baseline clears them.
@@ -48,7 +51,7 @@ changed characters. Uneven or longer rows use line tints. Revert restores whole 
 
 Mount the comparison in a container with a definite height so both panes have a scroll area.
 
-### Reverting a change or accepting a version
+### Revert a change
 
 F7 and Shift+F7 wrap from the active caret and reveal both ranges.
 Capture the snapshot on press. `revertSelectedHunk(shown)` on release focuses the working pane and refuses a
@@ -58,7 +61,7 @@ Bind a row to `hunkAt(index)`. `revert()` restores one hunk in one Undo and
 places the working caret at its start. Invalid indices and pending diffs yield no handle. Editing either
 side or closing expires it. Commands check composition, and revert requires write access.
 
-When an asynchronous baseline arrives, check that it belongs to the intended review before calling `replaceBaseline`. Replacing the baseline preserves working text and history.
+When an asynchronous baseline arrives, check that it belongs to the intended review before calling `comparison.controller.replaceBaseline`. Replacing the baseline preserves working text and history.
 
 ### Baseline views and decoration
 

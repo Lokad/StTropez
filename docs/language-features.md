@@ -82,7 +82,8 @@ export function completionButton(list: CompletionSnapshot, index: number) {
 
 Ctrl/Cmd+Space requests suggestions. Words and trigger characters open them automatically unless
 `automatic: false`. Completion compares the text before the caret with each item’s `filterText`,
-ignoring case. Prefix matches appear first, followed by matches anywhere else in the name.
+ignoring case. If the server omits `filterText`, StTropez uses the label. Prefix matches appear first,
+followed by matches elsewhere in the same text.
 Each group keeps its `sortText` order. An empty query shows all items. The first row is selected
 unless the provider sets `preselect`. Use arrows or Page keys to move, Enter to replace
 the provider range, Tab to insert preserving the suffix and Escape to dismiss. Left and Right within a word keep
@@ -104,7 +105,9 @@ caret and keeps focus. Escape dismisses. `hover.request()` takes the caret or `{
 `"reuse"` shares an existing symbol lookup. Diagnostics can appear first. Mapped marks show “Awaiting
 recheck”.
 
-Completion, hover and signatures default to plaintext. Hover and signatures accept `markdownDocumentation: true`. Supply `linkPolicy: { canOpenLink, openLink }` to authorize a destination before activation.
+By default StTropez requests plain text. Set `markdownDocumentation: true` when creating the
+`BrowserLspWorkspace` to request Markdown for hover and signature help. Completion requests plain text.
+Pass `linkPolicy: { canOpenLink, openLink }` to `attachEditorLanguage` to control which links users can open.
 
 Markdown supports paragraphs, emphasis, code spans and fences, flat lists, and inline links.
 Use one to six hashes followed by a space for a heading. A line of three or more matching hyphens,

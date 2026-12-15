@@ -4,7 +4,10 @@
 
 ## Use
 
-Pin the package in the frontend project. This example stages `0.0.0-local` from a local feed under `obj/`.
+[Build the local package](#building-the-nuget-package) first. Create a directory named `Consumer`
+next to the StTropez checkout and save this project as `Consumer/Consumer.csproj`.
+The example restores version `0.0.0-local` from the checkout’s `artifacts/nuget/feed/` directory
+and copies the assets to a subdirectory of `Consumer/obj/sttropez/`.
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -23,8 +26,10 @@ Pin the package in the frontend project. This example stages `0.0.0-local` from 
 </Project>
 ```
 
+From `Consumer/`, run these commands with the .NET 10 SDK. Adjust the checkout name if necessary.
+
 ```sh
-dotnet restore Consumer.csproj
+dotnet restore Consumer.csproj --source ../sttropez/artifacts/nuget/feed --packages obj/packages
 dotnet msbuild Consumer.csproj -target:PrepareFrontend
 ```
 

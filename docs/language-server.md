@@ -98,11 +98,13 @@ structured error.
 
 ### Negotiate features
 
-`initialize` advertises supported methods and push diagnostics. Restrict with `features` or
-`diagnostics: false`. Inspect `getSnapshot().clientFeatures`. `canRequest` checks static capabilities and
-matching registrations. `queryFeatureOptions(method, document)` returns options. Pass a workspace document
-snapshot or a session’s `{ uri, languageId }`. `requestDocument` synchronizes text. Prepare-rename requires
-`prepareProvider: true`.
+Use the provider’s `features` option to limit the methods the client advertises during initialization.
+Set `diagnostics: false` to disable push diagnostics. Read `provider.getSnapshot().clientFeatures`
+to see what the client offers.
+
+Call `provider.queryFeatureOptions(method, workspace.document(id))` to check what the server offers
+for a particular document. This includes matching dynamic registrations. For example, the server must
+advertise `prepareProvider: true` to support a separate check before renaming a symbol.
 
 ### Attach documents and synchronize edits
 
@@ -148,11 +150,14 @@ before acting on it.
 
 ### Commands and edit decisions
 
-Show `provider.commandNames()` while `commandAvailable`. Discard choices on disconnect, loss of availability
-or a change to `registrationVersion("workspace/executeCommand")`: the new server registration may authorize a different set.
+Offer the commands in `provider.commandNames()` when `provider.getSnapshot().commandAvailable` is true.
+Refresh the menu if the connection closes, commands become unavailable or the snapshot’s
+`registrationVersion("workspace/executeCommand")` changes. The server may have withdrawn a command.
 
-The client advertises transactional text edits by default. `applyEdit: true` also receives edits during a
-command. Supply `reviewCommandEdit` on the editor language attachment. For a raw command, reserve its place before sending it. Release that reservation in `finally` so another command can run. Use an independent `scope.request` only for commands that cannot send workspace edits. The reservation associates an incoming edit with the approval for its initiating command.
+Run a command with `language.serverCommands.run(name, args)` on the attachment returned by
+`attachEditorLanguage`. The client advertises transactional text edits by default. To let a server
+request edits during a command, set `applyEdit: true` on the provider and supply `reviewCommandEdit`
+on the attachment. StTropez associates incoming edits with that command’s approval.
 
 Moving the caret preserves standalone commands. Cancelling before send frees the reservation. After send,
 edits lack a command ID. StTropez declines them until the matching reply arrives. While
@@ -161,30 +166,26 @@ remain undoable.
 
 ### Disconnect, reconnect or shut down
 
-`disconnect()` expires calls and keeps scopes and bindings. On `reconnect()` the client opens a new
-session and sends current text for attached documents. A result from the old connection expires even
-when the same URI is open again.
+Keep the project’s scope open for as long as you want the server to track its files.
+Call `scope.attachDocument(id)` before the first connection. Dispose the scope when the project closes.
 
-`shutdown()` flushes edits and sends shutdown/exit when ready. Edits during shutdown join the next
-connection. Dispose the provider to release its connection, calls, scopes and bindings.
+`provider.disconnect()` cancels pending calls but keeps document bindings. After a dropped connection,
+call `provider.reconnect()` to send the current text of each attached document to a new session.
+StTropez discards late replies from the old session, even if the same URI is open again.
+
+For a planned server restart, wait for `shutdown()` to flush edits and send the shutdown and exit
+messages before connecting again. Edits made during shutdown travel over the new connection.
 
 ```ts
-import type { DocumentId } from "sttropez";
 import type { LspWorkspace } from "sttropez/protocol";
 
-export async function reconnectProject(provider: LspWorkspace, document: DocumentId) {
-    const scope = provider.createScope();
-    try {
-        scope.attachDocument(document);
-        const opened = await provider.connect();
-        if (opened.status !== "done") return opened;
-        await provider.shutdown();
-        return provider.connect();
-    } finally {
-        scope.dispose();
-    }
+export async function reconnectProject(provider: LspWorkspace) {
+    await provider.shutdown();
+    return provider.connect();
 }
 ```
+
+Dispose the provider when the workspace closes. This releases its connection, calls, scopes and bindings.
 
 ### Limits and failures
 
