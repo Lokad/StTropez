@@ -74,6 +74,9 @@ function combination(from: number, to: number, current: string | undefined, spel
     };
 }
 
+// All visible markers can ask for artwork before the first import resolves.
+let artwork: Promise<typeof import("./marker-art.js")> | undefined;
+
 export const markerIcons: IconCatalog = {
     targets({ buffer }, start, end) {
         const line = buffer.line(buffer.lineAt(start));
@@ -118,7 +121,7 @@ export const markerIcons: IconCatalog = {
         return targets;
     },
     async draw(key, canvas, signal) {
-        const { drawMarker } = await import("./marker-art.js");
+        const { drawMarker } = await (artwork ??= import("./marker-art.js"));
         if (!signal.aborted) drawMarker(key, canvas);
     }
 };
