@@ -6,7 +6,8 @@ value, even an empty one.
 
 Type to filter by name. Click a tile or use the arrow keys to select it. A check mark identifies
 the current value. **Apply** or Enter replaces just the value in one Undo step. Escape cancels.
-Read-only panes allow browsing.
+Read-only panes allow browsing. If another pane has pending input, finish or cancel it
+and apply the selection again. An edit to the document cancels the choice.
 
 ## Connect a catalog
 
@@ -57,6 +58,6 @@ Draw into the supplied 64 × 64 canvas. Share paths or a sprite across panes. Fo
 drawing, check the signal after loading and release per-preview resources on abort. The same
 artwork may be in use elsewhere.
 
-A document edit in any pane cancels an open choice. Call `refresh()` on each attachment if
+Call `refresh()` on each attachment if
 the catalog changes independently. Disposing the editor removes its picker. To remove it
 earlier, call the attachment’s `dispose()`.

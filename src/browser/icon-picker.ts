@@ -95,10 +95,28 @@ export function attachIconPicker(editor: TextEditor, provider: IconProvider): Ic
                 dismissOn: ["focus-leave", "outside-pointerdown"],
                 onHide: () => capture.cancel()
             });
+            const { metadata } = workspace.resource(document.documentId);
+            const notice = owner.createElement("div");
+            notice.setAttribute("role", "status");
+            notice.textContent = "Finish input in another pane before applying this icon.";
+            notice.hidden = true;
+            panel.append(notice);
+            onAbort(
+                capture.signal,
+                metadata.subscribe(() => {
+                    if (!metadata.getSnapshot().inputPending) notice.hidden = true;
+                })
+            );
             const finish = (choice?: IconChoice) => {
                 if (!capture.isCurrent()) return;
                 if (choice) {
                     if (editor.getSnapshot().readOnly) return;
+                    // Committing consumes the capture, even if a different pane owns pending input.
+                    if (metadata.getSnapshot().inputPending) {
+                        notice.hidden = false;
+                        grid.input.focus({ preventScroll: true });
+                        return;
+                    }
                     const edits = [{ from, to, insert: choice.text }];
                     capture.commit(() => {
                         const result = workspace.edit({

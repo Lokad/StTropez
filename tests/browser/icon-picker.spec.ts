@@ -81,22 +81,48 @@ test("a companion edit in a split, catalog refresh or disposal retires an outsta
         await mark.click();
         await page.getByRole("searchbox").fill("i4");
         const apply = await page.getByRole("button", { name: "Apply" }).elementHandle();
-        await fixture.evaluate(({ first, second }, action) => {
-            const { workspace, view } = second.editor;
-            if (action === "replace")
-                workspace.edit({
-                    view,
-                    documentId: view.documentId,
-                    expectedRevision: second.editor.document().revision,
-                    origin: "human",
-                    edits: [{ from: 0, to: 6, insert: "square" }]
-                });
-            else if (action === "refresh") first.picker.refresh();
-            else first.editor.dispose();
-        }, action);
+        if (action === "replace") {
+            const pending = await fixture.evaluateHandle(({ second: { editor } }) => {
+                editor.reveal({ revision: editor.document().revision, from: 0, to: 6 }, { select: true });
+                return editor.captureInsertion()!;
+            });
+            await apply!.click();
+            expect(await pending.evaluate((input) => input.insert("square"))).toBe(true);
+        } else
+            await fixture.evaluate(({ first }, action) => {
+                if (action === "refresh") first.picker.refresh();
+                else first.editor.dispose();
+            }, action);
         await expect(page.locator(".st-icon-picker")).toHaveCount(0);
         await apply!.evaluate((button) => (button as HTMLButtonElement).click());
         expect(await fixture.evaluate((f) => f.text())).toBe("square:i0");
+    }
+});
+
+test("a pending insertion in another pane leaves the chosen icon available for retry", async ({ page }) => {
+    const f = await setup(page);
+    const search = page.getByRole("searchbox");
+    const apply = page.getByRole("button", { name: "Apply" });
+    const capture = () => f.evaluateHandle(({ second }) => second.editor.captureInsertion()!);
+    for (const early of [true, false]) {
+        let pending = early ? await capture() : undefined;
+        await page.locator("#first .st-icon-mark").last().click();
+        await search.fill("i42");
+        await search.press("ArrowRight");
+        pending ??= await capture();
+        expect(await pending.evaluate((input) => input.isCurrent())).toBe(true);
+        if (early) await apply.click();
+        else await search.press("Enter");
+        expect(await f.evaluate((f) => f.text())).toBe("circle:i0");
+        await expect(page.locator(".st-icon-picker [role=status]")).toContainText("another pane");
+        await expect(page.locator(".st-icon-grid [aria-pressed=true]")).toHaveAccessibleName("i420");
+        await pending.evaluate((input) => input.cancel());
+        await expect(page.locator(".st-icon-picker [role=status]")).toBeHidden();
+        if (early) await page.keyboard.press("Enter");
+        else await apply.click();
+        expect(await f.evaluate((f) => f.text())).toBe("circle:i420");
+        await page.keyboard.press("Control+z");
+        expect(await f.evaluate((f) => f.text())).toBe("circle:i0");
     }
 });
 
