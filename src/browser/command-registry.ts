@@ -54,6 +54,7 @@ export type BuiltinCommandId =
     | "go-to-line"
     | "hover.dismiss"
     | "hover.inspect"
+    | "icons.pick"
     | "indent"
     | "indent-lines"
     | "insert-line-above"

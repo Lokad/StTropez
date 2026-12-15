@@ -42,3 +42,57 @@ export function pointerPress<T>(event: PointerEvent, target: T) {
 export function withinClickDistance(event: PointerEvent, press: { x: number; y: number }): boolean {
     return Math.hypot(event.clientX - press.x, event.clientY - press.y) <= 4;
 }
+
+/** Consume a plain primary click only if both ends hit the same inline preview. */
+export function listenForPreview<T>(
+    element: HTMLElement,
+    signal: AbortSignal,
+    hit: (event: PointerEvent) => T | undefined,
+    activate: (target: T) => void
+) {
+    let press: ReturnType<typeof pointerPress<T>> | undefined;
+    const options = { capture: true, signal };
+    function consume(event: PointerEvent) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+    element.addEventListener(
+        "pointerdown",
+        (event) => {
+            press = undefined;
+            if (
+                !event.isPrimary ||
+                event.button !== 0 ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey ||
+                event.altKey
+            )
+                return;
+            const item = hit(event);
+            if (!item) return;
+            press = pointerPress(event, item);
+            consume(event);
+        },
+        options
+    );
+    element.addEventListener(
+        "pointerup",
+        (event) => {
+            const down = press;
+            press = undefined;
+            if (!down || event.pointerId !== down.id || hit(event) !== down.target || !withinClickDistance(event, down))
+                return;
+            consume(event);
+            activate(down.target);
+        },
+        options
+    );
+    element.addEventListener(
+        "pointercancel",
+        () => {
+            press = undefined;
+        },
+        options
+    );
+}

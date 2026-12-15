@@ -130,6 +130,13 @@ export type { CapturedInsertion } from "./captured-insertion.ts";
 export { captureViewRequest, isEditorIdle } from "./captured-view.ts";
 export type { CapturedViewRequest, CapturedViewOptions } from "./captured-view.ts";
 
+export {
+    attachIconPicker,
+    type IconPicker,
+    type IconChoice,
+    type IconProvider,
+    type IconTarget
+} from "./icon-picker.ts";
 export { mountFindBar, type FindBarOptions, type FindBar } from "./find-bar.ts";
 export type { FindSnapshot, FindMetrics, FindReason } from "./find.ts";
 

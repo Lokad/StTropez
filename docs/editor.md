@@ -369,6 +369,7 @@ these commands. Your app can [rebind them](#running-and-binding-commands).
 | Editing | `delete-word-backward` | `Ctrl+Backspace`, `Ctrl+Shift+Backspace` | `Ctrl+Backspace`, `Ctrl+Shift+Backspace`, `Alt+Backspace`, `Alt+Shift+Backspace` |
 | Editing | `delete-word-forward` | `Ctrl+Delete`, `Ctrl+Shift+Delete` | `Ctrl+Delete`, `Ctrl+Shift+Delete`, `Alt+Delete`, `Alt+Shift+Delete` |
 | Editing | `go-to-line` | `Ctrl+G` | `Cmd+G` |
+| Editing | `icons.pick` | `Alt+I` | `Alt+I` |
 | Editing | `indent` | `Tab` | `Tab` |
 | Editing | `indent-lines` | `Ctrl+]` | `Cmd+]` |
 | Editing | `insert-line-above` | `Ctrl+Shift+Enter` | `Cmd+Shift+Enter` |

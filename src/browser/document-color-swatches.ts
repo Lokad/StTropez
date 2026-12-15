@@ -1,4 +1,4 @@
-import { pointerPress, withinClickDistance } from "./listen.ts";
+import { listenForPreview } from "./listen.ts";
 import type { LspDocumentOwner } from "../protocol/lsp-client.ts";
 import type { LspColor, LspDocumentColor } from "../protocol/lsp-features.ts";
 import { colorClient } from "../protocol/lsp-language.ts";
@@ -40,56 +40,7 @@ export function mountSwatches(
                 return group.at(point.offset, (item) => css(item.color) === swatch);
             }
         };
-        let press: ReturnType<typeof pointerPress<LspDocumentColor>> | undefined;
-        const options = { capture: true, signal: events.signal };
-        function consume(event: PointerEvent) {
-            event.preventDefault();
-            event.stopPropagation();
-        }
-        element.addEventListener(
-            "pointerdown",
-            (event) => {
-                press = undefined;
-                if (
-                    !event.isPrimary ||
-                    event.button !== 0 ||
-                    event.ctrlKey ||
-                    event.metaKey ||
-                    event.shiftKey ||
-                    event.altKey
-                )
-                    return;
-                const item = hit(event);
-                if (!item) return;
-                press = pointerPress(event, item);
-                consume(event);
-            },
-            options
-        );
-        element.addEventListener(
-            "pointerup",
-            (event) => {
-                const down = press;
-                press = undefined;
-                if (
-                    !down ||
-                    event.pointerId !== down.id ||
-                    hit(event) !== down.target ||
-                    !withinClickDistance(event, down)
-                )
-                    return;
-                consume(event);
-                activate(down.target);
-            },
-            options
-        );
-        element.addEventListener(
-            "pointercancel",
-            () => {
-                press = undefined;
-            },
-            options
-        );
+        listenForPreview(element, events.signal, hit, activate);
     }
     return {
         ...group,

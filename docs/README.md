@@ -19,7 +19,7 @@ The [reference app](examples.md#host-workflows) shows how to review a save confl
 | --- | --- |
 | Embedding | [Getting started](getting-started.md) · [Packaging](packaging.md) · [Examples](examples.md) |
 | Text and views | [Text model](text-model.md) · [Unicode](unicode.md) · [Editor](editor.md) · [Viewport](viewport.md) |
-| Editing and review | [Controls](controls.md) · [Folding](folding.md) · [Search](search.md) · [Comparison](comparison.md) · [Workspace](workspace.md) |
+| Editing and review | [Controls](controls.md) · [Icon picker](icon-picker.md) · [Folding](folding.md) · [Search](search.md) · [Comparison](comparison.md) · [Workspace](workspace.md) |
 | Providers | [Language server](language-server.md) · [Language features](language-features.md) |
 | Contributing | [Architecture](architecture.md) · [Testing](testing.md) |
 

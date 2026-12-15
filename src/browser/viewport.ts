@@ -267,7 +267,10 @@ function matchesRowChildren(element: HTMLElement, parts: readonly RowChild[]): b
                     return false;
             }
             return part.ornament
-                ? !span.childNodes.length
+                ? !span.childNodes.length ||
+                      (part.className === "st-icon-mark" &&
+                          span.childNodes.length === 1 &&
+                          span.firstChild?.nodeName === "CANVAS")
                 : span.childNodes.length === 1 && span.firstChild?.nodeType === Node.TEXT_NODE;
         })
     );

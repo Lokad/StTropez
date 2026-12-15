@@ -1,6 +1,7 @@
 import { Workspace } from "sttropez";
 import {
     attachEditorLanguage,
+    attachIconPicker,
     BrowserLspWorkspace,
     mountFindBar,
     mountTextComparison,
@@ -19,6 +20,7 @@ const file = workspace.createTextResource({
     languageId: "typescript"
 });
 export const editor = mountTextEditor(document.querySelector("main")!, workspace, file.documentId);
+export { mountCatalog } from "./icons.ts";
 editor.configure<boolean>({
     language: {
         tokenizer: {
@@ -69,6 +71,7 @@ export function readDefaultShortcuts() {
     const container = document.createElement("div");
     document.body.append(container);
     editor.configure({ language: { folds: true } });
+    const icons = attachIconPicker(editor, { targets: () => [], draw() {} });
     let comparison: ReturnType<typeof mountTextComparison> | undefined;
     try {
         comparison = mountTextComparison(container, workspace, {
@@ -88,6 +91,7 @@ export function readDefaultShortcuts() {
         }
         return [...rows.values()];
     } finally {
+        icons.dispose();
         comparison?.dispose();
         editor.configure({ language: { folds: undefined } });
         container.remove();
