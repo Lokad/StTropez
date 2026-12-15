@@ -33,6 +33,7 @@ export function dates(editor: TextEditor) {
             field.value = value;
             field.readOnly = readOnly;
             const save = root.ownerDocument.createElement("button");
+            save.type = "button";
             save.textContent = "Apply";
             save.disabled = readOnly;
             save.onclick = () => {
@@ -45,7 +46,8 @@ export function dates(editor: TextEditor) {
 }
 ```
 
-Return absolute UTF-16 offsets. Include both edges of a value in point queries, even
+Return absolute UTF-16 offsets and any extra fields your popup needs. The editor passes
+the matching target to `mount`. Include both edges of a value in point queries, even
 when the range is empty. The first matching target wins. Use `session.offset` to choose
 which part to edit. A preview click supplies the start of the value.
 

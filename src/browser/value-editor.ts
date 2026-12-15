@@ -34,7 +34,7 @@ export interface ValueEditorSession {
     readonly cancel: () => void;
 }
 
-export interface ValueEditorOptions<T extends ValueTarget = ValueTarget> {
+export interface ValueEditorOptions<Fields = unknown> {
     /** Unique command identifier in this pane. */
     readonly id: string;
     /** Command name shown by the host. */
@@ -42,11 +42,11 @@ export interface ValueEditorOptions<T extends ValueTarget = ValueTarget> {
     /** Optional command shortcuts. */
     readonly keys?: readonly string[];
     /** Return values in a visible fragment. For a point query, include both edges of a value. */
-    readonly targets: (document: DocumentSnapshot, from: number, to: number) => readonly T[];
+    readonly targets: (document: DocumentSnapshot, from: number, to: number) => readonly (ValueTarget & Fields)[];
     /** Called only for visible previews and bounded overscan. The root is inert and isolated from source text. */
     readonly preview?: (key: string, root: ShadowRoot, signal: AbortSignal) => void | Promise<void>;
     /** Build the popup once. Register teardown on the session signal before awaiting work. */
-    readonly mount: (target: T, session: ValueEditorSession) => void | Promise<void>;
+    readonly mount: (target: ValueTarget & Fields, session: ValueEditorSession) => void | Promise<void>;
 }
 
 export interface ValueEditor {
@@ -56,10 +56,7 @@ export interface ValueEditor {
 }
 
 /** Register a host control for one kind of value in a single pane. */
-export function attachValueEditor<T extends ValueTarget>(
-    editor: TextEditor,
-    options: ValueEditorOptions<T>
-): ValueEditor {
+export function attachValueEditor<Fields>(editor: TextEditor, options: ValueEditorOptions<Fields>): ValueEditor {
     requireLanguageView(editor);
     const { workspace, view, viewport, element } = editor;
     const owner = element.ownerDocument;
