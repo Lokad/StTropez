@@ -1,5 +1,5 @@
 import { fixtureModules } from "../helpers/fixture-modules.ts";
-import { demoSample } from "../../examples/demo/samples.ts";
+import { demoSample, sampleChoices } from "../../examples/demo/samples.ts";
 import { test, expect } from "./fixtures.ts";
 
 const serveModules = fixtureModules({ app: "tests/fixtures/demo/fail-project-open.ts" });
@@ -36,23 +36,24 @@ test("the focused sample picker can move past a pending project and return to th
         await expect(picker).toHaveValue(id);
         await expect(picker).toBeFocused();
     };
+    const next = sampleChoices[sampleChoices.findIndex(({ id }) => id === "shipping") + 1]!.id;
     await step("ArrowDown", "shipping");
     await expect
         .poll(() =>
             page.evaluate(() => (window as unknown as { shippingLoad: Probe }).shippingLoad.release !== undefined)
         )
         .toBe(true);
-    await step("ArrowDown", "errors");
+    await step("ArrowDown", next);
     const description = page.locator("#description");
-    const expected = demoSample("errors").description;
+    const expected = demoSample(next).description;
     await expect(description).toHaveText(expected);
     await step("ArrowUp", "shipping");
-    await step("ArrowDown", "errors");
+    await step("ArrowDown", next);
     await page.evaluate(async () => {
         (window as unknown as { shippingLoad: Probe }).shippingLoad.release!();
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     });
-    await expect(picker).toHaveValue("errors");
+    await expect(picker).toHaveValue(next);
     await expect(description).toHaveText(expected);
     await step("ArrowUp", "shipping");
     await expect(page.getByRole("textbox", { name: "shipping.ts", exact: true })).toBeVisible();
