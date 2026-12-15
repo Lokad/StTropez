@@ -123,8 +123,11 @@ export function attachIconPicker(editor: TextEditor, provider: IconProvider): Ic
                 grid.dispose();
                 overlay.dispose();
             });
+            // Revealing the caret can schedule a second paint to correct the horizontal offset.
+            // Let the overlay finish positioning against that paint before treating it as clipped.
+            if (viewport.activity().pending) viewport.flush();
             overlay.show({ revision: document.revision, offset }, grid.input);
-            if (!panel.matches(":focus-within")) capture.cancel();
+            if (panel.hidden && !viewport.activity().pending) capture.cancel();
             return true;
         } catch (error) {
             capture.cancel();

@@ -25,6 +25,13 @@ test("a marker preview changes just one field on confirmation and returns focus"
     await expectPanelKeyReserved(search, "Enter");
     const square = page.getByRole("button", { name: "square" });
     await expect(square.locator("canvas")).toHaveAttribute("data-key", "square:i0");
+    const grid = page.locator(".st-icon-grid");
+    expect(
+        await grid.evaluate((node) => {
+            const last = node.querySelector<HTMLButtonElement>("button:last-child")!;
+            return node.clientHeight - last.offsetTop - last.offsetHeight;
+        })
+    ).toBe(0);
     await square.click();
     await expect(square).toHaveAttribute("aria-pressed", "true");
     expect(await fixture.evaluate((f) => f.text())).toBe("circle:i0");
@@ -35,6 +42,8 @@ test("a marker preview changes just one field on confirmation and returns focus"
     await page.keyboard.press("Control+z");
     expect(await fixture.evaluate((f) => f.text())).toBe("circle:i0");
     await marks.last().click();
+    await expect(grid.locator("button").first()).toBeVisible();
+    expect(await grid.evaluate((node) => node.clientHeight % node.querySelector("button")!.offsetHeight)).toBe(0);
     await search.fill("I42");
     await expect(page.locator(".st-icon-grid canvas").first()).toHaveAttribute("data-key", "circle:i42");
     await search.press("Escape");
@@ -46,11 +55,12 @@ test("keyboard lookup handles missing, partial and unrecognized values without p
     const fixture = await setup(page, "circle:\ncircle:i\ncircle:missing");
     await expect(page.locator(".st-icon-mark")).toHaveCount(0);
     for (const line of [0, 1, 2]) {
-        await fixture.evaluate(
-            (f, line) => f.first.editor.reveal({ line, column: 7 }, { focus: true, select: true }),
-            line
-        );
-        await page.keyboard.press("Alt+i");
+        await fixture.evaluate(({ first }, line) => {
+            first.editor.reveal({ line, column: 7 }, { focus: true, select: true });
+            // Open immediately after reveal, while the viewport may need a second paint.
+            if (line === 1) first.editor.commands.run("icons.pick");
+        }, line);
+        if (line !== 1) await page.keyboard.press("Alt+i");
         const search = page.getByRole("searchbox");
         await expect(search).toBeFocused();
         await search.fill("unknown");

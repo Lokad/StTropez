@@ -23,7 +23,7 @@ export function iconGrid(
     const track = doc.createElement("div");
     list.append(track);
     list.tabIndex = -1;
-    const footer = doc.createElement("footer");
+    const footer = editorElement(doc, "div", "icon-actions");
     const selection = doc.createElement("span");
     selection.setAttribute("aria-live", "polite");
     footer.append(selection);
@@ -37,7 +37,11 @@ export function iconGrid(
         0,
         choices.findIndex((item) => item.key === current)
     );
-    let columns = 1;
+    let columns = 6;
+    function fitRows() {
+        list.style.height = Math.min(4, Math.max(1, Math.ceil(choices.length / columns))) * size + "px";
+    }
+    fitRows();
     let closed = false;
 
     function confirm() {
@@ -103,6 +107,7 @@ export function iconGrid(
     function layout() {
         if (closed || !list.clientHeight) return;
         columns = Math.max(1, Math.floor(list.clientWidth / size));
+        fitRows();
         track.style.height = Math.ceil(filtered.length / columns) * size + "px";
         select(selected);
     }
