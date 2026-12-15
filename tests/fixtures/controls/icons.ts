@@ -15,24 +15,27 @@ export function mountCatalog(text: string, count: number, readOnly = false) {
     const provider: IconProvider = {
         targets({ buffer }, start) {
             const line = buffer.line(buffer.lineAt(start));
-            const match = /^(\w+):(\w*)/.exec(line.text);
-            if (!match) return [];
-            const shape = match[1]!,
-                symbol = match[2]!;
-            function target(from: number, value: string, shapeField: boolean): IconTarget {
-                const key = (name: string) => (shapeField ? name + ":" + symbol : shape + ":" + name);
-                return {
-                    from,
-                    to: from + value.length,
-                    current: /^i\d+$/.test(symbol) ? key(value) : undefined,
-                    choices() {
-                        stats.lists++;
-                        const names = shapeField ? shapes : Array.from({ length: count }, (_, i) => "i" + i);
-                        return names.map((text) => ({ text, label: text, key: key(text) }));
-                    }
-                };
+            const targets: IconTarget[] = [];
+            for (const match of line.text.matchAll(/(\w+):(\w*)/g)) {
+                const from = line.from + match.index;
+                const shape = match[1]!,
+                    symbol = match[2]!;
+                function target(from: number, value: string, shapeField: boolean): IconTarget {
+                    const key = (name: string) => (shapeField ? name + ":" + symbol : shape + ":" + name);
+                    return {
+                        from,
+                        to: from + value.length,
+                        current: /^i\d+$/.test(symbol) ? key(value) : undefined,
+                        choices() {
+                            stats.lists++;
+                            const names = shapeField ? shapes : Array.from({ length: count }, (_, i) => "i" + i);
+                            return names.map((text) => ({ text, label: text, key: key(text) }));
+                        }
+                    };
+                }
+                targets.push(target(from, shape, true), target(from + shape.length + 1, symbol, false));
             }
-            return [target(line.from, shape, true), target(line.from + shape.length + 1, symbol, false)];
+            return targets;
         },
         async draw(key, canvas, signal) {
             stats.draws++;

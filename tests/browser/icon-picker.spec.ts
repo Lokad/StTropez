@@ -178,3 +178,63 @@ test("preview work follows the visible grid and mounted lines, including late pa
     }
     expect(samples[0]).toEqual(samples[1]);
 });
+
+test("wide rows draw only nearby previews and keep hits aligned across horizontal scroll", async ({ page }) => {
+    for (const count of [34, 35]) {
+        const row = Array.from({ length: count }, (_, i) => ("circle:i" + (i + 10)).padEnd(15)).join("");
+        const f = await setup(page, (row + "\n").repeat(800));
+        const first = page.locator("#first .st-viewport-row[data-line='0']");
+        for (const [index, left] of [0, 1800, 100000, 0].entries()) {
+            const result = await f.evaluate(({ first, second, stats }, left) => {
+                let visible = 0,
+                    missing = 0;
+                for (const { editor } of [first, second]) {
+                    const v = editor.viewport;
+                    v.scrollTo({ left });
+                    v.flush();
+                    const bounds = v.element.querySelector(".st-viewport-layer")!.getBoundingClientRect();
+                    for (const mark of v.element.querySelectorAll(".st-icon-mark")) {
+                        const box = mark.getBoundingClientRect();
+                        if (
+                            box.right <= bounds.left ||
+                            box.left >= bounds.right ||
+                            box.bottom <= bounds.top ||
+                            box.top >= bounds.bottom
+                        )
+                            continue;
+                        visible++;
+                        if (!mark.firstChild) missing++;
+                    }
+                }
+                return {
+                    visible,
+                    missing,
+                    live: stats.live,
+                    draws: stats.draws,
+                    canvases: document.querySelectorAll(".st-icon-mark canvas").length
+                };
+            }, left);
+            expect(result.visible).toBeGreaterThan(0);
+            expect(result.missing).toBe(0);
+            expect(result.live).toBeLessThan(result.visible * 1.7);
+            if (index === 0) expect(result.draws).toBe(result.live);
+            expect(result.canvases).toBe(result.live);
+            const symbol = await first.evaluate((node) => {
+                const clip = node.closest(".st-viewport-layer")!.getBoundingClientRect();
+                const values = Array.from(node.querySelectorAll<HTMLElement>(".st-icon-value")).filter((el) => {
+                    const rect = el.getBoundingClientRect();
+                    return el.textContent!.startsWith("i") && rect.left > clip.left + 24 && rect.right < clip.right;
+                });
+                return values.at(-1)!.textContent!;
+            });
+            const offset = row.indexOf(symbol);
+            const value = first.locator(".st-icon-value").filter({ hasText: symbol });
+            const mark = first.locator(`.st-icon-mark:has(canvas[data-key="circle:${symbol}"])`).last();
+            await mark.click();
+            await expect(page.locator(".st-icon-grid [aria-current]")).toHaveAccessibleName(symbol);
+            await page.keyboard.press("Escape");
+            await value.click({ position: { x: 1, y: 5 } });
+            expect(await f.evaluate((f) => f.first.editor.view.getSnapshot().selection.head)).toBe(offset);
+        }
+    }
+});

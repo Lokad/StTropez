@@ -67,7 +67,13 @@ export function attachIconPicker(editor: TextEditor, provider: IconProvider): Ic
         } catch (error) {
             fail(error);
         }
-        return { canvas, dispose: () => lifetime.abort() };
+        return {
+            canvas,
+            dispose() {
+                lifetime.abort();
+                canvas.remove();
+            }
+        };
     }
 
     function at(document: DocumentSnapshot, offset: number) {
@@ -198,21 +204,29 @@ export function attachIconPicker(editor: TextEditor, provider: IconProvider): Ic
     // Reconcile by picture and occurrence so neither change reloads its artwork.
     type Preview = ReturnType<typeof preview>;
     let live = new Map<string, Preview[]>();
-    const marks = () => viewport.element.querySelectorAll<HTMLElement>(".st-icon-mark[data-ornament]");
+    const rows = viewport.element.querySelector<HTMLElement>(".st-viewport-layer")!;
     const position = (mark: HTMLElement) =>
         Number(mark.closest<HTMLElement>(".st-viewport-row")!.dataset.from) +
         Number(mark.style.getPropertyValue("--st-icon-column"));
     function render() {
         const document = editor.document();
-        if (Number(viewport.element.dataset.revision) !== document.revision) return;
+        if (!targets.size || Number(viewport.element.dataset.revision) !== document.revision) return;
         const next = new Map<string, Preview[]>();
         const mounted = new Map<number, IconTarget>();
-        for (const mark of marks()) {
+        // Measure the fixed-size placeholders together, before mounting any canvases.
+        // Keep one marker of horizontal overscan in addition to the viewport's extra rows.
+        const clip = rows.getBoundingClientRect();
+        const nearby: [HTMLElement, string][] = [];
+        for (const mark of rows.querySelectorAll<HTMLElement>(".st-icon-mark[data-ornament]")) {
             const offset = position(mark);
             const target = targets.get(offset);
             if (target?.current === undefined) continue;
             mounted.set(offset, target);
-            const key = target.current;
+            const box = mark.getBoundingClientRect();
+            if (clip.width && clip.height && box.right >= clip.left - box.width && box.left <= clip.right + box.width)
+                nearby.push([mark, target.current]);
+        }
+        for (const [mark, key] of nearby) {
             const group = next.get(key) ?? [];
             const item = live.get(key)?.[group.length] ?? preview(key);
             group.push(item);
