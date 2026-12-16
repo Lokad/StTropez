@@ -1,8 +1,15 @@
 # StTropez browser assets
 
-Reference `StTropez.Assets` directly from your frontend project. The package supplies compiled
-JavaScript, TypeScript declarations, CSS and a regex worker. You can use these files without running
-npm or compiling TypeScript.
+StTropez is a browser code editor. Open a file in two panes, compare changes with the saved
+version or connect a language server for completion and diagnostics.
+
+[Try the playground](https://lokad.github.io/StTropez/) ·
+[Embed the editor](https://github.com/Lokad/StTropez/blob/master/docs/getting-started.md) ·
+[Set up MSBuild](https://github.com/Lokad/StTropez/blob/master/docs/packaging.md)
+
+Reference `Lokad.StTropez` directly from the project that builds your frontend. The package
+supplies compiled JavaScript, TypeScript declarations, CSS and a regex worker. You can use
+these files without running npm or compiling TypeScript.
 
 After restore, the MSBuild property `$(StTropezAssetRoot)` points to the asset directory in the
 NuGet cache. To copy the files into your build, set `StTropezStageDirectory` to a generated directory,

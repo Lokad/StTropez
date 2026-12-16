@@ -1,6 +1,6 @@
 {
   "name": "sttropez",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "license": "MIT",
   "description": "A dependency-free editor foundation for programmable workspaces.",
@@ -35,7 +35,7 @@
     "preview:demo": "node scripts/serve-demo.mjs",
     "test:demo": "playwright test --config playwright.demo.config.ts",
     "build": "node scripts/build.mjs && tsc -p tsconfig.build.json && node scripts/finalize-assets.mjs",
-    "pack:nuget": "npm run build && dotnet restore packaging/StTropez.Assets.csproj && dotnet pack packaging/StTropez.Assets.csproj --no-build",
+    "pack:nuget": "npm run build && dotnet restore packaging/Lokad.StTropez.csproj && dotnet pack packaging/Lokad.StTropez.csproj --no-build",
     "test:package": "npm run pack:nuget && node scripts/test-package.mjs",
     "typecheck": "tsc --build",
     "check:examples": "tsc -p tsconfig.examples.json",

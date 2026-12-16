@@ -32,7 +32,7 @@ jobs:
           dotnet-version: '10.0.x'
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: node scripts/editor-shortcuts.mjs
-      - run: dotnet pack packaging/StTropez.Assets.csproj
+      - run: dotnet pack packaging/Lokad.StTropez.csproj
       - run: node scripts/test-package.mjs
       - run: npm run test:browser
       - run: npm run test:input-browsers

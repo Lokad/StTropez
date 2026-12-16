@@ -5,7 +5,7 @@
     <StTropezStageDirectory>$(MSBuildProjectDirectory)/obj/sttropez</StTropezStageDirectory>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="StTropez.Assets" Version="[0.0.0-local]" />
+    <PackageReference Include="Lokad.StTropez" Version="[$(StTropezVersion)]" />
   </ItemGroup>
   <Target Name="PrepareFrontend" DependsOnTargets="StTropezPrepareAssets">
     <WriteLinesToFile File="$(MSBuildProjectDirectory)/assets-root.txt" Lines="$(StTropezPreparedRoot)" Overwrite="true" />

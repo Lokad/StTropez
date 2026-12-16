@@ -1,11 +1,15 @@
 # Use StTropez from NuGet
 
-`StTropez.Assets` contains compiled ES modules, TypeScript declarations, CSS and a worker for regex
+`Lokad.StTropez` contains compiled ES modules, TypeScript declarations, CSS and a worker for regex
 search. Reference it directly from the project that builds your frontend. Your application can use
 the files straight from the NuGet cache or copy them into a build directory.
 
-If you already have the package, [point your build at the restored assets](#use-the-restored-files).
-To try a local build, follow the example below.
+To pin version 0.1.0, add this reference inside an `ItemGroup` and restore from a feed
+that contains the package. Then [point your build at the restored assets](#use-the-restored-files).
+
+```xml
+<PackageReference Include="Lokad.StTropez" Version="[0.1.0]" />
+```
 
 ## Build a local package
 
@@ -16,13 +20,13 @@ npm ci
 npm run pack:nuget
 ```
 
-This creates `artifacts/nuget/feed/StTropez.Assets.0.0.0-local.nupkg`. You only need Node.js for this
-build step. Restoring the package requires no npm install or TypeScript compilation.
+This creates `artifacts/nuget/feed/Lokad.StTropez.0.1.0.nupkg`. Restoring the package
+requires no npm install or TypeScript compilation.
 
 ## Restore and stage the assets
 
 Create a directory named `Consumer` next to the StTropez checkout and save this project as
-`Consumer/Consumer.csproj`. It pins the local package version and defines a target that writes
+`Consumer/Consumer.csproj`. It pins the package version and defines a target that writes
 the path of the staged files to `assets-root.txt`.
 
 ```xml
@@ -33,7 +37,7 @@ the path of the staged files to `assets-root.txt`.
     <StTropezStageDirectory>$(MSBuildProjectDirectory)/obj/sttropez</StTropezStageDirectory>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="StTropez.Assets" Version="[0.0.0-local]" />
+    <PackageReference Include="Lokad.StTropez" Version="[0.1.0]" />
   </ItemGroup>
   <Target Name="PrepareFrontend" DependsOnTargets="StTropezPrepareAssets">
     <WriteLinesToFile File="$(MSBuildProjectDirectory)/assets-root.txt"
@@ -51,8 +55,8 @@ dotnet msbuild Consumer.csproj -target:PrepareFrontend
 
 Open `assets-root.txt`. It should point to a directory under `obj/sttropez/` containing
 `index.js`, `editor.css`, `manifest.json` and the rest of the package.
-NuGet caches packages by version. If you rebuild the same local version, use a fresh packages
-directory for the next restore.
+NuGet caches packages by version. Keep local builds in a separate packages directory as
+shown above. Use a fresh directory each time you rebuild the same version.
 
 ## Use the restored files
 

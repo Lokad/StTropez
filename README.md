@@ -28,8 +28,8 @@ save and connect to a language server. See [Examples](docs/examples.md) for more
 
 ## What runs in the browser?
 
-The [NuGet package](docs/packaging.md) contains compiled JavaScript, TypeScript declarations, CSS and a
-worker for regular expressions. The browser needs no .NET runtime.
+The [Lokad.StTropez NuGet package](docs/packaging.md) contains compiled JavaScript, TypeScript
+declarations, CSS and a worker for regular expressions. The browser needs no .NET runtime.
 
 Typing, rendering and literal search run on the main thread. You can enable a dedicated Web Worker for
 [regex search and replacement](docs/search.md#regular-expressions-and-worker-limits).

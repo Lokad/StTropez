@@ -4,6 +4,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import { portableDeclaration } from "./module-specifiers.mjs";
 import { assetPackageExports, assetManifestEntries } from "./library-entries.mjs";
+import metadata from "../package.json" with { type: "json" };
 
 /**
  * @param {string} root
@@ -21,7 +22,7 @@ export async function filesUnder(root) {
 }
 
 const root = resolve("dist");
-const version = "0.0.0-local";
+const { name, version, license } = metadata;
 // Source imports use .ts for direct Node replay. Consumers receive portable .js specifiers.
 for (const file of await filesUnder(root)) {
     if (file.endsWith(".d.ts")) {
@@ -33,10 +34,10 @@ await writeFile(
     resolve(root, "package.json"),
     JSON.stringify(
         {
-            name: "sttropez",
+            name,
             version,
             private: true,
-            license: "MIT",
+            license,
             type: "module",
             exports: assetPackageExports
         },

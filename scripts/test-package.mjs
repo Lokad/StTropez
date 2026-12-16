@@ -8,11 +8,14 @@ import { unzipSync } from "fflate";
 import { build } from "esbuild";
 import { chromium, expect } from "@playwright/test";
 import { assetManifestEntries, assetPackageExports } from "./library-entries.mjs";
+import { sourceCommit } from "./measurement.mjs";
 import { serveStatic } from "./serve-demo.mjs";
 import { fontFixture } from "../tests/fixtures/consumer/font-fixture.ts";
+import project from "../package.json" with { type: "json" };
 
-const { version, commit } = JSON.parse(await readFile("dist/manifest.json", "utf8"));
-const archive = `StTropez.Assets.${version}.nupkg`;
+const { version } = project;
+const packageId = "Lokad.StTropez";
+const archive = `${packageId}.${version}.nupkg`;
 const temp = await realpath(tmpdir());
 const consumer = await mkdtemp(join(temp, "sttropez-smoke-"));
 
@@ -27,7 +30,12 @@ async function smoke() {
         join(consumer, "NuGet.Config"),
         '<configuration><packageSources><clear/><add key="local" value="feed"/></packageSources></configuration>'
     );
-    const options = { cwd: consumer, stdio: /** @type {const} */ ("inherit"), windowsHide: true };
+    const options = {
+        cwd: consumer,
+        env: { ...process.env, StTropezVersion: version },
+        stdio: /** @type {const} */ ("inherit"),
+        windowsHide: true
+    };
     execFileSync(
         "dotnet",
         ["restore", "Consumer.csproj", "--packages", "packages", "--configfile", "NuGet.Config"],
@@ -35,7 +43,7 @@ async function smoke() {
     );
     execFileSync("dotnet", ["msbuild", "Consumer.csproj", "-t:PrepareFrontend", "-verbosity:minimal"], options);
     const restore = JSON.parse(await readFile(join(consumer, "obj/project.assets.json"), "utf8"));
-    const id = `StTropez.Assets/${version}`;
+    const id = `${packageId}/${version}`;
     assert.deepEqual(Object.keys(restore.libraries), [id]);
     const library = Object.values(restore.targets)[0][id];
     assert.equal(library.compile, undefined);
@@ -48,17 +56,17 @@ async function smoke() {
     /** @type {{version: string, commit: string | null, entries: Record<string, string>, assets: {path: string, bytes: number, sha256: string}[]}} */
     const manifest = JSON.parse(manifestBytes.toString());
     assert.equal(manifest.version, version);
-    assert.equal(manifest.commit, commit);
-    if (commit !== null) assert.match(commit, /^[0-9a-f]{40,64}$/);
+    assert.equal(manifest.commit, sourceCommit());
     assert.deepEqual(manifest.entries, assetManifestEntries);
     const packed = unzipSync(await readFile(join(consumer, "feed", archive)));
     const expected = [
         "[Content_Types].xml",
         "_rels/.rels",
-        "StTropez.Assets.nuspec",
+        `${packageId}.nuspec`,
         "README.md",
-        "build/StTropez.Assets.props",
-        "build/StTropez.Assets.targets",
+        "icon.png",
+        `build/${packageId}.props`,
+        `build/${packageId}.targets`,
         "assets/manifest.json",
         ...manifest.assets.map((asset) => "assets/" + asset.path)
     ];
@@ -66,6 +74,8 @@ async function smoke() {
         (name) => !name.endsWith("/") && !/^package\/services\/metadata\/core-properties\/[^/]+\.psmdcp$/.test(name)
     );
     assert.deepEqual(paths.sort(), expected.sort());
+    assert.match(new TextDecoder().decode(packed[`${packageId}.nuspec`]), /<icon>icon\.png<\/icon>/);
+    assert.deepEqual(packed["icon.png"], new Uint8Array(await readFile("icon.png")));
     const served = new Set(["index.html", "app.js", "style.css", "regex-worker.js"]);
     const prefix = "node_modules/sttropez/";
     for (const asset of manifest.assets) {
@@ -75,6 +85,7 @@ async function smoke() {
         served.add(prefix + asset.path);
     }
     const metadata = JSON.parse(await readFile(join(staged, "package.json"), "utf8"));
+    assert.equal(metadata.version, version);
     assert.deepEqual(metadata.exports, assetPackageExports);
     assert.equal(metadata.dependencies, undefined);
 
